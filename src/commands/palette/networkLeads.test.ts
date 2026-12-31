@@ -36,7 +36,6 @@ afterEach(() => {
 })
 
 const c = (shape: string) => `insert.concept.${shape}`
-const NOTHING = undefined
 
 /** The eight lists, in the order of a line of the table: each interface in AI factory and in Basic, opened by any door and then by “/”. */
 const LISTS: ReadonlyArray<readonly [shell: Shell, state: ListState, afterTheKey: boolean]> = [
@@ -65,8 +64,8 @@ const LEADS: Record<string, readonly (string | undefined)[]> = {
   rack: everywhere(c('net-rack')),
   vlan: everywhere(c('net-vlan')),
   network: everywhere(c('boundary')),
-  wifi: [c('net-access-point'), c('net-access-point'), NOTHING, NOTHING, c('net-access-point'), c('net-access-point'), c('net-access-point'), c('net-access-point')],
-  wlan: [c('net-access-point'), c('net-access-point'), NOTHING, NOTHING, c('net-access-point'), c('net-access-point'), c('net-access-point'), c('net-access-point')],
+  wifi: [c('net-access-point'), c('net-access-point'), c('net-access-point'), c('net-access-point'), c('net-access-point'), c('net-access-point'), c('net-access-point'), c('net-access-point')],
+  wlan: [c('net-access-point'), c('net-access-point'), c('net-access-point'), c('net-access-point'), c('net-access-point'), c('net-access-point'), c('net-access-point'), c('net-access-point')],
   lan: everywhere(c('planning')),
   serv: everywhere(c('service')),
   rout: everywhere(c('openrouter')),

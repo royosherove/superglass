@@ -17,6 +17,7 @@ describe('what the check finds, said to a person', () => {
     ['label', { shapes: ['stand'], connectors: ['card'] }, 'The label “job card” lies on “Repair stand”.'],
     ['empty-zone', { shapes: ['yard'] }, '“Yard” has nothing in it.'],
     ['tight-label', { shapes: ['till'] }, 'The name “Till” does not fit its shape.'],
+    ['name-covered', { shapes: ['till', 'desk'] }, '“Front desk” covers the name under “Till”.'],
     ['loop', { connectors: ['bill'] }, '“bill” turns back over itself.'],
     ['crowded-loop', { shapes: ['desk'] }, 'A loop at “Front desk” has no room.'],
     ['sankey-crowded', {}, 'A Sankey has more bars in one column than its frame has room to name.'],

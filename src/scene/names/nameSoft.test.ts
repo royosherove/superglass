@@ -678,7 +678,7 @@ describe('where the names go back to when the stage changed with a shape in hand
     expect(alone).toMatch(/ seen\.atHome = true\n/)
     expect(alone).toMatch(/ seen\.guessed = true$/)
     // The lines the hand brought up are those of the shapes it holds, where the line is not the shape's own.
-    expect(drawing).toMatch(/\n      if \(look\.badge && look\.badge\.set !== true && ui\.lens\[ui\.factoryView\] === 'none' && !capture && \(hovered === id \|\| ui\.selection\.nodeIds\.includes\(id\)\)\) lent\.add\(id\)\n/)
+    expect(drawing).toMatch(/\n      if \(look\.badge && look\.badge\.set !== true && ui\.lens\[ui\.factoryView\] === 'none' && !capture && \(ui\.hoveredNodeId === id \|\| ui\.selection\.nodeIds\.includes\(id\)\)\) lent\.add\(id\)\n/)
     // And those of the shapes it held in the drawing before: the book still holds that drawing's lines.
     expect(drawing).toMatch(/\n    const lentBefore = state\.lent\n    state\.lent = new Set\(lent\)\n    for \(const id of lentBefore\) lent\.add\(id\)\n/)
     // Once that hand is let go, with the camera where it stood, nothing is kept once more: the names come from
@@ -928,7 +928,9 @@ describe('a place a floor hides, and a camera that moves on without rest', () =>
 describe('the shape whose name comes forward in a drawing of the stage', () => {
   it('is the one that the person points at, and in a capture the one that the film laid, with none that the person left a moment before', () => {
     // The drawing needs a graphics context to run, so its text is read.
-    expect(drawing).toMatch(/\n    const hovered = capture \? \(\[\.\.\.namedRef\.current\.keys\(\)\]\.find\(\(id\) => shapeDrawnHovered\(ui, id\)\) \?\? null\) : ui\.hoveredNodeId\n/)
+    expect(drawing).toMatch(/\n    const hovered = capture \? \(\[\.\.\.namedRef\.current\.keys\(\)\]\.find\(\(id\) => shapeDrawnHovered\(ui, id\)\) \?\? null\) : inHandAsPointed\(ui\.hoveredNodeId\)\n/)
+    // Pointed at by its name alone a shape does not take that name in hand: the name stays under the pointer (platePress.ts).
+    expect(drawing).toMatch(/\n  const inHandAsPointed = \(id: ID \| null\): ID \| null => \(id !== null && pointedByItsName\(\) === id && pointer\.current\.last !== id && !pointer\.current\.left\.has\(id\) \? null : id\)\n/)
     expect(drawing).toMatch(/\n    if \(capture\) left\.clear\(\)\n    else \{\n/)
     expect(drawing).toMatch(/\n        pointed: hovered === id \|\| left\.has\(id\),\n/)
     expect(drawing).toMatch(/\n    state\.pointed = hovered\n/)

@@ -107,7 +107,7 @@ describe('the shapes of the pack "Threat modelling"', () => {
     expect(concept(LEGEND.id)).toMatchObject({ ...LEGEND, group: 'Architecture', kind: 'zone' })
     expect(concept(BOUNDARY.id)).toMatchObject({ ...BOUNDARY, group: 'Architecture', kind: 'zone', style: FRAME })
     const architecture = CONCEPTS.filter((spec) => spec.group === 'Architecture').map((spec) => spec.id)
-    expect(architecture.slice(architecture.indexOf('edelbyte-lake-table') + 1).slice(0, IDS.length)).toEqual(IDS)
+    expect(architecture.slice(architecture.indexOf('snowflake') + 1).slice(0, IDS.length)).toEqual(IDS)
   })
 
   it('are no shape of a family of the left bar: the pack stays off the bar, and no button of the bar holds one of the fourteen', () => {

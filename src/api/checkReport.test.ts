@@ -8,7 +8,7 @@ import { FIT_MARGIN } from '../geometry/fitMargin'
 import { MONO_ADVANCE } from '../look/mono'
 import { FACE_INSET } from '../scene/nodes/labelLayout'
 import { checkDocument, checkReport, checkWork, columnsWidth, describeCheck, describeFindings, ROUTE_WORK } from './check'
-import { PICTURE_SIZE, pictureNames, PLATES_GIVE_WAY, smallNames, standingNames } from './pictureNames'
+import { PICTURE_SIZE, pictureNames, PLATES_GIVE_WAY, smallNames, smallWords, standingNames } from './pictureNames'
 import type { FindingKind } from './check'
 import { applyOps, createFromOps } from './ops'
 
@@ -365,12 +365,31 @@ describe('what a picture does to names is said, and is no finding', () => {
     )
   })
 
-  it('a flat picture says them under it with the first six; a picture twice as large has the names on the faces and no sentence', () => {
+  it('a flat picture says them under it with the first six of those that stay small; a picture twice as large has the names on the faces and no sentence', () => {
     expect(pictureNames(wide(), { diagram: 'g1', width: 1280, height: 800, flat: true, facing: false })).toBe(
-      'In this picture at least 42 names are under 11 px: they are drawn again beside their shapes, wider than them. Among them: "Service 1 payer account switch controller prod eu", "Service 2 payer account switch controller pro", "Service 3 payer account switch controller pr", "Service 4 payer account switch controller prod eu", "Service 5 payer account switch controller pro", "Service 6 payer account switch controller pr" and 36 more. Take the picture in parts ("shapes", "layer") or shorten the names.',
+      'In this picture at least 42 names are under 11 px: they are drawn again beside their shapes, wider than them, but at least 10 find no room there and stay that small. Among them: "Service 10 payer account switch controller prod eu", "Service 13 payer account switch controller prod eu", "Service 16 payer account switch controller prod eu", "Service 19 payer account switch controller prod eu", "Service 25 payer account switch controller prod eu", "Service 28 payer account switch controller prod eu" and 4 more. Take the picture in parts ("shapes", "layer") or shorten the names.',
     )
     expect(pictureNames(wide(), { diagram: 'g1', width: 3200, height: 2000, flat: true, facing: false })).toBeNull()
     expect(smallNames(wide(), null, { width: 1600, height: 1000 })).toEqual([])
+  })
+
+  it('says how many of them find no room to be drawn again: with the boxes close side by side a name has its place under every second one', () => {
+    const shelves = createFromOps('Bakery', Array.from({ length: 300 }, (_, i) => ({ op: 'addShape', kind: 'roundedBox', label: `Shelf of rye bread ${i}`, position: { x: (i % 20) * 220, z: Math.floor(i / 20) * 160 } }))).doc
+    const [row] = checkReport(shelves).checked
+    expect(row).toMatchObject({ smallNames: 300 })
+    expect(row.smallNamesLeft).toBeGreaterThan(100)
+    expect(row.smallNamesLeft).toBeLessThan(160)
+    expect(describeCheck(checkReport(shelves))).toContain(`In a picture of the whole diagram at least 300 names are under 11 px: they are drawn again beside their shapes, wider than them, but at least ${row.smallNamesLeft} find no room there and stay that small. Take the picture in parts or shorten the names.\n`)
+    // The first names that the sentence under the picture spells out are those that stay small.
+    const said = pictureNames(shelves, { diagram: null, ...PICTURE_SIZE, flat: true, facing: false })
+    expect(said).toContain(`at least ${row.smallNamesLeft} find no room there and stay that small. Among them: "`)
+  })
+
+  it('says it of one name, and of names that all stay small', () => {
+    expect(smallWords(1)).toBe('at least 1 name is under 11 px: it is drawn again beside its shape, wider than it.')
+    expect(smallWords(1, 1)).toBe('at least 1 name is under 11 px: it finds no room beside its shape and stays that small.')
+    expect(smallWords(3, 3)).toBe('at least 3 names are under 11 px: they find no room beside their shapes and stay that small.')
+    expect(smallWords(3, 1)).toBe('at least 3 names are under 11 px: they are drawn again beside their shapes, wider than them, but at least 1 finds no room there and stays that small.')
   })
 
   it('the scale is of what a picture frames: a connector\'s way round, far from its shapes, makes the picture smaller and the names small', () => {

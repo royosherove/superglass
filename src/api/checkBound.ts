@@ -152,6 +152,7 @@ const LOOKED_FOR = [
   'shapes that overlap',
   'empty zones',
   'labels that do not fit their shapes',
+  'names that a shape covers',
   'connectors through shapes, connectors that double back, connector labels on shapes',
   'connectors along one line',
   'names that cannot be read',

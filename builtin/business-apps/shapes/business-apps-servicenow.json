@@ -1,0 +1,12 @@
+{
+  "name": "ServiceNow",
+  "hint": "Runs requests, incidents and other work inside large companies",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "like": "service",
+  "glyph": "square-check",
+  "style": { "fill": "#1f6b43" },
+  "words": "itsm",
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 5756
+}

@@ -1,0 +1,11 @@
+{
+  "name": "Marketo",
+  "hint": "Marketing automation by Adobe: mailings to people who may buy, and a score for each",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "like": "service",
+  "glyph": "mail",
+  "style": { "fill": "#5c4c9f" },
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 5765
+}

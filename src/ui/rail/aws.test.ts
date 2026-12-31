@@ -836,10 +836,10 @@ describe('Azure Data Factory in the Library, beside the services of AWS', () => 
 const beginningsOf = (text: string): string[] => [...new Set([...text].map((_letter, at) => text.slice(0, at + 1).toLowerCase().trim()))]
 
 describe('a shape that leads only for its whole name or label', () => {
-  it('is one of the shapes of Google Cloud and of Azure that are named below, and is the first neither in the Library nor in the search of the catalogue where the Library finds another shape that is not passed over for what was typed', () => {
+  it('is one of the shapes of Google Cloud, of Azure and of Data platforms that are named below, and is the first neither in the Library nor in the search of the catalogue where the Library finds another shape that is not passed over for what was typed', () => {
     const held = catalogue.filter((entry) => leadsOnlyTypedOut(entry.id))
     // In the order of the Library: by family, and in a family by the order of its pack.
-    expect(held.map((entry) => entry.id)).toEqual(['gcp-vertex-ai', 'gcp-cloud-monitoring', 'gcp-cloud-logging', 'gcp-secret-manager', 'gcp-cloud-kms', 'gcp-security-command-center', 'gcp-identity-and-access-management', 'gcp-virtual-private-cloud', 'gcp-cloud-nat', 'azure-data-factory'])
+    expect(held.map((entry) => entry.id)).toEqual(['gcp-vertex-ai', 'gcp-cloud-monitoring', 'gcp-cloud-logging', 'gcp-secret-manager', 'gcp-cloud-kms', 'gcp-security-command-center', 'gcp-identity-and-access-management', 'snowflake', 'gcp-virtual-private-cloud', 'gcp-cloud-nat', 'azure-data-factory'])
     for (const entry of held) {
       const label = conceptById(entry.id)?.label ?? ''
       const whole = [entry.name, label].map((said) => said.toLowerCase())

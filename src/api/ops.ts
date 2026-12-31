@@ -261,6 +261,7 @@ import { layersPutOver } from './layersPutOver'
 import { crowdedIn3d } from './roomIn3d'
 import { barsLeftSaid, layoutDiagram, pastAFile, sankeysStanding, ZONE_PADDING, ZONE_TITLE, ZONES_DEEP_AT_MOST, ZonesTooDeep } from './layout'
 import { noRoom, placeShapes, ROOM_WORK_AT_MOST, tooLong, zoneFinder } from './layoutShapes'
+import { nameReach } from './pictureNames'
 import { colourSaid, colourSample, readColourMeanings } from './colourLegendRows'
 import type { ColourMeaning } from './colourLegendRows'
 import { legendRowIds, legendZoneId } from './legendIds'
@@ -9224,7 +9225,7 @@ const layout: Handler = (c, f, scope) => {
   }
   const named = written === undefined ? undefined : arrangeNamed(c, scope, written, spaced, leftToFix)
   const layers = named?.layers ?? (reference === undefined || reference === 'all' ? scope.content.layers : [resolveLayer(c, scope, reference, 'layer')])
-  const options = { ...spaced, layerIds: layers.map((l) => l.id), ...(roomy && { crowded }) }
+  const options = { ...spaced, nameReach, layerIds: layers.map((l) => l.id), ...(roomy && { crowded }) }
   // The arranger says in a form of its own that zones stand too deep inside one another: here it is a refusal like every other.
   const arrangedIn = (content: DiagramContent): LayoutOutcome => {
     try {

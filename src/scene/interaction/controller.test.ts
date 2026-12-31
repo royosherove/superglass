@@ -46,6 +46,8 @@ import {
   homeLoopTextDoubleClick,
   homeLoopTextPointerDown,
   loopUnderPointer,
+  namePointerEnter,
+  namePointerLeave,
   nodeDoubleClick,
   nodePointerDown,
   nodePointerEnter,
@@ -1241,6 +1243,19 @@ describe('double-clicking a shape', () => {
     expect(openDiagramOf).toHaveBeenCalledWith('zone', { fromStart: true })
     expect(shapeCount()).toBe(5)
     expect(ui().editing).toBeNull()
+  })
+
+  it('on the plate of its name opens the options of a zone too, wherever the plate stands, where the inside of the zone takes a box', () => {
+    load([...SHAPES, { id: 'zone', kind: 'zone', x: 0, z: 800, size: { width: 400, depth: 300 } }])
+    scene = (e) => {
+      const event = { nativeEvent: e, stopPropagation: vi.fn() }
+      if (e.type === 'pointerdown') nodePointerDown(event as unknown as ThreeEvent<PointerEvent>, 'zone')
+      if (e.type === 'dblclick') nodeDoubleClick(event as unknown as ThreeEvent<MouseEvent>, 'zone', true)
+    }
+    doubleClick(60, 860)
+    expect(ui().dialog).toBe(OPTIONS)
+    expect(selected()).toEqual(['zone'])
+    expect(shapeCount()).toBe(4)
   })
 
   it('does not explode while its text is being typed, or with another tool', () => {
@@ -3721,6 +3736,47 @@ describe('the text of a loop under a press', () => {
     canvas.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, button: 0, clientX: 300, clientY: 30 }))
     expect(ui().editing).toBeNull()
     expect(selected()).toEqual(['b'])
+  })
+})
+
+describe('the pointer on the plate that the name of a shape is read on', () => {
+  // The plate of 'b' lies over the body of 'a' and over the connector between them.
+  beforeEach(() => {
+    nodePointerEnter('a')
+    edgePointerEnter('ab')
+    namePointerEnter('b')
+  })
+  afterEach(() => {
+    namePointerLeave('b')
+    nodePointerLeave('a')
+    nodePointerLeave('b')
+    edgePointerLeave('ab')
+  })
+
+  it('points at that shape, and at what is behind the plate once the plate is left', () => {
+    fire('pointermove', 0, 0, { buttons: 0 })
+    expect([ui().hoveredNodeId, ui().hoveredEdgeId]).toEqual(['b', null])
+    namePointerLeave('b')
+    expect(ui().hoveredNodeId).toBe('a')
+  })
+
+  it('still points at the shape where the pointer leaves the plate for its body, and the other way round', () => {
+    nodePointerLeave('a')
+    edgePointerLeave('ab')
+    nodePointerEnter('b')
+    namePointerLeave('b')
+    expect(ui().hoveredNodeId).toBe('b')
+    namePointerEnter('b')
+    nodePointerLeave('b')
+    expect(ui().hoveredNodeId).toBe('b')
+  })
+
+  it('points at what is behind the plate of a shape that does not react', () => {
+    useDoc.getState().updateNode('b', { layerId: 'upper' })
+    useDoc.getState().updateLayer('upper', { locked: true })
+    namePointerLeave('b')
+    namePointerEnter('b')
+    expect(ui().hoveredNodeId).toBe('a')
   })
 })
 

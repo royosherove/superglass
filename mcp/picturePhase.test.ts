@@ -153,11 +153,14 @@ describe('what a server says with a picture', () => {
 
   it('is handed on where names of shapes are too small to read, before the words of connectors', async () => {
     const names = 'The name of 1 shape is too small to read in this picture (about 5 px high): "Oven". A picture of 3600 x 2300 px makes them 11 px.'
-    const words = 'The words of 2 connectors are too small to read in this picture (about 3 px high): take the picture in parts ("shapes" or "layer").'
-    for (const small of [names, `${names} ${words}`]) {
+    const words = (inParts: string): string => `The words of 2 connectors are too small to read in this picture (about 3 px high): take the picture in parts (${inParts}).`
+    const answered = async (small: string): Promise<string | undefined> => {
       told = `Two stored pictures are not here. ${small}`
-      expect((await call('screenshot_diagram', {})).text.split('\n').at(-1)).toBe(small)
+      return (await call('screenshot_diagram', {})).text.split('\n').at(-1)
     }
+    expect(await answered(names)).toBe(names)
+    // The two options are named as this tool takes them.
+    expect(await answered(`${names} ${words('"options.shapes" or "options.layer"')}`)).toBe(`${names} ${words('"shapes" or "layer"')}`)
   })
 })
 

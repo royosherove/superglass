@@ -82,7 +82,7 @@ const USUAL_PICTURE = { ...PICTURE_SIZE, stage: PICTURE_SIZE, layerNames: true, 
 
 /** The names that a picture from that view draws too small to read, as one note. */
 function smallNotes(view: ArchDocument, { small, pose }: SeenIn3d, of: ID | undefined): CheckNote[] {
-  const said = smallNamesSaid(view, { small: small(!startViewOf(view.views)), pose }, USUAL_PICTURE, `in a picture of ${PICTURE_SIZE.width} x ${PICTURE_SIZE.height} px`, ({ node }) => name(node))
+  const said = smallNamesSaid(view, { small: small(), pose }, USUAL_PICTURE, `in a picture of ${PICTURE_SIZE.width} x ${PICTURE_SIZE.height} px`, ({ node }) => name(node))
   return said ? [inDiagram({ kind: 'small-in-3d' as const, message: `In 3D the${said.message.slice('The'.length)}`, shapes: said.names.map(({ node }) => node.id) }, of)] : []
 }
 

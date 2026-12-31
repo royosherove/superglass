@@ -1,0 +1,11 @@
+{
+  "name": "Workday",
+  "hint": "HR, pay and finance for large companies",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "like": "service",
+  "glyph": "users",
+  "style": { "fill": "#005cb9" },
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 5762
+}

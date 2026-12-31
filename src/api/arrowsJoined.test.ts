@@ -1,0 +1,145 @@
+import { describe, expect, it } from 'vitest'
+import type { ArchDocument, ArrowHead, EdgeItem, ID } from '../model/types'
+import { createEdge } from '../model/defaults'
+import { labelBox } from '../geometry/connectorText'
+import { openLaidApart } from '../model/layersApart'
+import { arrowOf, countJoins, joinsAmong, joinsBetween } from './arrowsJoined'
+import type { DrawnArrow } from './arrowsJoined'
+import { countCrossings } from './connectorCrossings'
+import { planTidy, tidied } from './connectorTidy'
+import { applyOps, createFromOps } from './ops'
+
+/**
+ * Two connectors that meet at a shape so that one is taken for the other: how they are found on lines drawn by
+ * hand, and that a layout and a tidy lead them apart. The drawings are of a made-up bakery and bicycle shop.
+ */
+
+type At = [x: number, z: number]
+
+/** A line from one shape to another, along these corners, with its words in the middle of a leg where it has some. */
+function line(id: ID, source: ID, target: ID, corners: At[], { words, heads = ['none', 'arrow'] }: { words?: At; heads?: [ArrowHead, ArrowHead] } = {}): DrawnArrow {
+  const edge: EdgeItem = createEdge({ id, source, target, label: words ? 'loaves' : '' })
+  Object.assign(edge.style, { arrowStart: heads[0], arrowEnd: heads[1] })
+  return arrowOf(edge, corners.map(([x, z]) => ({ x, y: 0, z })), words ? labelBox('loaves', { x: words[0], y: 0, z: words[1] }, 11) : null)
+}
+
+/** From the oven on the left straight to the counter, with words halfway. */
+const straight = line('bread', 'oven', 'counter', [[0, 0], [200, 0]], { words: [100, 0] })
+const found = (a: DrawnArrow, b: DrawnArrow): string[] => joinsBetween(a, b).map(({ way, arrives, other, shape }) => `${way} ${arrives.id} ${other.id} ${shape}`)
+
+describe('a connector that comes onto the line of another', () => {
+  it('under the words of that one is found, whichever of the two is asked first', () => {
+    const down = line('till', 'desk', 'counter', [[100, -200], [100, 0], [200, 0]])
+    expect(found(straight, down)).toEqual(['in-words till bread counter'])
+    expect(found(down, straight)).toEqual(['in-words till bread counter'])
+  })
+
+  it.each([
+    ['before the words', 40],
+    ['after the words', 160],
+  ])('%s shares the last stretch with it, and that is no such meeting', (_, x) => {
+    expect(found(straight, line('till', 'desk', 'counter', [[x, -200], [x, 0], [200, 0]]))).toEqual([])
+  })
+
+  it('under words of its own is none: they stand on its line too', () => {
+    const plain = line('bread', 'oven', 'counter', [[0, 0], [200, 0]])
+    expect(found(plain, line('till', 'desk', 'counter', [[100, -200], [100, 0], [200, 0]], { words: [100, 0] }))).toEqual([])
+  })
+
+  it('is found where they turn a corner together before', () => {
+    const round = line('bread', 'oven', 'counter', [[0, 0], [200, 0], [200, 200]], { words: [100, 0] })
+    expect(found(round, line('till', 'desk', 'counter', [[100, -200], [100, 0], [200, 0], [200, 200]]))).toEqual(['in-words till bread counter'])
+  })
+
+  it('without an arrowhead there is none: nothing of it arrives', () => {
+    expect(found(straight, line('till', 'desk', 'counter', [[100, -200], [100, 0], [200, 0]], { heads: ['none', 'none'] }))).toEqual([])
+  })
+})
+
+describe('a connector that arrives at a shape where another leaves it', () => {
+  it('is found at the one point, and not where the two ends stand apart', () => {
+    expect(found(straight, line('out', 'counter', 'van', [[200, 0], [150, 0], [150, 300]]))).toEqual(['at-one-point bread out counter'])
+    expect(found(straight, line('out', 'counter', 'van', [[200, 3], [150, 3], [150, 300]]))).toEqual(['at-one-point bread out counter'])
+    expect(found(straight, line('out', 'counter', 'van', [[200, 10], [150, 10], [150, 300]]))).toEqual([])
+  })
+
+  it('is none where the other has an arrowhead there, or goes back to the same shape', () => {
+    expect(found(straight, line('out', 'counter', 'van', [[200, 0], [150, 0], [150, 300]], { heads: ['arrow', 'arrow'] }))).toEqual([])
+    expect(found(straight, line('back', 'counter', 'oven', [[200, 0], [0, 0]]))).toEqual([])
+  })
+
+  it('a loop from a shape to itself meets nobody', () => {
+    expect(found(straight, line('again', 'counter', 'counter', [[200, 0], [150, 0], [150, 80], [200, 80]]))).toEqual([])
+  })
+})
+
+it('among many connectors the same meetings are found as two by two, and each pair of ends is told', () => {
+  const lines = [straight, line('till', 'desk', 'counter', [[100, -200], [100, 0], [200, 0]]), line('out', 'counter', 'van', [[200, 0], [150, 0], [150, 300]]), line('far', 'mill', 'barn', [[0, 900], [200, 900]])]
+  let pairs = 0
+  const all = joinsAmong(lines, (more) => void (pairs += more))
+  expect(all).toEqual(lines.flatMap((a, at) => lines.slice(at + 1).flatMap((b) => joinsBetween(a, b))))
+  expect(all.map(({ way }) => way)).toEqual(['in-words', 'at-one-point', 'at-one-point'])
+  // Three ends at the counter, and one at every other shape.
+  expect(pairs).toBe(3)
+})
+
+const layers = (...names: string[]) => names.map((name) => ({ op: 'addLayer', name, where: 'below' }))
+const shapes = (layer: string, concept: string, ...labels: string[]) => labels.map((label) => ({ op: 'addShape', concept, label, layer }))
+const joined = (...pairs: Array<[from: string, to: string, label?: string]>) => pairs.map(([from, to, label]) => ({ op: 'connect', from, to, ...(label && { label }) }))
+
+const made = (ops: object[]): ArchDocument => createFromOps('Shop', ops as never).doc
+const laid = (doc: ArchDocument, how: object = {}): ArchDocument => applyOps(doc, [{ op: 'layout', ...how }]).doc
+const met = (doc: ArchDocument): number => countJoins(openLaidApart(doc))
+
+/** A bakery: the baker and two orders come to one oven, and four connectors go to one ledger. */
+const bakery = (): ArchDocument =>
+  made([
+    ...layers('People', 'Rooms', 'Books'),
+    ...shapes('People', 'user', 'Bake team'),
+    ...shapes('Rooms', 'external', 'Main ovens', 'Orders', 'Front desk', 'Old oven'),
+    ...shapes('Books', 'data-warehouse', 'Day ledger'),
+    ...shapes('Books', 'metric', 'Totals'),
+    ...joined(['Bake team', 'Main ovens', 'dough'], ['Orders', 'Main ovens', 'new cakes'], ['Main ovens', 'Day ledger', 'loaves made'], ['Orders', 'Day ledger'], ['Front desk', 'Day ledger', 'returns'], ['Old oven', 'Day ledger'], ['Day ledger', 'Totals']),
+  ])
+
+/** A bicycle shop of nine shapes and eight connectors. */
+const bicycles = (): ArchDocument =>
+  made([
+    ...layers('People', 'Rooms', 'Books'),
+    ...shapes('People', 'user', 'Buyer 0', 'Buyer 1'),
+    ...shapes('Rooms', 'external', 'Room 0', 'Room 1', 'Room 2', 'Room 3', 'Room 4'),
+    ...shapes('Books', 'database', 'Book 0', 'Book 1'),
+    ...joined(['Room 0', 'Book 1', 'wheel 0'], ['Room 1', 'Room 4', 'wheel 1'], ['Room 1', 'Book 0', 'wheel 2'], ['Room 2', 'Book 0', 'wheel 3'], ['Room 3', 'Book 1', 'wheel 4'], ['Room 4', 'Book 1', 'wheel 5'], ['Buyer 0', 'Room 0', 'wheel 6'], ['Buyer 1', 'Room 3', 'wheel 7']),
+  ])
+
+describe('a layout of some shapes', () => {
+  it('ends each connector at its own shape: none comes onto the line of another under its words', () => {
+    const doc = laid(laid(bakery()), { layer: 'Rooms', force: true })
+    expect(met(laid(doc, { shapes: ['Main ovens', 'Orders', 'Old oven'] }))).toBe(0)
+  })
+
+  it('of any two or more rooms leads nearly all such meetings apart, and crosses no more than three', () => {
+    const whole = laid(bicycles())
+    const rooms = ['Room 0', 'Room 1', 'Room 2', 'Room 3', 'Room 4']
+    const some = Array.from({ length: 2 ** rooms.length }, (_, of) => rooms.filter((_room, at) => of & (1 << at))).filter(({ length }) => length > 1)
+    const after = some.map((moved) => laid(whole, { shapes: moved }))
+    // One that is left would cost two crossings: 13 stood without this.
+    expect(after.reduce((sum, doc) => sum + met(doc), 0)).toBeLessThanOrEqual(2)
+    expect(Math.max(...after.map(countCrossings))).toBeLessThanOrEqual(3)
+  })
+})
+
+describe('a tidy', () => {
+  it('leads such meetings apart, a second one finds nothing to do, and it tells how many are left', () => {
+    const doc = laid(bicycles(), { direction: 'down' })
+    for (const edge of Object.values(doc.edges)) {
+      edge.source.side = 'auto'
+      edge.target.side = 'auto'
+    }
+    const plan = planTidy(doc, Object.keys(doc.edges), false)
+    const once = tidied(doc, plan)
+    expect([plan.joined, met(once)]).toEqual([0, 0])
+    expect(plan.after.crossings).toBeLessThanOrEqual(plan.before.crossings)
+    expect(planTidy(once, Object.keys(doc.edges), false).edges).toEqual({})
+  })
+})

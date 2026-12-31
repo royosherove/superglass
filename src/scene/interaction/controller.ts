@@ -175,6 +175,8 @@ const pointer = { x: 0, y: 0, known: false, mods: NO_MODS }
 /** Shapes and connectors the scene reports the pointer to be over, in the order it entered them. */
 const enteredNodes = new Set<ID>()
 const enteredEdges = new Set<ID>()
+/** The shape on the plate of whose name the pointer is. */
+let enteredName: ID | null = null
 
 /* ------------------------------------------------------------ gestures */
 
@@ -428,10 +430,19 @@ function covered(edgeId: ID): boolean {
   return pointer.known && (workCovers(edgeId) || shapeCovers(edgeId, pointer.x, pointer.y) || nameCovers(pointer.x, pointer.y))
 }
 
+/** True while the pointer is on the plate of the name of a shape that reacts: the plate is drawn over the shapes and the connectors, so what is behind it is not pointed at. */
+function nameReacts(): boolean {
+  if (enteredName === null) return false
+  const doc = withShapesOnStage(getDoc())
+  const node = doc.nodes[enteredName]
+  return !!node && nodeReacts(doc, node)
+}
+
 function publishHover(): void {
   const ui = useUI.getState()
   let next: { nodeId: ID | null; edgeId: ID | null } = { nodeId: null, edgeId: null }
-  if (hoverAllowed(ui) && enteredNodes.size + enteredEdges.size > 0) {
+  if (hoverAllowed(ui) && nameReacts()) next = { nodeId: enteredName, edgeId: null }
+  else if (hoverAllowed(ui) && enteredNodes.size + enteredEdges.size > 0) {
     // What is in front where the pointer is, is reckoned from the shapes as the stage draws them.
     const doc = withShapesOnStage(getDoc())
     for (const id of enteredNodes) if (!doc.nodes[id]) enteredNodes.delete(id)
@@ -611,11 +622,12 @@ function orbitsNow(ui: UIState): boolean {
  * Once it reports nothing under the pointer at all, anything we still hold is stale.
  */
 function dropStaleHover(): void {
-  if (enteredNodes.size + enteredEdges.size === 0) return
+  if (enteredNodes.size + enteredEdges.size === 0 && enteredName === null) return
   const hovered = bridge.root?.internal.hovered
   if (!hovered || hovered.size > 0) return
   enteredNodes.clear()
   enteredEdges.clear()
+  enteredName = null
   publishHover()
 }
 
@@ -863,7 +875,8 @@ function openAsEnterDoes(): void {
   runCommand(nameLeads() ? RENAME : EDIT_OPTIONS)
 }
 
-export function nodeDoubleClick(e: ThreeEvent<MouseEvent>, nodeId: ID): void {
+/** Two clicks on a shape; `onItsName`: they went down on the plate that its name is read on, which for a zone is its title wherever it stands. */
+export function nodeDoubleClick(e: ThreeEvent<MouseEvent>, nodeId: ID, onItsName = false): void {
   const native = e.nativeEvent
   if (native === claimed || doubledOnWork()) return
   const ui = useUI.getState()
@@ -880,7 +893,7 @@ export function nodeDoubleClick(e: ThreeEvent<MouseEvent>, nodeId: ID): void {
     explode(nodeId)
     return
   }
-  if (node.kind === 'zone') {
+  if (node.kind === 'zone' && !onItsName) {
     // A zone is a backdrop for what is drawn inside it. Off its title, a double-click means what it means on
     // empty space: a new box right there, on the zone's layer.
     const hit = planePoint(native.clientX, native.clientY, layerElevation(doc, node.layerId))
@@ -1188,6 +1201,22 @@ export function nodePointerEnter(nodeId: ID): void {
 
 export function nodePointerLeave(nodeId: ID): void {
   leave(enteredNodes, nodeId)
+}
+
+/**
+ * The pointer came onto the plate that the name of a shape is read on. It is told apart from the body of the
+ * shape, which the pointer may be on at the same time and leave at another.
+ */
+export function namePointerEnter(nodeId: ID): void {
+  if (enteredName === nodeId) return
+  enteredName = nodeId
+  publishHover()
+}
+
+export function namePointerLeave(nodeId: ID): void {
+  if (enteredName !== nodeId) return
+  enteredName = null
+  publishHover()
 }
 
 export function edgePointerEnter(edgeId: ID): void {

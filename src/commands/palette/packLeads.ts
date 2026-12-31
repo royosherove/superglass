@@ -7,7 +7,7 @@ import { libraryEntries, searchLibrary } from '../../ui/rail/library'
 import { fold } from '../fuzzy'
 import type { Command } from '../registry'
 import type { ListState } from './firstRows'
-import { whatRowIs } from './order'
+import { readsWhatIsMeant, whatRowIs } from './order'
 import { enter, offered } from './tableStates'
 import { listed } from './testkit'
 
@@ -56,11 +56,14 @@ export const hintTypingsOf = (shapes: readonly string[]): string[] => [
   ),
 ]
 
-/** What a typing leads to: the first row, or the first row that can run where the first is greyed; nothing where only scattered letters found it. */
-export function leadsTo(commands: readonly Command[], typed: string, toAddAShape: boolean): { first?: Command; to?: Command } {
+/**
+ * What a typing leads to: the first row, or the first row that can run where the first is greyed; nothing where only scattered letters found it.
+ * It gives way where only an everyday word found it in the classic UI's Basic: there it stands under every row that holds the word (`withByWords` of ./model.ts).
+ */
+export function leadsTo(commands: readonly Command[], typed: string, toAddAShape: boolean): { first?: Command; to?: Command; givesWay?: boolean } {
   const rows = listed(commands, typed, [], toAddAShape)
   const led = rows[0]?.enabled ? rows[0] : rows.find((row) => row.enabled)
-  return { first: rows[0]?.command, to: led?.scattered ? undefined : led?.command }
+  return { first: rows[0]?.command, to: led?.scattered ? undefined : led?.command, givesWay: led?.also !== undefined && !readsWhatIsMeant() }
 }
 
 /**
@@ -76,7 +79,7 @@ export function leadsNow(now: readonly Command[], typed: string, shell: Shell, s
   return KEPT.get(key)
 }
 
-/** The typings that lead to a new shape in the list of commands where another row led before it came, each with what led. */
+/** The typings that lead to a new shape in the list of commands where another row led before it came, each with what led: a row that gives way did not lead. */
 export function ledElsewhere(typings: readonly string[], isNew: (command: Command) => boolean, shell: Shell, state: ListState, toAddAShape: boolean, cameAfter = cameLater): string[] {
   chooseShell(shell)
   enter(state)
@@ -88,7 +91,7 @@ export function ledElsewhere(typings: readonly string[], isNew: (command: Comman
     const was = leadsTo(before, typed, toAddAShape)
     // After “/” a shape whose name was begun takes the row from a command, as every shape does (`aShapeBegunLeads` of ./order.ts).
     const begunAfterTheKey = toAddAShape && was.first !== undefined && whatRowIs(was.first.id).kind === 'command' && fold(leads.title).startsWith(typed)
-    return was.to === undefined || begunAfterTheKey ? [] : [`${typed}: ${was.to.id} -> ${leads.id}`]
+    return was.to === undefined || was.givesWay || begunAfterTheKey ? [] : [`${typed}: ${was.to.id} -> ${leads.id}`]
   })
 }
 

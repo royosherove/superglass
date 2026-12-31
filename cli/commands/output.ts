@@ -1,11 +1,11 @@
 import { realpathSync } from 'node:fs'
 import path from 'node:path'
-import { cameraRead, EXPORT_FORMATS, EXPORT_WHATS, isExportFormat, NAMES_OF_THE_FLAT_VIEW, notExportedAs, refuseSecondFile, SHEET_CELLS_AT_MOST } from '../../server'
+import { cameraRead, EXPORT_FORMATS, EXPORT_WHATS, isExportFormat, NAMES_OF_THE_FLAT_VIEW, notExportedAs, PARTS_OF_A_PICTURE, refuseSecondFile, SHEET_CELLS_AT_MOST } from '../../server'
 import type { ExportFormat, ExportRequestOptions, ExportWhat } from '../../server'
 import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LAYERS_APART_WAY, ONLY_WAY, PHASE_WAY, isFlatView } from '../../server/pictureNames'
 import { FACTORY_LENS_IDS, PICTURE_SIZE } from '../../src/api'
 import { insideAsked, MAIN_DIAGRAM } from '../../src/api/asked'
-import { show, showBare } from '../../src/api/fields'
+import { LONGEST_SHOWN, show, showBare } from '../../src/api/fields'
 import { heightOfPicture } from '../../src/api/heightOfPicture'
 import { fileOfPhaseSaid } from '../../src/api/roadmapText'
 import { SCRIPT_BOUNDS } from '../../src/api/takeScript'
@@ -36,6 +36,7 @@ import { failureSaid, isPath, LONGEST_PATH, pathInMarks, pathSaid } from '../pat
 import { isReadAsInstructions } from '../readAsInstructions'
 import { noSuchStep, bytes as size, wrapped } from '../format'
 import type { Io } from '../io'
+import { toCopy } from '../toCopy'
 import { commandName } from '../host/installed'
 import { MOST_NAMED, oneAsked, placeTyped, SEVERAL_OPTIONS } from '../many'
 import { expandHome, openDiagram } from '../where'
@@ -184,7 +185,7 @@ export function exportOptions(args: Parsed, command: string): ExportRequestOptio
     // Only `export` has a recording to name: `screenshot` hands on what was read.
     ...(command === 'export' ? takeAsTyped(pairs, byKey) : byKey),
   })
-  if ('refused' in read) throw new UsageError(optionsInFlags(read.refused, command), command)
+  if ('refused' in read) throw new UsageError(optionsInFlags(read.refused, command, args), command)
   return read.options
 }
 
@@ -226,7 +227,7 @@ const FILM_TYPED = Object.entries(CHANGE_THE_FILM).map(([key, value]) => `--opti
 const FLAGS_OF_EXPORT_ALONE = ['script', 'includeSubDiagrams', 'perLayer', 'duration', 'fps']
 
 /** The options that neither command has a flag for. */
-const ONLY_BY_KEY = ['quality', 'padding', 'pageSize', 'embedFont', 'fontFace', 'title', 'framing', 'motion']
+const ONLY_BY_KEY = ['quality', 'padding', 'pageSize', 'embedFont', 'fontFace', 'title', 'framing', 'motion', 'viewport', 'projection', 'runNumbers']
 
 /** Whether `command` takes an option of an export by its key alone, with no flag of its own. */
 const byKeyAlone = (field: string, command: string): boolean =>
@@ -239,14 +240,43 @@ const SAID_BY_KEY = new RegExp(`"options\\.(${KEYS_SAID})"`, 'g')
 /** The flag of a key where the two are not one word. Two cross: the key view is --camera and the key mode is --view. */
 const FLAG_OF_KEY: Readonly<Record<string, string>> = { whatIf: 'what-if', includeView: 'include-view', labelMode: 'labels', view: 'camera', mode: 'view', diagram: 'in', includeSubDiagrams: 'include-inside', perLayer: 'per-layer', layersApart: 'layers-apart' }
 
-export function optionsInFlags(message: string, command: string): string {
-  return message.replace(SAID_BY_KEY, (_all, field: string) => (byKeyAlone(field, command) ? `--option ${field}` : `--${FLAG_OF_KEY[field] ?? field}`))
+/** The letters of a `key=value` that a shell hands on as they are, with no marks around it. */
+const BARE_PAIR = /^[\w.=:#,%-]+$/
+
+/**
+ * What a person typed behind --option for each key of an export, as it is typed again: the key alone where its value
+ * is long or is not for a shell. A key with steps (`viewport.width`) is one option, of all that was typed for it.
+ */
+function typedByKey(args: Parsed): ReadonlyMap<string, string> {
+  const pairs = new Map(list(args, 'option').map((pair) => [pair.slice(0, pair.indexOf('=')).trim(), pair.trim()]))
+  const typed = new Map<string, string>()
+  for (const [key, pair] of pairs) {
+    const [field] = key.split('.')
+    const written = pair.length <= LONGEST_SHOWN && BARE_PAIR.test(pair) ? pair : toCopy(pair, key)
+    typed.set(field, [...(typed.has(field) ? [typed.get(field)] : []), `--option ${written}`].join(' '))
+  }
+  const camera = typed.get('camera')
+  if (camera !== undefined && !typed.has('view') && text(args, 'camera') === undefined) typed.set('view', camera)
+  return typed
+}
+
+/** How the exporter names the size of a video, and the two options that give it on the command line. */
+const SIZE_OF_THE_VIDEO = '"options.viewport" with "width" and "height"'
+const SIZE_AS_TYPED = '--option viewport.width=1920 --option viewport.height=1080'
+
+/** The two options that take a picture in parts, as `command` takes them, each with the place of its value. */
+const partsAsTyped = (command: string): string => `${byKeyAlone('shapes', command) ? '--option shapes=...' : '--shapes ...'} or --layer ...`
+
+/** A sentence of the exporter in the words of the command line. `args`: what was typed, where each option is named as it was typed. */
+export function optionsInFlags(message: string, command: string, args?: Parsed): string {
+  const typed = args === undefined ? undefined : typedByKey(args)
+  return message.replaceAll(SIZE_OF_THE_VIDEO, SIZE_AS_TYPED).replaceAll(PARTS_OF_A_PICTURE, partsAsTyped(command)).replace(SAID_BY_KEY, (_all, field: string) => typed?.get(field) ?? (byKeyAlone(field, command) ? `--option ${field}` : `--${FLAG_OF_KEY[field] ?? field}`))
 }
 
 /** What the exporter says of a file, for whoever typed the command: by its flags, and with no word on labels that `screenshot` turned by itself. */
 function saidOfFile(said: string, args: Parsed, command: string): string {
   const asked = command !== 'screenshot' || text(args, 'labels') !== undefined || keyValues(list(args, 'option')).labelMode !== undefined
-  return optionsInFlags(asked ? said : said.split(NAMES_OF_THE_FLAT_VIEW).map((part) => part.trim()).filter((part) => part !== '').join(' '), command)
+  return optionsInFlags(asked ? said : said.split(NAMES_OF_THE_FLAT_VIEW).map((part) => part.trim()).filter((part) => part !== '').join(' '), command, args)
 }
 
 /** The endings of a file of a kind of export, each with its dot: the ones that the MCP server holds a file to. */
@@ -757,7 +787,7 @@ function sheetAsked(ctx: Context, args: Parsed): Promise<Outcome> {
     const flagged = optionsInFlags(`"options.${key}"`, 'screenshot')
     return flagged.startsWith('--') ? flagged : `--option ${showBare(key)}`
   }
-  return sheetOfMany(ctx, args, { ...options, ...(shapes === undefined ? {} : { shapes }), ...(labels === undefined ? {} : { labelMode: labels }) }, flagOf, (sentence) => optionsInFlags(sentence, 'screenshot'))
+  return sheetOfMany(ctx, args, { ...options, ...(shapes === undefined ? {} : { shapes }), ...(labels === undefined ? {} : { labelMode: labels }) }, flagOf, (sentence) => optionsInFlags(sentence, 'screenshot', args))
 }
 
 const screenshotCommand: Command = {

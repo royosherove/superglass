@@ -420,3 +420,11 @@ export function artFaceSpot(relief: { layers: readonly FaceLayer[]; height: numb
   }
   return { x, z, y: y > 0 ? y : Math.max(size.height, 1), maxWidth, maxHeight, top: relief.height }
 }
+
+/**
+ * True where what has no body to float above (free text, the title of a zone and the picture before it) stands
+ * up and faces the camera: in the 3D view, while the view is low or the names of the diagram face the camera.
+ */
+export function standsUp(low: boolean, in3d: boolean, billboard: boolean): boolean {
+  return in3d && (low || billboard)
+}

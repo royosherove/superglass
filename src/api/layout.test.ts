@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument } from '../model/defaults'
-import { footprintBounds } from '../model/geometry'
+import { footprintBounds, rectsOverlap } from '../model/geometry'
 import type { ArchDocument, NodeItem } from '../model/types'
+import { nameBox, nameOnStage } from '../scene/nodes/labelLayout'
 import { applyOps } from './ops'
 import type { Op } from './ops'
 
@@ -378,5 +379,25 @@ describe('layout', () => {
     const zone = footprintBounds(byLabel(doc, 'Later'))
     const others = Object.values(doc.nodes).filter((n) => n.label !== 'Later').map(footprintBounds)
     expect(zone.minX).toBeGreaterThan(Math.max(...others.map((r) => r.maxX)))
+  })
+})
+
+describe('the names written under shapes', () => {
+  it.each(['right', 'down'] as const)('to the %s: a name of many lines has the room it takes, and one that fits in the gap moves nothing', (direction) => {
+    const bakery = (label: string): ArchDocument =>
+      applyOps(createDocument('Bakery'), [
+        { op: 'setSettings', shapeTheme: 'tiles' },
+        ...['oven', 'shelf', 'till'].map((id, at) => ({ op: 'addShape', id, concept: 'service', label, position: { x: at * 10, z: 0 } })),
+        { op: 'connect', from: 'oven', to: 'shelf' },
+        { op: 'connect', from: 'oven', to: 'till' },
+        { op: 'layout', direction, force: true },
+      ]).doc
+    const places = (doc: ArchDocument): unknown => Object.values(doc.nodes).map(({ position }) => position)
+    const tall = bakery('rye bread '.repeat(12).trim())
+    for (const node of Object.values(tall.nodes)) for (const other of Object.values(tall.nodes)) if (other !== node) expect(rectsOverlap(nameBox(nameOnStage(node)!), footprintBounds(other))).toBe(false)
+    expect(places(bakery('Rye bread'))).toEqual(places(bakery('')))
+    // A second layout moves nothing, also where the long name stands at one side of the drawing.
+    const uneven = applyOps(tall, [{ op: 'updateShape', shape: 'oven', label: 'Oven' }, { op: 'updateShape', shape: 'shelf', label: 'Shelf' }, { op: 'layout', direction, force: true }]).doc
+    expect(places(applyOps(uneven, [{ op: 'layout', direction, force: true }]).doc)).toEqual(places(uneven))
   })
 })

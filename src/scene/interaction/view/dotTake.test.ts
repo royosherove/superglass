@@ -64,6 +64,13 @@ describe('whether a dot takes a ray', () => {
     expect(askDot(doc, box, 'n', down(0, -54), flatView(DOT_GRAB_PX))).toMatchObject({ takes: false })
   })
 
+  it('takes nothing on the plate of a name: the press is the named shape\'s', () => {
+    const { doc, box } = scene()
+    const view = { ...flatView(DOT_GRAB_PX), onName: () => true }
+    expect(askDotAtRest(doc, box, 'n', down(0, -54), view)).toMatchObject({ takes: false })
+    expect(askDotAtRest(doc, box, 'n', down(0, -54), flatView(DOT_GRAB_PX))).toMatchObject({ takes: true })
+  })
+
   it('gives way on an arrow that reaches an open diagram from outside: within reach, and it takes nothing', () => {
     const { doc, box } = scene()
     useVisuals.setState({ onRimArrow: true })

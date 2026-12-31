@@ -2,9 +2,9 @@
   "format": "superglass-pack",
   "version": 1,
   "name": "Business apps",
-  "about": "The apps where a company keeps its data: a general shape for each kind, and five CRMs by name.",
+  "about": "The apps where a company keeps its data: a general shape for each kind, and well-known products by name.",
   "use": "When a drawing shows where the data of a company comes from: its customers, orders, books and people. For the tables they end in, see Data platforms.",
-  "together": "A general shape says what kind of app it is; Salesforce, HubSpot, Dynamics 365, Zoho CRM and Pipedrive say which CRM. A Data connector copies their records into a Data warehouse; an Ingestion job is one you wrote. An AI agent reads them.",
+  "together": "A general shape says what kind of app it is; a named one, such as Salesforce or Zendesk, says which product. A Data connector copies their records into a Data warehouse; an Ingestion job is one you wrote. An AI agent reads them.",
   "bar": false,
   "release": "1.0.0",
   "brings": {

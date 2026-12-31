@@ -9,6 +9,7 @@ import { ROWS_AT_ONCE } from '../palette/layout'
 import type { PaletteItem } from '../palette/model'
 import { shapesNamed } from '../palette/named'
 import { runRow } from '../palette/pickLands'
+import { readsWhatIsMeant } from '../palette/order'
 import { landAtPull } from '../palette/pullLands'
 import { enter, offered } from '../palette/tableStates'
 import { listed, underTheFold } from '../palette/testkit'
@@ -125,7 +126,9 @@ describe('a copied pack\'s shapes in the list of commands', () => {
         const own = after.filter((one) => !isCopied(one))
         // A shape typed by its whole name may pass a row to stand where the list shows it at once (../palette/named.ts): the named and the others each keep their order.
         const inOrder = (which: (one: PaletteItem) => boolean): boolean => ids(own.filter(which)).join('\n') === ids(before[at].filter(which)).join('\n')
-        const behind = after.filter((one) => !(isCopied(one) && isNamed(one))).slice(own.length)
+        // In the classic UI's Basic a shape that only an everyday word finds stands under every row that holds the word, a pack's too.
+        const holds = (one: PaletteItem): boolean => readsWhatIsMeant() || one.also === undefined
+        const behind = after.filter((one) => holds(one) && !(isCopied(one) && isNamed(one))).slice(own.filter(holds).length)
         // The first row is the one it was; where the typing found no row of the list's own, it finds none now.
         const leadsAsBefore = before[at].length === 0 ? own.length === 0 : after[0].command === before[at][0].command
         const stands = after.filter(isCopied).length <= 8 && behind.every(isCopied) && leadsAsBefore && inOrder(isNamed) && inOrder((one) => !isNamed(one))

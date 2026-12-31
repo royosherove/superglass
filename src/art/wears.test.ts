@@ -181,6 +181,7 @@ describe('a concept that not every set has drawn yet', () => {
       'signal-catalog wears file-context',
       'dataset wears storage',
       'edelbyte wears database',
+      'snowflake wears database',
       'azure-virtual-machines wears computer',
       'azure-virtual-machine-scale-sets wears service',
       'azure-static-web-apps wears client',

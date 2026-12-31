@@ -2,7 +2,7 @@ import type { AppliedOps, CheckedDiagram, CreatedDiagram } from '../cli/client'
 import { appPackAsked, installedText } from '../cli/commands/catalogue'
 import type { AwsSet, PackFound, PacksListed } from '../cli/commands/catalogue'
 import { isNone } from '../cli/commands/view'
-import { counts, keptSaid, plural, resultLine } from '../cli/format'
+import { counts, keptSaid, plural } from '../cli/format'
 import type { DiagramInfo } from '../server'
 import { conceptAbout, fixFor, isAwsConcept, moreAwsResources, moreCfnTypes, searchedSays } from '../src/api'
 import type { Catalogue, ConceptInfo } from '../src/api'
@@ -18,6 +18,8 @@ import { drawnAs, idInOverview, noSign, noSignMeans, ZONE_MARK_MEANS } from '../
 import { BY_HAND_IN_A_LIST, drawsByHand } from '../src/freehand/words'
 import type { Part, Pattern } from '../src/patterns/types'
 import { patternLines } from '../src/patterns/words'
+import { batchTold, isToldInShort } from './batchTold'
+import type { BatchTold } from './batchTold'
 
 /**
  * What the tools answer, as text for a language model: short, exact, and with the ids it will need next.
@@ -89,25 +91,32 @@ export function copiesLines(answered: unknown): string[] {
   return copies === undefined ? [] : [copiesBehindSaid(copies, { door: 'mcp' })]
 }
 
+/** What an answer knows of a batch beside what the server said of it. */
+export type BatchAsked = Pick<BatchTold, 'labels' | 'sent' | 'before' | 'lettersBefore'>
+
 /**
- * What a batch of operations did: one line per operation with the id it made, then where the diagram stands.
- * `labels[i]` names what operation i was about ("Orders"), for the tools that know.
+ * What a batch of operations did: one line per operation with the id it made, or a large batch in short (`batchTold`),
+ * then where the diagram stands. `labels[i]` names what operation i was about ("Orders"), for the tools that know.
  * A dry run says so first and last: its lines are what the operations would do, and nothing was changed.
  */
-export function appliedText(applied: Pick<AppliedOps, 'id' | 'revision' | 'results' | 'warnings' | 'keptProperties' | 'keptPropertiesCount' | 'summary' | 'dryRun' | 'next' | 'copies'>, labels: ReadonlyArray<string | undefined> = [], offers: Offers = ALL_TOOLS): string {
-  const lines = applied.results.map((result, index) => `${index + 1}. ${resultLine(result)}${labels[index] ? ` (${show(labels[index])})` : ''}`)
-  const out = applied.dryRun
-    ? ['Dry run: nothing was changed. This is what would happen:', ...lines, `${showId(applied.id)} is still at revision ${applied.revision}. Afterwards it would have: ${counts(applied.summary)}.`]
-    : [...lines, `${showId(applied.id)} is now at revision ${applied.revision}: ${counts(applied.summary)}.`]
-  if (applied.warnings.length > 0) out.push('', 'Warnings:', ...applied.warnings.map((warning) => `- ${warning}`))
-  const copies = copiesLines(applied.copies)
-  if (copies.length > 0) out.push('', ...copies)
-  // The properties the drawing keeps without knowing them, by name: no warning, and said last.
-  const kept = keptSaid(applied)
-  if (kept !== undefined) out.push('', kept)
-  const next = applied.dryRun ? [] : nextLine(readNext(applied.next), applied.id, offers)
-  if (next.length > 0) out.push('', ...next)
-  return out.join('\n')
+export function appliedText(applied: Pick<AppliedOps, 'id' | 'revision' | 'results' | 'warnings' | 'keptProperties' | 'keptPropertiesCount' | 'summary' | 'dryRun' | 'next' | 'copies'>, labels: ReadonlyArray<string | undefined> = [], offers: Offers = ALL_TOOLS, asked: BatchAsked = {}): string {
+  const { results, warnings } = applied
+  const said = labels.map((label) => (label ? show(label) : undefined))
+  return batchTold({ results, warnings, ...asked, labels: said }, (lines, warned) => {
+    const out = applied.dryRun
+      ? ['Dry run: nothing was changed. This is what would happen:', ...lines, `${showId(applied.id)} is still at revision ${applied.revision}. Afterwards it would have: ${counts(applied.summary)}.`]
+      : [...lines, `${showId(applied.id)} is now at revision ${applied.revision}: ${counts(applied.summary)}.`]
+    if (!applied.dryRun && isToldInShort(results.length) && offers('get_diagram')) out.push('Each shape and connector by its id: get_diagram, a long answer for a large drawing.')
+    if (warned.length > 0) out.push('', ...warned)
+    const copies = copiesLines(applied.copies)
+    if (copies.length > 0) out.push('', ...copies)
+    // The properties the drawing keeps without knowing them, by name: no warning, and said last.
+    const kept = keptSaid(applied)
+    if (kept !== undefined) out.push('', kept)
+    const next = applied.dryRun ? [] : nextLine(readNext(applied.next), applied.id, offers)
+    if (next.length > 0) out.push('', ...next)
+    return out.join('\n')
+  })
 }
 
 /** The line that says what the earlier drawing told and the new one does not, from the answer to a replace; none where nothing is missing. */
@@ -117,7 +126,7 @@ export function goneLines(answered: unknown): string[] {
 }
 
 /** What a dry run of a new diagram says: what it would hold, what each of `results` would do, and every warning. */
-export function triedText({ id, name, summary, warnings, taken, before, gone: sent, changed }: CreatedDiagram, results: AppliedOps['results']): string {
+export function triedText({ id, name, summary, warnings, taken, before, gone: sent, changed }: CreatedDiagram, results: AppliedOps['results'], asked: BatchAsked = {}): string {
   const gone = readGone(sent)
   const would =
     before === undefined
@@ -125,7 +134,7 @@ export function triedText({ id, name, summary, warnings, taken, before, gone: se
       : changed === false
         ? `Dry run: ${showId(id)} is this drawing already, so nothing would be written.`
         : `Dry run: nothing was replaced. ${showId(id)} (${show(name)}) would hold ${counts(summary)} (now: ${show(before.name)}, ${counts(before)}).${gone ? ` ${goneClause(gone, 'it', 'the new one')}.` : ''}`
-  return [would, ...results.map((result, index) => `${index + 1}. ${resultLine(result)}`), ...(warnings.length > 0 ? ['', 'Warnings:', ...warnings.map((warning) => `- ${warning}`)] : [])].join('\n')
+  return batchTold({ results, warnings, ...asked }, (lines, warned) => [would, ...lines, ...(warned.length > 0 ? ['', ...warned] : [])].join('\n'))
 }
 
 function conceptLine(concept: ConceptInfo): string {

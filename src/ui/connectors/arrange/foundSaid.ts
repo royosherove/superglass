@@ -63,6 +63,7 @@ const SAYS: Record<FindingKind, (doc: ArchDocument, finding: Finding) => string>
   label: (doc, { shapes, connectors }) => `the label ${connectorNamed(doc, connectors[0])} lies on ${shapesNamed(doc, shapes)}.`,
   'empty-zone': (doc, { shapes }) => `${shapesNamed(doc, shapes)} has nothing in it.`,
   'tight-label': (doc, { shapes }) => `the name ${shapesNamed(doc, shapes)} does not fit its shape.`,
+  'name-covered': (doc, { shapes: [named, by] }) => `${shapesNamed(doc, [by])} covers the name under ${shapesNamed(doc, [named])}.`,
   loop: (doc, { connectors }) => `${connectorNamed(doc, connectors[0])} turns back over itself.`,
   'crowded-loop': (doc, { shapes }) => `a loop at ${shapesNamed(doc, shapes)} has no room.`,
   'sankey-crowded': () => 'a Sankey has more bars in one column than its frame has room to name.',

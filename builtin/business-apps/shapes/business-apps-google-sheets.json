@@ -1,0 +1,11 @@
+{
+  "name": "Google Sheets",
+  "hint": "A spreadsheet in the browser that several people edit at once",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "like": "service",
+  "glyph": "pencil",
+  "style": { "fill": "#0b7a43" },
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 5766
+}

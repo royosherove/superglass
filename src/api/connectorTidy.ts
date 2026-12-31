@@ -1,3 +1,5 @@
+import { arrowOf, joinsBetween } from './arrowsJoined'
+import type { DrawnArrow, Join } from './arrowsJoined'
 import { bodyOf, checkContent, checkWork, hasCaption, labelBox, legsOf, SHARED_MIN, sharedLength, shrink, SIDE_STEP_WORK, SLACK } from './check'
 import { segmentHits } from './segmentHits'
 import type { Leg } from './check'
@@ -56,10 +58,15 @@ import type { Count } from './layoutShapes'
  * crossing more at the most, and nothing more for the check to find; with nothing selected no crossing more than
  * before the press, and a step that is straight is bent only for two crossings less.
  *
+ * At the end two connectors that meet at a shape so that one is taken for the other (./arrowsJoined.ts) are led
+ * apart (`parted`): one of them takes other sides, where the check then finds no more and the drawing gains by it, a
+ * meeting priced above one crossing and below two. With nothing selected that leaves no more crossings than before
+ * the press.
+ *
  * The same drawing always gives the same plan, and the plan of a planned drawing changes nothing.
  */
 
-/** What each thing costs. `chooseSides` has the first six; a crossing, a loop and a bent step are this pass's own. */
+/** What each thing costs. `chooseSides` has the first six; a crossing, a loop, a bent step and a join are this pass's own. */
 export interface TidyWeights {
   /** A shape the connector runs through. */
   through: number
@@ -79,9 +86,11 @@ export interface TidyWeights {
   round: number
   /** A straight step that is bent: more than one crossing and less than two. No part of the cost of a measure, nor of the choice of two sides. */
   bent: number
+  /** Two connectors that meet at a shape so that one is taken for the other (./arrowsJoined.ts): priced as a bent step is, and in the same places. */
+  joined: number
 }
 
-export const TIDY_WEIGHTS: TidyWeights = { through: 1000, shared: 100, label: 60, opposed: 40, caption: 10, chosen: 4, crossing: 30, round: 100, bent: 45 }
+export const TIDY_WEIGHTS: TidyWeights = { through: 1000, shared: 100, label: 60, opposed: 40, caption: 10, chosen: 4, crossing: 30, round: 100, bent: 45, joined: 45 }
 
 /** How many crossings more a tidy may leave for the straight steps of a drawing, all of them together. */
 const CROSSINGS_FOR_STEPS = 1
@@ -137,6 +146,8 @@ export interface TidyPlan {
   round: number
   /** Straight steps of the whole drawing that are bent afterwards. */
   bent: number
+  /** Meetings of the whole drawing afterwards in which one connector is taken for another. */
+  joined: number
   /** The whole drawing before the press and after it. */
   before: TidyMeasure
   after: TidyMeasure
@@ -208,6 +219,7 @@ interface Line {
   edge: EdgeItem
   legs: Leg[]
   plan: PlanLeg[]
+  arrow: DrawnArrow
   bounds: Rect2
   through: boolean
   label: boolean
@@ -222,6 +234,8 @@ interface Reading extends TidyMeasure {
   pairs: Array<[ID, ID]>
   /** The straight steps that are bent. */
   bent: ID[]
+  /** The meetings that do not read: none are looked for where they have no price. */
+  joins: Join[]
 }
 
 /** What one press holds: the shapes, what was worked out for a route, and the count of its work. */
@@ -348,6 +362,7 @@ function lineOf(doc: ArchDocument, edge: EdgeItem, route: RoutedEdge, ground: Gr
     edge,
     legs: legsOf(route.points),
     plan: planLegs(route.points),
+    arrow: arrowOf(edge, route.points, box),
     bounds: boundsOf(route.points),
     through: runsThrough(edge, route, ground.bodies),
     label: !!box && ground.bodies.some(({ face }) => overlap(box, face)),
@@ -409,6 +424,7 @@ function read(doc: ArchDocument, ground: Ground): Reading {
   const round = lines.filter((line) => line.round).length
   const bent = lines.filter((line) => line.bent).map((line) => line.edge.id)
   const pairs: Array<[ID, ID]> = []
+  const joins: Join[] = []
   let crossings = 0
   for (let i = 0; i < lines.length; i++) {
     const a = lines[i]
@@ -417,13 +433,15 @@ function read(doc: ArchDocument, ground: Ground): Reading {
       if (!near(a.bounds, b.bounds)) continue
       crossings += cutsBetween(a.plan, b.plan)
       // Connectors that share a shape may share a line on their way to it: a bracket.
-      if (!sharesShape(a.edge, b.edge) && sharedLength(a.legs, b.legs) >= SHARED_MIN) pairs.push([a.edge.id, b.edge.id])
+      if (sharesShape(a.edge, b.edge)) {
+        if (ground.weights.joined > 0) joins.push(...joinsBetween(a.arrow, b.arrow))
+      } else if (sharedLength(a.legs, b.legs) >= SHARED_MIN) pairs.push([a.edge.id, b.edge.id])
     }
   }
   tell(ground, measured * ground.bodies.length + (lines.length * (lines.length - 1)) / 2)
   const { weights } = ground
   const shared = pairs.length
-  return { lines, pairs, bent, through, shared, label, round, crossings, cost: through * weights.through + shared * weights.shared + label * weights.label + round * weights.round + crossings * weights.crossing }
+  return { lines, pairs, bent, joins, through, shared, label, round, crossings, cost: through * weights.through + shared * weights.shared + label * weights.label + round * weights.round + crossings * weights.crossing }
 }
 
 function measureOf({ through, shared, label, round, crossings, cost }: Reading): TidyMeasure {
@@ -470,11 +488,14 @@ function rate(doc: ArchDocument, base: EdgeItem, source: AnchorSide, target: Anc
   const crossed = crossedBodies(route.points, bounds, base, bodies)
   const own = legsOf(route.points)
   const mine = planLegs(route.points)
+  const box = labelBox(base.label, route.labelAt, connectorTextSize(base, doc.settings))
+  const arrow = arrowOf(base, route.points, box)
   const from = base.source.nodeId
   const to = base.target.nodeId
   let shared = 0
   let opposed = 0
   let crossings = 0
+  let joined = 0
   for (const other of others) {
     if (!near(bounds, other.bounds)) continue
     crossings += cutsBetween(mine, other.plan)
@@ -485,13 +506,13 @@ function rate(doc: ArchDocument, base: EdgeItem, source: AnchorSide, target: Anc
       const meets = theirs.source.nodeId === to || theirs.target.nodeId === from
       const pair = theirs.source.nodeId === to && theirs.target.nodeId === from
       if (meets && !pair && sharedLength(own, other.legs) >= SHARED_MIN) opposed++
+      if (weights.joined > 0) joined += joinsBetween(arrow, other.arrow).length
       continue
     }
     if (sharedLength(own, other.legs) >= SHARED_MIN) shared++
   }
   // A connector that leaves or arrives underneath a shape whose name is written there runs through the name.
   const caption = (route.sourceSide === 's' && hasCaption(doc.nodes[from]) ? 1 : 0) + (route.targetSide === 's' && hasCaption(doc.nodes[to]) ? 1 : 0)
-  const box = labelBox(base.label, route.labelAt, connectorTextSize(base, doc.settings))
   const covered = box && bodies.some(({ body }) => overlap(box, body)) ? 1 : 0
   const chosen = (source === 'auto' ? 0 : 1) + (target === 'auto' ? 0 : 1)
   return (
@@ -502,6 +523,7 @@ function rate(doc: ArchDocument, base: EdgeItem, source: AnchorSide, target: Anc
     caption * weights.caption +
     chosen * weights.chosen +
     crossings * weights.crossing +
+    joined * weights.joined +
     (weights.round > 0 && mayGoRound(turned, route.points) ? weights.round : 0) +
     route.points.length +
     route.length / 1000
@@ -517,21 +539,30 @@ function withSides(base: EdgeItem, source: AnchorSide, target: AnchorSide): Edge
   }
 }
 
-function candidate(doc: ArchDocument, edge: EdgeItem, reading: Reading, ground: Ground, weights: TidyWeights): EdgeItem {
+/** One pair of sides for a connector, and what it costs. */
+interface Way {
+  edge: EdgeItem
+  cost: number
+}
+
+/** The pairs of sides that a connector given up can take, in one fixed order; a straight or a curved one has none to choose. */
+function waysFor(doc: ArchDocument, edge: EdgeItem, reading: Reading, ground: Ground, weights: TidyWeights): Way[] {
   const base = givenUp(edge)
-  if (base.routing !== 'orthogonal') return base
+  if (base.routing !== 'orthogonal') return [{ edge: base, cost: 0 }]
   const others = reading.lines.filter((line) => line.edge.id !== edge.id)
-  let best: [AnchorSide, AnchorSide] | null = null
-  let least = Infinity
-  for (const source of isFace(base.source.side) ? [base.source.side] : SIDES) {
-    for (const target of isFace(base.target.side) ? [base.target.side] : SIDES) {
+  const sidesOf = ({ side }: EdgeEnd): readonly AnchorSide[] => (isFace(side) ? [side] : SIDES)
+  return sidesOf(base.source).flatMap((source) =>
+    sidesOf(base.target).flatMap((target) => {
       const cost = rate(doc, base, source, target, others, ground, weights)
-      if (cost === null || cost >= least - 1e-9) continue
-      least = cost
-      best = [source, target]
-    }
-  }
-  return best ? withSides(base, best[0], best[1]) : base
+      return cost === null ? [] : [{ edge: withSides(base, source, target), cost }]
+    }),
+  )
+}
+
+function candidate(doc: ArchDocument, edge: EdgeItem, reading: Reading, ground: Ground, weights: TidyWeights): EdgeItem {
+  let best: Way | null = null
+  for (const way of waysFor(doc, edge, reading, ground, weights)) if (!best || way.cost < best.cost - 1e-9) best = way
+  return best?.edge ?? givenUp(edge)
 }
 
 /**
@@ -550,8 +581,11 @@ export function candidateOf(doc: ArchDocument, id: ID, weights: TidyWeights = TI
 /** The weights with no price for a loop: most ways that turn back twice are none, and only a reading knows. */
 const withoutLoops = (weights: TidyWeights): TidyWeights => ({ ...weights, round: 0 })
 
+/** The weights with no price for a join: only `parted` asks for one, of a drawing that is settled. */
+const withoutJoins = (weights: TidyWeights): TidyWeights => ({ ...weights, joined: 0 })
+
 /** The weights with no price for a bent step: for whoever asks for no plan, and then none is looked for. */
-const withoutSteps = (weights: TidyWeights): TidyWeights => ({ ...weights, bent: 0 })
+const withoutSteps = (weights: TidyWeights): TidyWeights => ({ ...weights, bent: 0, joined: 0 })
 
 /* --------------------------------------------------------------------- the plan */
 
@@ -591,12 +625,12 @@ interface Drawing {
  * connector would then loop over itself, the connector is asked once more with a price on ways that may.
  */
 function turnedTo(now: ArchDocument, edge: EdgeItem, reading: Reading, ground: Ground, weights: TidyWeights): Drawing | null {
-  const next = candidate(now, edge, reading, ground, withoutLoops(weights))
+  const next = candidate(now, edge, reading, ground, withoutLoops(withoutJoins(weights)))
   if (sameRoute(next, edge)) return null
   const tried = withEdges(now, [next])
   const then = read(tried, ground)
   if (then.round <= reading.round) return { now: tried, reading: then }
-  const other = candidate(now, edge, reading, ground, weights)
+  const other = candidate(now, edge, reading, ground, withoutJoins(weights))
   if (sameRoute(other, edge)) return null
   const again = withEdges(now, [other])
   return { now: again, reading: read(again, ground) }
@@ -641,7 +675,7 @@ function mended(drawing: Drawing, may: ReadonlySet<ID>, ground: Ground, careful?
 }
 
 /** The cost of a drawing with its bent steps priced. */
-const withSteps = ({ cost, bent }: Reading, weights: TidyWeights): number => cost + bent.length * weights.bent
+const withSteps = ({ cost, bent, joins }: Reading, weights: TidyWeights): number => cost + bent.length * weights.bent + joins.length * weights.joined
 
 /** Whether a reading leaves the check no more to find about connectors than another. */
 const noMoreToFix = (then: TidyMeasure, reading: TidyMeasure): boolean => then.through <= reading.through && then.shared <= reading.shared && then.label <= reading.label && then.round <= reading.round
@@ -650,9 +684,9 @@ const noMoreToFix = (then: TidyMeasure, reading: TidyMeasure): boolean => then.t
  * The bent steps of a drawing led straight. Each is given up, and while others still hold it off its line, those
  * that arrive where it leaves or leave where it arrives choose their sides anew. The drawing is taken so where that
  * is worth its crossings, the check finds no more, and all the steps together take no more than `CROSSINGS_FOR_STEPS`.
- * `careful` is as in `mended`. At the bound of the work no further connector is asked.
+ * `weights` price the two drawings, and `careful` is as in `mended`. At the bound of the work no further connector is asked.
  */
-function straightened(drawing: Drawing, may: ReadonlySet<ID>, ground: Ground, careful?: TidyMeasure): Drawing {
+function straightened(drawing: Drawing, may: ReadonlySet<ID>, ground: Ground, weights: TidyWeights, careful?: TidyMeasure): Drawing {
   let { now, reading } = drawing
   const most = Math.min(reading.crossings + CROSSINGS_FOR_STEPS, careful?.crossings ?? Infinity)
   for (const step of drawing.reading.bent) {
@@ -664,14 +698,89 @@ function straightened(drawing: Drawing, may: ReadonlySet<ID>, ground: Ground, ca
     for (const { edge } of reading.lines) {
       if (atBound(ground) || !then.bent.includes(step)) break
       if (edge.id === step || !may.has(edge.id) || (edge.target.nodeId !== source.nodeId && edge.source.nodeId !== target.nodeId)) continue
-      const next = candidate(tried, edge, then, ground, withoutLoops(ground.weights))
+      const next = candidate(tried, edge, then, ground, withoutLoops(withoutJoins(ground.weights)))
       if (sameRoute(next, edge)) continue
       tried = withEdges(tried, [next])
       then = read(tried, ground)
     }
-    if (noMoreToFix(then, reading) && then.crossings <= most && withSteps(then, ground.weights) < withSteps(reading, ground.weights)) ({ now, reading } = { now: tried, reading: then })
+    if (noMoreToFix(then, reading) && then.crossings <= most && withSteps(then, weights) < withSteps(reading, weights)) ({ now, reading } = { now: tried, reading: then })
   }
   return { now, reading }
+}
+
+/** So many of the cheapest ways of a connector are tried on the drawing to lead it apart from another: a way is rated alone, and among the others it may lie elsewhere. */
+const WAYS_APART = 8
+
+/** How far `parted` goes. */
+interface PartedTo {
+  /** No more crossings than this. */
+  crossings?: number
+  /** It ends where no more joins than this are left. */
+  joins?: number
+  weights?: TidyWeights
+}
+
+/**
+ * The connectors of a drawing that meet so that one is taken for the other (./arrowsJoined.ts), led apart. Of each two
+ * the one that arrives and then the other is given the cheapest sides, a join priced, that leave fewer joins and no
+ * more for the check to find, and the cheaper of the two drawings is taken. At the bound of the work no further connector is asked.
+ */
+function parted(drawing: Drawing, may: ReadonlySet<ID>, ground: Ground, { crossings = Infinity, joins = 0, weights = ground.weights }: PartedTo = {}): Drawing {
+  const named = ({ arrives, other, shape }: Join): string => [arrives.id, other.id, shape].join(' ')
+  const stays = new Set<string>()
+  let { now, reading } = drawing
+  while (reading.joins.length > joins) {
+    const join = reading.joins.find((one) => !stays.has(named(one)))
+    if (!join) break
+    let best: Drawing | null = null
+    for (const { id } of [join.arrives, join.other]) {
+      if (!may.has(id)) continue
+      if (atBound(ground)) return best ?? { now, reading }
+      const ways = waysFor(now, now.edges[id], reading, ground, withoutLoops(weights)).sort((a, b) => a.cost - b.cost)
+      for (const { edge } of ways.slice(0, WAYS_APART)) {
+        if (sameRoute(edge, now.edges[id])) continue
+        const tried = withEdges(now, [edge])
+        const then = read(tried, ground)
+        if (then.joins.length >= reading.joins.length || then.crossings > crossings || !noMoreToFix(then, reading)) continue
+        if (withSteps(then, weights) < withSteps(best?.reading ?? reading, weights)) best = { now: tried, reading: then }
+        break
+      }
+    }
+    if (best) ({ now, reading } = best)
+    else stays.add(named(join))
+  }
+  return { now, reading }
+}
+
+/** A join weighed above any number of crossings, and what the check finds above any number of joins. */
+const joinsFirst = (weights: TidyWeights): TidyWeights => ({ ...weights, through: weights.through * 1e4, shared: weights.shared * 1e4, label: weights.label * 1e4, joined: weights.joined * 1e3 })
+
+/**
+ * The connectors `ids` of a drawing that a plan has tidied, led apart until no more than `joins` meetings are left in
+ * which one is taken for the other, whatever crossings that takes up to `crossings`: those that change, as they will
+ * be. For whoever holds the plan beside another way, which has so few. `told` and `workAtMost` are as in `planTidy`.
+ */
+export function ledApart(doc: ArchDocument, ids: readonly ID[], { crossings, joins }: { crossings: number; joins: number }, told?: Count, workAtMost = Infinity): Record<ID, EdgeItem> {
+  const drawn = openLaidApart(doc)
+  const { isBand } = readSankeys(doc)
+  const may = new Set(ids.filter((id) => doc.edges[id]?.routing === 'orthogonal' && !isLoop(doc.edges[id]) && !isBand(doc.edges[id])))
+  const ground = groundOf(drawn, TIDY_WEIGHTS, told, workAtMost)
+  const weights = joinsFirst(TIDY_WEIGHTS)
+  let { now, reading } = parted({ now: drawn, reading: read(drawn, ground) }, may, ground, { crossings, joins, weights })
+  // What was led round others for that may find a better way among them as they stand now.
+  for (let round = 0, turned = now !== drawn; turned && round < TIDY_ROUNDS; round++) {
+    turned = false
+    for (const id of may) {
+      if (atBound(ground)) break
+      const next = candidate(now, now.edges[id], reading, ground, withoutLoops(weights))
+      if (sameRoute(next, now.edges[id])) continue
+      const tried = withEdges(now, [next])
+      const then = read(tried, ground)
+      if (then.joins.length > reading.joins.length || then.crossings > crossings || !noMoreToFix(then, reading) || withSteps(then, weights) >= withSteps(reading, weights)) continue
+      ;({ now, reading, turned } = { now: tried, reading: then, turned: true })
+    }
+  }
+  return Object.fromEntries([...may].flatMap((id) => (now.edges[id] === drawn.edges[id] ? [] : [[id, now.edges[id]]])))
 }
 
 /**
@@ -767,12 +876,20 @@ export function planTidy(
   const may = new Set(order)
   /** The careful way settles once more after a mend or a step led straight, until there is neither: a second press finds nothing to do. */
   const mendedWithCare = (from: Drawing & { rounds: number }): Drawing & { rounds: number } => {
-    const next = straightened(mended(from, may, ground, before), may, ground, before)
+    const next = straightened(mended(from, may, ground, before), may, ground, weights, before)
     if (next.now === from.now || atBound(ground)) return { ...next, rounds: from.rounds }
     const again = settle(order, next)
     return mendedWithCare({ ...again, rounds: Math.max(from.rounds, again.rounds) })
   }
-  const { now, reading, rounds } = whole ? { ...straightened(mended(settled, may, ground), may, ground), rounds: settled.rounds } : mendedWithCare(settled)
+  /** It then leads apart those that meet so that one is taken for the other, and settles once more: taken where the drawing as it comes to rest is cheaper, so that a second press finds nothing to do here either. */
+  const partedWithCare = (from: Drawing & { rounds: number }): Drawing & { rounds: number } => {
+    const next = parted(from, may, ground, { crossings: before.crossings })
+    if (next.now === from.now || atBound(ground)) return { ...next, rounds: from.rounds }
+    const again = settle(order, next)
+    const rest = mendedWithCare({ ...again, rounds: Math.max(from.rounds, again.rounds) })
+    return withSteps(rest.reading, weights) < withSteps(from.reading, weights) ? partedWithCare(rest) : from
+  }
+  const { now, reading, rounds } = whole ? { ...parted(straightened(mended(settled, may, ground), may, ground, withoutJoins(weights)), may, ground), rounds: settled.rounds } : partedWithCare(mendedWithCare(settled))
 
   const edges: Record<ID, EdgeItem> = {}
   let handMadeGone = 0
@@ -804,6 +921,7 @@ export function planTidy(
     curvedThrough: through.filter(({ edge }) => edge.routing === 'curved').length,
     round: left.filter((line) => line.round).length,
     bent: reading.bent.length,
+    joined: reading.joins.length,
     before: measureOf(before),
     after: measureOf(reading),
     rounds,

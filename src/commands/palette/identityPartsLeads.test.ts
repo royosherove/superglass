@@ -100,7 +100,7 @@ const STILL_LEADS: Readonly<Record<string, string>> = {
 const NOTHING_LED: Readonly<Record<string, string>> = {
   holder: 'identity-parts-token',
 }
-/** The everyday words of a file, which the classic UI's list of Basic does not read: they found nothing before the pack came. */
+/** The everyday words of a file: they found nothing before the pack came. */
 const EVERYDAY_WORDS: Readonly<Record<string, string>> = {
   assume: 'identity-parts-role',
   'temporary credentials': 'identity-parts-token',
@@ -116,8 +116,6 @@ describe.each(STATES)('the list of commands of the %s UI in the state %s, with t
   }
   const leads = (typed: string, toAddAShape: boolean) => leadsTo(enterList(), typed, toAddAShape).to?.id
   const rows = (typed: string, toAddAShape: boolean) => listed(enterList(), typed, [], toAddAShape).map((row) => row.command.id)
-  // The classic UI's list of Basic finds a shape by its name and its hint, not by the everyday words of its file.
-  const readsEverydayWords = !(shell === 'full' && state === 'BASIC')
 
   it('holds the four shapes of the pack', () => {
     expect(IDENTITY_PARTS).toEqual(['role', 'token', 'permission', 'group'].map((part) => `identity-parts-${part}`))
@@ -150,8 +148,8 @@ describe.each(STATES)('the list of commands of the %s UI in the state %s, with t
     expect(leads('user', toAddAShape)).toBe(c('user'))
   })
 
-  it.each(DOORS)('still leads with what led for the words that name a part of AWS: the service for “iam role”, an Access policy for “iam policy” where the everyday words of a file are read, and nothing for “sts token”, opened %s', (_door, toAddAShape) => {
-    expect([leads('iam role', toAddAShape), leads('iam policy', toAddAShape), leads('sts token', toAddAShape)]).toEqual([c('aws-identity-and-access-management'), readsEverydayWords ? c('access-policy') : undefined, undefined])
+  it.each(DOORS)('still leads with what led for the words that name a part of AWS: the service for “iam role”, an Access policy for “iam policy”, and nothing for “sts token”, opened %s', (_door, toAddAShape) => {
+    expect([leads('iam role', toAddAShape), leads('iam policy', toAddAShape), leads('sts token', toAddAShape)]).toEqual([c('aws-identity-and-access-management'), c('access-policy'), undefined])
   })
 
   it.each(DOORS)('leads to a service of AWS where the vendor’s word stands before a name of the four: Identity and Access Management for “aws role”, Organizations for “aws group” and Cognito for “aws token”, opened %s', (_door, toAddAShape) => {
@@ -161,15 +159,15 @@ describe.each(STATES)('the list of commands of the %s UI in the state %s, with t
   it.each(DOORS)('finds a Token by “pass” and “session” and a Permission by “allowed”, under the row that led for each, opened %s', (_door, toAddAShape) => {
     expect(rows('pass', toAddAShape)).toContain(c('identity-parts-token'))
     expect(rows('allowed', toAddAShape)).toContain(c('identity-parts-permission'))
-    expect(rows('session', toAddAShape).includes(c('identity-parts-token'))).toBe(readsEverydayWords)
+    expect(rows('session', toAddAShape)).toContain(c('identity-parts-token'))
   })
 
   it.each(DOORS)('leads to a Token for “holder”, which found nothing, opened %s', (_door, toAddAShape) => {
     expect(Object.fromEntries(Object.keys(NOTHING_LED).map((word) => [word, leads(word, toAddAShape)]))).toEqual(Object.fromEntries(Object.entries(NOTHING_LED).map(([word, shape]) => [word, c(shape)])))
   })
 
-  it.each(DOORS)('leads to a Role for “assume”, a Token for “temporary credentials”, a Permission for “grant” and a Group for “members”, where the everyday words of a file are read, opened %s', (_door, toAddAShape) => {
-    expect(Object.fromEntries(Object.keys(EVERYDAY_WORDS).map((word) => [word, leads(word, toAddAShape)]))).toEqual(Object.fromEntries(Object.entries(EVERYDAY_WORDS).map(([word, shape]) => [word, readsEverydayWords ? c(shape) : undefined])))
+  it.each(DOORS)('leads to a Role for “assume”, a Token for “temporary credentials”, a Permission for “grant” and a Group for “members”, opened %s', (_door, toAddAShape) => {
+    expect(Object.fromEntries(Object.keys(EVERYDAY_WORDS).map((word) => [word, leads(word, toAddAShape)]))).toEqual(Object.fromEntries(Object.entries(EVERYDAY_WORDS).map(([word, shape]) => [word, c(shape)])))
   })
 })
 

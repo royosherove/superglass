@@ -18,10 +18,18 @@ describe('what the export tool says of the file it wrote', () => {
 
   it('is one line for the diagram: where the file stands, how large it is and who made it', () => {
     expect(wrote()).toEqual([WROTE])
-    expect(wrote({ kind: 'diagram', said: 'Two stored pictures are not here.', phase: 'Pilot' })).toEqual([WROTE])
+    expect(wrote({ kind: 'diagram', phase: 'Pilot' })).toEqual([WROTE])
     expect(exportLines({ target: '/srv/yard/kiln.png', format: 'png', kind: undefined, file: { bytes: new Uint8Array(3), renderer: 'browser' }, handedBack: false, ofPhase: false, part: [], unused: [] })).toEqual([
       'Wrote /srv/yard/kiln.png (png, 3 bytes, rendered by the app in headless Chromium).',
     ])
+  })
+
+  it('says what the server says of the file beside its options, and each sentence on an option once', () => {
+    const DECK = '"options.view" changed nothing: the slides are flat.'
+    expect(wrote({ kind: 'diagram', said: 'Two stored pictures are not here.' })).toEqual([WROTE, 'Two stored pictures are not here.'])
+    expect(wrote({ said: `Two stored pictures are not here. ${DECK} The words are small.`, unused: [DECK] })).toEqual([WROTE, 'Two stored pictures are not here. The words are small.', DECK])
+    expect(wrote({ said: DECK, unused: [DECK] })).toEqual([WROTE, DECK])
+    expect(wrote({ said: 'The lead was worked out. The words are small.', part: ['The lead was worked out.'] })).toEqual([WROTE, 'The words are small.', 'The lead was worked out.'])
   })
 
   it('keeps one order: the line of the server, the phase, the part of the run, and last whose words the text holds', () => {

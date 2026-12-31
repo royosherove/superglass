@@ -1,0 +1,12 @@
+{
+  "name": "Google Ads",
+  "hint": "Adverts on Google search and other sites, paid for by the click",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "like": "service",
+  "glyph": "eye",
+  "style": { "fill": "#2b5fb0" },
+  "words": "adwords",
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 5768
+}

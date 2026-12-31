@@ -296,7 +296,7 @@ describe('on a file, with no server', () => {
     const written = await arch3d(['export', file, '--format', 'svg', '--out', 'out/said.svg', '--theme', 'light', '--option', 'layerNames=true', '--option', 'embedFont=false'], { cwd: dir })
     expect(written.code).toBe(EXIT.ok)
     expect(written.out.trimEnd().split('\n').slice(1)).toEqual([
-      '--theme changed nothing: the colours are those of the drawing. setSettings turns them, with "palette": "dark" or a "background". --option layerNames changed nothing: a flat drawing names its layers only where they are laid apart, which --layers-apart does.',
+      '--theme changed nothing: the colours are those of the drawing. setSettings turns them, with "palette": "dark" or a "background". --option layerNames=true changed nothing: a flat drawing names its layers only where they are laid apart, which --layers-apart does.',
     ])
     const plain = await arch3d(['export', file, '--format', 'svg', '--out', 'out/said.svg', '--option', 'embedFont=false'], { cwd: dir })
     expect(plain.out.trimEnd().split('\n')).toHaveLength(1)
@@ -308,7 +308,7 @@ describe('on a file, with no server', () => {
     expect([plain.code, asked.code]).toEqual([EXIT.ok, EXIT.ok])
     expect(await readFile(path.join(dir, 'out/asked.svg'), 'utf8')).toBe(await readFile(path.join(dir, 'out/plain.svg'), 'utf8'))
     expect(asked.out.trimEnd().split('\n').slice(1)).toEqual([
-      '--width changed nothing: it is for png, jpeg, webp, mp4, webm and gif. Size this file with --scale. --option quality changed nothing: it is for jpeg, webp, mp4, webm and gif. --option pageSize changed nothing: it is for pdf. Size this file with --scale.',
+      '--width changed nothing: it is for png, jpeg, webp, mp4, webm and gif. Size this file with --scale. --option quality=0.5 changed nothing: it is for jpeg, webp, mp4, webm and gif. --option pageSize=a4 changed nothing: it is for pdf. Size this file with --scale.',
     ])
   })
 
@@ -316,7 +316,14 @@ describe('on a file, with no server', () => {
     const deck = await arch3d(['export', file, '--format', 'pptx', '--out', 'out/said.pptx', '--view', '3d', '--camera', 'clearest', '--option', 'framing=view'], { cwd: dir })
     expect(deck.code).toBe(EXIT.ok)
     const why = 'changed nothing: the slides are flat, seen from above. With --include-view the deck opens with a picture of the view.'
-    expect(deck.out.trimEnd().split('\n').slice(1)).toEqual([`--view, --camera and --option framing ${why}`])
+    expect(deck.out.trimEnd().split('\n').slice(1)).toEqual([`--view, --camera and --option framing=view ${why}`])
+  })
+
+  it('says of the drawing itself and of a text that they hold no picture, by the flags that were typed', async () => {
+    const drawing = await arch3d(['export', file, '--format', 'json', '--out', 'out/said.json', '--view', '2d', '--option', 'camera=top'], { cwd: dir })
+    expect(drawing.out.trimEnd().split('\n').slice(1)).toEqual(['--view and --option camera=top changed nothing: a JSON file holds the drawing, not a picture of it. Export a picture (png) for that.'])
+    const text = await arch3d(['export', file, '--what', 'factory', '--format', 'md', '--out', 'out/said.md', '--camera', 'top'], { cwd: dir })
+    expect([text.code, text.out.trimEnd().split('\n').slice(1)]).toEqual([EXIT.ok, ['--camera changed nothing: a Markdown file holds words, not a picture of the drawing.']])
   })
 
   it('shows --option layerNames=false in the help of export, and every option that the row of --option names is one that the page of the API has for an export', async () => {
@@ -855,7 +862,8 @@ describe('the pure parts of the commands', () => {
   it.each(['export', 'screenshot'])('exportOptions of %s: --option camera= is --camera, and one that differs from it is refused', (command) => {
     expect(exportOptions({ values: { option: ['camera=clearest'] }, positionals: [] }, command)).toEqual({ view: 'clearest' })
     expect(exportOptions({ values: { camera: 'top', option: ['camera=top'] }, positionals: [] }, command)).toEqual({ view: 'top' })
-    expect(() => exportOptions({ values: { camera: 'front', option: ['camera=clearest'] }, positionals: [] }, command)).toThrow('--option camera is another name for --camera, and the two differ: "clearest" and "front". Send one of them.')
+    expect(() => exportOptions({ values: { camera: 'front', option: ['camera=clearest'] }, positionals: [] }, command)).toThrow('--option camera=clearest is another name for --camera, and the two differ: "clearest" and "front". Send one of them.')
+    expect(() => exportOptions({ values: { option: ['view=front', 'camera=clearest'] }, positionals: [] }, command)).toThrow('--option camera=clearest is another name for --option view=front, and the two differ')
   })
 
   it.each(['export', 'screenshot'])('exportOptions of %s: --option projection=orthographic arrives as that word', (command) => {

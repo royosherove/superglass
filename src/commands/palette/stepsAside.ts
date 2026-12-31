@@ -1831,13 +1831,13 @@ const PROGRAMS: ReadonlyArray<readonly [shape: string, ownWords: readonly string
 ]
 
 /**
- * The sixteen shapes of the pack "Data platforms" (builtin/data-platforms), each with the words that are its own: the name of its product or format,
+ * The seventeen shapes of the pack "Data platforms" (builtin/data-platforms), each with the words that are its own: the name of its product or format,
  * and the everyday words and short names that found nothing before the shapes came ("olap", "kusto", "mf4", "dbc"). "spark" is Databricks' own, and
  * "dataset" is the name of Dataset and a word of Parquet files, which stands right under it. Delta table and the table of Azure Data Explorer have
  * none but "adx": "delta", "data", "table" and "explorer" lead with what they led with. IN THE PACK'S OWN ORDER, as the shapes of the pack "Network".
  *
  * The eight general shapes, which stand in front of them in the pack, have the words that name them and nothing older: "lake", "metastore", "ingestion", "topic",
- * "dashboard" and "notebook", and what people type for such a thing: "kafka", "trino", "duckdb", "snowflake", "airflow", "dbt", "etl", "jupyter",
+ * "dashboard" and "notebook", and what people type for such a thing: "kafka", "trino", "duckdb", "dwh", "airflow", "dbt", "etl", "jupyter",
  * "hive", "unity". Data catalog, Query engine and Data warehouse have no word of their name: "catalog", "query" and "warehouse" lead with what
  * they led with. Data catalog and Data warehouse lead for their whole names by a pair above; "query engine" finds no other row.
  */
@@ -1846,7 +1846,7 @@ const DATA_PLATFORMS: ReadonlyArray<readonly [shape: string, ownWords: readonly 
   ['ingestion-job', ['ingestion', 'airflow', 'dbt', 'etl']],
   ['topic', ['topic', 'kafka']],
   ['query-engine', ['trino', 'duckdb']],
-  ['data-warehouse', ['snowflake']],
+  ['data-warehouse', ['dwh']],
   ['dashboard', ['dashboard']],
   ['notebook', ['notebook', 'jupyter']],
   ['data-lake', ['lake']],
@@ -1866,6 +1866,7 @@ const DATA_PLATFORMS: ReadonlyArray<readonly [shape: string, ownWords: readonly 
   ['edelbyte', ['edelbyte']],
   ['edelbyte-table', ['edelbyte']],
   ['edelbyte-lake-table', ['edelbyte']],
+  ['snowflake', ['snowflake']],
 ]
 
 /**

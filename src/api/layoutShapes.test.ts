@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createNode } from '../model/defaults'
 import { zoneOfNode } from '../model/factory'
+import { footprintBounds, rectsOverlap } from '../model/geometry'
 import type { ArchDocument, ID } from '../model/types'
+import { nameBox, nameOnStage } from '../scene/nodes/labelLayout'
 import { liesOn, noRoom, placeShapes, tooLong, zoneFinder } from './layoutShapes'
 import type { ShapesAsked } from './layoutShapes'
+import { applyOps } from './ops'
 import { placesOf, yard } from './testing/yard'
 
 /** Every shape that is not locked can move, as at the operation. */
@@ -74,6 +77,18 @@ describe('some shapes arranged among themselves (placeShapes)', () => {
     // Without the locked shape, u1 of the upper layer stands in the way two steps earlier.
     delete doc.nodes.lock
     expect(placesOf(placeShapes(doc, asked(doc, ['a', 'b', 'c'])).nodes)).toEqual({ a: '-240, 80', b: '40, 80', c: '320, 80' })
+  })
+
+  it('the name written under a shape is part of the room it takes: neither the block nor a shape that stays covers one', () => {
+    // A bakery in tiles, whose names stand underneath. Between the outlines of the trays and the shelf there would be room for the block, and not for the names.
+    const tile = (id: ID, x: number, z: number): unknown => ({ op: 'addShape', id, concept: 'service', label: `The ${id}`, position: { x, z }, size: { width: 96, depth: 96, height: 14 } })
+    for (const others of [[tile('shelf', 180, 100)], [tile('shelf', 180, -100)], [tile('shelf', 180, 100), tile('store', 180, -100)]]) {
+      const doc = applyOps(createDocument('Bakery'), [{ op: 'setSettings', shapeTheme: 'tiles' }, tile('flour', 0, 0), tile('dough', 160, 0), { op: 'connect', from: 'flour', to: 'dough' }, ...others]).doc
+      const { nodes } = placeShapes(doc, asked(doc, ['flour', 'dough']))
+      const all = Object.values({ ...doc.nodes, ...nodes })
+      expect(Object.keys(nodes)).not.toEqual([])
+      for (const node of all) for (const other of all) if (other !== node) expect(rectsOverlap(nameBox(nameOnStage(node)!), footprintBounds(other)), `${other.id} over the name of ${node.id}`).toBe(false)
+    }
   })
 
   it('a shape of a hidden layer does not stand in the way: the block stands round the middle of where its shapes stood', () => {

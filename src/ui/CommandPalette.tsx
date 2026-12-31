@@ -8,7 +8,7 @@ import { refreshThemeCommands } from '../commands/defs/themes'
 import { withCfnTypes } from '../commands/palette/cfnTypeRows'
 import { FIRST_VIEWPORT, HEADING_HEIGHT, layoutRows, LIST_PADDING, rowAt, scrollToReveal, visibleRange } from '../commands/palette/layout'
 import { aboutRow, nextCommandIndex, paletteSearch } from '../commands/palette/model'
-import { aboutDrawing, cannotBeGoneTo, enterDoes, listsThemHere, placeOf, withItems } from '../commands/palette/onDrawing'
+import { aboutDrawing, cannotBeGoneTo, enterDoes, listsThemHere, placeOf, withItems, withShapesByWords } from '../commands/palette/onDrawing'
 import type { DrawingRow } from '../commands/palette/onDrawing'
 import { openedToAddAShape } from '../commands/palette/openedFor'
 import { withoutQuestion } from '../commands/palette/order'
@@ -122,7 +122,7 @@ function Palette({ pull }: { pull: WaitingPull | null }) {
   const { rows, more } = useMemo(() => {
     if (pull && shapes) return searchForPull(pull, shapes, query, recentCommandIds())
     const own = paletteSearch(commands, query, recentCommandIds(), openedToAddAShape())
-    return { rows: withCfnTypes(withItems(own.rows, found, sought, openedToAddAShape()), query), more: own.more }
+    return { rows: withShapesByWords(withCfnTypes(withItems(own.rows, found, sought, openedToAddAShape()), query), own.byWords), more: own.more }
   }, [commands, query, found, sought, pull, shapes])
   // The keys of hidden twins, to print with the commands they are twins of.
   const twins = useMemo(() => twinChords(commands), [commands])

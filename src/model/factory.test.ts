@@ -185,7 +185,7 @@ const CONCEPT_ROWS: Array<[ids: string, differs: Differs, more?: { call?: string
   ['system-step external c4-external-system', { by: 'system', takes: 1 }],
   ['automation', { workers: 4, takes: min(5) }],
   ['client', { role: 'source', by: 'system', every: min(10), makes: 'request' }],
-  ['database table cache storage c4-database clickhouse clickhouse-table databricks databricks-managed-table databricks-foreign-catalog azure-data-explorer azure-data-explorer-table iceberg-table delta-table parquet-files mdf-recording signal-catalog dataset edelbyte edelbyte-table edelbyte-lake-table data-catalog ingestion-job topic query-engine data-warehouse dashboard notebook', { by: 'system', takes: 0.02 }],
+  ['database table cache storage c4-database clickhouse clickhouse-table databricks databricks-managed-table databricks-foreign-catalog azure-data-explorer azure-data-explorer-table iceberg-table delta-table parquet-files mdf-recording signal-catalog dataset edelbyte edelbyte-table edelbyte-lake-table snowflake data-catalog ingestion-job topic query-engine data-warehouse dashboard notebook', { by: 'system', takes: 0.02 }],
   // The pack "Open Factory Spec" (builtin/open-factory): listed in Architecture, each runs as the older shape it is most like.
   ['open-factory-foreman', { takes: min(1), tokens: 8_000, cost: 0.12, flaws: 0 }, { as: 'Agents' }],
   ['open-factory-gate', {}, { as: 'People' }],
@@ -204,7 +204,7 @@ const CONCEPT_ROWS: Array<[ids: string, differs: Differs, more?: { call?: string
   ['everyday-parcel everyday-letter everyday-shopping-basket', { by: 'system', takes: 0 }],
   ['everyday-coin everyday-receipt everyday-door-key', { role: 'none' }],
   // The pack "Business apps" (builtin/business-apps): an app that answers, as the shapes of Data platforms do.
-  ['business-apps-crm business-apps-erp business-apps-help-desk business-apps-accounting-app business-apps-hr-system business-apps-marketing-app business-apps-web-shop business-apps-web-analytics business-apps-spreadsheet business-apps-data-connector business-apps-salesforce business-apps-hubspot business-apps-dynamics-365 business-apps-zoho-crm business-apps-pipedrive', { by: 'system', takes: 0.02 }],
+  ['business-apps-crm business-apps-erp business-apps-help-desk business-apps-accounting-app business-apps-hr-system business-apps-marketing-app business-apps-web-shop business-apps-web-analytics business-apps-spreadsheet business-apps-data-connector business-apps-ads-account business-apps-salesforce business-apps-hubspot business-apps-dynamics-365 business-apps-zoho-crm business-apps-pipedrive business-apps-zendesk business-apps-servicenow business-apps-sap business-apps-stripe business-apps-shopify business-apps-intercom business-apps-netsuite business-apps-workday business-apps-quickbooks business-apps-google-analytics business-apps-marketo business-apps-google-sheets business-apps-airtable business-apps-google-ads', { by: 'system', takes: 0.02 }],
 ]
 const NAMED = CONCEPT_ROWS.flatMap(([ids, differs, more]) => ids.split(' ').map((id) => ({ id, differs, more })))
 

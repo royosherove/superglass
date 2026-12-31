@@ -1,0 +1,11 @@
+{
+  "name": "Stripe",
+  "hint": "Takes payments online and runs subscriptions, invoices and payouts",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "like": "service",
+  "glyph": "recycle",
+  "style": { "fill": "#5b52f0" },
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 5758
+}

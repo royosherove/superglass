@@ -6,7 +6,7 @@
   "like": "service",
   "glyph": "user",
   "style": { "fill": "#4b6584" },
-  "words": "deals",
+  "words": "deals leads contacts opportunities prospects data",
   "run": { "by": "system", "takes": 0.02 },
   "order": 5700
 }

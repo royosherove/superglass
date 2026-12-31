@@ -4,9 +4,9 @@ import type { RunWanted, UiAction, UiFactoryLens, UiFactoryView, UiFollow } from
 import { withUnreached } from '../src/api/factoryText'
 import { CLEAREST } from '../src/api/clearestView'
 import { placeInLine, REQUEST_SECONDS } from '../src/api/inTurn'
-import type { FittedPicture } from '../src/api/fittedScale'
 import { PICTURE_MOST } from '../src/api/pictureNames'
 import { smallNamesSaid } from '../src/api/smallNames'
+import type { NamesPictured } from '../src/api/smallNames'
 import { smallWordsSaid } from '../src/api/smallWords'
 import { definitionFileOf, saidWithFile } from '../src/api/definitionFile'
 import { AskedError, insideAsked, insideNamed, MAIN_DIAGRAM } from '../src/api/asked'
@@ -59,9 +59,9 @@ import { isTakeName, listTakes } from './recordings'
 import { folderListed, recordingsListed, recordingToFilm } from './recordingsOfDrawing'
 import type { KeptBy } from './recordingsOfDrawing'
 import { cameraTaken } from './clearestCamera'
-import { cameraRead } from './cameraRead'
+import { cameraRead, inTheWordsSent } from './cameraRead'
 import type { CameraTaken } from './clearestCamera'
-import { optionsUnused } from './optionsUnused'
+import { optionsUnused, pictureOptionsUnused } from './optionsUnused'
 import { cameraDrawsFile, drawnFlat, isFlatView, isLabelsAsked, isProjection, layerNamesForPage, LAYERS_APART_IS_FLAT, namesForPage, PROJECTION_NEEDS_A_CAMERA, projectionForPage, withLabelsAsked, withLayersApart } from './pictureNames'
 import type { LabelsAsked } from './pictureNames'
 import { DOCUMENT_VISITS_AT_MOST, documentRefused, OUTGREW } from '../src/api/document/asks'
@@ -779,7 +779,10 @@ function runNumbersChecked({ runNumbers }: ExportRequestOptions, what: ExportWha
 function textOrDrawing(ready: Readied, format: ExportFormat, options: ExportRequestOptions, kept: KeptBy): ExportedFile | TextOfRun | ToDraw {
   const { doc, what, given, definitionMap } = ready
   // Every text of the table is written here, with no browser.
-  const asText = (words: string, filename: string): ExportedFile => ({ bytes: new TextEncoder().encode(words), mime: EXPORT_FORMATS.md.mime, filename, renderer: 'node' })
+  const asText = (words: string, filename: string): ExportedFile => {
+    const said = pictureOptionsUnused(options, format)
+    return { bytes: new TextEncoder().encode(words), mime: EXPORT_FORMATS.md.mime, filename, renderer: 'node', ...(said.length > 0 ? { said: said.join(' ') } : {}) }
+  }
   // Named as the app names the file that it saves. Its own sentence refuses a diagram inside, with every other option.
   if (what === 'document') return asText(documentText(doc, besideDocument(options, given)), documentFileName(doc.name, 'md'))
   // The file that the app saves, to the byte and by its name. Its own sentence refuses every option.
@@ -1412,10 +1415,13 @@ function viewAsked(root: ArchDocument, options: ExportRequestOptions): Parameter
   return { mode: options.mode, camera: options.view, views }
 }
 
+/** The options of an export that take a picture in parts, as the API takes them: every door turns them into its own words. */
+export const PARTS_OF_A_PICTURE = '"options.shapes" or "options.layer"'
+
 /** The size of a picture that is fitted to what it shows, and the stage that it is taken of; null for any other file. */
-function sizeOfFitted(format: ExportFormat, options: ExportRequestOptions, bytes: Uint8Array): FittedPicture & { most: number } | null {
+function sizeOfFitted(format: ExportFormat, options: ExportRequestOptions, bytes: Uint8Array): NamesPictured | null {
   const size = PICTURES.includes(format) && (options.framing ?? 'fit') === 'fit' ? pictureSize(bytes) : null
-  return size && { ...size, most: STAGE_SIZE.most, stage: stageSize(options.viewport), layerNames: options.layerNames !== false }
+  return size && { ...size, most: STAGE_SIZE.most, stage: stageSize(options.viewport), layerNames: options.layerNames !== false, parts: PARTS_OF_A_PICTURE }
 }
 
 /**
@@ -1916,9 +1922,11 @@ export class Exporter {
    */
   async export(source: ArchDocument, format: unknown, sent: ExportRequestOptions = {}, gone?: () => boolean, place?: Place): Promise<ExportedFile> {
     const { format: asked, options } = requestRead(format, sent)
-    const made = textOrDrawing(await this.readied(source, asked, options), asked, options, this.kept)
-    if (typeof made === 'function') return workedOutFor(gone, place, made)
-    return 'bytes' in made ? made : this.drawn(made, asked, options, gone, place)
+    return inTheWordsSent(sent, async () => {
+      const made = textOrDrawing(await this.readied(source, asked, options), asked, options, this.kept)
+      if (typeof made === 'function') return workedOutFor(gone, place, made)
+      return 'bytes' in made ? made : this.drawn(made, asked, options, gone, place)
+    })
   }
 
   /**
@@ -1928,8 +1936,10 @@ export class Exporter {
    */
   async exportInTurn(read: () => Promise<ArchDocument>, format: unknown, sent: ExportRequestOptions, place: Place): Promise<ExportedFile> {
     const { format: asked, options } = requestRead(format, sent)
-    const made = await workedOutFor(undefined, place, async () => afterRuns(textOrDrawing(await this.readied(await read(), asked, options), asked, options, this.kept)))
-    return 'bytes' in made ? made : this.drawn(made, asked, options, place.gone, place)
+    return inTheWordsSent(sent, async () => {
+      const made = await workedOutFor(undefined, place, async () => afterRuns(textOrDrawing(await this.readied(await read(), asked, options), asked, options, this.kept)))
+      return 'bytes' in made ? made : this.drawn(made, asked, options, place.gone, place)
+    })
   }
 
   /** The drawing of an export made ready: what the options ask of it, each read against it. @throws ExportError for an option that is not one */

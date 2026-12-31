@@ -225,6 +225,12 @@ function termScore(entry: LibraryEntry, term: string, byItsLabel: boolean): numb
   return fit < BY_SECTION && !byItsLabel && aProductGivesWay(entry.id, term) ? BY_SECTION - (BY_SECTION - fit) * A_PRODUCT_KEEPS : fit
 }
 
+/**
+ * Whether the words typed are a beginning of one word of the entry's name, written apart: “sales force” is Salesforce, and “hub sp” on its way to HubSpot.
+ * The list of commands finds such a name too (`matchQuery` of ../../commands/fuzzy.ts).
+ */
+const isNamedApart = (entry: LibraryEntry, terms: readonly string[]): boolean => terms.length > 1 && beginsAWord(entry.name, terms.join(''))
+
 /** How an entry fits what was typed: whether only by the title it stands under, how well, and where it stands by category. */
 interface Fit {
   byTitle: boolean
@@ -344,6 +350,8 @@ export interface LibrarySearch {
  * shapes alone match, the one that came first is lit: "google cloud sec" is Google Cloud Secret Manager, as before Google Cloud Security Command
  * Center came.
  *
+ * A name of one word that was typed with a space in it (`isNamedApart`) is listed too, and lit where nothing else is found.
+ *
  * In a list by pack a row found only by its pack's name stands behind every row found without it, and rows
  * that fit alike go by their place by category: so the closest match is the row that the list by category
  * lights, wherever that list finds one.
@@ -355,6 +363,8 @@ export function searchLibrary(entries: readonly LibraryEntry[], query: string): 
   const itsLabelLeads = aWholeLabelLeads(query, (shape) => conceptById(shape)?.label)
   const matches: LibraryEntry[] = []
   const found: Match[] = []
+  /** The matches that are found by nothing but their name typed apart, each by its place. */
+  const apart = new Set<number>()
   for (const entry of entries) {
     let score = 0
     let named = true
@@ -367,7 +377,11 @@ export function searchLibrary(entries: readonly LibraryEntry[], query: string): 
       if (fit === BY_TITLE) byTitle = true
       score += fit
     }
-    if (score === NO_MATCH) continue
+    if (score === NO_MATCH) {
+      if (!isNamedApart(entry, terms)) continue
+      score = 0
+      apart.add(matches.length)
+    }
     const typedOut = isTypedOut(entry, typed)
     // The name typed out in full beats every other match, wherever it stands in the list.
     if (entry.name.toLowerCase() === typed) score = -1
@@ -380,7 +394,8 @@ export function searchLibrary(entries: readonly LibraryEntry[], query: string): 
     found.push({ at: matches.length, shape: entry.id, fit: { byTitle, score, place: entry.rank ?? matches.length }, since, halfTyped, inItsName, everyday, passedOver })
     matches.push(entry)
   }
-  return { entries: matches, best: lit(found) }
+  const others = found.filter((match) => !apart.has(match.at))
+  return { entries: matches, best: lit(others.length > 0 ? others : found) }
 }
 
 /** Heading of the section that repeats what was picked lately. (No group of the catalogue has this name.) */

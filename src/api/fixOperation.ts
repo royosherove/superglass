@@ -28,6 +28,7 @@ const NEVER_FIXED: Record<Exclude<FindingKind, CuredKind>, string> = {
   stacked: 'the two shapes stand on layers that lie over one another in the flat view. Use setSettings "layersApart": true, which moves nothing, or updateShape "position".',
   'empty-zone': 'what a zone holds is yours to say. Put shapes in it with updateShape "in", or take it out with removeShape.',
   'tight-label': 'words or a size would have to change. Use updateShape "label" or "size".',
+  'name-covered': 'a shape would have to move. The check says a place for it, or use layout.',
   'crowded-loop': 'a shape would have to move. Use updateShape "position", or take it out with removeLoop.',
   'sankey-crowded': 'the frame of the Sankey or its bars would have to change. Use setSankey.',
   'name-unread': 'a colour is yours to choose. Use updateShape "style": { "textColor": "auto" }: the check says it for each name.',

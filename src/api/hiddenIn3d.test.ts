@@ -184,11 +184,12 @@ describe('the note of a shape that is behind another in 3D, or its name', () => 
   /** The names that are hidden, each with the shape that hides it. */
   const hiders = (doc: ArchDocument) => hiddenIn3d(doc, exactRoutes(doc), PICTURE_SIZE).hidden.map(({ name, by }) => [name.id, by.id])
 
-  it('tells of a name that its own shape hides where no plate has room, and where the shape is beside the view', () => {
+  it('tells of a name that its own shape hides where no plate has room, and of none for standing beside the view: the picture has the whole drawing in it', () => {
     expect(hiders(opensFrom(strewn(laidOut(), 'o'), 180, 35, 1600))).toEqual([['o', 'o']])
     const near = opensFrom(laidOut(), 180, 35, 1600)
     near.nodes.w = { ...near.nodes.w, position: { x: 1500, z: 0 } }
-    expect(hiders(near)).toEqual([['w', 'w']])
+    expect(hiders(near)).toEqual([])
+    expect([...hiddenIn3d(near, exactRoutes(near), PICTURE_SIZE).lying()]).toEqual([])
   })
 
   it('says of such a name that its own shape stands before it', () => {
@@ -218,7 +219,7 @@ describe('the note of a shape that is behind another in 3D, or its name', () => 
     const shelf = (label: string) => {
       const doc = shop((put) => {
         put('n4', label, 0, 0, { height: 10, style: { fontSize: 30 } })
-        put('n5', 'Orders', 120, 100, { height: 60 })
+        put('n5', 'Orders', 110, 100, { height: 60 })
       })
       doc.nodes.n4.size = { width: 200, depth: 130, height: 10 }
       doc.nodes.n5.size = { width: 90, depth: 60, height: 60 }

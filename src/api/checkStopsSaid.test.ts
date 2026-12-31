@@ -35,6 +35,8 @@ const faulty = (): ArchDocument =>
     join('sale', 'till', 'door'),
     join('apron', 'bench', 'hook'),
     box('sign', 1200, 0, { style: { fill: '#ffffff', textColor: '#ffffff' } }),
+    { op: 'setSettings', shapeTheme: 'tiles' },
+    ...[0, 100].map((z) => ({ op: 'addShape', id: `rack${z}`, label: `Rack ${z}`, concept: 'service', position: { x: 2000, z }, size: { width: 96, depth: 96, height: 14 } })),
   )
 
 /** What the sentence says was looked for to the end, by a kind of finding that this drawing has of it. */
@@ -42,6 +44,7 @@ const KINDS: ReadonlyArray<[said: string, kind: Finding['kind']]> = [
   ['shapes that overlap', 'overlap'],
   ['empty zones', 'empty-zone'],
   ['labels that do not fit their shapes', 'tight-label'],
+  ['names that a shape covers', 'name-covered'],
   ['connectors through shapes', 'through'],
   ['connectors along one line', 'shared'],
   ['names that cannot be read', 'name-unread'],

@@ -32,7 +32,11 @@ export interface InteractionApi {
   nodePointerDown: (e: ThreeEvent<PointerEvent>, nodeId: ID) => void
   nodePointerEnter: (nodeId: ID) => void
   nodePointerLeave: (nodeId: ID) => void
-  nodeDoubleClick: (e: ThreeEvent<MouseEvent>, nodeId: ID) => void
+  /** `onItsName`: the clicks went down on the plate that the name of the shape is read on. */
+  nodeDoubleClick: (e: ThreeEvent<MouseEvent>, nodeId: ID, onItsName?: boolean) => void
+  /** The pointer came onto the plate that the name of a shape is read on, or left it: over it the shape is the one pointed at, whatever is behind the plate. */
+  namePointerEnter: (nodeId: ID) => void
+  namePointerLeave: (nodeId: ID) => void
   edgePointerDown: (e: ThreeEvent<PointerEvent>, edgeId: ID) => void
   edgePointerEnter: (edgeId: ID) => void
   edgePointerLeave: (edgeId: ID) => void
@@ -137,6 +141,8 @@ export const interaction: InteractionApi = {
   nodePointerEnter: controller.nodePointerEnter,
   nodePointerLeave: controller.nodePointerLeave,
   nodeDoubleClick: controller.nodeDoubleClick,
+  namePointerEnter: controller.namePointerEnter,
+  namePointerLeave: controller.namePointerLeave,
   edgePointerDown: controller.edgePointerDown,
   edgePointerEnter: controller.edgePointerEnter,
   edgePointerLeave: controller.edgePointerLeave,

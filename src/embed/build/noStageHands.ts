@@ -42,6 +42,8 @@ let claimed: Event | null = null
 let awaited: AbortController | null = null
 const enteredNodes = new Set<ID>()
 const enteredEdges = new Set<ID>()
+/** The shape on the plate of whose name the pointer is. */
+let enteredName: ID | null = null
 
 export const claimPointer: typeof App.claimPointer = (e) => {
   claimed = 'nativeEvent' in e ? e.nativeEvent : e
@@ -105,7 +107,9 @@ function publishHover(): void {
   const ui = useUI.getState()
   let next: { nodeId: ID | null; edgeId: ID | null } = { nodeId: null, edgeId: null }
   const allowed = ui.gesture === null && !ui.exporting && ui.diagramTransition === null && (ui.tool === 'select' || ui.tool === 'connect')
-  if (allowed && enteredNodes.size + enteredEdges.size > 0) {
+  const named = enteredName === null ? undefined : getDoc().nodes[enteredName]
+  if (allowed && named && nodeReacts(getDoc(), named)) next = { nodeId: named.id, edgeId: null }
+  else if (allowed && enteredNodes.size + enteredEdges.size > 0) {
     const doc = withShapesOnStage(getDoc())
     for (const id of enteredNodes) if (!doc.nodes[id]) enteredNodes.delete(id)
     for (const id of enteredEdges) if (!doc.edges[id]) enteredEdges.delete(id)
@@ -120,7 +124,7 @@ function publishHover(): void {
   }
   // Over a shape that a click goes into, the hand says so. It is set on the page: the canvas is the mark's own to set.
   // A connector in front of it is lit, and lets the click through.
-  document.body.style.cursor = allowed && [...enteredNodes].some((id) => canEnter(getDoc(), id)) ? 'pointer' : ''
+  document.body.style.cursor = allowed && [...enteredNodes, ...(enteredName === null ? [] : [enteredName])].some((id) => canEnter(getDoc(), id)) ? 'pointer' : ''
   if (ui.hoveredNodeId !== next.nodeId || ui.hoveredEdgeId !== next.edgeId) ui.setHovered(next)
 }
 
@@ -137,6 +141,16 @@ function leave(entered: Set<ID>, id: ID): void {
 
 export const nodePointerEnter: typeof App.nodePointerEnter = (id) => enter(enteredNodes, id)
 export const nodePointerLeave: typeof App.nodePointerLeave = (id) => leave(enteredNodes, id)
+export const namePointerEnter: typeof App.namePointerEnter = (id) => {
+  if (enteredName === id) return
+  enteredName = id
+  publishHover()
+}
+export const namePointerLeave: typeof App.namePointerLeave = (id) => {
+  if (enteredName !== id) return
+  enteredName = null
+  publishHover()
+}
 export const edgePointerEnter: typeof App.edgePointerEnter = (id) => enter(enteredEdges, id)
 export const edgePointerLeave: typeof App.edgePointerLeave = (id) => leave(enteredEdges, id)
 

@@ -32,7 +32,11 @@ const WIDE = ' Size this file with "options.width" and "options.height".'
 const SCALED = ' Size this file with "options.scale".'
 const SLIDES = (keys: string, without = ''): string => `${keys} changed nothing: the slides are flat, seen from above. With "options.includeView"${without} the deck opens with a picture of the view.`
 const FLAT_PAGES = (keys: string): string => `${keys} changed nothing: the pages are flat, seen from above. With "options.includeView" the PDF opens with a picture of the view.`
+const NONE = '"options.projection" changed nothing: the flat view has none. Leave "options.mode"'
+const OPENS = (file: string): string => `the ${file} then opens with a picture of the 3D view.`
 const NO_CAMERA = (keys: string): string => `${keys} changed nothing: a 3D model is turned by whoever opens it. A picture (png) has a camera.`
+const NO_PICTURE = (keys: string): string => `${keys} changed nothing: a JSON file holds the drawing, not a picture of it. Export a picture (png) for that.`
+const NO_PICTURE_IN_TEXT = (keys: string): string => `${keys} changed nothing: a Markdown file holds words, not a picture of the drawing.`
 const NOT_CLOSER = '"options.shapes" changed nothing: only a picture (png) closes in on shapes. "options.layer" takes one layer alone.'
 const notFor = (key: string, formats: string, instead = '') => `"options.${key}" changed nothing: it is for ${formats}.${instead}`
 
@@ -71,6 +75,15 @@ describe('the options of an export that change nothing in its file', () => {
     ['a camera beside a deck with no title slide', [SLIDES('"options.view"', ', and "options.slideTitles" left out,')], { view: 'top', slideTitles: false }, { format: 'pptx' }],
     ['a camera beside a PDF that leaves the picture of the view out', [FLAT_PAGES('"options.mode" and "options.view"')], { mode: '3d', view: 'top', includeView: false }, { format: 'pdf' }],
     ['the framing and the stage beside a PDF of the flat view', [FLAT_PAGES('"options.framing" and "options.viewport"')], { mode: '2d', framing: 'view', viewport: { width: 1200 } }, { format: 'pdf' }],
+    ['a projection beside a flat picture', [`${NONE} out for the 3D view.`], { mode: '2d', projection: 'orthographic' }],
+    ['the same beside a flat clip', [`${NONE} out for the 3D view.`], { mode: '2d', projection: 'orthographic' }, { format: 'gif' }],
+    ['the same beside a saved view that is flat too', [`${NONE} out for the 3D view.`], { mode: '2d', view: 'Plan', projection: 'orthographic' }],
+    ['the same beside a PDF of the flat view', [`${NONE} out: ${OPENS('PDF')}`], { mode: '2d', projection: 'orthographic' }, { format: 'pdf' }],
+    ['the same where that PDF opens with a picture of the view', [`${NONE} out: ${OPENS('PDF')}`], { mode: '2d', projection: 'orthographic', includeView: true }, { format: 'pdf' }],
+    ['a projection and a framing beside a PDF of the flat view, each with its own way', [`${NONE} out: ${OPENS('PDF')}`, FLAT_PAGES('"options.framing"')], { mode: '2d', projection: 'orthographic', framing: 'view' }, { format: 'pdf' }],
+    ['a projection beside a deck of the flat view', [`${NONE} out and add "options.includeView": ${OPENS('deck')}`], { mode: '2d', projection: 'orthographic' }, { format: 'pptx' }],
+    ['the same beside a deck with no title slide', [`${NONE} and "options.slideTitles" out and add "options.includeView": ${OPENS('deck')}`], { mode: '2d', projection: 'orthographic', slideTitles: false }, { format: 'pptx' }],
+    ['the same where that deck opens with a picture of the view', [`${NONE} out: ${OPENS('deck')}`], { mode: '2d', projection: 'orthographic', includeView: true }, { format: 'pptx' }],
     ['a camera beside a 3D model', [NO_CAMERA('"options.mode" and "options.view"')], { mode: '2d', view: 'top' }, { format: 'glb' }],
     ['the way of the names beside a file that is flat', [FLAT_NAMES], { labelMode: 'flat' }, { format: 'svg' }],
     ['the same beside a deck', [FLAT_NAMES], { labelMode: 'billboard' }, { format: 'pptx' }],
@@ -78,6 +91,11 @@ describe('the options of an export that change nothing in its file', () => {
     ['shapes to close in on beside a deck', [NOT_CLOSER], { shapes: ['Oven'] }, { format: 'pptx' }],
     ['shapes to close in on beside a 3D model', [NOT_CLOSER], { shapes: ['Oven'] }, { format: 'glb' }],
     ['the margin of an SVG beside the drawing itself', [notFor('padding', 'svg')], { padding: 40 }, { format: 'json' }],
+    ['the view and the camera beside the drawing itself', [NO_PICTURE('"options.mode" and "options.view"')], { mode: '2d', view: 'top' }, { format: 'json' }],
+    ['the same with a framing, which some pictures alone take', [notFor('framing', 'png, jpeg, webp, pdf and pptx'), NO_PICTURE('"options.view"')], { framing: 'view', view: 'top' }, { format: 'json' }],
+    ['all else that is of a picture beside the drawing itself', [NO_PICTURE('"options.shapes", "options.layerNames" and "options.theme"')], { theme: 'dark', layerNames: true, shapes: ['Oven'] }, { format: 'json' }],
+    ['the view and the camera beside a definition', ['"options.mode" and "options.view" changed nothing: a YAML file holds the drawing, not a picture of it. Export a picture (png) for that.'], { mode: '3d', view: 'top' }, { format: 'yaml', what: 'definition' }],
+    ['the view, the camera and the way of the names beside a story as text', [NO_PICTURE_IN_TEXT('"options.mode", "options.view" and "options.labelMode"')], { mode: '2d', view: 'top', labelMode: 'flat' }, { format: 'md', what: 'story' }],
   ])('%s: one sentence each', (_asked, sentences, options, of) => {
     expect(said(options, of)).toEqual(sentences)
   })
@@ -89,7 +107,8 @@ describe('the options of an export that change nothing in its file', () => {
     ['names of layers of a flat picture whose layers are laid apart', { mode: '2d', layerNames: true }, { doc: shop({ layersApart: true }) }],
     ['names turned to the camera from the front', { view: 'front', labelMode: 'billboard' }],
     ['the flat view with a saved view that looks straight down without perspective, which is flat', { mode: '2d', view: 'Plan' }],
-    ['the way of the names in the file of the drawing', { labelMode: 'flat', mode: '2d' }, { format: 'json' }],
+    ['the way of the names in the file of the drawing, which keeps it', { labelMode: 'flat' }, { format: 'json' }],
+    ['the numbers of a story as text', { runNumbers: false, scenario: 'Monday' }, { format: 'md', what: 'story' }],
     ['the options of a 3D model beside one', { sheets: false, labels: true, base: false }, { format: 'glb' }],
     ['the ticks of the film of a recording', { labels: true, theme: 'dark' }, { format: 'mp4', what: 'recording' }],
     ['what a picture takes', { width: 800, height: 500, viewport: { width: 1200 }, background: 'transparent', framing: 'view', settle: 100, timeout: 9000 }],
@@ -105,6 +124,7 @@ describe('the options of an export that change nothing in its file', () => {
     ['what a deck takes', { title: 'Bakery', slideTitles: true, fontFace: 'Calibri' }, { format: 'pptx' }],
     ['an option that was left undefined', { theme: undefined, sheets: undefined }],
     ['a name that is near no option, which a newer page may know', { zephyrOfTheSea: 1 }],
+    ['a projection of a picture of the 3D view, and of one that a camera turns there', { mode: '2d', view: 'top', projection: 'orthographic' }, { format: 'pdf' }],
   ])('%s: nothing is said', (_asked, options, of) => {
     expect(said(options, of)).toEqual([])
   })

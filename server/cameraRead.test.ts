@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument } from '../src/model/defaults'
 import { Exporter } from './render'
+import { cameraAsSent } from './cameraRead'
 import type { ExportRequestOptions } from './render'
 import { readSheetOptions } from './sheet'
 
@@ -10,9 +11,24 @@ const said = async (options: ExportRequestOptions): Promise<string | undefined> 
 const TWO = '"options.camera" is another name for "options.view", and the two differ: "clearest" and "front". Send one of them.'
 
 describe('the option "camera" of an export', () => {
-  it('is read as the option "view"', async () => {
-    expect(await said({ camera: 'top' })).toMatch(/^"options\.view" changed nothing: /)
-    expect(await said({ camera: 'top' })).toBe(await said({ view: 'top' }))
+  it('is read as the option "view", and what is said of it names the word that was sent', async () => {
+    expect(await said({ view: 'top' })).toMatch(/^"options\.view" changed nothing: /)
+    expect(await said({ camera: 'top' })).toBe((await said({ view: 'top' }))?.replace('options.view', 'options.camera'))
+  })
+
+  it('is named as it was sent by a refusal too', async () => {
+    // The design document takes no option.
+    const refused = async (options: ExportRequestOptions): Promise<string> => new Exporter({ appUrl: () => null }).export(createDocument('Bakery'), 'md', { what: 'document', ...options }).then(() => '', (error: Error) => error.message)
+    const byView = await refused({ view: 'top' })
+    expect(byView).toContain('"options.view"')
+    expect(await refused({ camera: 'top' })).toBe(byView.replaceAll('options.view', 'options.camera'))
+    expect(() => readSheetOptions({ camera: 7 })).toThrow('"options.camera" must be the name of a camera')
+  })
+
+  it('leaves every other word of a sentence as it is, and says "view" where that was sent', () => {
+    const LEAVE = 'Leave "options.view" out. "options.viewport" and "options.mode" stay.'
+    expect(cameraAsSent({ camera: 'top' })(LEAVE)).toBe('Leave "options.camera" out. "options.viewport" and "options.mode" stay.')
+    for (const sent of [undefined, {}, { view: 'top' }, { view: 'top', camera: 'top' }, { camera: undefined }]) expect(cameraAsSent(sent)(LEAVE)).toBe(LEAVE)
   })
 
   it('may stand beside a "view" that names the same camera, and one that is left undefined is none', async () => {

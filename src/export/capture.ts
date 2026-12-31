@@ -15,7 +15,7 @@ import { bridge } from '../scene/bridge'
 import { useDiagramTransition } from '../scene/diagramTransition'
 import { unrevealedLayerIds } from '../scene/layerDive'
 import { resetLiveChanges } from '../scene/liveChanges'
-import { layNamesAsForEverything } from '../scene/names'
+import { layNamesAsForEverything, namesBegin } from '../scene/names'
 import { picturesLeftBare } from '../scene/noteDoc/picturesLeftBare'
 import { nameOnStage } from '../scene/nodes/labelLayout'
 import { wordsComingSince } from '../scene/nodes/wordsComing'
@@ -91,7 +91,10 @@ export interface CaptureRequest extends PixelSize {
    * drawing is in it, and it is framed to them wherever the view stands (./shapesAlone.ts). `framing` is not read.
    */
   only?: readonly ID[]
-  /** The names of the layers keep off the shapes and the lines of a fitted picture (./namesAside.ts). For one picture: in the frames of a film a name would jump. */
+  /**
+   * One picture, whose names stand by its own frame: those of the layers keep off the shapes and the lines of a fitted
+   * one (./namesAside.ts), and those of the shapes are laid out in it. In the frames of a film a name would jump.
+   */
   namesAside?: boolean
   /** The stage may go into a shape and out of one while the capture lasts, as in a film (`borrowDocument`). */
   travels?: boolean
@@ -1331,6 +1334,15 @@ export async function beginCapture(request: CaptureRequest): Promise<CaptureSess
     //    the run moves in it: the playback is paused.
     if (bare) {
       for (let gone = 0; gone < BARE_SETTLE_SECONDS - 1e-9; gone += BARE_SETTLE_STEP) render(BARE_SETTLE_STEP)
+    }
+
+    // 8. The names of a still are laid out in its own frame, not as the stage happened to have them: in a fitted one by
+    //    the order alone, as on a view that opens. A name has its plate from the drawing after the one that gives it a
+    //    place, so they are laid once before the frame that is read.
+    const squeeze = containScale(root.size.width / root.size.height, size.width / size.height)
+    if (request.namesAside && (fitted || squeeze.x !== 1 || squeeze.y !== 1)) {
+      if (fitted) namesBegin()
+      render()
     }
 
     return { width: size.width, height: size.height, canvas, render, end }

@@ -68,6 +68,9 @@ export function insideDealt(walks: readonly Walked[], shares: number): string[][
 /** The whole name and the whole label of a shape as a person may type them: in small letters and in capitals, each once. */
 export const namedWhole = (walked: Walked): string[] => [...new Set([walked.name, walked.label].flatMap((said) => [said.toLowerCase(), said.toUpperCase()]))]
 
+/** Whether too few of the typings of a walk stood beside another shape for the walk to say anything: ten at the most, or for a short name half of them. */
+export const metTooFew = (walked: Walked, besideAnother: number): boolean => besideAnother <= Math.min(10, walked.typings.length / 2)
+
 /**
  * The packs of these walks whose folder is one word, each once: that word asks for the pack in the Library and in the list of commands, which read a
  * folder of several words ("business-apps") as those words.

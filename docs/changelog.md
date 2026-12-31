@@ -3,10 +3,22 @@
 ## Unreleased
 
 - A new pack, Business apps, has a general shape for each kind of app where a company keeps its data:
-  CRM, ERP system, help desk, accounting, HR, marketing, online shop, web analytics, spreadsheet and data
-  connector. Salesforce, HubSpot, Dynamics 365, Zoho CRM and Pipedrive are there by name. The example
-  "From business apps to a warehouse" shows them at work.
-- Large drawings are made faster: a batch of 3,000 shapes and 3,000 connectors takes about a second.
+  CRM, ERP system, help desk, accounting, HR, marketing, online shop, web analytics, spreadsheet, data
+  connector and adverts. Nineteen products are there by name, such as Salesforce, HubSpot, Zendesk,
+  ServiceNow, SAP, Stripe, Shopify and Google Sheets. Data platforms has Snowflake. The example "From
+  business apps to a warehouse" shows some of them at work.
+- In 3D a shape can be pressed by its name: a click on the name selects the shape, a double click opens
+  its options, the right button opens its menu and a drag moves it. The same holds in the flat view for
+  a name that stands beside its shape.
+- The list of commands finds a shape in Basic by the words that the page of its pack lists, such as
+  "excel" for Spreadsheet and "payroll" for HR system. The Library finds a name typed with a space in
+  it, such as "sales force".
+- A picture in 3D places the names of its shapes for its own frame, so more of them can be read. What
+  the app says about names that are hidden or too small agrees with the picture, and counts names that
+  face the camera as well. Arranging some shapes puts none of them over the name of another.
+- Large drawings are made faster: a batch of 3,000 shapes and 3,000 connectors takes about a second. The
+  tools for agents answer a batch of more than 200 operations in short: how many of each kind, the new
+  ids as ranges, and the warnings.
 - A check that stops because a drawing is too large or too crowded says what it looked for, what it did
   not, and what to do next. A command that an answer suggests carries the `--dir` or `--server` that you
   typed, so you can run it as it stands. `superglass new --replace` counts equal explanations and stories
@@ -27,11 +39,15 @@
   diagrams with `--camera clearest` says from where each is seen. A flat picture with its layers laid
   apart says when the words on its connectors are too small to read. With several diagrams in one call,
   the answer says which file an option changed nothing in. `camera` is another name for the option
-  `view`, and beside the flat view the answer says that the picture is in 3D.
+  `view`, and beside the flat view the answer says that the picture is in 3D. A projection beside the
+  flat view is named too, and so are the options of a picture beside a JSON, YAML or Markdown file.
+  `export_diagram` hands on every note of an export, as the command prints it.
 - Arrange the shapes and `layout` try several orders of the shapes, and now compare them once the
   connectors are done. `layout` also tidies the connectors as Arrange the shapes does: in many drawings
   far fewer of them cross. All of them, and Tidy the connectors, join two shapes that face each other by
-  one straight line where they can, and lead the other connectors round it.
+  one straight line where they can, and lead the other connectors round it. Two connectors are led apart
+  where one would be taken for the other: none ends in the words of another or at the place where
+  another starts, wherever another way is found.
 - A name with quotation marks in it stays between its own marks in messages, hints and tutorials.
 - `layout` takes wider gaps in a diagram of several layers where shapes or names would hide each other in
   3D, and its answer has them as `spacing`. Arrange the shapes in the app does the same. `layout` and
@@ -42,7 +58,8 @@
   and words that something hides or crosses. It also names a label that nearly touches something, and
   says where on its line to move it. `--camera clearest` takes a picture from where the least is hidden,
   and the answer says how to keep that view. A picture from very low says that names are not judged from
-  there.
+  there. In the flat view it finds a name that another shape covers, and two connectors that are taken
+  for one, and gives an operation that cures it where it finds one.
 - Leave the layer names out of a 3D picture and keep the layer sheets: `--option layerNames=false`. Or
   make the names larger: `"layerFontSize": 28` in `setSettings`, or "Text size on layer names" in
   Settings. In a picture of the whole diagram the names keep off shapes and lines. `superglass embed

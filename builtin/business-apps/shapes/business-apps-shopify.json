@@ -1,0 +1,11 @@
+{
+  "name": "Shopify",
+  "hint": "Runs online shops: products, orders, payments and shipping",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "like": "service",
+  "glyph": "package-check",
+  "style": { "fill": "#4a7a2c" },
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 5759
+}

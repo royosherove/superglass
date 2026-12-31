@@ -1,17 +1,20 @@
 import { FIT_MARGIN, WIDEST_LENS_ZOOM } from '../geometry/fitMargin'
-import { nameColumns, namePlate, plateCorners, platesOf } from '../geometry/layerNamePlate'
+import { nameColumns, namePlate, NAMES_BACK_OFF, plateCorners, platesOf } from '../geometry/layerNamePlate'
 import type { ScreenAxes } from '../geometry/layerNamePlate'
 import { roughTabWidth, tabLabel } from '../geometry/layerNameTab'
-import { basesOf, leastAndMost, shapeBoxes } from '../model/geometry'
+import { basesOf, leastAndMost, shapeBoxes, sheetRect } from '../model/geometry'
 import { layerHeights } from '../model/layerRoom'
 import { visibleNodes } from '../model/layers'
 import { sheetShapeOf } from '../model/layerSheet'
 import { sheetOutline, sheetPlaces } from '../model/sheetPlace'
-import { storeyPlaces } from '../model/storey'
+import { storeyPlaces, storeyRuns } from '../model/storey'
+import { startViewOf } from '../model/startView'
+import { LAYER_TEXT_SIZE, layerTextSize } from '../model/textSize'
 import type { ArchDocument, CameraPose, Vec3 } from '../model/types'
-import { eyeOf, USUAL } from './hiddenIn3d'
-import type { Eye } from './hiddenIn3d'
+import { awayFrom, eyeFrom, LENS, poseOf, USUAL } from './pictureEye'
+import type { Eye, Look } from './pictureEye'
 import { lyingNames } from './pictureNames'
+import type { LyingName } from './pictureNames'
 
 /**
  * HOW LARGE A PICTURE OF THE WHOLE DIAGRAM IN 3D DRAWS IT, by reckoning alone: how many pixels one unit of the
@@ -41,11 +44,16 @@ const axesOf = (round: number, up: number): ScreenAxes => ({
   right: { x: Math.cos(round), y: 0, z: -Math.sin(round) },
   up: { x: -Math.sin(round) * Math.sin(up), y: Math.cos(up), z: -Math.cos(round) * Math.sin(up) },
 })
-const USUAL_AXES = axesOf(USUAL.round * RADIANS, USUAL.up * RADIANS)
 
-function axesFrom({ position, target }: CameraPose): ScreenAxes {
-  const [x, y, z] = position.map((at, axis) => at - target[axis])
-  return axesOf(Math.atan2(x, z), Math.atan2(y, Math.hypot(x, z)))
+/** From where a camera looks: so many degrees round, and over the ground. */
+function lookOf(pose: CameraPose): { round: number; up: number } {
+  const { x, y, z } = awayFrom(pose)
+  return { round: Math.atan2(x, z) / RADIANS, up: Math.atan2(y, Math.hypot(x, z)) / RADIANS }
+}
+
+function axesFrom(pose: CameraPose): ScreenAxes {
+  const { round, up } = lookOf(pose)
+  return axesOf(round * RADIANS, up * RADIANS)
 }
 
 /** The layers that show, each with its sheet and how high it stands. */
@@ -59,32 +67,168 @@ function sheetsShown(view: ArchDocument) {
   })
 }
 
-/** The corners of the names of the layers as this eye has them. */
-function namesBeside(sheets: ReturnType<typeof sheetsShown>, size: number | undefined, eye: Eye, axes: ScreenAxes): Vec3[] {
+/** The names of the layers as this eye has them, each by the corners of its plate. */
+function namesBeside(sheets: ReturnType<typeof sheetsShown>, size: number | undefined, eye: Eye, axes: ScreenAxes): Vec3[][] {
   return nameColumns(sheets, size).flatMap((column, at) => {
     if (column.leftOut) return []
     const { y, width: own } = sheets[at]
-    return platesOf(column, own).flatMap(({ width, down }) => {
+    return platesOf(column, own).map(({ width, down }) => {
       const plate = namePlate(axes, column.rect, width, ({ head }) => eye.seen({ x: head.x, y, z: head.z })?.scale ?? 1, column.widest, column.rim, column.size)
       return plateCorners(plate, y, width, down)
     })
   })
 }
 
-/** The eye of the stage that a picture of the whole diagram is taken of, and so many times as large as that stage the picture draws it. `pose`: the camera; the usual view where none is given. Null where nothing is shown, and where a part of it is behind the camera. */
-function fitted(view: ArchDocument, { width, height, stage, layerNames }: FittedPicture, pose?: CameraPose): { eye: Eye; times: number } | null {
-  const held: Vec3[] = shapeBoxes(view, visibleNodes(view)).flatMap(({ min, max }) => [min.x, max.x].flatMap((x) => [min.y, max.y].flatMap((y) => [min.z, max.z].map((z) => ({ x, y, z })))))
-  for (const { corners, y } of lyingNames(view, basesOf(view))) held.push(...corners.map(({ x, z }) => ({ x, y, z })))
+/** What a picture of the whole diagram is fitted to, in pixels of the stage that it is taken of. */
+interface Fit {
+  eye: Eye
+  /** So many times as large as that stage the picture draws it. */
+  times: number
+  middle: { x: number; y: number }
+  /** The names of the layers, each by the corners of its plate. */
+  layerNames: Vec3[][]
+}
+
+/** `pose`: the camera; the usual view where none is given. Null where nothing is shown, and where a part of it is behind the camera. */
+function fitted(view: ArchDocument, { width, height, stage, layerNames }: FittedPicture, pose?: CameraPose, shown = onStage(view)): Fit | null {
+  const held = placesHeld(shown)
   const sheets = layerNames || view.settings.showLayerPlanes ? sheetsShown(view) : []
   for (const { rect, y } of sheets) held.push(...[rect.minX, rect.maxX].flatMap((x) => [rect.minZ, rect.maxZ].map((z) => ({ x, y, z }))))
-  const eye = eyeOf({ ...view, views: pose ? [{ id: '', name: '', start: true, pose }] : [] }, held, stage)
-  if (!eye) return null
-  const points = [...held, ...(layerNames ? namesBeside(sheets, view.settings.layerFontSize, eye, pose ? axesFrom(pose) : USUAL_AXES) : [])]
-  const seen = points.flatMap((at) => eye.seen(at) ?? [])
-  if (seen.length < points.length) return null
-  const [across, down] = [leastAndMost(seen.map(({ x }) => x)), leastAndMost(seen.map(({ y }) => y))]
-  const times = (1 - FIT_MARGIN) * Math.min(width / Math.max(across.most - across.least, 1), height / Math.max(down.most - down.least, 1))
-  return { eye, times }
+  const from = (camera: CameraPose | null): Fit | null => {
+    const eye = camera ? eyeFrom(camera, stage) : null
+    if (!eye) return null
+    const plates = layerNames ? namesBeside(sheets, view.settings.layerFontSize, eye, axesFrom(camera!)) : []
+    const points = [...held, ...plates.flat()]
+    const seen = points.flatMap((at) => eye.seen(at) ?? [])
+    if (seen.length < points.length) return null
+    const [across, down] = [leastAndMost(seen.map(({ x }) => x)), leastAndMost(seen.map(({ y }) => y))]
+    const times = (1 - FIT_MARGIN) * Math.min(width / Math.max(across.most - across.least, 1), height / Math.max(down.most - down.least, 1))
+    return { eye, times, middle: { x: (across.least + across.most) / 2, y: (down.least + down.most) / 2 }, layerNames: plates }
+  }
+  const fit = from(pose ?? cameraIn3d({ ...view, views: [] }, shown, stage))
+  if (!pose || pose.projection === 'orthographic') return fit
+  // From so near the page takes the camera back for the picture, the same way round.
+  const whole = Math.min(width / stage.width, height / stage.height)
+  return fit && fit.times / whole >= WIDEST_LENS_ZOOM ? fit : from(poseOf({ ...lookOf(pose), projection: pose.projection }, held, stage))
+}
+
+/** What a 3D view of the whole diagram has in it beside the sheets of its layers. */
+export interface OnStage {
+  shapes: ReturnType<typeof shapeBoxes>
+  /** The names that lie under their shapes and on them. */
+  names: readonly LyingName[]
+  /** The places that the connectors go by. */
+  ways: readonly Vec3[]
+}
+
+export const onStage = (view: ArchDocument, ways: readonly Vec3[] = [], names: readonly LyingName[] = lyingNames(view, basesOf(view))): OnStage => ({ shapes: shapeBoxes(view, visibleNodes(view)), names, ways })
+
+/** How far the name of a layer reaches from the rim of its sheet at its usual size, as the stage frames a drawing (`TAB_REACH` of src/scene/stage/bounds.ts). */
+const NAME_REACH = 34
+
+/**
+ * The box that the stage frames a whole diagram by (`fitBox` of src/scene/stage/bounds.ts), by its corners: round its shapes, the names that lie
+ * under them, the ways of its connectors and the sheets of its layers with the reach of their names toward the reader.
+ */
+function boxOnStage(view: ArchDocument, { shapes, names, ways }: OnStage, fromNorth = false): Vec3[] {
+  const places: Vec3[] = shapes.flatMap(({ min, max }) => [min, max])
+  if (places.length === 0) return places
+  // Names that face the camera stand on their shapes, and the stage counts none.
+  if (view.settings.labelMode !== 'billboard') for (const { corners, y } of names) places.push(...corners.map(({ x, z }) => ({ x, y, z })))
+  for (const way of ways) places.push(way)
+  const { minX, maxX, minZ, maxZ } = sheetRect(view)
+  const reach = NAME_REACH * Math.max(1, layerTextSize(view.settings) / LAYER_TEXT_SIZE)
+  const heights = layerHeights(view, view.settings.layerSpacing)
+  for (const layer of view.layers) {
+    const y = heights.get(layer.id)
+    if (layer.visible && y !== undefined) places.push({ x: minX, y, z: minZ - (fromNorth ? reach : 0) }, { x: maxX, y, z: maxZ + (fromNorth ? 0 : reach) })
+  }
+  const [x, y, z] = [places.map((at) => at.x), places.map((at) => at.y), places.map((at) => at.z)].map(leastAndMost)
+  return [x.least, x.most].flatMap((east) => [y.least, y.most].flatMap((high) => [z.least, z.most].map((south) => ({ x: east, y: high, z: south }))))
+}
+
+/**
+ * The camera that a diagram is looked at with in 3D: from `look`, else that of the view it opens with, else the
+ * usual one as the page frames it by itself. Null where nothing is shown.
+ */
+export function cameraIn3d(view: ArchDocument, held: OnStage, stage: FittedPicture['stage'], look?: Look): CameraPose | null {
+  const own = look ? undefined : startViewOf(view.views)?.pose
+  if (own) return held.shapes.length > 0 ? own : null
+  const places = boxOnStage(view, held, look && Math.cos(look.round * RADIANS) < 0)
+  if (places.length === 0) return null
+  const pose = poseOf(look ?? USUAL, places, stage)
+  return look && !(look.round === USUAL.round && look.up === USUAL.up) ? pose : beforeTheFade(view, namesWhole(view, pose, stage), stage)
+}
+
+/** A layer over another begins to fade where its sheet fills so much of the view, and each storey further down later (`DIVE` of src/scene/layerDive.ts). */
+const FADES_AT = 1.05
+const LATER_EACH_STOREY = 1.6
+/** So much further back than that the stage frames a whole diagram (`SOLID_MARGIN` of src/scene/stage/rig/framing.ts). */
+const CLEAR_OF_THE_FADE = 1.01
+
+/** The usual camera as far back as the stage takes it so that no layer fades (`solidScale` of src/scene/stage/rig/framing.ts). */
+function beforeTheFade(view: ArchDocument, pose: CameraPose, stage: FittedPicture['stage']): CameraPose {
+  if (pose.projection === 'orthographic') return pose
+  const { minX, maxX, minZ, maxZ } = sheetRect(view)
+  const nearest = (CLEAR_OF_THE_FADE * Math.max(((maxX - minX) * stage.height) / stage.width, maxZ - minZ)) / (2 * Math.tan((LENS / 2) * RADIANS) * FADES_AT)
+  const heights = layerHeights(view, view.settings.layerSpacing)
+  const storeys = storeyRuns(view.layers).map((run) => run.filter((layer) => layer.visible)).filter((run) => run.length > 0)
+  const down = awayFrom(pose).y
+  const back = storeys.slice(1).reverse().flatMap((run, rank) => run.map((layer) => nearest / LATER_EACH_STOREY ** rank - (pose.target[1] - (heights.get(layer.id) ?? 0)) / down))
+  const own = Math.hypot(...pose.position.map((at, axis) => at - pose.target[axis]))
+  const further = back.reduce((most, one) => Math.max(most, one / own), 1)
+  return { ...pose, position: pose.position.map((at, axis) => pose.target[axis] + (at - pose.target[axis]) * further) as CameraPose['position'] }
+}
+
+/** How often the way back is halved until the names of the layers are just whole. */
+const HALVES = 16
+
+/** The usual camera as the stage takes it back, a little, until the name of each layer is whole on it (`namesWholeScale` of src/scene/stage/rig/framing.ts). */
+function namesWhole(view: ArchDocument, pose: CameraPose, stage: FittedPicture['stage']): CameraPose {
+  const sheets = sheetsShown(view)
+  const at = (scale: number): CameraPose => ({ ...pose, position: pose.position.map((own, axis) => pose.target[axis] + (own - pose.target[axis]) / scale) as CameraPose['position'] })
+  const cut = (scale: number): boolean => {
+    const eye = eyeFrom(at(scale), stage)
+    return eye !== null && namesBeside(sheets, view.settings.layerFontSize, eye, axesFrom(pose)).some((plate) =>
+      plate.some((corner) => {
+        const seen = eye.seen(corner)
+        return !seen || seen.x < 0 || seen.y < 0 || seen.x > stage.width || seen.y > stage.height
+      }),
+    )
+  }
+  if (pose.projection === 'orthographic' || !cut(1)) return pose
+  let [whole, cutAt] = [NAMES_BACK_OFF, 1]
+  for (let i = 0; i < HALVES && !cut(whole); i++) {
+    const between = Math.sqrt(whole * cutAt)
+    if (!cut(between)) whole = between
+    else cutAt = between
+  }
+  return at(whole)
+}
+
+/** The corners of the shapes that show and of their names, and the ways of the connectors. */
+const placesHeld = ({ shapes, names, ways }: OnStage): Vec3[] => [
+  ...shapes.flatMap(({ min, max }) => [min.x, max.x].flatMap((x) => [min.y, max.y].flatMap((y) => [min.z, max.z].map((z) => ({ x, y, z }))))),
+  ...names.flatMap(({ corners, y }) => corners.map(({ x, z }) => ({ x, y, z }))),
+  ...ways,
+]
+
+/** A picture of the whole diagram as its own frame shows it, in pixels of the stage that it is taken of. */
+export interface PictureSeen {
+  eye: Eye
+  layerNames: Array<Array<{ x: number; y: number }>>
+}
+
+/** What a picture of the whole diagram shows that this camera takes on a stage of that size: fitted to all that it holds, wherever the stage shows it. */
+export function pictureSeen(view: ArchDocument, pose: CameraPose, stage: FittedPicture['stage'], shown: OnStage): PictureSeen | null {
+  const fit = fitted(view, { ...stage, stage, layerNames: true }, pose, shown)
+  if (!fit) return null
+  const { eye, times, middle } = fit
+  const seen: Eye['seen'] = (place) => {
+    const at = eye.seen(place)
+    return at && { x: stage.width / 2 + (at.x - middle.x) * times, y: stage.height / 2 + (at.y - middle.y) * times, scale: at.scale * times }
+  }
+  return { eye: { seen, toward: eye.toward }, layerNames: fit.layerNames.map((plate) => plate.flatMap((at) => seen(at) ?? [])) }
 }
 
 /** How large a picture of the whole diagram in 3D from the usual view draws it. Null where nothing is shown. */
@@ -94,12 +238,12 @@ export function fittedScale(view: ArchDocument, picture: FittedPicture): ScaleAt
 }
 
 /**
- * How many times as large as on its stage a picture of the whole diagram from this camera draws it. Null where nothing
- * is shown, and where the page takes the camera back for the picture (`WIDEST_LENS_ZOOM`): what it draws then is not
- * what the camera sees on the stage.
+ * How many times as large as a picture of the size of its stage (`pictureSeen`) this one draws the diagram from the same
+ * camera: a file of another size or shape is that picture, fitted into it. Null where nothing is shown.
  */
-export function fittedTimes(view: ArchDocument, picture: FittedPicture, pose: CameraPose): number | null {
-  const fit = fitted(view, picture, pose)
-  const whole = Math.min(picture.width / picture.stage.width, picture.height / picture.stage.height)
-  return fit && fit.times / whole >= WIDEST_LENS_ZOOM ? fit.times : null
+export function timesOfStage(view: ArchDocument, picture: FittedPicture, pose: CameraPose): number | null {
+  if (picture.width === picture.stage.width && picture.height === picture.stage.height && picture.layerNames) return 1
+  const shown = onStage(view)
+  const [own, asStage] = [picture, { ...picture, ...picture.stage }].map((one) => fitted(view, one, pose, shown))
+  return own && asStage && own.times / asStage.times
 }

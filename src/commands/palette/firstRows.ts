@@ -69,6 +69,7 @@ function each(state: ListState, rule: string, firstByTyped: Readonly<Record<stri
 const BUILDING = ['B0', 'B1'] as const
 /** The rule of a row that no rule of the order moves: what main's list gives, read off main's list and off no older one. A row that a rule turns says that rule. */
 const AS_IT_WAS = 'as it was'
+const BY_ITS_PAGE = 'in the classic UI in Basic an everyday word finds its shape, under the rows that hold the word'
 /** “Hide layer here”: the words of its title lead to it, and what was typed before it came leads where it led. */
 const HIDE_HERE_IS_ITS_TITLE = 'stands behind until “here” is typed whole: the words of its title lead to it; “hide”, “hide layer” and “layer” lead where they led'
 
@@ -445,7 +446,7 @@ const BASIC: FirstRows[] = [
     greyed: ['view.saved.3'],
     rule: AS_IT_WAS,
   },
-  { typed: 'backlog', state: 'BASIC', first: [], whole: true, rule: AS_IT_WAS },
+  { typed: 'backlog', state: 'BASIC', first: [c('work-queue')], listed: [c('task-board'), c('task-item')], rule: BY_ITS_PAGE },
   // The shape “Build station” stands third, by its label “Build”. The tutorial “Build a story” stands fifth, before Basic's own “Build a drawing”, and “Use the AI factory interface” seventh: both tutorials' titles begin
   // with the word and the shorter one scores higher; Basic's list has no rule that holds a row back, and a pair moves the first row alone.
   { typed: 'build', state: 'BASIC', first: [c('build'), 'factory.view.build', c('abstract-station-build'), c('failed-build'), 'help.tutorial.storyBuild', 'help.tutorial.drawing', 'factory.interface.factory'], rule: 'as it is: of two titles that begin with the word the shorter stands first' },
@@ -565,7 +566,7 @@ const AN_AGENT_OF_YOUR_OWN: FirstRows[] = [
   ]),
   // "Command line" is in the name of a shape: the command is not found by those two words, and the list is what it was.
   { typed: 'command line', state: 'B0', first: [c('aws-command-line-interface'), c('terminal-agent')], whole: true, rule: A_SHAPE_KEEPS_ITS_NAME },
-  { typed: 'command line', state: 'BASIC', first: [c('aws-command-line-interface')], whole: true, rule: A_SHAPE_KEEPS_ITS_NAME },
+  { typed: 'command line', state: 'BASIC', first: [c('aws-command-line-interface'), c('terminal-agent')], whole: true, rule: BY_ITS_PAGE },
   // In a state the table has no row for yet: the rows "connect" and "agent" give, with the command after them.
   { typed: 'connect', state: 'MID', first: ['tool.connect', 'flow.liveFeed', 'insert.connectTo', 'insert.connector', 'agent.connect'], greyed: ['insert.connectTo', 'insert.connector'], rule: 'no pinned row gives way: the command stands after them' },
   { typed: 'agent', state: 'MID', first: [c('agent'), 'agent.chat', 'agent.newChat', 'agent.stop'], greyed: ['agent.stop'], listed: ['agent.connect'], rule: 'no pinned row gives way: the command is in the list after them' },

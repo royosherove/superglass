@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { lastNodeIds, nodeCount, openApp, stageCentre } from './helpers.ts'
 
 /**
- * The twenty-four shapes of the pack "Data platforms" are found after "/" by their names and in the Library, in both
+ * The twenty-five shapes of the pack "Data platforms" are found after "/" by their names and in the Library, in both
  * interfaces, and three of them by a short name or an everyday word: "kusto", "mf4" and "jupyter". A ClickHouse lands as a tile of its own in Icon
  * tiles and its table as a plain rounded box. The Library by pack has a section for the pack, and the pack has no
  * icon on the left bar until a person ticks it.
@@ -13,7 +13,7 @@ const SHELLS = [
   { name: 'the simple UI', shell: 'lean' },
   { name: 'the classic UI', shell: 'full' },
 ]
-/** The twenty-four in the catalogue's order, each with the title of its row: the eight general shapes, then the sixteen of products and formats. */
+/** The twenty-five in the catalogue's order, each with the title of its row: the eight general shapes, then the seventeen of products and formats. */
 const SHAPES = [
   { concept: 'data-catalog', title: 'Data catalog' },
   { concept: 'ingestion-job', title: 'Ingestion job' },
@@ -39,6 +39,7 @@ const SHAPES = [
   { concept: 'edelbyte', title: 'Edelbyte' },
   { concept: 'edelbyte-table', title: 'Edelbyte table' },
   { concept: 'edelbyte-lake-table', title: 'Edelbyte lake table' },
+  { concept: 'snowflake', title: 'Snowflake' },
 ]
 const IDS = SHAPES.map((one) => one.concept)
 /** A short name that people say for a shape, with the shape it finds. */
@@ -99,7 +100,7 @@ async function landed(page: Page, right: number) {
 }
 
 for (const { name, shell } of SHELLS) {
-  test(`AI factory, ${name}: each of the twenty-four shapes of the pack Data platforms is taken by its name typed after "/", kusto finds Azure Data Explorer, mf4 finds MDF recording and jupyter finds Notebook, and a ClickHouse lands as its own tile in Icon tiles, its table as a plain rounded box`, async ({ page }) => {
+  test(`AI factory, ${name}: each of the twenty-five shapes of the pack Data platforms is taken by its name typed after "/", kusto finds Azure Data Explorer, mf4 finds MDF recording and jupyter finds Notebook, and a ClickHouse lands as its own tile in Icon tiles, its table as a plain rounded box`, async ({ page }) => {
     // Twenty-four names, each typed letter by letter into a list that is made anew for every letter.
     test.slow()
     const errors = await openApp(page, `sample=tiny&mode=2d&shell=${shell}`)
@@ -121,7 +122,7 @@ for (const { name, shell } of SHELLS) {
   })
 }
 
-test('the Library by pack has a section Data platforms with twenty-four tiles, leads with Azure Data Explorer for "kusto", and the left bar has no icon for the pack', async ({ page }) => {
+test('the Library by pack has a section Data platforms with twenty-five tiles, leads with Azure Data Explorer for "kusto", and the left bar has no icon for the pack', async ({ page }) => {
   const errors = await openApp(page, 'sample=tiny&mode=2d&shell=full')
   // The bar stands still first: its count is read twice a moment apart.
   await expect.poll(async () => [await barIcons(page).count(), await barIcons(page).count()]).toEqual([22, 22])

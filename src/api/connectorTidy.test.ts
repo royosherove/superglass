@@ -36,16 +36,20 @@ import type { TidyPlan } from './connectorTidy'
  * reference 16 pairs on one line and 63 crossings, the mend none and 70, and the settling after it 59: the way
  * with one crossing fewer led a connector round its own end, which the pass does not take. One more is for a
  * straight step that would be bent: 60.
+ *
+ * Two connectors of which one is taken for the other (./arrowsJoined.ts) are led apart at the end: with everything
+ * selected that takes two crossings more in ticket-to-pull-request and in the reference and four in
+ * ai-software-factory, and with nothing selected three more in the reference.
  */
 const EXAMPLES: Array<{ id: string; build: () => ArchDocument; drawn: number; all: [number, number, number]; none: [number, number]; sides: [number, number] }> = [
   { id: 'tiny', build: tiny, drawn: 0, all: [0, 0, 0], none: [0, 0], sides: [0, 0] },
-  { id: 'ticket-to-pull-request', build: ticketToPullRequest, drawn: 5, all: [0, 0, 1], none: [0, 2], sides: [0, 0] },
+  { id: 'ticket-to-pull-request', build: ticketToPullRequest, drawn: 5, all: [0, 0, 3], none: [0, 2], sides: [0, 0] },
   // A selection of everything: in the order of the ids 59 crossings, 1 pair on one line and 1 label on a shape; tried
   // once more in the opposite order, 56 crossings and 1 pair on one line; with that pair mended, 60 crossings and
   // nothing for the check (`chooseSides` leaves 137 crossings and no pair).
-  { id: 'agent-platform-2027', build: agentPlatform, drawn: 82, all: [0, 0, 60], none: [0, 60], sides: [0, 0] },
+  { id: 'agent-platform-2027', build: agentPlatform, drawn: 82, all: [0, 0, 62], none: [0, 63], sides: [0, 0] },
   { id: 'dev-workflow', build: workflowFlat, drawn: 8, all: [0, 0, 3], none: [0, 2], sides: [0, 0] },
-  { id: 'ai-software-factory', build: aiSoftwareFactory, drawn: 18, all: [0, 0, 7], none: [0, 11], sides: [0, 0] },
+  { id: 'ai-software-factory', build: aiSoftwareFactory, drawn: 18, all: [0, 0, 11], none: [0, 11], sides: [0, 0] },
 ]
 
 const kinds = (doc: ArchDocument): Record<string, number> => {
@@ -139,10 +143,10 @@ describe.each(EXAMPLES)('the measure of the pass on $id', ({ build, drawn, all, 
   })
 })
 
-it('the reference, a selection of everything: the pair on one line that both tries leave is mended for four crossings', () => {
+it('the reference, a selection of everything: the pair on one line that both tries leave is mended for four crossings, and two lead apart the connectors that are taken for one another', () => {
   const doc = agentPlatform()
   const plan = planTidy(doc, ids(doc), true)
-  expect([plan.after.through, plan.after.shared, plan.after.label, plan.after.crossings]).toEqual([0, 0, 0, 60])
+  expect([plan.after.through, plan.after.shared, plan.after.label, plan.after.crossings]).toEqual([0, 0, 0, 62])
   const found = kinds(tidied(doc, plan))
   expect([found.through ?? 0, found.shared ?? 0, found.label ?? 0]).toEqual([0, 0, 0])
   // The same press on the same drawing gives the same answer.
@@ -155,8 +159,8 @@ it('the work of a press is counted in the pairs of sides it rates: mending a pai
   const tries = 8675
   expect(planTidy(doc, ids(doc), true).rated).toBeLessThanOrEqual(2 * tries)
   // With nothing selected the pass rated 5,450 before it mended; the mend and the settling after it take as much
-  // again (10,800 in all), and the bound leaves room for one round more.
-  expect(planTidy(doc, ids(doc), false).rated).toBeLessThanOrEqual(2.5 * 5450)
+  // again (10,800 in all), and what meets is led apart at the end and settled once more (15,200).
+  expect(planTidy(doc, ids(doc), false).rated).toBeLessThanOrEqual(3 * 5450)
   // A connector is rated on 25 pairs of sides, and a drawing with nothing to tidy costs one asking of each.
   const small = tiny()
   expect(planTidy(small, ids(small), true).rated).toBe(25 * ids(small).length)
@@ -173,13 +177,13 @@ it('the reference counts its hand-made routes: 35 for a selection of everything'
   expect(careful.handMadeKept).toBeGreaterThan(0)
 })
 
-it('nothing selected, the connectors whose shapes stand closest are asked first: the reference is left with no pair on one line of its 50, no connector that loops over itself, and 60 crossings', () => {
+it('nothing selected, the connectors whose shapes stand closest are asked first: the reference is left with no pair on one line of its 50, no connector that loops over itself, and 63 crossings', () => {
   const doc = agentPlatform()
   expect(kinds(doc).shared).toBe(50)
   const careful = planTidy(doc, ids(doc), false)
   // The order of the ids leaves the same.
-  expect([careful.after.through, careful.after.shared, careful.after.label, careful.after.round, careful.after.crossings]).toEqual([0, 0, 0, 0, 60])
-  expect([Object.keys(careful.edges).length, careful.handMadeGone, careful.handMadeKept]).toEqual([54, 33, 2])
+  expect([careful.after.through, careful.after.shared, careful.after.label, careful.after.round, careful.after.crossings]).toEqual([0, 0, 0, 0, 63])
+  expect([Object.keys(careful.edges).length, careful.handMadeGone, careful.handMadeKept]).toEqual([49, 28, 7])
   const found = kinds(tidied(doc, careful))
   expect([found.through ?? 0, found.shared ?? 0, found.label ?? 0]).toEqual([0, 0, 0])
   // The order is of the shapes, which a tidy does not move: the plan is the same whatever order the ids come in.

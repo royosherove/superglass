@@ -1027,3 +1027,19 @@ Online shop	business-apps-web-shop
 Web analytics	business-apps-web-analytics
 Spreadsheet	business-apps-spreadsheet
 Data connector	business-apps-data-connector
+Zendesk	business-apps-zendesk
+ServiceNow	business-apps-servicenow
+SAP	business-apps-sap
+Stripe	business-apps-stripe
+Shopify	business-apps-shopify
+Intercom	business-apps-intercom
+NetSuite	business-apps-netsuite
+Workday	business-apps-workday
+QuickBooks	business-apps-quickbooks
+Google Analytics	business-apps-google-analytics
+Marketo	business-apps-marketo
+Google Sheets	business-apps-google-sheets
+Airtable	business-apps-airtable
+Snowflake	snowflake
+Ads account	business-apps-ads-account
+Google Ads	business-apps-google-ads

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { afterEach, describe, expect, it } from 'vitest'
-import { fittedScale } from '../api/fittedScale'
+import { cameraIn3d, fittedScale, onStage } from '../api/fittedScale'
 import { applyOps } from '../api/ops'
 import type { Op } from '../api/ops'
 import { createDocument } from '../model/defaults'
@@ -42,12 +42,17 @@ function bakery({ names = SHORT, settings = {}, shapes = 5 }: Case): ArchDocumen
   ]).doc
 }
 
-/** How many pixels of the picture one unit takes at a place, as the stage's camera and the fit of a still draw it. */
-function drawnAt(doc: ArchDocument, picture: { width: number; height: number }, at: { x: number; y: number; z: number }): number {
+/** Where the stage's own camera stands on this drawing, and what it looks at. */
+function standsAt(doc: ArchDocument) {
   useDoc.getState().setDocument(doc)
   useUI.setState({ viewMode: '3d', exporting: true, shownNodeIds: null })
   const framed = frameContent('all', ISO_AZIMUTH, ISO_POLAR, STAGE, { spatial: true, lens: true })!
-  const pose = viewToPose({ target: framed.target, azimuth: ISO_AZIMUTH, polar: ISO_POLAR, scale: framed.scale, perspective: 1, flat: 0 }, 'perspective', STAGE.height)
+  return viewToPose({ target: framed.target, azimuth: ISO_AZIMUTH, polar: ISO_POLAR, scale: framed.scale, perspective: 1, flat: 0 }, 'perspective', STAGE.height)
+}
+
+/** How many pixels of the picture one unit takes at a place, as the stage's camera and the fit of a still draw it. */
+function drawnAt(doc: ArchDocument, picture: { width: number; height: number }, at: { x: number; y: number; z: number }): number {
+  const pose = standsAt(doc)
   const camera = new THREE.PerspectiveCamera(FOV_DEG, STAGE.width / STAGE.height, 1, 100_000)
   camera.position.set(...pose.position)
   camera.lookAt(...pose.target)
@@ -83,7 +88,7 @@ describe('how large a picture of the whole diagram in 3D draws it', () => {
     ['a wide drawing with larger names', { shapes: 14, settings: { layerFontSize: 28 } }],
   ])('is reckoned as it is drawn: %s', (_, one) => {
     const doc = bakery(one)
-    const { layerNames = true, picture = STAGE, within = 0.04 } = one
+    const { layerNames = true, picture = STAGE, within = 0.03 } = one
     keepLayerNames(layerNames)
     const scale = fittedScale(doc, { ...picture, stage: STAGE, layerNames })!
     for (const id of ['s0-0', 's1-1', `s2-${(one.shapes ?? 5) - 1}`]) {
@@ -91,6 +96,19 @@ describe('how large a picture of the whole diagram in 3D draws it', () => {
       const ratio = scale({ x, y: 0, z }) / drawnAt(doc, picture, { x, y: 0, z })
       expect(Math.abs(ratio - 1), `${id}: ${ratio}`).toBeLessThan(within)
     }
+  })
+
+  it.each<[string, Case]>([
+    ['a drawing as deep as it is wide', { shapes: 2 }],
+    ['a wide one, whose middle is not the middle of its picture', { shapes: 14 }],
+    ['one that is taken back for the names of its layers', { names: LONG, shapes: 9 }],
+    ['one with larger names of layers', { settings: { layerFontSize: 28 } }],
+    ['one whose names face the camera', { settings: { labelMode: 'billboard' } }],
+  ])('is looked at by the camera of the stage: %s', (_, one) => {
+    const doc = bakery(one)
+    const [own, stage] = [cameraIn3d(doc, onStage(doc), STAGE)!, standsAt(doc)]
+    const far = Math.hypot(...stage.position.map((at, axis) => at - stage.target[axis]))
+    for (const place of ['position', 'target'] as const) own[place].forEach((at, axis) => expect(Math.abs(at - stage[place][axis]) / far, `${place} ${axis}`).toBeLessThan(0.002))
   })
 
   it('is the usual view also where the diagram opens with a view of its own', () => {

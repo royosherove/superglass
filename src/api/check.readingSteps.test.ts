@@ -113,9 +113,17 @@ describe('the steps of the notes on reading', () => {
     expect(bounded.findings).toEqual(checkReport(doc).findings)
     expect(bounded.findings).toContainEqual(expect.objectContaining({ kind: 'overlap', diagram: 'g1' }))
     expect(bounded.notChecked).toEqual([])
-    const said = 'What is hard to read was not looked for in 2 diagrams: main, g1 "Oven". The drawing is too large for that: look at a picture.'
+    const said = 'What is hard to read was not looked for in 2 diagrams: main, g1 "Oven". The drawing is too large or too crowded for that: arrange the shapes with { "op": "layout", "diagram": "g1" }, then check again. Of the others look at a picture.'
     expect(bounded.notes?.filter((note) => note.kind === 'reading-left-out')).toEqual([{ kind: 'reading-left-out', message: said, shapes: [] }])
     expect(describeCheck(bounded)).toContain(`\n- ${said}\n`)
+  })
+
+  it('where shapes lie on one another the next step is to arrange them, and after it the notes are there', () => {
+    const heap = trays(60)
+    for (const node of Object.values(heap.nodes)) heap.nodes[node.id] = { ...node, position: { x: 0, z: 0 } }
+    const leftOut = (doc: ArchDocument): string[] => (checkReport(doc, {}, checkSteps(), { reading: checkSteps(20_000) }).notes ?? []).flatMap(({ kind, message }) => (kind === 'reading-left-out' ? [message] : []))
+    expect(leftOut(heap)).toEqual(['What is hard to read was not looked for in main. The drawing is too large or too crowded for that: arrange the shapes with { "op": "layout" }, then check again.'])
+    expect(leftOut(applyOps(heap, [{ op: 'layout' }]).doc)).toEqual([])
   })
 
   it('a check that has no steps left for them says the same', () => {

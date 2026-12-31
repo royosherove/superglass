@@ -1,6 +1,6 @@
 # Data platforms
 
-Shapes for data lakes and analytics: recordings, Parquet files, table formats, four platforms and eight general shapes.
+Shapes for data lakes and analytics: recordings, Parquet files, table formats, five platforms and eight general shapes.
 
 **When to use it.** When a drawing shows how data gets from recordings or files into tables, or any other data lake or log analytics. It goes with AWS S3, AWS
 Glue and AWS Athena.
@@ -8,7 +8,7 @@ Glue and AWS Athena.
 **How the shapes go together.** A Signal catalog decodes MDF recordings into Parquet files in a Data lake. An Ingestion job loads them into a platform's tables;
 a Query engine reads them in place, using a Data catalog. A Dashboard or a Notebook reads the tables.
 
-- Pack `data-platforms`: 24 shapes, all in the category Architecture (`superglass catalogue --group Architecture`). `--group` lists a whole category, from every
+- Pack `data-platforms`: 25 shapes, all in the category Architecture (`superglass catalogue --group Architecture`). `--group` lists a whole category, from every
   pack.
 - In the simple UI: the button "Shape…", under Data platforms.
 - In the advanced UI: the Library, under Data platforms.
@@ -40,7 +40,7 @@ a Query engine reads them in place, using a Data catalog. A Dashboard or a Noteb
 - **Query engine** (`query-engine`): Runs SQL over files where they lie, without loading them.
   - Outline: rounded box. Also found by: trino duckdb.
 - **Data warehouse** (`data-warehouse`): A database built for analytics over large tables.
-  - Outline: cylinder. Also found by: snowflake.
+  - Outline: cylinder. Also found by: dwh.
 - **Dashboard** (`dashboard`): Charts and figures on one screen, where the analytics reach a person.
   - Outline: rounded box.
 - **Notebook** (`notebook`): Where an analyst works on data: text, code and results in cells.
@@ -79,5 +79,7 @@ a Query engine reads them in place, using a Data catalog. A Dashboard or a Noteb
   - Outline: rounded box.
 - **Edelbyte lake table** (`edelbyte-lake-table`): A table in Edelbyte over lake data, read where it lies through a catalog entry, not loaded.
   - Outline: rounded box.
+- **Snowflake** (`snowflake`): A cloud data platform: a warehouse for data, analytics and AI.
+  - Outline: cylinder.
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

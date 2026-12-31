@@ -16,7 +16,7 @@ import { pathInMarks, pathSaid } from '../cli/pathSaid'
 import { exactId, forgivingId, idFound, inWorkspace } from '../cli/where'
 import type { Where } from '../cli/where'
 import { EXPORT_FORMATS, readSheetOptions, SHEET_CELLS_AT_MOST, SHEET_OPTIONS, viewsSaid } from '../server'
-import type { ExportedFile, ExportFormat, ExportRequestOptions, ExportWhat } from '../server'
+import type { ExportedFile, ExportFormat, ExportRequestOptions, ExportWhat, SheetOptions } from '../server'
 import { PAGES_AT_MOST } from '../server/pagesAtOnce'
 import { fixableSaid, operationWritten } from '../src/api'
 import { copiesLeftSaid, readCopies } from '../src/api/copiesCheck'
@@ -227,14 +227,14 @@ export async function sheetOfSeveral(over: OverLevels, options: ExportRequestOpt
     ...viewsSaid(sheet.cells.map((cell, at) => ({ label: cells[at].label, ...(cell.ok ? { seenFrom: cell.seenFrom } : {}) }))),
     ...saidOfSeveral(sheet.cells.flatMap((cell, at) => (cell.ok ? [{ label: cells[at].label, said: (cell.said ?? []).map(inFields) }] : []))),
     ...(last < all.length ? [`${all.length - last} more: the same call with "from": ${last + 1}.`] : []),
-    ...(drawn === undefined || cells.length === 1 ? [] : [`One of them, larger: screenshot_diagram ${callOf(drawn, taken.view)}`]),
+    ...(drawn === undefined || cells.length === 1 ? [] : [`One of them, larger: screenshot_diagram ${callOf(drawn, taken)}`]),
   ])
   return { png: sheet.bytes, text }
 }
 
-/** The fields that name one diagram in a call to copy. */
-const callOf = ({ named: { id, level } }: DiagramOfRun, camera?: string): string =>
-  `{"id": ${showWhole(id)}${level === undefined ? '' : `, "diagram": ${showWhole(level)}`}${camera === undefined ? '' : `, "camera": ${show(camera)}`}}`
+/** The fields that show one diagram, by itself, as the picture of several shows it, in a call to copy. */
+const callOf = ({ named: { id, level } }: DiagramOfRun, { mode, view: camera }: SheetOptions): string =>
+  `{"id": ${showWhole(id)}${level === undefined ? '' : `, "diagram": ${showWhole(level)}`}${mode === '2d' ? ', "view": "2d"' : ''}${camera === undefined ? '' : `, "camera": ${show(camera)}`}}`
 
 /** Refuses what shows a part of a diagram, or a size, beside a picture of several. */
 export function refuseOfOnePicture(fields: Readonly<Record<string, unknown>>): void {

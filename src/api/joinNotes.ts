@@ -1,0 +1,108 @@
+import { exactRoutes } from '../geometry/routing'
+import type { ArchDocument, EdgeItem, ID } from '../model/types'
+import { joinsIn } from './arrowsJoined'
+import type { Join } from './arrowsJoined'
+import type { CheckNote } from './check'
+import { checkSteps, STEPS_OF_TWO_CONNECTORS } from './checkBound'
+import type { CheckSteps } from './checkBound'
+import { inDiagram, name, nameConnector } from './checkShared'
+import { countCrossings } from './connectorCrossings'
+
+/**
+ * The notes of a check (./check.ts) on connectors that meet at a shape so that one is taken for the other
+ * (./arrowsJoined.ts), each with the operation that leads the two apart. The operation is tried on the drawing before it
+ * is said, one on top of the other, so that whoever sends them all gets what the notes say.
+ */
+
+/** So many are said one by one: of more, the last note says how many. */
+const NAMED = 5
+
+/** The most steps of all the tries of one diagram: some hundredths of a second. */
+const STEPS_OF_THE_TRIES = 12_000_000
+
+const SIDES = ['n', 'e', 's', 'w'] as const
+/** The places along its line where the words of a connector are tried, the nearest to its middle first. */
+const PLACES = [0.35, 0.65, 0.25, 0.75] as const
+
+/** What is sent for one connector: another side for one end, or another place for its words. */
+interface Turn {
+  connector: ID
+  fromSide?: (typeof SIDES)[number]
+  toSide?: (typeof SIDES)[number]
+  labelAlong?: number
+}
+
+/** The drawing as `updateConnector` leaves it: a side takes the place along the old one with it. */
+function turnedBy(view: ArchDocument, { connector, fromSide, toSide, labelAlong }: Turn): ArchDocument {
+  const edge = view.edges[connector]
+  const next: EdgeItem = {
+    ...edge,
+    ...(fromSide && { source: { ...edge.source, side: fromSide, offset: undefined } }),
+    ...(toSide && { target: { ...edge.target, side: toSide, offset: undefined } }),
+    ...(labelAlong !== undefined && { labelAlong }),
+  }
+  return { ...view, edges: { ...view.edges, [connector]: next } }
+}
+
+const named = ({ arrives, other, shape }: Join): string => `${arrives.id} ${other.id} ${shape}`
+
+/** What may be sent to lead two connectors apart: another side at their shape for the one that arrives, then for the other, and for words in the way another place. */
+function turnsFor({ way, arrives, other, shape }: Join): Turn[] {
+  const sides = [arrives, other].flatMap((edge) => SIDES.map((side): Turn => (edge.source.nodeId === shape ? { connector: edge.id, fromSide: side } : { connector: edge.id, toSide: side })))
+  return way === 'in-words' ? [...sides, ...PLACES.map((labelAlong): Turn => ({ connector: other.id, labelAlong }))] : sides
+}
+
+/**
+ * The notes of the open diagram of `view`, as the flat view draws it. `steps` count the meetings, and `findingsIn` says
+ * how much the check finds in a drawing: a cure leaves it no more.
+ */
+export function joinNotes(view: ArchDocument, diagram: ID | undefined, steps: CheckSteps, findingsIn: (tried: ArchDocument, steps: CheckSteps) => number): CheckNote[] {
+  const joins = joinsIn(view, exactRoutes(view), (pairs) => steps.take(STEPS_OF_TWO_CONNECTORS * pairs))
+  if (joins.length === 0) return []
+  const tries = checkSteps(STEPS_OF_THE_TRIES)
+  let now = view
+  let left = new Set(joins.map(named))
+  const found = findingsIn(view, tries)
+  const taken: Turn[] = []
+
+  /** The turn that leads two apart, meets nobody else so and costs the fewest crossings: null where none does, undefined where the tries ended. */
+  const cureOf = (join: Join): Turn | null | undefined => {
+    let best: { turn: Turn; tried: ArchDocument; still: Set<string>; crossings: number } | null = null
+    const stands = countCrossings(now)
+    for (const turn of turnsFor(join)) {
+      const tried = turnedBy(now, turn)
+      const seen = findingsIn(tried, tries)
+      if (tries.spent) break
+      const still = new Set(joinsIn(tried, exactRoutes(tried)).map(named))
+      const crossings = countCrossings(tried)
+      if (seen > found || still.has(named(join)) || [...still].some((one) => !left.has(one)) || (best && crossings >= best.crossings)) continue
+      best = { turn, tried, still, crossings }
+      if (crossings <= stands) break
+    }
+    if (!best) return tries.spent ? undefined : null
+    ;({ tried: now, still: left } = best)
+    taken.push(best.turn)
+    return best.turn
+  }
+  const notes = joins.slice(0, NAMED).map((join): CheckNote => {
+    const { way, arrives, other, shape } = join
+    // What led two before these apart may have done the same for them: it is said again.
+    const cure = left.has(named(join)) ? cureOf(join) : taken.findLast(({ connector }) => connector === arrives.id || connector === other.id)
+    const [one, two] = [nameConnector(view, arrives), nameConnector(view, other)]
+    const fact =
+      way === 'in-words'
+        ? `Connector ${one} comes onto the line of ${two} under the words of that one, so it seems to end at them.`
+        : `Connector ${one} arrives at ${name(view.nodes[shape])} where ${two} leaves it, so its arrowhead lies on the start of that line.`
+    const operation = cure && { op: 'updateConnector', ...(diagram !== undefined && { diagram }), ...cure }
+    const then = operation
+      ? `Send ${JSON.stringify(operation)}: it leads the two apart.`
+      : cure === null
+        ? 'No other side of one of them is clear: move a shape.'
+        : 'Try another "fromSide" or "toSide" for one of them.'
+    return inDiagram({ kind: way === 'in-words' ? ('joined-in-words' as const) : ('joined-at-end' as const), message: `${fact} ${then}`, shapes: [shape], connectors: [arrives.id, other.id] }, diagram)
+  })
+  const more = joins.slice(NAMED)
+  if (more.length === 0) return notes
+  const message = `${more.length} more ${more.length === 1 ? 'pair of connectors meets' : 'pairs of connectors meet'} so. Send the operations above, then check again.`
+  return [...notes, inDiagram({ kind: 'joined-at-end' as const, message, shapes: [...new Set(more.map(({ shape }) => shape))], connectors: [...new Set(more.flatMap(({ arrives, other }) => [arrives.id, other.id]))] }, diagram)]
+}

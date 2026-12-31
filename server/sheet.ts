@@ -4,7 +4,7 @@ import { isRecord, show, showBare, showSome } from '../src/api/fields'
 import { withoutUnseen } from '../src/api/unseen'
 import { diagramAsDocument, flattenToRoot } from '../src/model/diagrams'
 import type { ArchDocument } from '../src/model/types'
-import { cameraRead } from './cameraRead'
+import { cameraAsSent, cameraRead } from './cameraRead'
 import { PAGES_AT_MOST, PageLine } from './pagesAtOnce'
 import { optionsUnused } from './optionsUnused'
 import { isFlatView, isLabelsAsked, LABELS_ASKED } from './pictureNames'
@@ -239,7 +239,7 @@ export function readSheetOptions(sent: unknown): SheetOptions {
   const { mode, view, theme, background, labelMode } = asked
   if (mode !== undefined && mode !== '2d' && mode !== '3d') throw new SheetRefused(`"options.mode" must be "2d" or "3d"; got ${show(mode)}.`)
   if (theme !== undefined && theme !== 'dark' && theme !== 'light') throw new SheetRefused(`"options.theme" must be "dark" or "light"; got ${show(theme)}.`)
-  if (view !== undefined && typeof view !== 'string') throw new SheetRefused(`"options.view" must be the name of a camera, such as "iso" or "top"; got ${show(view)}.`)
+  if (view !== undefined && typeof view !== 'string') throw new SheetRefused(cameraAsSent(sent)(`"options.view" must be the name of a camera, such as "iso" or "top"; got ${show(view)}.`))
   if (background !== undefined && typeof background !== 'string') throw new SheetRefused(`"options.background" must be "document", "transparent" or "#rrggbb"; got ${show(background)}.`)
   if (labelMode !== undefined && !isLabelsAsked(labelMode)) throw new SheetRefused(`"options.labelMode" must be one of ${LABELS_ASKED.join(', ')}; got ${show(labelMode)}.`)
   return {
@@ -344,7 +344,7 @@ export function viewsSaid(cells: ReadonlyArray<{ label: string; seenFrom?: strin
 }
 
 /** What `POST /api/sheet` was sent, read. @throws SheetRefused */
-function sheetAsked(body: unknown): { of: Array<{ id: string; diagram?: string }>; options: SheetOptions } {
+function sheetAsked(body: unknown): { of: Array<{ id: string; diagram?: string }>; options: SheetOptions; asSent: (sentence: string) => string } {
   const form = '{ "of": [ { "id": "shop" }, { "id": "shop", "diagram": "g1" } ], "options": { "mode": "3d" } }'
   if (!isRecord(body) || !Array.isArray(body.of)) throw new SheetRefused(`Send ${form}.`)
   const beside = Object.keys(body).find((key) => key !== 'of' && key !== 'options')
@@ -357,7 +357,7 @@ function sheetAsked(body: unknown): { of: Array<{ id: string; diagram?: string }
     }
     return { id, ...(diagram === undefined ? {} : { diagram }) }
   })
-  return { of, options: readSheetOptions(body.options ?? {}) }
+  return { of, options: readSheetOptions(body.options ?? {}), asSent: cameraAsSent(isRecord(body.options) ? body.options : undefined) }
 }
 
 /** The level of a drawing that a cell names: null for the main diagram. @throws AskedError for one that is not there */
@@ -393,7 +393,7 @@ export function sheetRoute({ exporter, drawing, said, readJson, send }: SheetRou
     const asker = new AbortController()
     res.once('close', () => asker.abort(ASKER_LEFT))
     try {
-      const { of, options } = sheetAsked(await readJson(req, MOST_BODY_BYTES, `A request for a sheet is ${MOST_BODY_BYTES / 1024} KB at the most.`))
+      const { of, options, asSent } = sheetAsked(await readJson(req, MOST_BODY_BYTES, `A request for a sheet is ${MOST_BODY_BYTES / 1024} KB at the most.`))
       if (line.waits >= SHEETS_WAIT_AT_MOST) throw new SheetRefused(`${SHEETS_WAIT_AT_MOST} sheets wait already. Ask again when some are made.`, 429)
       const gone = (): boolean => req.socket.destroyed
       const cells = of.map(({ id, diagram }): CellAsked => ({
@@ -407,8 +407,12 @@ export function sheetRoute({ exporter, drawing, said, readJson, send }: SheetRou
       }))
       const made = await line.run(true, async () => (gone() ? null : makeSheet(exporter, cells, options, { said, gone })), asker.signal)
       if (made === null) return
-      const { bytes, ...rest } = made
-      send(res, 200, { png: Buffer.from(bytes).toString('base64'), ...rest })
+      const { bytes, cells: drawn, ...rest } = made
+      const inWordsSent = drawn.map((cell): SheetCell => {
+        if (!cell.ok) return { ...cell, error: asSent(cell.error) }
+        return cell.said === undefined ? cell : { ...cell, said: cell.said.map(asSent) }
+      })
+      send(res, 200, { png: Buffer.from(bytes).toString('base64'), ...rest, cells: inWordsSent })
     } catch (error) {
       if (error === ASKER_LEFT) return
       if (!(error instanceof SheetRefused)) throw error

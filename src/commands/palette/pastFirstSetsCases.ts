@@ -15,7 +15,7 @@ import { listed } from './testkit'
  * A SHAPE THAT CAME TO A PACK AFTER THE FIRST SET OF THAT PACK TAKES NO FIRST ROW. Every typing of the walk of each such shape
  * (../../testing/pastFirstSetsWalk.ts), typed into the list of commands on the real registry, in the classic and the simple UI, in AI factory
  * and in Basic, with the list opened for anything and by "/" to add a shape. A typing leads to its first row, or to the first row that can run
- * where the first is greyed; scattered letters alone lead to nothing. Where the list without these shapes leads to a row, the list with them
+ * where the first is greyed; scattered letters alone lead to nothing, and in the classic UI's Basic an everyday word alone leads to a row that gives way. Where the list without these shapes leads to a row, the list with them
  * leads to none of them.
  *
  * Letters from inside a word of a name ("rag" of "storage") are much of the walk, and the least that a person types on purpose. They are
@@ -68,8 +68,8 @@ export function pastFirstSetsStandBehind(shell: Shell, state: ListState): void {
         const taken = askedIn(shell, state).flatMap((typed) => {
           const leads = leadsTo(now, typed, toAddAShape).to
           if (!isPast(leads)) return []
-          const was = leadsTo(before, typed, toAddAShape).to
-          return was === undefined ? [] : [`${typed}: ${was.id} -> ${leads?.id}`]
+          const { to: was, givesWay } = leadsTo(before, typed, toAddAShape)
+          return was === undefined || givesWay ? [] : [`${typed}: ${was.id} -> ${leads?.id}`]
         })
         expect(taken).toEqual([])
       }, AS_LONG_AS_IT_TAKES)

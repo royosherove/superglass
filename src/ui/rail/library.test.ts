@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { CLASSIC_THEME, packArtwork, registerShapeTheme } from '../../art'
 import { registerPackPictures, shapeThemes } from '../../art/registry'
 import ROBOT from '../../art/testing/robot.svg?raw'
+import { matchQuery } from '../../commands/fuzzy'
 import { CONCEPT_GROUPS, conceptById, CONCEPTS, KINDS, layCopiedConcepts } from '../../model/defaults'
 import type { ConceptSpec } from '../../model/defaults'
 import { MAKER_SHAPES } from '../../testing/makerPacks'
@@ -294,6 +295,40 @@ const litAmong = (list: ConceptSpec[], query: string, groups?: string[]) => {
   const result = foundAmong(list, query, groups)
   return result.entries[result.best]?.id
 }
+
+describe('searchLibrary, when a name of one word is typed with a space in it', () => {
+  const entries = libraryEntries()
+  const search = (typed: string) => {
+    const found = searchLibrary(entries, typed)
+    return { ids: found.entries.map((entry) => entry.id), best: found.entries[found.best]?.id }
+  }
+  /** Each name of one word of the Library, cut in two at each place that leaves two letters on either side. */
+  const APART = entries.flatMap(({ id, name }) => (/^[A-Za-z]{5,}$/.test(name) ? Array.from({ length: name.length - 3 }, (_, at) => ({ id, name, typed: `${name.slice(0, at + 2)} ${name.slice(at + 2)}`.toLowerCase() })) : []))
+
+  it.each([
+    ['sales force', 'business-apps-salesforce'],
+    ['Hub Spot', 'business-apps-hubspot'],
+    ['hub sp', 'business-apps-hubspot'],
+  ])('finds the shape and lights it: %s', (typed, id) => {
+    expect(search(typed).best).toBe(id)
+  })
+
+  it('finds each such name, as the list of commands does', () => {
+    expect(APART.length).toBeGreaterThan(100)
+    expect(APART.filter(({ typed, name }) => matchQuery(typed, [{ text: name, weight: 1 }]) === null)).toEqual([])
+    expect(APART.filter(({ typed, id }) => !search(typed).ids.includes(id))).toEqual([])
+  })
+
+  it('gives way to every other match, and finds no name by its words in another order', () => {
+    const list = [{ id: 'plain-workflow', name: 'Workflow', group: 'Architecture', kind: 'box', label: 'Order', hint: 'Steps in order' } satisfies ConceptSpec]
+    const found = searchLibrary(libraryEntries(list), 'work flow')
+    expect(found.entries.map((entry) => entry.id)).toEqual(['plain-workflow'])
+    const both = searchLibrary(libraryEntries([...list, { id: 'plain-board', name: 'Board', group: 'Architecture', kind: 'box', label: 'Board', hint: 'The flow of the work' }]), 'work flow')
+    expect(both.entries.map((entry) => entry.id)).toEqual(['plain-workflow', 'plain-board'])
+    expect(both.entries[both.best].id).toBe('plain-board')
+    expect(search('force sales').ids).not.toContain('business-apps-salesforce')
+  })
+})
 
 describe('searchLibrary, when a shape that names a product is found by a word of its hint', () => {
   const hermes = product('hermes-agent', 'Hermes Agent', 'An agent that takes tasks from a chat')

@@ -71,14 +71,14 @@ describe('“play” typed whole in the palette, as a page starts', () => {
     }
   })
 
-  it('leads with the data flow’s play in Basic, as it did: the run’s play is greyed there, under everything that can run', () => {
+  it('leads with the data flow’s play in Basic, as it did: the run’s play is greyed there, under everything with the word that can run', () => {
     useUI.setState({ appMode: 'basic' })
     const rows = found('play')
     expect(rows[0]).toMatchObject({ command: { id: 'flow.toggle', title: 'Play data flow' }, enabled: true })
     const at = rows.findIndex((row) => row.command.id === PLAYS)
     expect(at).toBeGreaterThan(0)
     expect(rows[at]).toMatchObject({ enabled: false, blocked: true, hint: FACTORY_ONLY })
-    expect(rows.slice(at).filter((row) => row.enabled).map((row) => row.command.id)).toEqual([])
+    expect(rows.slice(at).filter((row) => row.enabled && !row.also).map((row) => row.command.id)).toEqual([])
     // Back in AI factory, where the commands were registered again with their keys, the word is the run's still.
     useUI.setState({ appMode: 'factory', factoryView: 'build' })
     expect(ids('play').slice(0, 2)).toEqual([PLAYS, STREAM])

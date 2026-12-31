@@ -93,6 +93,8 @@ export interface LayoutOptions {
   crowded?: (arranged: DiagramContent) => number
   /** The drawing lays its layers apart in the flat view: they get no bands, and each shape stands over its partner. */
   stacked?: boolean
+  /** How far the name written under a shape reaches past it (`nameReach`, ./pictureNames.ts): handed in, since the readers of files load this without the scene. Without it a name has the gap alone. */
+  nameReach?: (node: NodeItem) => number
 }
 
 /** The bars that a layout left where their Sankeys lay them: how many bars, of how many Sankeys. */
@@ -174,6 +176,7 @@ interface Settings {
   strategy: LayoutStrategy
   rankGap: number
   nodeGap: number
+  nameReach: (node: NodeItem) => number
   ordering: Ordering
   /** Hears the lines of each part and each row, once they have their order. */
   ordered: (ranks: ID[][]) => void
@@ -578,9 +581,16 @@ interface Unit {
   depth: number
 }
 
-function single(node: NodeItem): Unit {
+/** The room of one shape. The gap after it holds the name written under it; a name that is longer than the gap makes the room deeper by whole steps of the grid, as many on both sides: the shape stands in the middle of it, and what stands level with the middle of two such shapes is on the grid. */
+function roomOf(node: NodeItem, s: Settings): Rect2 {
   const bounds = footprintBounds(node)
-  return { node, offsets: new Map([[node.id, { x: 0, z: 0 }]]), frames: new Map(), width: bounds.maxX - bounds.minX, depth: bounds.maxZ - bounds.minZ }
+  const past = ceilTo(Math.max(0, s.nameReach(node) - Math.min(s.nodeGap, s.rankGap)), s.grid)
+  return { ...bounds, minZ: bounds.minZ - past, maxZ: bounds.maxZ + past }
+}
+
+function single(node: NodeItem, s: Settings): Unit {
+  const room = roomOf(node, s)
+  return { node, offsets: new Map([[node.id, { x: 0, z: 0 }]]), frames: new Map(), width: room.maxX - room.minX, depth: room.maxZ - room.minZ }
 }
 
 /** A group of shapes as one unit, carried as it stands: each shape keeps its place among the others. */
@@ -828,7 +838,7 @@ function unitsOf(free: readonly NodeItem[], edges: readonly EdgeItem[], s: Setti
   }
   const build = (node: NodeItem): Unit => {
     const kids = kidsOf.get(node.id)
-    return kids ? group(node, among(kids), edges, s, ax) : single(node)
+    return kids ? group(node, among(kids), edges, s, ax) : single(node, s)
   }
   // A group stands where its first shape stands in the order of the drawing.
   const among = (siblings: readonly NodeItem[]): Unit[] => {
@@ -1018,7 +1028,9 @@ function planLayer(content: DiagramContent, layerId: ID, partner: Partner, edge:
     for (const block of loose) ax.move(block, along, across)
   }
 
-  return { units, blocks, locked, before: union(free.map(footprintBounds)), pinned, cut: kept.length < links.length }
+  // Measured as the units are: else each layout of the same drawing would move the whole of it a little.
+  const alone = units.filter((unit) => unit.offsets.size === 1 && unit.frames.size === 0)
+  return { units, blocks, locked, before: union([...free.map(footprintBounds), ...alone.map(({ node }) => roomOf(node, s))]), pinned, cut: kept.length < links.length }
 }
 
 /** How often the crowds of one layer are looked through before all its parts are settled as one. */
@@ -1145,6 +1157,7 @@ function arrange(content: DiagramContent, options: LayoutOptions, toPartners: bo
     strategy,
     rankGap: Math.max(0, options.rankGap ?? USUAL_GAPS.rank),
     nodeGap: Math.max(grid, options.nodeGap ?? USUAL_GAPS.node),
+    nameReach: options.nameReach ?? (() => 0),
     ordering,
     ordered: (ranks) => void lines.push(ranks),
     acrossLayers: shapesJoinedAcrossLayers(content, read),

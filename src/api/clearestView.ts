@@ -133,7 +133,7 @@ export function readFrom(saved: SavedView | undefined, view: ArchDocument, frame
   const routes = exactRoutes(view)
   return withinSteps(() => {
     const read = hiddenIn3d(seen, routes, frame, saved ? undefined : { ...USUAL, projection: projection ?? USUAL.projection }, steps, plates)
-    return { faults: faultsIn3d(view, routes, read, steps), hidesNames: read.hidden.length > 0, small: read.small(!saved), pose: read.pose }
+    return { faults: faultsIn3d(view, routes, read, steps), hidesNames: read.hidden.length > 0, small: read.small(), pose: read.pose }
   })
 }
 

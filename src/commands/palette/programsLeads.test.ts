@@ -91,8 +91,6 @@ describe.each(STATES)('the list of commands of the %s UI in the state %s, with t
     enter(state)
     return offered()
   }
-  // The classic UI's list of Basic finds a shape by its name and not by the everyday words of its file.
-  const readsEverydayWords = !(shell === 'full' && state === 'BASIC')
 
   it('leads to each of the ten for its whole name, opened to add a shape', () => {
     for (const shape of PROGRAMS) expect(leadsTo(enterList(), nameOf(shape), true).to?.id, shape).toBe(c(shape))
@@ -110,18 +108,17 @@ describe.each(STATES)('the list of commands of the %s UI in the state %s, with t
     expect(listed(enterList(), 'cli tool', [], toAddAShape).slice(0, 2).map((row) => row.command.id)).toEqual([c(mine('cli-tool')), c('mcp-server')])
   })
 
-  it.each(DOORS)('leads to a shape of the pack for an everyday word of its own where the list reads such words, opened %s', (_door, toAddAShape) => {
-    for (const [word, shape] of OWN_WORDS) expect(leadsTo(enterList(), word, toAddAShape).to?.id, word).toBe(readsEverydayWords ? c(shape) : undefined)
+  it.each(DOORS)('leads to a shape of the pack for an everyday word of its own, opened %s', (_door, toAddAShape) => {
+    for (const [word, shape] of OWN_WORDS) expect(leadsTo(enterList(), word, toAddAShape).to?.id, word).toBe(c(shape))
   })
 
   it.each(DOORS)('still leads where it led for the words near the names of the ten, “cron”, “shell”, “env” and “cli” among them, opened %s', (_door, toAddAShape) => {
     for (const [word, row] of Object.entries(STILL_LEADS)) expect(leadsTo(enterList(), word, toAddAShape).to?.id, word).toBe(row)
   })
 
-  it.each(DOORS)('lists System service right under Always-on agent, which leads for “daemon”, where the list reads everyday words, opened %s', (_door, toAddAShape) => {
+  it.each(DOORS)('lists System service right under Always-on agent, which leads for “daemon”, opened %s', (_door, toAddAShape) => {
     const rows = listed(enterList(), 'daemon', [], toAddAShape).map((row) => row.command.id)
-    if (readsEverydayWords) expect(rows.slice(0, 2)).toEqual([c('always-on-agent'), c(mine('system-service'))])
-    else expect(rows).not.toContain(c(mine('system-service')))
+    expect(rows.slice(0, 2)).toEqual([c('always-on-agent'), c(mine('system-service'))])
   })
 })
 

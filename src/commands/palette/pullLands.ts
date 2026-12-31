@@ -7,7 +7,7 @@ import { shapeName } from '../../ui/wrap/words'
 import { shapeAsPicked } from '../connectedShape'
 import { copiedShapePicked } from '../defs/packs'
 import type { Command } from '../registry'
-import { paletteSearch } from './model'
+import { paletteSearch, withByWords } from './model'
 import type { PaletteItem, PaletteRow, Searched } from './model'
 import { shapeOfRow } from './pickLands'
 
@@ -63,8 +63,8 @@ function sameShapeAgain(pull: WaitingPull): PaletteItem {
  * @param recent ids of recently run commands, newest first
  */
 export function searchForPull(pull: WaitingPull, shapes: readonly Command[], query: string, recent: readonly string[]): Searched<PaletteRow> {
-  const { rows, more } = paletteSearch(shapes, query, recent)
-  return { rows: query.trim() === '' ? [sameShapeAgain(pull), ...rows] : rows, more }
+  const { rows, byWords, more } = paletteSearch(shapes, query, recent)
+  return { rows: query.trim() === '' ? [sameShapeAgain(pull), ...rows] : withByWords(rows, byWords), more }
 }
 
 /** A pick of a row of that list: its shape where the connector was let go, joined by the pulled connector. */

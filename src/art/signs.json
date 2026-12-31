@@ -588,6 +588,7 @@
   "signal-catalog": { "glyph": "book-open", "why": "says what each signal means" },
   "dataset": { "glyph": "folder", "why": "files that belong together" },
   "edelbyte": { "glyph": "gem", "why": "a precious stone, as its name" },
+  "snowflake": { "glyph": "snowflake", "why": "a crystal of ice, as its name" },
   "data-catalog": { "glyph": "library", "why": "the shelf that says where each table stands" },
   "ingestion-job": { "glyph": "refresh-cw", "why": "runs again at every load" },
   "topic": { "glyph": "chevrons-right", "why": "events move on in order" },

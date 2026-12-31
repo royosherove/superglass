@@ -6,18 +6,23 @@ import { measurePath } from '../geometry/path'
 import type { RoutedEdge } from '../geometry/routeTypes'
 import { standingBody } from '../geometry/standingBody'
 import { brandTypeOf } from '../look/brandType'
-import { basesOf, footprintBounds, leastAndMost, sheetRect } from '../model/geometry'
-import { layerHeights } from '../model/layerRoom'
+import { basesOf, footprintCorners, leastAndMost, nodeStandingHeight } from '../model/geometry'
 import { visibleEdges, visibleNodes } from '../model/layers'
 import { readSankeys } from '../model/sankey'
-import { startViewOf } from '../model/startView'
 import { connectorTextSize } from '../model/textSize'
-import type { ArchDocument, CameraPose, EdgeItem, ID, NodeItem, Projection, Vec3 } from '../model/types'
+import type { ArchDocument, CameraPose, EdgeItem, ID, NodeItem, Vec3 } from '../model/types'
 import { STEPS_OF_A_BODY, STEPS_OF_A_PAIR, STEPS_OF_TWO_FIGURES } from './checkBound'
 import type { CheckSteps } from './checkBound'
-import { lyingNames, namesWithoutPlate, tooSmall, zoneTitles } from './pictureNames'
-import type { LyingName, SeenName, SeenTitle, SmallName, WithoutPlate } from './pictureNames'
+import { cameraIn3d, onStage, pictureSeen } from './fittedScale'
+import type { PictureSeen } from './fittedScale'
+import { awayFrom, eyeFrom, isLow, less, turned, unit } from './pictureEye'
+import type { Eye, Frame, Look } from './pictureEye'
+import { lyingNames, namesOnTags, namesWithoutPlate, rankAtRest, tooSmall, wordsStandingSeen, zoneTitles } from './pictureNames'
+import type { LyingName, SeenName, SeenStanding, SeenTitle, SmallName, WithoutPlate } from './pictureNames'
 import { segmentHits } from './segmentHits'
+
+export { eyeOf, USUAL } from './pictureEye'
+export type { Eye, Look } from './pictureEye'
 
 /**
  * WHAT A READER OF THE 3D VIEW CANNOT READ, by reckoning alone: shapes, names and words of connectors that a shape
@@ -45,14 +50,6 @@ import { segmentHits } from './segmentHits'
  * see-through; a name that floats over its shape.
  */
 
-/** Seen from lower than this, in degrees over the ground, the names of a drawing stand up. */
-const LOWEST = 26
-/** The lens of the stage, in degrees from the top of the picture to its foot. */
-const LENS = 35
-/** The part of the picture that the stage leaves free on each side of a drawing. */
-const MARGIN = 0.11
-/** A camera without perspective stands this many times the size of the drawing away from it: past all of it. */
-const FAR = 2
 /** From this share of it on a shape is partly behind another. */
 const PARTLY = 0.1
 /** The words of a connector are looked at in this many places along their line, the middle one first of all. */
@@ -99,116 +96,9 @@ export interface Met {
   other: NodeItem
 }
 
-const degrees = (angle: number): number => (angle * Math.PI) / 180
-const less = (a: Vec3, b: Vec3): Vec3 => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z })
-const dot = (a: Vec3, b: Vec3): number => a.x * b.x + a.y * b.y + a.z * b.z
-const unit = (a: Vec3): Vec3 => {
-  const length = Math.hypot(a.x, a.y, a.z) || 1
-  return { x: a.x / length, y: a.y / length, z: a.z / length }
-}
-
-/** The eye that a diagram is looked at with: where a place lands in the picture, and the way from a place to the eye. */
-export interface Eye {
-  /** A place in the picture, y down, and how many pixels a unit is there; null behind the eye. */
-  seen: (at: Vec3) => { x: number; y: number; scale: number } | null
-  /** The whole way from a place to the eye. */
-  toward: (at: Vec3) => Vec3
-}
-
-interface Frame {
-  width: number
-  height: number
-}
-
-/** The frame of an eye that looks along `ahead`: what is right of it and what is up. */
-function turned(ahead: Vec3): { right: Vec3; up: Vec3 } {
-  const right = unit({ x: -ahead.z, y: 0, z: ahead.x })
-  return { right, up: { x: right.y * ahead.z - right.z * ahead.y, y: right.z * ahead.x - right.x * ahead.z, z: right.x * ahead.y - right.y * ahead.x } }
-}
-
-/** A direction that a picture looks from: degrees round from the south, degrees over the ground, and whether what is far is drawn smaller. */
-export interface Look {
-  round: number
-  up: number
-  projection: Projection
-}
-
-/** The usual view. */
-export const USUAL: Look = { round: 35, up: 35, projection: 'perspective' }
-
-/** The camera that looks from there with every one of `places` in the picture, as large as it has room for. */
-function poseOf({ round, up: over, projection }: Look, places: readonly Vec3[], frame: Frame): CameraPose {
-  const away = { x: Math.sin(degrees(round)) * Math.cos(degrees(over)), y: Math.sin(degrees(over)), z: Math.cos(degrees(round)) * Math.cos(degrees(over)) }
-  const ahead = { x: -away.x, y: -away.y, z: -away.z }
-  const { right, up } = turned(ahead)
-  const depth = leastAndMost(places.map((at) => dot(at, ahead)))
-  const middle = (depth.least + depth.most) / 2
-  const place = (across: number, high: number, far: number): CameraPose['position'] => [right.x * across + up.x * high + ahead.x * far, right.y * across + up.y * high + ahead.y * far, right.z * across + up.z * high + ahead.z * far]
-  if (projection === 'orthographic') {
-    const [across, high] = [right, up].map((along) => leastAndMost(places.map((at) => dot(at, along))))
-    const [wide, tall] = [across, high].map(({ least, most }) => Math.max(most - least, 1))
-    const at = [(across.least + across.most) / 2, (high.least + high.most) / 2] as const
-    return { position: place(...at, middle - FAR * Math.max(wide, tall, depth.most - depth.least)), target: place(...at, middle), projection, zoom: (1 - MARGIN) * Math.min(frame.width / wide, frame.height / tall) }
-  }
-  // As near as every place is in the picture: on the two planes that bound them each way, and between them.
-  const room = Math.tan(degrees(LENS / 2)) * (1 - MARGIN)
-  const between = (along: Vec3, wide: number): { middle: number; nearest: number } => {
-    const { most } = leastAndMost(places.map((at) => dot(at, along) - wide * dot(at, ahead)))
-    const { least } = leastAndMost(places.map((at) => dot(at, along) + wide * dot(at, ahead)))
-    return { middle: (least + most) / 2, nearest: (least - most) / (2 * wide) }
-  }
-  const across = between(right, room * (frame.width / frame.height))
-  const high = between(up, room)
-  return { position: place(across.middle, high.middle, Math.min(across.nearest, high.nearest)), target: place(across.middle, high.middle, middle), projection, zoom: 1 }
-}
-
-/** The way from what a camera looks at to the camera. */
-const awayFrom = ({ position, target }: Pick<CameraPose, 'position' | 'target'>): Vec3 => {
-  const [x, y, z] = position.map((at, axis) => at - target[axis])
-  return unit({ x, y, z })
-}
-const isLow = (away: Vec3): boolean => !(away.y > Math.sin(degrees(LOWEST)))
-
 /** Whether names stand up in a view of the open diagram that is too low for them to be judged: from this camera, or along the ground. Not with one name alone, which nothing covers. */
 export const namesStandLow = (view: ArchDocument, from: CameraPose | 'level'): boolean =>
   (from === 'level' || isLow(awayFrom(from))) && visibleNodes(view).filter(({ kind, label }) => kind !== 'zone' && kind !== 'text' && label.trim() !== '').length > 1
-
-/** The eye of a camera. Null where it looks from so low, or so straight down, that no lying name is hidden. */
-function eyeFrom({ position: from, target: to, projection, zoom }: CameraPose, frame: Frame): Eye | null {
-  const [position, target] = [from, to].map(([x, y, z]) => ({ x, y, z }))
-  const away = unit(less(position, target))
-  if (isLow(away) || away.y > 0.999) return null
-  const ahead = { x: -away.x, y: -away.y, z: -away.z }
-  const { right, up } = turned(ahead)
-  if (projection === 'orthographic') {
-    const far = 1e6
-    return {
-      seen: (at) => ({ x: frame.width / 2 + dot(less(at, target), right) * zoom, y: frame.height / 2 - dot(less(at, target), up) * zoom, scale: zoom }),
-      toward: () => ({ x: away.x * far, y: away.y * far, z: away.z * far }),
-    }
-  }
-  const pixels = frame.height / 2 / Math.tan(degrees(LENS / 2))
-  return {
-    seen: (at) => {
-      const way = less(at, position)
-      const depth = dot(way, ahead)
-      if (depth < 1) return null
-      const scale = pixels / depth
-      return { x: frame.width / 2 + dot(way, right) * scale, y: frame.height / 2 - dot(way, up) * scale, scale }
-    },
-    toward: (at) => less(position, at),
-  }
-}
-
-/** The camera that a diagram is looked at with: `look`, else its start view, else the usual one with every one of `places` in the picture. */
-const cameraOf = (view: ArchDocument, places: readonly Vec3[], frame: Frame, look?: Look): CameraPose | null =>
-  places.length === 0 ? null : look ? poseOf(look, places, frame) : (startViewOf(view.views)?.pose ?? poseOf(USUAL, places, frame))
-
-/** The eye of a diagram: of its start view, else the usual one. */
-export function eyeOf(view: ArchDocument, places: readonly Vec3[], frame: Frame): Eye | null {
-  const pose = cameraOf(view, places, frame)
-  return pose && eyeFrom(pose, frame)
-}
 
 /** The bodies that a place may be behind: those that the eye sees around it, by squares of the picture. */
 function bodiesAt(bodies: readonly Body[], eye: Eye, frame: Frame, steps?: CheckSteps): (at: Vec3) => readonly Body[] {
@@ -235,8 +125,6 @@ function bodiesAt(bodies: readonly Body[], eye: Eye, frame: Frame, steps?: Check
   }
 }
 
-const within = (frame: Frame, at: { x: number; y: number }): boolean => at.x >= 0 && at.y >= 0 && at.x <= frame.width && at.y <= frame.height
-
 /** What a reader of the 3D view of a diagram cannot read, and the eye that it was looked at with; null where it looks from too low or from straight above. */
 export interface SeenIn3d {
   behind: Behind[]
@@ -250,42 +138,22 @@ export interface SeenIn3d {
   partly: number
   /** The camera that it was looked at with; null where nothing is shown. */
   pose: CameraPose | null
-  /** The names that are too small to read as they lie, that nothing hides and no plate shows. `roughly`: the page frames the usual view by itself, not from the camera reckoned here, so only those are given that find no plate a pixel or two away either. */
-  small: (roughly?: boolean) => SmallName[]
+  /** The names that are too small to read as they lie or stand, that nothing hides and no plate shows. */
+  small: () => SmallName[]
   /** The names under the height that can be read, with no plate: they are not told as crossed or covered. */
   tiny: ReadonlySet<ID>
   /** The names that are seen as they lie and in no other way: no plate shows them. Reckoned when it is first asked. */
   lying: () => ReadonlySet<ID>
 }
 
-/** Every place that a picture of the diagram has in it: the corners of its shapes, its names and the sheets that it shows, and the ways of its connectors. */
-function placesShown(view: ArchDocument, routes: ReadonlyMap<ID, RoutedEdge>, baseOf: (node: NodeItem) => number, names: readonly LyingName[]): Vec3[] {
-  const places: Vec3[] = []
-  for (const node of visibleNodes(view)) {
-    const { minX, maxX, minZ, maxZ } = footprintBounds(node)
-    const base = baseOf(node)
-    const tops = node.kind === 'zone' || node.kind === 'text' ? [base] : [base, base + node.size.height]
-    for (const y of tops) places.push({ x: minX, y, z: minZ }, { x: maxX, y, z: minZ }, { x: maxX, y, z: maxZ }, { x: minX, y, z: maxZ })
-  }
-  for (const { corners, y } of names) for (const corner of corners) places.push({ x: corner.x, y, z: corner.z })
-  for (const edge of visibleEdges(view)) places.push(...(routes.get(edge.id)?.points ?? []))
-  // The sheets of the layers are in the picture where the drawing shows them.
-  if (view.settings.showLayerPlanes) {
-    const { minX, maxX, minZ, maxZ } = sheetRect(view)
-    const heights = layerHeights(view, view.settings.layerSpacing)
-    for (const layer of view.layers) {
-      const y = heights.get(layer.id)
-      if (layer.visible && y !== undefined) places.push({ x: minX, y, z: minZ }, { x: maxX, y, z: minZ }, { x: maxX, y, z: maxZ }, { x: minX, y, z: maxZ })
-    }
-  }
-  return places
-}
-
 /** The eye of the open diagram: of the view that it opens with, else of the usual one. */
 export function eyeIn3d(view: ArchDocument, routes: ReadonlyMap<ID, RoutedEdge>, frame: Frame): Eye | null {
-  const baseOf = basesOf(view)
-  return eyeOf(view, placesShown(view, routes, baseOf, lyingNames(view, baseOf)), frame)
+  const pose = cameraIn3d(view, onStage(view, waysOf(view, routes)), frame)
+  return pose && eyeFrom(pose, frame)
 }
+
+/** The places that the connectors go by. */
+const waysOf = (view: ArchDocument, routes: ReadonlyMap<ID, RoutedEdge>): Vec3[] => visibleEdges(view).flatMap((edge) => routes.get(edge.id)?.points ?? [])
 
 /**
  * What a reader of the 3D view of the open diagram cannot read: seen from `look`, else from the view that it opens with, else from the usual one.
@@ -297,7 +165,8 @@ export function hiddenIn3d(view: ArchDocument, routes: ReadonlyMap<ID, RoutedEdg
   const shown = visibleNodes(view)
   const names = lyingNames(view, baseOf)
   const edges = visibleEdges(view)
-  const pose = cameraOf(view, placesShown(view, routes, baseOf, names), frame, look)
+  const held = onStage(view, waysOf(view, routes), names)
+  const pose = cameraIn3d(view, held, frame, look)
   const eye = pose && eyeFrom(pose, frame)
   if (!eye) return { behind: [], wordsBehind: [], hidden: [], onHeads: [], crossed: [], met: [], partly: 0, small: () => [], tiny: new Set(), eye, pose, lying: () => new Set() }
 
@@ -339,7 +208,7 @@ export function hiddenIn3d(view: ArchDocument, routes: ReadonlyMap<ID, RoutedEdg
   const goneWhole = new Set(shapesBehind.map(({ shape }) => shape.id))
   const hiddenHere = new Set([...behind.keys(), ...behindOwn.keys()].filter((id) => !goneWhole.has(id)))
   let known: WithoutPlate | undefined
-  const without = (): WithoutPlate => (known ??= namesLying({ view, shown, names, edges, routes, baseOf, eye, frame, behind: hiddenHere, plates }))
+  const without = (): WithoutPlate => (known ??= namesLying({ view, shown, names, edges, routes, baseOf, picture: pictureSeen(view, pose, frame, held) ?? { eye, layerNames: [] }, frame, behind: hiddenHere, plates }))
   const lying = (): ReadonlySet<ID> => without().names
   const { keptOff } = without()
   const hidden = names.flatMap(({ node }): Hidden[] => {
@@ -351,9 +220,9 @@ export function hiddenIn3d(view: ArchDocument, routes: ReadonlyMap<ID, RoutedEdg
   // A name is told once: one that is gone with its shape or hidden is not told as small too, and one that is too small to read not as crossed.
   // Nor is the name of a bar of a Sankey told as small, which its words beside the bar say again.
   const unread = new Set(hidden.map(({ name }) => name.id))
-  const small = (roughly = false): SmallName[] => {
+  const small = (): SmallName[] => {
     const { sankeyOfBar } = readSankeys(view)
-    return (roughly ? without().surelySmall() : without().small).filter(({ node }) => !goneWhole.has(node.id) && !unread.has(node.id) && !sankeyOfBar(node.id))
+    return without().small.filter(({ node }) => !goneWhole.has(node.id) && !unread.has(node.id) && !sankeyOfBar(node.id))
   }
   const tiny = new Set(tooSmall(without().small).map(({ node }) => node.id))
   const found = { behind: shapesBehind, wordsBehind, onHeads, partly, small, tiny, eye, pose, lying }
@@ -375,7 +244,8 @@ interface Pictured {
   edges: readonly EdgeItem[]
   routes: ReadonlyMap<ID, RoutedEdge>
   baseOf: (node: NodeItem) => number
-  eye: Eye
+  /** The picture that is taken, which frames the whole drawing anew: its names are laid out in it. */
+  picture: PictureSeen
   frame: Frame
   /** The names that a shape hides where they lie. */
   behind: ReadonlySet<ID>
@@ -383,28 +253,28 @@ interface Pictured {
 }
 
 /** The names that no plate shows, of those that lie, and what keeps a plate from them. */
-function namesLying({ view, shown, names, edges, routes, baseOf, eye, frame, behind, plates }: Pictured): WithoutPlate {
-  const degree = new Map<ID, number>()
-  for (const edge of edges) for (const id of [edge.source.nodeId, edge.target.nodeId]) degree.set(id, (degree.get(id) ?? 0) + 1)
+function namesLying({ view, shown, names, edges, routes, baseOf, picture: { eye, layerNames }, frame, behind, plates }: Pictured): WithoutPlate {
   const seen: SeenName[] = names.flatMap((lying) => {
-    const middle = { x: (lying.corners[0].x + lying.corners[2].x) / 2, y: lying.y, z: (lying.corners[0].z + lying.corners[2].z) / 2 }
-    const here = eye.seen(middle)
-    const along = eye.seen({ ...middle, x: middle.x + 1 })
-    const up = eye.seen({ ...middle, z: middle.z - 1 })
+    // Where a name begins: the middle of its top under a shape, its own middle on a face.
+    const [first, , last] = lying.corners
+    const begins = { x: (first.x + last.x) / 2, y: lying.y, z: lying.lies === 'under' ? first.z : (first.z + last.z) / 2 }
+    const here = eye.seen(begins)
+    const along = eye.seen({ ...begins, x: begins.x + 1 })
+    const up = eye.seen({ ...begins, z: begins.z - 1 })
     const corners = lying.corners.map(({ x, z }) => eye.seen({ x, y: lying.y, z })).filter((corner) => corner !== null)
-    if (!here || !along || !up || corners.length < 4 || !within(frame, here)) return []
-    return [{ lying, here, along, up, corners, degree: degree.get(lying.node.id) ?? 0 }]
+    if (!here || !along || !up || corners.length < 4) return []
+    return [{ lying, here, along, up, corners }]
   })
   const boxes = shown.flatMap((node) => {
-    if (node.kind === 'zone' || node.kind === 'text') return []
-    const { minX, maxX, minZ, maxZ } = footprintBounds(node)
+    if (node.kind === 'zone') return []
     const base = baseOf(node)
-    const corners = [base, base + node.size.height].flatMap((y) => [eye.seen({ x: minX, y, z: minZ }), eye.seen({ x: maxX, y, z: minZ }), eye.seen({ x: maxX, y, z: maxZ }), eye.seen({ x: minX, y, z: maxZ })])
+    const ground = footprintCorners(node)
+    const corners = [base, base + nodeStandingHeight(node)].flatMap((y) => ground.map(({ x, z }) => eye.seen({ x, y, z })))
     const body = corners.filter((corner) => corner !== null)
     if (body.length < corners.length) return []
     const xs = leastAndMost(body.map(({ x }) => x))
     const ys = leastAndMost(body.map(({ y }) => y))
-    return [{ id: node.id, body, box: { x: xs.least, y: ys.least, width: xs.most - xs.least, height: ys.most - ys.least } }]
+    return [{ id: node.id, ...(node.kind === 'text' ? {} : { body }), box: { x: xs.least, y: ys.least, width: xs.most - xs.least, height: ys.most - ys.least } }]
   })
   // The words of the connectors stand where they are drawn: a name looks for a place beside them.
   const words = () => edges.flatMap((edge) => {
@@ -416,14 +286,15 @@ function namesLying({ view, shown, names, edges, routes, baseOf, eye, frame, beh
     const [here, along, up] = [[0, 0], [1, 0], [0, -1]].map(([x, z]) => eye.seen({ x: title.begins.x + x, y, z: title.begins.z + z }))
     const corners = title.corners.map(({ x, z }) => eye.seen({ x, y, z })).filter((corner) => corner !== null)
     if (!here || !along || !up || corners.length < 4) return []
-    return [{ title, here, along, up, corners, degree: degree.get(title.node.id) ?? 0 }]
+    return [{ title, here, along, up, corners }]
   })
+  const standing = namesOnTags(view, baseOf).flatMap((one): SeenStanding[] => {
+    const here = eye.seen(one.at)
+    return here ? [{ standing: one, here }] : []
+  })
+  const wordsStand = wordsStandingSeen(view, shown, baseOf, eye.seen)
   const stands = (id: ID, other: ID): boolean => standsIn(view.nodes[id], baseOf(view.nodes[id]), view.nodes[other], baseOf(view.nodes[other]))
-  const among = namesWithoutPlate(seen, { shapes: boxes, standsIn: stands, frame, behind, words, titles, plates }, brandTypeOf(view.settings))
-  const laidOut = new Set(seen.map(({ lying }) => lying.node.id))
-  // The stage lays out the plates of the names it shows. A picture frames the whole diagram anew: a name beside the
-  // stage is in it, as it lies.
-  return { ...among, names: new Set(names.map(({ node }) => node.id).filter((id) => !plates || among.names.has(id) || !laidOut.has(id))) }
+  return namesWithoutPlate(seen, { shapes: boxes, rankOf: rankAtRest(view), standsIn: stands, frame, behind, words, titles, layerNames, nodes: view.nodes, standing, wordsStand, plates }, brandTypeOf(view.settings))
 }
 
 /** The connectors whose words, which face the eye, are half behind shapes or more. */

@@ -4,7 +4,7 @@ import { FACTORY_VIEW_INFO } from '../../ui/factory/views'
 import { commandHint, commandMeta, commandUnavailable } from '../meta'
 import { COMMAND_GROUPS, isEnabled, isHeldBack } from '../registry'
 import type { Command } from '../registry'
-import { aDebuggersWordLeads, aNameAfter, aShapeBegunLeads, foundHow, inOrder, known, solidOnly, steppedAside, takesAwayOnlyWhereAsked, theSetInUseLeads, theViewsOwnFirst, whatCanRunFirst, whatRowIs, withoutArticle, withoutQuestion } from './order'
+import { aDebuggersWordLeads, aNameAfter, aShapeBegunLeads, foundHow, foundByPageWords, inOrder, known, solidOnly, steppedAside, takesAwayOnlyWhereAsked, theSetInUseLeads, theViewsOwnFirst, whatCanRunFirst, whatRowIs, withoutArticle, withoutQuestion } from './order'
 import type { Known } from './order'
 import { cutButFor, namedAtOnce, shapesNamed } from './named'
 import { isCopiedShapeId } from '../../packs/id'
@@ -246,6 +246,25 @@ function searchRows(commands: readonly Command[], query: string, toAddAShape: bo
   return { rows, more: listed.length - kept.length }
 }
 
+/** What the whole list finds: its rows, and the shapes that are laid with them. */
+export interface PaletteSearched extends Searched<PaletteRow> {
+  /** The shapes that only an everyday word finds, in the list that does not read what is meant (`foundByPageWords` of ./order.ts): `withByWords` lays them. */
+  byWords: PaletteItem[]
+}
+
+/**
+ * The rows of a list with the shapes of `byWords`: before its rows of scattered letters, which hold no word that was
+ * typed, and under every other row. The other rows keep their order, and none goes: a shape that its own scattered
+ * letters found as well stands once, where the word puts it.
+ */
+export function withByWords<Row extends { type: string }>(rows: readonly Row[], byWords: readonly PaletteItem[]): Array<Row | PaletteItem> {
+  const laid = new Set(byWords.map((row) => row.command))
+  const others = rows.filter((row) => !('command' in row && laid.has(row.command as Command)))
+  const scattered = others.findIndex((row) => 'scattered' in row && row.scattered === true)
+  const at = scattered < 0 ? others.length : scattered
+  return [...others.slice(0, at), ...byWords, ...others.slice(at)]
+}
+
 /** True for a command that adds a shape of a pack a person copied into their workspace (../defs/packs.ts). */
 function addsCopiedShape(command: Command): boolean {
   return isCopiedShapeId(whatRowIs(command.id).concept)
@@ -297,21 +316,42 @@ function foundRows(listed: readonly Command[], query: string, toAddAShape: boole
   return { rows: namedAtOnce([...found, ...ownFirst.map((command) => foundRow(command, []))], (row) => isNamed(row.command)), more: own.more + copied.more }
 }
 
+/** How many shapes an everyday word lays with a list that has `MAX_RESULTS` rows without them; with a shorter one, as many as those leave room for. */
+const BY_WORDS_IN_A_FULL_LIST = 8
+
+/** The shapes that only an everyday word finds, the best first and the app's own before those of copied packs: none that the search found by more than scattered letters. */
+function rowsByWords(listed: readonly Command[], query: string, found: readonly PaletteItem[]): Searched {
+  const typed = withoutQuestion(query)
+  const shown = new Set(found.map((row) => row.command))
+  const foundWell = new Set(found.filter((row) => !row.scattered).map((row) => row.command))
+  const byWords = listed.flatMap((command) => {
+    const how = foundWell.has(command) ? null : foundByPageWords(command, typed)
+    return how ? [{ ...how, row: { ...foundRow(command, how.match.positions), ...(how.also ? { also: how.also } : {}) } }] : []
+  })
+  const all = [false, true].flatMap((copied) => inOrder(byWords.filter(({ row }) => addsCopiedShape(row.command) === copied), typed)).map(({ row }) => row)
+  const rows = all.slice(0, Math.max(BY_WORDS_IN_A_FULL_LIST, MAX_RESULTS - found.length))
+  return { rows, more: all.slice(rows.length).filter((row) => !shown.has(row.command)).length }
+}
+
 /**
  * The rows of the palette, and how many more commands what was typed finds than the list holds.
  * @param commands every registered command, in registry order
  * @param recent ids of recently run commands, newest first
  * @param toAddAShape true where the list was opened by the key that adds a shape by its name (./openedFor.ts): the page says so, no other list does
  */
-export function paletteSearch(commands: readonly Command[], query: string, recent: readonly string[] = [], toAddAShape = false): Searched<PaletteRow> {
+export function paletteSearch(commands: readonly Command[], query: string, recent: readonly string[] = [], toAddAShape = false): PaletteSearched {
   const listed = commands.filter((c) => !c.hidden && !isOutOfReach(c))
   // While nothing is typed the list opens as it does without a pack: a copied pack's shapes are no rows of it.
-  return query.trim() === '' ? { rows: browseRows(listed.filter((c) => !addsCopiedShape(c)), recent), more: 0 } : foundRows(listed, query, toAddAShape)
+  if (query.trim() === '') return { rows: browseRows(listed.filter((c) => !addsCopiedShape(c)), recent), byWords: [], more: 0 }
+  const { rows, more } = foundRows(listed, query, toAddAShape)
+  const byWords = rowsByWords(listed, query, rows)
+  return { rows, byWords: byWords.rows, more: more + byWords.more }
 }
 
 /** The rows of the palette alone, for whoever has no line to say how many more there are. */
 export function paletteRows(...asked: Parameters<typeof paletteSearch>): PaletteRow[] {
-  return paletteSearch(...asked).rows
+  const { rows, byWords } = paletteSearch(...asked)
+  return withByWords(rows, byWords)
 }
 
 /**

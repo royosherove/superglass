@@ -79,7 +79,8 @@ describe('what screenshot prints of labels that changed nothing', () => {
   it('is the sentence of the server where --labels was typed, and nothing where the command turned them by itself', async () => {
     answers = NAMES_OF_THE_FLAT_VIEW
     expect(await typed('--labels', 'flat')).toEqual({ lines: [NAMES], said: NAMES })
-    expect(await typed('--option', 'labelMode=flat')).toEqual({ lines: [NAMES], said: NAMES })
+    const byKey = NAMES.replace('--labels', '--option labelMode=flat')
+    expect(await typed('--option', 'labelMode=flat')).toEqual({ lines: [byKey], said: byKey })
     expect(await typed()).toEqual({ lines: [], said: undefined })
     answers = `One picture is not here. ${NAMES_OF_THE_FLAT_VIEW} It is late.`
     expect(await typed()).toEqual({ lines: ['One picture is not here. It is late.'], said: 'One picture is not here. It is late.' })

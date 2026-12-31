@@ -39,6 +39,8 @@ export interface DotView {
   grabPx: number
   /** For a dot at rest: whether a click where the pointer is would pick a loop. Asked only where the answer decides. */
   onLoopLine?: () => boolean
+  /** For a dot at rest: whether the pointer is on the plate that a name is read on, where the press is the named shape's. */
+  onName?: () => boolean
 }
 
 /** A dot whose reach a ray passes through. */
@@ -186,7 +188,8 @@ export function dotOnAnotherShape(doc: ArchDocument, node: NodeItem, centre: THR
  * drag moves it, a press twice opens its text) and adds no shape nobody asked for. So it is on the line of a
  * loop (`DotView.onLoopLine`): a loop may run through a dot, and there the dot is taken hold of only on what is
  * drawn of it (`DOT_TIGHT_PX`, as over a text's plate); beside that the press is the stage's, where a click
- * picks the loop.
+ * picks the loop. On the plate that a name is read on it takes nothing (`DotView.onName`): the press is the
+ * named shape's, and a dot whose middle lies on one is not drawn (ConnectionDots.tsx).
  */
 export function askDotAtRest(doc: ArchDocument, node: NodeItem, side: DotSide, ray: Ray3, view: DotView): DotAsked | null {
   const asked = askDot(doc, node, side, ray, view)
@@ -195,7 +198,8 @@ export function askDotAtRest(doc: ArchDocument, node: NodeItem, side: DotSide, r
   const givesWay =
     onAnotherShape(doc, node, ray) ||
     dotOnAnotherShape(doc, node, asked.centre, scale, view.camera) ||
-    (asked.distance > DOT_TIGHT_PX * scale && view.onLoopLine?.() === true)
+    (asked.distance > DOT_TIGHT_PX * scale && view.onLoopLine?.() === true) ||
+    view.onName?.() === true
   return givesWay ? { ...asked, takes: false } : asked
 }
 

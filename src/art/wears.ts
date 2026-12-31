@@ -263,6 +263,7 @@ const WEARS: ReadonlyMap<string, string> = new Map([
   ['signal-catalog', 'file-context'],
   ['dataset', 'storage'],
   ['edelbyte', 'database'],
+  ['snowflake', 'database'],
   ['data-catalog', 'table'],
   ['ingestion-job', 'step'],
   ['topic', 'queue'],

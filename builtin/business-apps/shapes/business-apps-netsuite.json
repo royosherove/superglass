@@ -1,0 +1,11 @@
+{
+  "name": "NetSuite",
+  "hint": "A cloud ERP by Oracle: accounts, orders and customers in one system",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "like": "service",
+  "glyph": "file-text",
+  "style": { "fill": "#36677d" },
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 5761
+}

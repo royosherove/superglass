@@ -49,8 +49,8 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
 - [Architecture](architecture/README.md) (`architecture`, 18 shapes): Building blocks of software: clients, services, functions, data stores, a queue, an AI
   model and boundaries round them.
 - [Azure services](azure/README.md) (`azure`, 42 shapes): Azure's services as shapes drawn by Superglass: code, data, networks, identity, monitoring and AI.
-- [Business apps](business-apps/README.md) (`business-apps`, 15 shapes): The apps where a company keeps its data: a general shape for each kind, and five CRMs
-  by name.
+- [Business apps](business-apps/README.md) (`business-apps`, 30 shapes): The apps where a company keeps its data: a general shape for each kind, and well-known
+  products by name.
 - [C4 model](c4/README.md) (`c4`, 10 shapes): The C4 model as shapes, from a person and a software system down to a component, with a boundary and deployment
   nodes.
 - [Channels](channels/README.md) (`channels`, 15 shapes): Where people and agents meet: chat apps, email, text messages, voice, an inbox of what waits for
@@ -64,7 +64,7 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
   agents share.
 - [Data parts](data-parts/README.md) (`data-parts`, 10 shapes): Parts of stored data as shapes: record, key, pointer, column, index, schema, query, expiry,
   ledger and change stream.
-- [Data platforms](data-platforms/README.md) (`data-platforms`, 24 shapes): Shapes for data lakes and analytics: recordings, Parquet files, table formats, four
+- [Data platforms](data-platforms/README.md) (`data-platforms`, 25 shapes): Shapes for data lakes and analytics: recordings, Parquet files, table formats, five
   platforms and eight general shapes.
 - [Decisions](decisions/README.md) (`decisions`, 6 shapes): Where work is judged and sent one way or another: by a model, a rule, an evaluator, a guardrail or
   an approval.

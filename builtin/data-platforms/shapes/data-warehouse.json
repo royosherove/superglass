@@ -4,7 +4,7 @@
   "group": "Architecture",
   "kind": "cylinder",
   "style": { "fill": "#8c6444" },
-  "words": "snowflake",
+  "words": "dwh",
   "run": { "by": "system", "takes": 0.02 },
   "order": 4445
 }

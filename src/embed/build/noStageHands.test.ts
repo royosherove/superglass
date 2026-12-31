@@ -22,21 +22,23 @@ import * as noStageHands from './noStageHands.ts'
  * begins no gesture) and the stand-in that the build lays for it, each taken through the same steps on the
  * same drawing: what they answer and what stands after every step is the same.
  */
-type Hands = Pick<typeof controller, 'claimPointer' | 'nodePointerDown' | 'edgePointerDown' | 'nodeDoubleClick' | 'edgeDoubleClick' | 'homeLoopTextPointerDown' | 'homeLoopTextDoubleClick' | 'takePress' | 'nodePointerEnter' | 'nodePointerLeave' | 'edgePointerEnter' | 'edgePointerLeave' | 'setWorkProbe' | 'setHomeLoopProbe' | 'setBandProbe' | 'homeLoopUnderPointer' | 'bandUnderPointer' | 'forgetClick'>
+type Hands = Pick<typeof controller, 'claimPointer' | 'nodePointerDown' | 'edgePointerDown' | 'nodeDoubleClick' | 'edgeDoubleClick' | 'homeLoopTextPointerDown' | 'homeLoopTextDoubleClick' | 'takePress' | 'nodePointerEnter' | 'nodePointerLeave' | 'namePointerEnter' | 'namePointerLeave' | 'edgePointerEnter' | 'edgePointerLeave' | 'setWorkProbe' | 'setHomeLoopProbe' | 'setBandProbe' | 'homeLoopUnderPointer' | 'bandUnderPointer' | 'forgetClick'>
 
 /** The doors that only the editor opens: no file on the road of the viewer takes one. */
 const OF_THE_EDITOR = [noStageHands.attachInteraction, noStageHands.cancelActiveGesture, noStageHands.cameraMoved, noStageHands.onStageClick, noStageHands.dotPointerDown, noStageHands.dotHover, noStageHands.loopUnderPointer, noStageHands.setOnRimArrow]
 
 /** One step of a reader or of the scene, as data: both hands are given the same list. */
 type Step =
-  | { does: 'enter'; of: 'shape' | 'connector'; id: ID }
-  | { does: 'leave'; of: 'shape' | 'connector'; id: ID }
+  | { does: 'enter'; of: Entered; id: ID }
+  | { does: 'leave'; of: Entered; id: ID }
   | { does: 'press'; on: Pressed; id: ID }
   | { does: 'double press'; on: Pressed; id: ID }
   | { does: 'probes'; set: boolean }
   | { does: 'under the pointer' }
   | { does: 'forget the click' }
   | { does: 'stage'; turn: Turn }
+/** What the pointer comes onto: a shape, the plate that its name is read on, a connector. */
+type Entered = 'shape' | 'name' | 'connector'
 /** What a press lands on: a shape, a connector, the text of a loop, or what takes a press for itself (a miniature, the far half of a connector). */
 type Pressed = 'shape' | 'connector' | 'loop text' | 'taken'
 type Turn = 'a picture is taken' | 'the picture is done' | 'the Connect tool' | 'the Hand tool' | 'the Select tool' | 'one layer alone' | 'every layer'
@@ -45,6 +47,8 @@ const LOOP_PROBE: controller.HomeLoopProbe = () => ({ id: 'a-loop', piece: [], t
 
 /** Does one step and answers what the door answered. */
 function take(hands: Hands, step: Step, doc: ArchDocument): unknown {
+  if (step.does === 'enter' && step.of === 'name') return hands.namePointerEnter(step.id)
+  if (step.does === 'leave' && step.of === 'name') return hands.namePointerLeave(step.id)
   if (step.does === 'enter') return step.of === 'shape' ? hands.nodePointerEnter(step.id) : hands.edgePointerEnter(step.id)
   if (step.does === 'leave') return step.of === 'shape' ? hands.nodePointerLeave(step.id) : hands.edgePointerLeave(step.id)
   if (step.does === 'probes') return [hands.setWorkProbe(step.set ? () => true : null), hands.setHomeLoopProbe(step.set ? LOOP_PROBE : null), hands.setBandProbe(step.set ? () => ({ id: 'a-band', at: { x: 0, y: 0, z: 0 } }) : null)]
@@ -104,6 +108,10 @@ function plainSteps(doc: ArchDocument): Step[] {
     ...connectors.map((id): Step => ({ does: 'enter', of: 'connector', id })),
     { does: 'enter', of: 'shape', id: on(shapes[0]) },
     { does: 'enter', of: 'shape', id: 'nowhere' },
+    { does: 'enter', of: 'name', id: on(shapes[2]) },
+    { does: 'enter', of: 'name', id: 'nowhere' },
+    { does: 'enter', of: 'name', id: on(shapes[1]) },
+    { does: 'leave', of: 'name', id: on(shapes[1]) },
     ...[...shapes].reverse().map((id): Step => ({ does: 'leave', of: 'shape', id })),
     { does: 'stage', turn: 'a picture is taken' },
     { does: 'enter', of: 'shape', id: on(shapes[1]) },
@@ -136,9 +144,11 @@ function seededSteps(doc: ArchDocument, seed: number, count: number): Step[] {
   const connectors = [...Object.keys(doc.edges), 'nowhere']
   return Array.from({ length: count }, (): Step => {
     const draw = next()
-    if (draw < 0.3) return { does: 'enter', of: 'shape', id: one(shapes) }
+    if (draw < 0.24) return { does: 'enter', of: 'shape', id: one(shapes) }
+    if (draw < 0.3) return { does: 'enter', of: 'name', id: one(shapes) }
     if (draw < 0.5) return { does: 'enter', of: 'connector', id: one(connectors) }
-    if (draw < 0.62) return { does: 'leave', of: 'shape', id: one(shapes) }
+    if (draw < 0.58) return { does: 'leave', of: 'shape', id: one(shapes) }
+    if (draw < 0.62) return { does: 'leave', of: 'name', id: one(shapes) }
     if (draw < 0.72) return { does: 'leave', of: 'connector', id: one(connectors) }
     if (draw < 0.82) return { does: one(['press', 'double press'] as const), on: one(['shape', 'connector', 'loop text', 'taken'] as const), id: one(shapes) }
     if (draw < 0.92) return { does: 'stage', turn: one(['a picture is taken', 'the picture is done', 'the Connect tool', 'the Hand tool', 'the Select tool', 'one layer alone', 'every layer'] as const) }

@@ -57,7 +57,7 @@ const NAMED_BY: readonly [typed: string, shape: string][] = [
   // The word of the STRIDE mark, which begins its name: nothing led for it.
   ['stride', 'threat-stride'],
 ]
-/** The everyday words of a shape of the pack, which the classic UI's list of Basic does not read: there they find no shape. */
+/** The everyday words of a shape of the pack: each leads to its shape. */
 const EVERYDAY_WORDS: readonly [typed: string, shape: string][] = [
   ['dfd', 'threat-process'],
   ['interactor', 'threat-external-entity'],
@@ -72,7 +72,7 @@ const EVERYDAY_WORDS: readonly [typed: string, shape: string][] = [
   ['pfd', 'threat-trust-line'],
   ['divider', 'threat-trust-line'],
 ]
-/** An everyday word of one shape that the hint of another says too: where everyday words are not read, nothing led for it, and the hint finds its shape. */
+/** An everyday word of one shape that the hint of another says too: in the classic UI's list in Basic the shape with the hint leads for it. */
 const SAID_BY_A_HINT: Readonly<Record<string, string | undefined>> = { privilege: c('threat-stride') }
 /** The words near the names of the fourteen that led to an older row in every list: each leads there still. */
 const STILL_LEADS: Readonly<Record<string, string>> = {
@@ -102,8 +102,8 @@ describe.each(STATES)('the list of commands of the %s UI in the state %s, with t
     return offered()
   }
   const leads = (typed: string, toAddAShape: boolean) => leadsTo(enterList(), typed, toAddAShape).to?.id
-  // The classic UI's list of Basic finds a shape by its name and its hint, not by the everyday words of its file.
-  const readsEverydayWords = !(shell === 'full' && state === 'BASIC')
+  // The classic UI's list in Basic has a shape that only an everyday word finds under the rows that hold the word themselves.
+  const everydayWordsLead = !(shell === 'full' && state === 'BASIC')
 
   it('holds the fourteen shapes of the pack', () => {
     expect(THREAT).toHaveLength(14)
@@ -132,7 +132,7 @@ describe.each(STATES)('the list of commands of the %s UI in the state %s, with t
 
   it.each(DOORS)('leads to a shape of the pack for the word that names it or an everyday word of its own: “asset”, “attack”, “threat”, “dfd”, “attacker”, “safeguard”, opened %s', (_door, toAddAShape) => {
     for (const [typed, shape] of NAMED_BY) expect(leads(typed, toAddAShape), typed).toBe(c(shape))
-    for (const [typed, shape] of EVERYDAY_WORDS) expect(leads(typed, toAddAShape), typed).toBe(readsEverydayWords ? c(shape) : SAID_BY_A_HINT[typed])
+    for (const [typed, shape] of EVERYDAY_WORDS) expect(leads(typed, toAddAShape), typed).toBe((everydayWordsLead ? undefined : SAID_BY_A_HINT[typed]) ?? c(shape))
   })
 })
 

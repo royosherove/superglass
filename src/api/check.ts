@@ -28,21 +28,23 @@ import { FACE_INSET, faceLabelBox } from '../scene/nodes/labelLayout'
 import { fitScale, fontVariant, layoutText, MIN_FIT } from '../scene/nodes/textFit'
 import { diagramAsked, insideNamed, MAIN_DIAGRAM } from './asked'
 import type { CheckAsked } from './asked'
-import { bandSteps, checkSteps, CheckStopped, findingSteps, labelSteps, layingSteps, PICTURE_OF_A_PART, READING_STEPS_AT_MOST, ROUTES_OF_A_LOOP, routeSteps, STEPS_OF_A_BEND_POINT, STEPS_OF_A_LEG_AT_A_SHAPE, STEPS_OF_A_SEARCH_STEP, STEPS_OF_A_LOOP, STEPS_OF_A_SANKEY_AT_A_SHAPE, STEPS_OF_A_ZONE, STEPS_OF_A_ZONE_EDGE, STEPS_OF_TWO_BEND_POINTS, STEPS_OF_TWO_CONNECTORS, STEPS_OF_TWO_LEGS, tooLargeSaid } from './checkBound'
+import { bandSteps, checkSteps, CheckStopped, findingSteps, labelSteps, layingSteps, layoutWritten, PICTURE_OF_A_PART, READING_STEPS_AT_MOST, ROUTES_OF_A_LOOP, routeSteps, STEPS_OF_A_BEND_POINT, STEPS_OF_A_LEG_AT_A_SHAPE, STEPS_OF_A_SEARCH_STEP, STEPS_OF_A_LOOP, STEPS_OF_A_SANKEY_AT_A_SHAPE, STEPS_OF_A_ZONE, STEPS_OF_A_ZONE_EDGE, STEPS_OF_TWO_BEND_POINTS, STEPS_OF_TWO_CONNECTORS, STEPS_OF_TWO_LEGS, tooLargeSaid, withinSteps } from './checkBound'
 import type { CheckSteps } from './checkBound'
 import { bodyOf, firstOf, inDiagram, name, nameConnector, shrink, SLACK } from './checkShared'
 import { CLEAREST, clearestView, faultsFrom, LOW_VIEW } from './clearestView'
 import { cutsBetween, drawnConnectors, planLegs } from './connectorCrossings'
+import { coveredNames, coveredSaid } from './coveredNames'
 import { emptyDiagramSaid, emptyLayersOf, namedLayersSaid, unusedLayerSaid } from './emptySaid'
 import { LONGEST_SHOWN, show, showSome } from './fields'
 import { homeLoopCrowded, homeLoopUnseen } from './homeLoopSaid'
 import type { LoopFound } from './homeLoopSaid'
+import { joinNotes } from './joinNotes'
 import { layersOver, layersOverSaid, turnedToLayers, withCure } from './layersOver'
 import type { LayersOver } from './layersOver'
 import { levelsOf, openersOf } from './levels'
 import type { Level } from './levels'
 import { unreadFound, unreadNames } from './namesRead'
-import { opened, PICTURE_SIZE, smallNamesIn, smallWords } from './pictureNames'
+import { leftSmallIn, opened, PICTURE_SIZE, smallNamesIn, smallWords } from './pictureNames'
 import { readOrLeftOut } from './readingNotes'
 import { segmentHits } from './segmentHits'
 import { barsNotFollowed, fullestColumn, namesRoom, sankeyCrowded, sankeyNotFollowed, sankeysSaid, sankeyUneven, thinBands, unevenBars } from './sankeyRead'
@@ -52,7 +54,7 @@ import { barsNotFollowed, fullestColumn, namesRoom, sankeyCrowded, sankeyNotFoll
  * without looking. Shapes on top of each other, a connector that runs through a shape or along another
  * connector (which makes the picture state a relationship that is not in the diagram), a connector that loops
  * over itself, a connector label that lands on a shape, a zone with nothing in it, a label the app cannot fit
- * on its shape; a loop, the line from one shape out to another and back, that lies over another loop or
+ * on its shape, a name under a shape that another shape covers; a loop, the line from one shape out to another and back, that lies over another loop or
  * that nobody can see; a Sankey with more bars in a column than it has room to name; the layer that a diagram
  * started with, left empty; and a name in a colour that cannot be told from what it stands on. A bar of a Sankey that takes in and sends on unequal amounts, an empty layer that
  * somebody named and an empty diagram inside a shape are noted and are no findings: they may be meant.
@@ -77,6 +79,8 @@ export type FindingKind =
   | 'empty-zone'
   /** A shape's label does not fit on its face at the smallest letters the app draws. */
   | 'tight-label'
+  /** The name written under a shape is covered by another shape of its layer in the flat view (./coveredNames.ts). */
+  | 'name-covered'
   /** A connector doubles back on itself, crosses or meets itself, or goes round its own end. */
   | 'loop'
   /** A loop, the line from one shape out to another and back, lies over another loop at a shape that the two share, or nothing of it can be drawn. */
@@ -120,6 +124,10 @@ const NOTE_KINDS = {
   'empty-diagram': { oneSide: false },
   /** Connectors cross. */
   'crossings': { oneSide: false },
+  /** A connector comes onto the line of another under the words of that one (./arrowsJoined.ts). */
+  'joined-in-words': { oneSide: false },
+  /** A connector arrives at a shape at the point where another leaves it. */
+  'joined-at-end': { oneSide: false },
   /** In 3D a shape hides another. */
   'shape-behind': { oneSide: true },
   /** In 3D a shape hides a name, whole or in part. */
@@ -154,7 +162,7 @@ export interface CheckNote {
   /** One sentence, naming the Sankey by its id and its bars by label and id, the shapes by label and id, the layers by name and id, or the diagram by the shape that opens it. */
   message: string
   shapes: ID[]
-  /** Of words on an arrowhead and of crowded labels the connectors whose words they are; of a name with a line through it, the connector of that line. */
+  /** Of two connectors that meet so that one is taken for the other both, the one that arrives first; of words on an arrowhead and of crowded labels the connectors whose words they are; of a name with a line through it, the connector of that line. */
   connectors?: ID[]
   /** Of empty layers alone: those layers. */
   layers?: ID[]
@@ -466,7 +474,7 @@ function lookOpen(doc: ArchDocument, diagram: ID | undefined, steps: CheckSteps,
   const solid = nodes.filter((node) => node.kind !== 'zone' && node.kind !== 'text')
   const zones = nodes.filter((node) => node.kind === 'zone')
   const rect = new Map(nodes.map((node) => [node.id, footprintBounds(node)]))
-  const layerName = (id: ID): string => doc.layers.find((layer) => layer.id === id)?.name ?? id
+  const layerName = (id: ID): string => show(doc.layers.find((layer) => layer.id === id)?.name ?? id)
 
   // Each shape's rectangle is drawn in once: every two shapes are held against each other, and a large drawing has no time to draw one in for each pair.
   const slim = solid.map((node) => shrink(rect.get(node.id) as Rect2, SLACK))
@@ -476,8 +484,8 @@ function lookOpen(doc: ArchDocument, diagram: ID | undefined, steps: CheckSteps,
     for (let j = i + 1; j < solid.length; j++) {
       if (!intersects(slim[i], slim[j])) continue
       const b = solid[j]
-      if (a.layerId === b.layerId) add('overlap', `${name(a)} and ${name(b)} overlap on layer "${layerName(a.layerId)}".`, [a.id, b.id])
-      else add('stacked', `${name(a)} on "${layerName(a.layerId)}" and ${name(b)} on "${layerName(b.layerId)}" are on top of each other in the 2D view and the flat exports.`, [a.id, b.id])
+      if (a.layerId === b.layerId) add('overlap', `${name(a)} and ${name(b)} overlap on layer ${layerName(a.layerId)}.`, [a.id, b.id])
+      else add('stacked', `${name(a)} on ${layerName(a.layerId)} and ${name(b)} on ${layerName(b.layerId)} are on top of each other in the 2D view and the flat exports.`, [a.id, b.id])
     }
   }
   steps.whole += 1
@@ -512,6 +520,9 @@ function lookOpen(doc: ArchDocument, diagram: ID | undefined, steps: CheckSteps,
     const tight = tightLabel(node)
     if (tight) add('tight-label', tightLabelWords(node, tight), [node.id])
   }
+  steps.whole += 1
+
+  for (const covered of coveredNames(doc, steps, (id) => sankeys.sankeyOfBar(id) !== undefined)) add('name-covered', coveredSaid(covered, diagram), [covered.name.id, covered.by.id])
   steps.whole += 1
 
   // The router asks before each connector of each of its walks, the first walk over every connector of the drawing in the
@@ -721,9 +732,18 @@ function crossingsNote(view: ArchDocument, diagram: ID | undefined, steps: Check
   return [inDiagram({ kind: 'crossings' as const, message: pairs === 1 ? '1 pair of connectors crosses.' : `${pairs} pairs of connectors cross.`, shapes: [] }, diagram)]
 }
 
-/** The one note of a check that left out what is hard to read in these diagrams. */
-const readingLeftOut = (rows: readonly DiagramChecked[]): CheckNote =>
-  inDiagram({ kind: 'reading-left-out', message: `What is hard to read was not looked for in ${rows.length > 1 ? `${rows.length} diagrams: ` : ''}${firstOf(rows.map(diagramNamed))}. The drawing is too large for that: look at a picture.`, shapes: [] }, rows.length === 1 ? (rows[0].diagram ?? undefined) : undefined)
+/** The one note of a check that left out what is hard to read in these diagrams. Those with shapes that overlap (`findings`) are to be arranged first: a picture of a heap shows nothing. */
+function readingLeftOut(rows: readonly DiagramChecked[], findings: readonly Finding[]): CheckNote {
+  const heaped = new Set(findings.flatMap(({ kind, diagram }) => (kind === 'overlap' ? [diagram ?? null] : [])))
+  const heaps = rows.filter(({ diagram }) => heaped.has(diagram))
+  const arrange = `too large or too crowded for that: arrange the shapes with ${firstOf(heaps.map(({ diagram }) => layoutWritten(diagram)))}, then check again.${heaps.length < rows.length ? ' Of the others look at a picture.' : ''}`
+  const next = heaps.length > 0 ? arrange : 'too large for that: look at a picture.'
+  return inDiagram({ kind: 'reading-left-out', message: `What is hard to read was not looked for in ${rows.length > 1 ? `${rows.length} diagrams: ` : ''}${firstOf(rows.map(diagramNamed))}. The drawing is ${next}`, shapes: [] }, rows.length === 1 ? (rows[0].diagram ?? undefined) : undefined)
+}
+
+/** The notes on connectors that meet at a shape so that one is taken for the other (./joinNotes.ts). None where `reading` is spent: the note of what was left out says so. */
+const joinedNotes = (view: ArchDocument, diagram: ID | undefined, reading: CheckSteps): CheckNote[] =>
+  measuredAs(view, () => withinSteps(() => joinNotes(view, diagram, reading, (tried, tries) => checkOpen(tried, diagram, tries).length))) ?? []
 
 /** How many shapes the note of the prompt names; the rest are counted. */
 const PROMPTS_NAMED = 3
@@ -861,6 +881,7 @@ const TITLES: Record<FindingKind, [one: string, many: string]> = {
   label: ['connector label lies on a shape', 'connector labels lie on shapes'],
   'empty-zone': ['zone is empty', 'zones are empty'],
   'tight-label': ['label does not fit its shape', 'labels do not fit their shapes'],
+  'name-covered': ['name is covered by a shape', 'names are covered by shapes'],
   loop: ['connector loops over itself', 'connectors loop over themselves'],
   'crowded-loop': ['loop has no room', 'loops have no room'],
   'sankey-crowded': ['Sankey is crowded', 'Sankeys are crowded'],
@@ -978,6 +999,8 @@ export interface DiagramChecked extends Level {
   findings?: number
   /** How many names a picture of the whole diagram, at the usual size, draws again beside their shapes (`smallNames`); absent where none. */
   smallNames?: number
+  /** How many of those names such a picture does not draw again, for want of room (`leftSmallIn`): they stay small. Absent where none. */
+  smallNamesLeft?: number
   /** From which view its 3D was judged: the one that it opens with (`start`), or the usual one; absent where 3D was not judged. */
   in3d?: 'start' | 'usual'
   /** True where it opens with a view that is too low for its names to be judged in 3D. */
@@ -1040,13 +1063,15 @@ export function checkReport(doc: ArchDocument, asked: CheckAsked = {}, steps: Ch
     }
     const content = row.diagram === null ? flat : flat.diagrams?.[row.diagram]
     if (content) notes.push(...notesOf(content, row.diagram ?? undefined), ...emptyNotes(content, row.diagram ?? undefined, openers.get(row.diagram ?? '') ?? [], flat.settings.showLayerPlanes), ...crossing)
+    if (view && withNotes) notes.push(...joinedNotes(view, row.diagram ?? undefined, reading))
     const read = view && withNotes ? readOrLeftOut(flat, row.diagram, view, steps, reading) : { notes: [] }
     if (read) notes.push(...read.notes)
     else notRead.push(row)
-    const small = view && withNotes ? smallNamesIn(view, PICTURE_SIZE).length : 0
-    checked.push({ ...row, findings: found.length, ...(small > 0 ? { smallNames: small } : {}), ...(read?.in3d ? { in3d: read.in3d } : {}), ...(read?.low ? { low: true } : {}) })
+    const small = view && withNotes ? smallNamesIn(view, PICTURE_SIZE) : []
+    const left = view && read ? leftSmallIn(view, PICTURE_SIZE, small).length : 0
+    checked.push({ ...row, findings: found.length, ...(small.length > 0 ? { smallNames: small.length } : {}), ...(left > 0 ? { smallNamesLeft: left } : {}), ...(read?.in3d ? { in3d: read.in3d } : {}), ...(read?.low ? { low: true } : {}) })
   }
-  if (notRead.length > 0) notes.push(readingLeftOut(notRead))
+  if (notRead.length > 0) notes.push(readingLeftOut(notRead, findings))
   return { findings, ...(notes.length > 0 ? { notes } : {}), checked, notChecked }
 }
 
@@ -1113,7 +1138,7 @@ export function describeCheck(report: CheckReport, limit?: number): string {
   for (const row of report.checked) {
     const inside = row.inside ? ` (inside ${show(row.inside)})` : ''
     // What a picture does to names is said with the diagram and is no finding: the check is of the drawing as the document draws it.
-    const names = row.smallNames ? `. In a picture of the whole diagram ${smallWords(row.smallNames)} Take the picture in parts or shorten the names.` : ''
+    const names = row.smallNames ? `. In a picture of the whole diagram ${smallWords(row.smallNames, row.smallNamesLeft)} Take the picture in parts or shorten the names.` : ''
     lines.push(`- ${diagramNamed(row)}${inside}: ${counted(row.shapes, 'shape')}, ${counted(row.connectors, 'connector')}: ${row.findings ? `${row.findings} to look at` : 'nothing to fix'}${names}`)
   }
   // After a check that stopped at its bound the others were not reached: asking for them all would stop there again.

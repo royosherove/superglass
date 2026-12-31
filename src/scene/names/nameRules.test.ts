@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { createDocument, createEdge, createNode } from '../../model/defaults'
+import type { ArchDocument } from '../../model/types'
 import type { Box } from '../factory/plateLayout'
 import {
   boxesMeet,
@@ -20,6 +22,8 @@ import {
   nameBlock,
   nameFloor,
   nameOrder,
+  rankAtRest,
+  rankedBy,
   namePlaces,
   NAMES_MOST,
   namesInHand,
@@ -524,6 +528,30 @@ describe('at the rest after a camera move (section 5)', () => {
     const a = ask('a', 100, 100, { was: null, home: 'right' })
     expect(layOutNames([a], stage({ shapes: shapesOf([a]) })).names.get('a')?.place).toBe('under')
     expect(layOutNames([a], stage({ shapes: shapesOf([a]) }), { goHome: true }).names.get('a')?.place).toBe('right')
+  })
+})
+
+describe('the order that the drawing itself gives its names', () => {
+  const layer = createDocument('Bakery').layers[0]
+  const drawing = (): ArchDocument => {
+    const doc = { ...createDocument('Bakery'), layers: [layer] }
+    for (const id of ['oven', 'till', 'van', 'guest']) doc.nodes[id] = createNode({ id, kind: 'box', label: id, layerId: layer.id, x: 0, z: 0 })
+    doc.edges.a = createEdge({ id: 'a', source: 'till', target: 'van' })
+    doc.edges.b = createEdge({ id: 'b', source: 'van', target: 'oven' })
+    doc.edges.own = createEdge({ id: 'own', source: 'till', target: 'till' })
+    return doc
+  }
+  const inOrder = (doc: ArchDocument): string[] => {
+    const rankOf = rankAtRest(doc)
+    return nameOrder(Object.values(doc.nodes).map(rankOf)).map(({ id }) => id)
+  }
+
+  it('has the ends of the work first and then the shapes by their connectors, one of a shape to itself counted once', () => {
+    const doc = drawing()
+    expect(inOrder(doc)).toEqual(['till', 'van', 'oven', 'guest'])
+    doc.nodes.guest = { ...doc.nodes.guest, sim: { role: 'sink' } }
+    expect(inOrder(doc)).toEqual(['till', 'guest', 'van', 'oven'])
+    expect([...rankedBy(doc).degree]).toEqual([['till', 2], ['van', 2], ['oven', 1]])
   })
 })
 

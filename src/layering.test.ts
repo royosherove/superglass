@@ -109,6 +109,8 @@ const ROWS: Row[] = [
       'src/api/check.ts -> src/scene/nodes/textFit.ts',
       // What a picture does to names is reckoned by the names' own rules too.
       'src/api/pictureNames.ts -> src/scene/names/nameRules.ts',
+      // A text and the words of a note stand before every plate: the block that they take is that file's to say, and it reads neither three.js nor React.
+      'src/api/pictureNames.ts -> src/scene/names/textsAndNotes.ts',
       'src/api/pictureNames.ts -> src/scene/nodes/labelLayout.ts',
       // What is too fast in a movie is reckoned by the film's own path: the doors say it in the answer of the operation that made it (src/scene/movie/loaded.test.ts holds what comes along).
       'src/api/movieFilm.ts -> src/scene/movie/path.ts',

@@ -4,7 +4,7 @@ import { isNodeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { invalidate } from '../bridge'
 import type { Box } from '../factory/plateLayout'
-import type { NamePlace } from './nameRules'
+import type { NamePlace, Pt } from './nameRules'
 
 /**
  * A shape's readable name: under the least size of read words a
@@ -222,6 +222,26 @@ export function sayNamesOnPlates(find: typeof onPlate): () => void {
 /** The plate that a shape's name is read on in the last drawing. Null where the name is read where it lies, or not at all. */
 export function nameOnPlate(id: ID): NameDrawnAt | null {
   return onPlate(id)
+}
+
+const noneUnder = (): ID | null => null
+let underPoint: (at: Pt, answers: (id: ID, came: boolean) => boolean) => ID | null = noneUnder
+
+/** Said by `ShapeNames.tsx` while it stands: which plate of a name is drawn over a point of the stage. Answers the function that takes it back. */
+export function sayNamesUnderPoint(find: typeof underPoint): () => void {
+  underPoint = find
+  return () => {
+    if (underPoint === find) underPoint = noneUnder
+  }
+}
+
+/**
+ * The shape whose name is read on a plate at a point of the stage, in pixels from its top left corner, as the
+ * last drawing has the plates. A plate whose shape `answers` says no to is passed by; `came` is true for a name
+ * that stands there only while its shape is pointed at. Null where no plate is.
+ */
+export function nameUnderPoint(at: Pt, answers: (id: ID, came: boolean) => boolean): ID | null {
+  return underPoint(at, answers)
 }
 
 /** True once `readableNameBox` has been asked: the stack is tried. */

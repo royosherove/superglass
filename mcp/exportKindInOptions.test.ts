@@ -81,7 +81,7 @@ describe('the kind of an export inside the options of export_diagram', () => {
   it('leaves the picture of the diagram as it is beside one of the results', async () => {
     await call('export_diagram', { id: 'tide-mill', format: 'png' })
     const results = await call('export_diagram', { id: 'tide-mill', format: 'png', options: { what: 'results' } })
-    expect(results.parts[0]).toMatch(/^Wrote .*tide-mill-results\.png .*\nNothing in this drawing says how work runs, /)
+    expect(results.parts[0]).toMatch(/^Wrote .*tide-mill-results\.png .*\nThe server says a line of results\.\nNothing in this drawing says how work runs, /)
     expect(await readFile(path.join(folder, 'tide-mill.png'), 'utf8')).toBe('diagram')
     expect(await readFile(path.join(folder, 'tide-mill-results.png'), 'utf8')).toBe('results')
   })

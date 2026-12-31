@@ -5,8 +5,9 @@ import type { TabbedZone } from '../../geometry/zoneTab'
 import { cornerArcAt, roundForTitle, zoneTitle } from '../../geometry/zoneTitle'
 import type { BrandType } from '../../look/brandType'
 import { MONO_ADVANCE } from '../../look/mono'
+import { resolveNodeFactory } from '../../model/factory'
 import { leastAndMost } from '../../model/geometry'
-import type { ID, ShapeFont, Vec2 } from '../../model/types'
+import type { ArchDocument, ID, NodeItem, ShapeFont, Vec2 } from '../../model/types'
 import type { Box } from '../factory/plateLayout'
 import type { FontVariant } from '../nodes/fontMetrics'
 import { needsSystemFont } from '../nodes/labelText'
@@ -239,6 +240,46 @@ export interface NameRank {
   area: number
   /** Its place in the document. */
   index: number
+}
+
+/** What the order reads of the diagram itself: how many connectors each shape has, shown or not, and where its scenarios start work. */
+export interface RankedBy {
+  degree: ReadonlyMap<ID, number>
+  starts: ReadonlySet<ID>
+}
+
+export function rankedBy(doc: ArchDocument): RankedBy {
+  const degree = new Map<ID, number>()
+  for (const edge of Object.values(doc.edges)) {
+    degree.set(edge.source.nodeId, (degree.get(edge.source.nodeId) ?? 0) + 1)
+    if (edge.target.nodeId !== edge.source.nodeId) degree.set(edge.target.nodeId, (degree.get(edge.target.nodeId) ?? 0) + 1)
+  }
+  const open = doc.openDiagramId ?? null
+  const starts = new Set<ID>()
+  for (const scenario of doc.factory?.scenarios ?? []) {
+    for (const start of scenario.starts ?? []) if ((start.at.diagram ?? null) === open) starts.add(start.at.node)
+  }
+  return { degree, starts }
+}
+
+/** Where work comes in or goes out: a scenario starts work there, the model reads it as a source, or it is stored as a way out. */
+export function endsWork(doc: ArchDocument, node: NodeItem, starts: ReadonlySet<ID>): boolean {
+  if (starts.has(node.id) || node.sim?.role === 'sink') return true
+  try {
+    return resolveNodeFactory(doc, node).role === 'source'
+  } catch {
+    return false
+  }
+}
+
+/** The place in the order of each shape of a diagram that nobody has in hand and no run is on. */
+export function rankAtRest(doc: ArchDocument): (node: NodeItem) => NameRank {
+  const { degree, starts } = rankedBy(doc)
+  const index = new Map(Object.keys(doc.nodes).map((id, at) => [id, at]))
+  return (node) => {
+    const { id, kind, size } = node
+    return { id, pointed: false, selected: false, lit: false, sign: null, ends: endsWork(doc, node, starts), zone: kind === 'zone', degree: degree.get(id) ?? 0, area: size.width * size.depth, index: index.get(id) ?? 0 }
+  }
 }
 
 /**

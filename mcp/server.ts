@@ -27,7 +27,7 @@ import { isReadAsInstructions } from '../cli/readAsInstructions'
 import { ACCOUNT_ID_IS, FONT_MONO_IS, FONT_NONE_IS, GLOW_IS, LABEL_AS_IS, MOVEMENT_IS, OPS_RULES, opsAsked, shapeStyleWords, STATE_KEPT_AND_DRAWN } from '../cli/vocabulary'
 import { BAND_TAKES_NO_FONT, LABEL_FONT_MONO_IS } from '../cli/vocabulary'
 import { expandHome, forgivingId } from '../cli/where'
-import { cameraRead, diagramsAmong, EXPORT_FORMATS, EXPORT_WHATS, isExportWhat, isOfARun, refuseSecondFile, SHEET_CELLS_AT_MOST, slugify } from '../server'
+import { cameraAsSent, cameraRead, diagramsAmong, EXPORT_FORMATS, EXPORT_WHATS, isExportWhat, isOfARun, refuseSecondFile, SHEET_CELLS_AT_MOST, slugify } from '../server'
 import { pathUnder } from '../server/agent/file'
 import { CHAT_ID, CHAT_ID_SAID } from '../server/agent/kept'
 import { isOwnFolder } from '../server/agent/scratch'
@@ -111,6 +111,7 @@ import { opSchema } from './opAsSent'
 import { appliedWithPictures, askedPictures, keptInStore, PASTED, refusePictures, whyNotShown } from './pastedPictureLaid'
 import { BIG_JOB_PAGE, registerSkillPages, skillPageAddress } from './skillPages'
 import { appliedText, triedText, catalogueText, checkedText, colourText, copiesLines, diagramListText, goneLines, outlineDescription, packsText, packText, patternsText, pictureOfText, themeText, withKept, workOfPictureText } from './text'
+import type { BatchAsked } from './text'
 import { readEveryScheme, sayUnknownKeysShort, sayUnknownNamesShort } from './unknownNames'
 import { registerShowScenario, registerViewTools, seenBy } from './viewTools'
 
@@ -356,6 +357,21 @@ async function saidOfOptions(client: Pick<ArchClient, 'get'>, name: string, { ki
   }
 }
 
+/** The export tool with the camera named, in its answer and in its refusal, by the option that was sent. */
+const cameraNamedAsSent =
+  <Asked extends { options?: { view?: unknown; camera?: unknown } }, Extra>(tool: (asked: Asked, extra: Extra) => Promise<CallToolResult>) =>
+  async (asked: Asked, extra: Extra): Promise<CallToolResult> => {
+    const asSent = cameraAsSent(asked.options)
+    try {
+      const { content: [said, ...text], ...rest } = await tool(asked, extra)
+      // The first block is the answer; the text of the file, where it follows, is handed back as it is.
+      return { ...rest, content: [said.type === 'text' ? { ...said, text: asSent(said.text) } : said, ...text] }
+    } catch (error) {
+      if (error instanceof Error) error.message = asSent(error.message)
+      throw error
+    }
+  }
+
 /** What the export tool wrote: its file, and what of it the answer speaks of. */
 export interface WroteExport {
   /** Where the file stands. */
@@ -374,8 +390,15 @@ export interface WroteExport {
   unused: readonly string[]
 }
 
-/** What the server says of a film of a recording and of a definition, as it came. Whoever named no recording reads which one it got. */
-const serversLine = (kind: ExportWhat | undefined, { said }: Pick<ExportedFile, 'said'>): string[] => ((kind === 'recording' || kind === 'definition') && said !== undefined ? [said] : [])
+/**
+ * What the server says of a file beside its options, on one line, as it came: which recording a film is of, how much a
+ * definition holds, a stored picture that is missing, the font of a brand, words too small to read. `ownLines`: the
+ * sentences on the options and on the part of a run, which have lines of their own.
+ */
+function saidBeside({ said = '' }: Pick<ExportedFile, 'said'>, ownLines: readonly string[]): string[] {
+  const rest = ownLines.reduce((left, sentence) => (left.includes(sentence) ? left.split(sentence).map((part) => part.trim()).filter((part) => part !== '').join(' ') : left), said)
+  return rest === '' ? [] : [rest]
+}
 
 /**
  * What the export tool says of the file it wrote, a line each: where it stands and who made it, which recording
@@ -386,7 +409,7 @@ export function exportLines({ target, format, kind, file, handedBack, ofPhase, p
   const lines = [`Wrote ${pathSaid(target)} (${format}, ${sizeOf(file.bytes.byteLength)}, rendered ${file.renderer === 'browser' ? 'by the app in headless Chromium' : 'in Node'}).`]
   if (file.camera !== undefined) lines.push(file.camera)
   // The phase is said where one was asked, as under a picture.
-  lines.push(...serversLine(kind, file), ...(ofPhase && file.phase !== undefined ? [fileOfPhaseSaid(file.phase)] : []), ...part, ...unused)
+  lines.push(...saidBeside(file, [...part, ...unused]), ...(ofPhase && file.phase !== undefined ? [fileOfPhaseSaid(file.phase)] : []), ...part, ...unused)
   // A document's text holds a person's paragraphs, and a definition the drawing's own words.
   if (handedBack && kind === 'document') lines.push(DRAWINGS_OWN_WORDS)
   if (handedBack && kind === 'definition') lines.push(DEFINITIONS_OWN_WORDS)
@@ -634,7 +657,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
   forChat(server, options.chat)
   /** Whether a tool is there for whoever reads the answers: a chat has those that it was given. */
   const offers = (tool: string): boolean => options.chat?.includes(tool) ?? true
-  const appliedSaid = (applied: Parameters<typeof appliedText>[0], labels?: ReadonlyArray<string | undefined>): string => appliedText(applied, labels, offers)
+  const appliedSaid = (applied: Parameters<typeof appliedText>[0], labels?: ReadonlyArray<string | undefined>, asked?: BatchAsked): string => appliedText(applied, labels, offers, asked)
 
   /** Runs `action` on the diagram an argument names, by id or by name. */
   const onDiagram = <T>(written: string, action: (client: ArchClient, id: string, connection: Connection) => Promise<T>): Promise<T> => {
@@ -917,11 +940,12 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         const created = await client.create({ name, id, ops: batch.length > 0 ? batch : undefined, replace, ...(dryRun && { dryRun }), ...(strict && { strict }) }, door)
         // The layer operations are this tool's own; what the caller sent starts after them.
         const own = (created.results ?? []).slice(layering.length)
-        if (dryRun) return say(triedText(created, own))
+        const asked = { sent: batch.slice(layering.length), before: layering.length }
+        if (dryRun) return say(triedText(created, own, asked))
         const lines = madeLines(created)
         // A drawing that stood there already was not written again: there is nothing to tell of its operations.
         if (created.changed === false) return say(lines.join('\n'))
-        if (own.length > 0) lines.push('', appliedSaid({ ...created, results: own }))
+        if (own.length > 0) lines.push('', appliedSaid({ ...created, results: own }, undefined, { ...asked, lettersBefore: lines.join('\n').length + 2 }))
         else if (created.warnings.length > 0) lines.push('', 'Warnings:', ...created.warnings.map((warning) => `- ${warning}`))
         return say(lines.join('\n'))
       })
@@ -1046,7 +1070,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     },
     async ({ id, ids, ops, ifRevision, dryRun, strict }, { signal }) => {
       const several = severalAsked({ id, ids })
-      if (several === undefined) return onDiagram(oneOf(id), async (client, name) => say(appliedSaid(await appliedWithPictures(client, ownChat, name, ops, ifRevision, dryRun === true, strict === true))))
+      if (several === undefined) return onDiagram(oneOf(id), async (client, name) => say(appliedSaid(await appliedWithPictures(client, ownChat, name, ops, ifRevision, dryRun === true, strict === true), undefined, { sent: ops })))
       refuseOfOne({ ifRevision })
       return onSeveral(several, signal, async (over) => say(await appliedSeveral(over, ops, (one, notedCopies) => appliedWithPictures(over.client, ownChat, one, ops, undefined, dryRun === true, strict === true, notedCopies), dryRun === true)))
     },
@@ -1073,7 +1097,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       return onDiagram(id, async (client, name, connection) => {
         const stood = await modelStood(shapes, client, name, connection.workspace, (sent) => client.applyOps(name, opsOf(sent), undefined, true), options.readModel)
         const sent = stood?.shapes ?? shapes
-        const applied = appliedSaid(await appliedWithPictures(client, ownChat, name, opsOf(sent)), sent.map((shape) => shape.label ?? shape.concept ?? shape.kind))
+        const applied = appliedSaid(await appliedWithPictures(client, ownChat, name, opsOf(sent)), sent.map((shape) => shape.label ?? shape.concept ?? shape.kind), { sent, lettersBefore: stood?.said.join('\n').length })
         return say(stood === undefined ? applied : [...stood.said, applied].join('\n'))
       })
     },
@@ -1099,7 +1123,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         const ops: unknown[] = connections.map((connection) => ({ ...connection, ...inside, op: 'connect' }))
         // Asked for with the connectors, the layout is for a first draft: it arranges even when the check is clean.
         if (layout) ops.push({ op: 'layout', force: true, ...inside })
-        return say(appliedSaid(await client.applyOps(name, ops), connections.map((connection) => `${connection.from} → ${connection.to}`)))
+        return say(appliedSaid(await client.applyOps(name, ops), connections.map((connection) => `${connection.from} → ${connection.to}`), { sent: connections }))
       }),
   )
 
@@ -1579,7 +1603,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       // Not the same again: a definition at a path is written once, and the second asking is refused.
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     },
-    async ({ id, ids, everyLevel, format, what, path: wanted, options: sent }, { signal }) => {
+    cameraNamedAsSent(async ({ id, ids, everyLevel, format, what, path: wanted, options: sent }, { signal }) => {
       const several = severalAsked({ id, ids })
       const read = sent === undefined ? { options: undefined } : cameraRead(sent)
       if ('refused' in read) throw new Error(read.refused)
@@ -1591,7 +1615,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         const keeps = format === 'json' ? JSON_KEEPS_WHAT_STANDS : undefined
         const said = async (client: ArchClient, name: string, file: ExportedFile, options: ExportRequestOptions): Promise<string[]> => {
           const { part, unused } = await saidOfOptions(client, name, { kind: files.what, options, format })
-          return [...serversLine(files.what, file), ...part, ...unused]
+          return [...saidBeside(file, [...part, ...unused]), ...part, ...unused]
         }
         return onSeveral(several ?? [oneOf(id)], signal, async (over, connection) =>
           say(await exportedSeveral({ ...over, workspace: connection.workspace, everyLevel: everyLevel === true }, { ...files, said, written: async (filename, make) => (await exportWritten(connection, { filename, keeps }, make)).target })),
@@ -1617,7 +1641,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         const said = exportLines({ target, format, kind, file, handedBack: text !== undefined, ofPhase: word !== undefined, ...ofOptions }).join('\n')
         return text === undefined ? say(said) : say(said, text)
       })
-    },
+    }),
   )
 
   registerEmbedTool(server, { onDiagram, onSeveral, say, diagramId, mostLetters: INLINE_TEXT_LIMIT, written: async (connection, filename, make) => (await exportWritten(connection, { filename }, async (at) => ({ bytes: await make(at) }))).target })
@@ -1715,7 +1739,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         // Where the camera stands and which words are too small to read, as the server says them.
         if (file.camera !== undefined) lines.push(file.camera)
         const small = smallWordsAmong(file.said)
-        if (small !== null) lines.push(small)
+        if (small !== null) lines.push(inPictureFields(small))
         return {
           content: [
             { type: 'image', data: Buffer.from(file.bytes).toString('base64'), mimeType: 'image/png' },

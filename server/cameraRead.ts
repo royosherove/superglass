@@ -18,3 +18,21 @@ export function cameraRead<Options extends { view?: unknown; camera?: unknown }>
   if (folded(options.view) === folded(camera)) return { options }
   return { refused: `"options.camera" is another name for "options.view", and the two differ: ${show(camera)} and ${show(options.view)}. Send one of them.` }
 }
+
+/** Turns a sentence on these options, which names the camera by the key it is read under, so that it names the option that was sent. */
+export function cameraAsSent(sent: { view?: unknown; camera?: unknown } | undefined): (sentence: string) => string {
+  const byCamera = sent !== undefined && sent.camera !== undefined && sent.view === undefined
+  return (sentence) => (byCamera ? sentence.replaceAll('"options.view"', '"options.camera"') : sentence)
+}
+
+/** What `make` makes of these options: what it says of them, and its refusal, name the camera as it was sent. */
+export async function inTheWordsSent<Made extends { said?: string }>(sent: { view?: unknown; camera?: unknown } | undefined, make: () => Promise<Made>): Promise<Made> {
+  const asSent = cameraAsSent(sent)
+  try {
+    const made = await make()
+    return made.said === undefined ? made : { ...made, said: asSent(made.said) }
+  } catch (error) {
+    if (error instanceof Error) error.message = asSent(error.message)
+    throw error
+  }
+}

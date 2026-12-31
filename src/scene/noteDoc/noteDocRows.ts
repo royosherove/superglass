@@ -7,7 +7,7 @@ import { measureOf } from '../../model/pictureMeasure'
 import type { Measure } from '../../model/pictureMeasure'
 import type { WordFont } from '../../look/brandType'
 import type { ExplanationBlock, ExplanationRun } from '../../model/types'
-import { PICTURE_MISSING, PICTURE_TOO_LARGE } from '../../ui/explain/words'
+import { PICTURE_MISSING, PICTURE_TOO_LARGE } from '../../art/notHandedSays'
 import { NAME_EDGE } from '../names/nameRules'
 import { displayText } from '../nodes/labelText'
 

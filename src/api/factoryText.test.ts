@@ -1187,7 +1187,7 @@ describe('what the texts may import (12, first paragraph)', () => {
       expect(paths.length, file).toBeGreaterThan(0)
       for (const from of paths) {
         // The crossings src/layering.test.ts names for the check: the scene's own pure rules of a name on a shape.
-        if ((file === 'check.ts' || file === 'pictureNames.ts') && /^\.\.\/scene\/(nodes\/(labelLayout|labelText|textFit)|names\/nameRules)$/.test(from)) continue
+        if ((file === 'check.ts' || file === 'pictureNames.ts') && /^\.\.\/scene\/(nodes\/(labelLayout|labelText|textFit)|names\/(nameRules|textsAndNotes))$/.test(from)) continue
         expect(from, `${file} imports ${from}`).not.toMatch(/^\.\.\/factory$|^\.\.\/factory\/(index|runStore|playback|stage|runtime)$|^\.\.\/ui\/|^\.\.\/store\/|^\.\.\/scene\/|^\.\.\/remote\/|^react|^zustand|^three/)
       }
     }

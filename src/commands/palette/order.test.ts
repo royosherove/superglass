@@ -209,12 +209,12 @@ describe('a service of AWS typed by its own name', () => {
 })
 
 describe('the everyday words of a shape', () => {
-  it('find the shape where nothing was found, in AI factory alone', () => {
+  it('find the shape where nothing was found; in Basic by three letters or more', () => {
     const defs = [shape('work-queue', 'Work queue')]
     expect(found(defs, 'backlog')).toEqual(['insert.concept.work-queue'])
     expect(found(defs, 'back')).toEqual(['insert.concept.work-queue'])
     inBasic()
-    expect(found(defs, 'backlog')).toEqual([])
+    expect(['backlog', 'bac', 'ba'].map((typed) => found(defs, typed))).toEqual([['insert.concept.work-queue'], ['insert.concept.work-queue'], []])
   })
 
   it('put the shape first where only scattered letters were found, and those rows are dropped', () => {

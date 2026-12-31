@@ -12,7 +12,7 @@ import { enter, offered } from './tableStates'
 import { listed } from './testkit'
 
 /*
- * WHAT LED BEFORE THE PACK “DATA PLATFORMS” CAME STILL LEADS, BUT FOR THE WORDS THAT NAME ONE OF ITS SHAPES. Every beginning of the names of its twenty-four shapes, their
+ * WHAT LED BEFORE THE PACK “DATA PLATFORMS” CAME STILL LEADS, BUT FOR THE WORDS THAT NAME ONE OF ITS SHAPES. Every beginning of the names of its twenty-five shapes, their
  * everyday words and every beginning of every word of their hints, typed into the list of commands and into the Library. Walked on the real registry,
  * in the classic and the simple UI, in AI factory and in Basic, with the list opened for anything and by “/” to add a shape. A typing leads to its
  * first row, or to the first row that can run where the first is greyed; scattered letters alone lead to nothing.
@@ -38,7 +38,7 @@ beforeAll(async () => {
 afterEach(() => chooseShell('full'))
 
 const c = (shape: string) => `insert.concept.${shape}`
-/** The twenty-four, read from the pack: their ids are the plain names of products, formats and general things, and share no beginning. */
+/** The twenty-five, read from the pack: their ids are the plain names of products, formats and general things, and share no beginning. */
 const OF_THE_PACK = new Set(SHIPPED_PACKS.find((pack) => pack.id === 'data-platforms')?.shapes.map((shape) => shape.id))
 const DATA_PLATFORMS: readonly string[] = CONCEPTS.filter((spec) => OF_THE_PACK.has(spec.id)).map((spec) => spec.id)
 const nameOf = (shape: string): string => conceptById(shape)!.name.toLowerCase()
@@ -72,7 +72,7 @@ const FOUND_BY: readonly [typed: string, shape: string][] = [
   ['metastore', 'data-catalog'],
   ['ingestion', 'ingestion-job'],
 ]
-/** The everyday words of a shape of the pack, which the classic UI's list of Basic does not read: there they find no shape. */
+/** The everyday words of a shape of the pack: each leads to its shape. */
 const EVERYDAY_WORDS: readonly [typed: string, shape: string][] = [
   ['olap', 'clickhouse'],
   ['columnar files', 'parquet-files'],
@@ -81,9 +81,9 @@ const EVERYDAY_WORDS: readonly [typed: string, shape: string][] = [
   ['dbt', 'ingestion-job'],
   ['trino', 'query-engine'],
   ['duckdb', 'query-engine'],
-  ['snowflake', 'data-warehouse'],
+  ['dwh', 'data-warehouse'],
 ]
-/** The words near the names of the twenty-four that led to an older row in every list: each leads there still. */
+/** The words near the names of the twenty-five that led to an older row in every list: each leads there still. */
 const STILL_LEADS: Readonly<Record<string, string>> = {
   table: c('table'),
   database: c('database'),
@@ -124,11 +124,12 @@ describe.each(STATES)('the list of commands of the %s UI in the state %s, with t
     enter(state)
     return offered()
   }
-  // The classic UI's list of Basic finds a shape by its name and its hint, not by the everyday words of its file.
-  const readsEverydayWords = !(shell === 'full' && state === 'BASIC')
+  /** The classic UI's list in Basic has a shape that only an everyday word finds under the rows that hold the word themselves. */
+  const underWhatHoldsTheWord = shell === 'full' && state === 'BASIC'
+  const inItsOrder = (byTheWord: string, holdsTheWord: string): string[] => (underWhatHoldsTheWord ? [c(holdsTheWord), c(byTheWord)] : [c(byTheWord), c(holdsTheWord)])
   const firstTwo = (typed: string, toAddAShape: boolean) => listed(enterList(), typed, [], toAddAShape).slice(0, 2).map((row) => row.command.id)
 
-  it.each(DOORS)('leads to each of the twenty-four for its whole name, opened %s', (_door, toAddAShape) => {
+  it.each(DOORS)('leads to each of the twenty-five for its whole name, opened %s', (_door, toAddAShape) => {
     for (const shape of DATA_PLATFORMS) expect(leadsTo(enterList(), nameOf(shape), toAddAShape).to?.id, shape).toBe(c(shape))
   })
 
@@ -136,17 +137,17 @@ describe.each(STATES)('the list of commands of the %s UI in the state %s, with t
     for (const [typed, shape] of FOUND_BY) expect(leadsTo(enterList(), typed, toAddAShape).to?.id, typed).toBe(c(shape))
   })
 
-  it.each(DOORS)('leads to a shape of the pack for an everyday word of its own where the list reads such words, opened %s', (_door, toAddAShape) => {
-    for (const [typed, shape] of EVERYDAY_WORDS) expect(leadsTo(enterList(), typed, toAddAShape).to?.id, typed).toBe(readsEverydayWords ? c(shape) : undefined)
+  it.each(DOORS)('leads to a shape of the pack for an everyday word of its own, opened %s', (_door, toAddAShape) => {
+    for (const [typed, shape] of EVERYDAY_WORDS) expect(leadsTo(enterList(), typed, toAddAShape).to?.id, typed).toBe(c(shape))
   })
 
-  it.each(DOORS)('puts AWS EMR, which led for “spark”, right under Databricks where the list reads everyday words, and leaves it leading where it does not, opened %s', (_door, toAddAShape) => {
-    expect(firstTwo('spark', toAddAShape)).toEqual(readsEverydayWords ? [c('databricks'), c('aws-emr')] : [c('aws-emr')])
+  it.each(DOORS)('puts AWS EMR, which led for “spark”, right under Databricks where the list reads what is meant, and leaves it leading with Databricks under it where it does not, opened %s', (_door, toAddAShape) => {
+    expect(firstTwo('spark', toAddAShape)).toEqual(inItsOrder('databricks', 'aws-emr'))
   })
 
-  it.each(DOORS)('puts the service that led for “jupyter” right under Notebook where the list reads everyday words, and lists Topic for “kafka” there, opened %s', (_door, toAddAShape) => {
-    expect(firstTwo('jupyter', toAddAShape)).toEqual(readsEverydayWords ? [c('notebook'), c('aws-lightsail-for-research')] : [c('aws-lightsail-for-research')])
-    expect(listed(enterList(), 'kafka', [], toAddAShape).map((row) => row.command.id).includes(c('topic'))).toBe(readsEverydayWords)
+  it.each(DOORS)('puts the service that led for “jupyter” right under Notebook where the list reads what is meant, and lists Topic for “kafka”, opened %s', (_door, toAddAShape) => {
+    expect(firstTwo('jupyter', toAddAShape)).toEqual(inItsOrder('notebook', 'aws-lightsail-for-research'))
+    expect(listed(enterList(), 'kafka', [], toAddAShape).map((row) => row.command.id)).toContain(c('topic'))
   })
 
   it.each(DOORS)('leads to a general shape for its whole name with the service that led for those words right under it: “data catalog”, “data warehouse”, “dashboard”, “notebook”; and to Data lake for “lake”, opened %s', (_door, toAddAShape) => {
@@ -161,11 +162,11 @@ describe.each(STATES)('the list of commands of the %s UI in the state %s, with t
     expect(firstTwo('dataset', toAddAShape)).toEqual([c('dataset'), c('parquet-files')])
   })
 
-  it.each(DOORS)('leads to Iceberg table for “open table format”, with Delta table right under it, where the list reads everyday words, opened %s', (_door, toAddAShape) => {
-    expect(firstTwo('open table format', toAddAShape)).toEqual(readsEverydayWords ? [c('iceberg-table'), c('delta-table')] : [c('delta-table')])
+  it.each(DOORS)('leads to Iceberg table for “open table format”, with Delta table right under it, where the list reads what is meant, and the other way round where it does not, opened %s', (_door, toAddAShape) => {
+    expect(firstTwo('open table format', toAddAShape)).toEqual(inItsOrder('iceberg-table', 'delta-table'))
   })
 
-  it.each(DOORS)('still leads where it led for the words near the names of the twenty-four, “table”, “delta”, “catalog”, “files”, “signal”, “stream”, “queue”, “pipeline” and “warehouse” among them, opened %s', (_door, toAddAShape) => {
+  it.each(DOORS)('still leads where it led for the words near the names of the twenty-five, “table”, “delta”, “catalog”, “files”, “signal”, “stream”, “queue”, “pipeline” and “warehouse” among them, opened %s', (_door, toAddAShape) => {
     for (const [word, row] of Object.entries(STILL_LEADS)) expect(leadsTo(enterList(), word, toAddAShape).to?.id, word).toBe(row)
   })
 
@@ -175,7 +176,7 @@ describe.each(STATES)('the list of commands of the %s UI in the state %s, with t
 })
 
 const ofThePack = (command: Command): boolean => DATA_PLATFORMS.map(c).includes(command.id)
-/** Every other shape came before these twenty-four: the list as it was holds them all. */
+/** Every other shape came before these twenty-five: the list as it was holds them all. */
 const nothingCameAfter = (): boolean => false
 const EVERYDAY = DATA_PLATFORMS.flatMap((shape) => (conceptById(shape)?.words ?? '').split(' ').filter((word) => word !== ''))
 const ON_THE_WAY = [...new Set([...DATA_PLATFORMS.map(nameOf).flatMap(beginningsOf), ...EVERYDAY, ...hintTypingsOf(DATA_PLATFORMS)])]
@@ -224,7 +225,7 @@ const SAID_OF: readonly (readonly string[])[] = [
 ]
 
 describe('the list of commands with the pack “Data platforms”', () => {
-  it.each(LISTS.map((list, at) => [...list, at] as const))('leads with one of the twenty-four only where nothing led before and for the typings said (the %s UI, %s, opened by “/”: %s)', (shell, state, afterTheKey, at) => {
+  it.each(LISTS.map((list, at) => [...list, at] as const))('leads with one of the twenty-five only where nothing led before and for the typings said (the %s UI, %s, opened by “/”: %s)', (shell, state, afterTheKey, at) => {
     expect(ledElsewhere(ON_THE_WAY, ofThePack, shell, state, afterTheKey, nothingCameAfter).sort()).toEqual([...SAID_OF[at]].sort())
   }, AS_LONG_AS_IT_TAKES)
 })
@@ -236,7 +237,7 @@ describe('the list of commands with the pack “Data platforms”', () => {
  */
 const MOVED_IN_THE_LIBRARY: Record<string, readonly string[]> = {
   'queue': ['topic'],
-  'gcp-bigquery': ['data warehouse'],
+  'gcp-bigquery': ['data warehouse', 'warehouse'],
   'monitoring': ['dashboard'],
   'azure-sql-database': ['azure data'],
   'listener': ['signal'],
@@ -251,11 +252,11 @@ describe('the Library with the pack “Data platforms”', () => {
     return found.entries[found.best]?.id
   }
 
-  it('leads with one of the twenty-four only where nothing led before and for the typings said, each with the older shape that led', () => {
+  it('leads with one of the twenty-five only where nothing led before and for the typings said, each with the older shape that led', () => {
     expect(ledInTheLibrary(ON_THE_WAY, (shape) => OF_THE_PACK.has(shape), nothingCameAfter)).toEqual(MOVED_IN_THE_LIBRARY)
   })
 
-  it('leads to each of the twenty-four for its whole name, and for the words that it is found by', () => {
+  it('leads to each of the twenty-five for its whole name, and for the words that it is found by', () => {
     for (const shape of DATA_PLATFORMS) expect(leads(nameOf(shape)), shape).toBe(shape)
     for (const [typed, shape] of [...FOUND_BY, ...EVERYDAY_WORDS, ['spark', 'databricks'], ['dataset', 'dataset'], ['open table format', 'iceberg-table'], ['jupyter', 'notebook'], ['airflow', 'ingestion-job'], ['etl', 'ingestion-job']]) expect(leads(typed), typed).toBe(shape)
   })

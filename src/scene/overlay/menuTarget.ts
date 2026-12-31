@@ -11,6 +11,7 @@ import { useUI } from '../../store/uiStore'
 import { bridge, pointerRay, worldToScreen } from '../bridge'
 import { pickDropTarget } from '../handles/dropTarget'
 import { nodeReacts } from '../interaction/reach'
+import { nameUnderPoint } from '../names'
 import type { Projector } from './labelPlacement'
 import { stageBox, stageMiddle } from './stageDom'
 
@@ -87,14 +88,17 @@ export function edgeNear(
 
 /**
  * What is at a point of the stage, worked out from the drawing as the stage draws it instead of read from the scene's hover state.
- * A finger never hovers, so for a long press the scene has nothing to say: the shape the pointer's ray passes
- * through first (its outline, standing as tall as it is drawn), else the connector running under the finger.
+ * A finger never hovers, so for a long press the scene has nothing to say: the shape whose name is read on a
+ * plate there, which is drawn over the rest, else the shape the pointer's ray passes through first (its outline, standing as tall as it is drawn), else the connector running under the finger.
  * Only what would answer a mouse counts: not a locked or faded layer, nothing "show only" has put out of sight,
  * nothing that stands back while other things stand out.
  */
 export function pointedAt(at: Point): Pointed {
   const doc = withShapesOnStage(useDoc.getState().doc)
   const answers = (layerId: ID) => !isLayerLocked(doc, layerId) && !isLayerInert(layerId)
+  const stage = stageBox()
+  const named = stage && nameUnderPoint({ x: at.x - stage.left, y: at.y - stage.top }, (id) => !!doc.nodes[id] && nodeReacts(doc, doc.nodes[id]))
+  if (named) return { nodeId: named, edgeId: null, onSceneObject: true }
   const ray = pointerRay(at.x, at.y)
   const node = ray && pickDropTarget(doc, ray, (n) => answers(n.layerId) && isShapeAtHand(n.id))
   if (node) return { nodeId: node.id, edgeId: null, onSceneObject: true }

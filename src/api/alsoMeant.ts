@@ -117,7 +117,6 @@ const ALSO: Record<string, readonly string[]> = {
   etl: ['ingestion-job'],
   trino: ['query-engine'],
   duckdb: ['query-engine'],
-  snowflake: ['data-warehouse'],
   jupyter: ['notebook'],
 }
 

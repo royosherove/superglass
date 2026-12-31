@@ -16,7 +16,7 @@ function bakery(): ArchDocument {
     doc.nodes[id] = { ...node, size: { ...node.size, ...size } }
   }
   const person = (id: ID, label: string, layerId: ID, x: number, z: number): void => {
-    doc.nodes[id] = createNode({ id, kind: 'person', label, layerId, x, z, style: { fontSize: 30 } })
+    doc.nodes[id] = createNode({ id, kind: 'person', label, layerId, x, z, style: { fontSize: 64 } })
   }
   const join = (id: ID, source: ID, target: ID, label = ''): void => {
     doc.edges[id] = createEdge({ id, source, target, label, routing: 'straight' })
@@ -28,7 +28,7 @@ function bakery(): ArchDocument {
 
   // A chimney before the name of a counter, with crumbs all round it: no plate finds room there to show the name.
   put('counter', 'Counter', 0, -1100, { width: 400, depth: 240 }, 44)
-  put('chimney', 'Chimney', 170, -930, { height: 500 })
+  put('chimney', 'Chimney', 170, -930, { height: 500 }, 44)
   for (let across = -30; across <= 30; across++) for (let deep = -22; deep <= 22; deep++) put(`crumb ${across} ${deep}`, '', across * 14, deep * 14 - 1100, { width: 4, depth: 4, height: 1 })
 
   // A line of the floor above that is seen over a name in the cellar.

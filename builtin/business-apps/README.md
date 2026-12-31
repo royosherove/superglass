@@ -1,14 +1,14 @@
 # Business apps
 
-The apps where a company keeps its data: a general shape for each kind, and five CRMs by name.
+The apps where a company keeps its data: a general shape for each kind, and well-known products by name.
 
 **When to use it.** When a drawing shows where the data of a company comes from: its customers, orders, books and people. For the tables they end in, see Data
 platforms.
 
-**How the shapes go together.** A general shape says what kind of app it is; Salesforce, HubSpot, Dynamics 365, Zoho CRM and Pipedrive say which CRM. A Data
-connector copies their records into a Data warehouse; an Ingestion job is one you wrote. An AI agent reads them.
+**How the shapes go together.** A general shape says what kind of app it is; a named one, such as Salesforce or Zendesk, says which product. A Data connector
+copies their records into a Data warehouse; an Ingestion job is one you wrote. An AI agent reads them.
 
-- Pack `business-apps`: 15 shapes, all in the category Architecture (`superglass catalogue --group Architecture`). `--group` lists a whole category, from every
+- Pack `business-apps`: 30 shapes, all in the category Architecture (`superglass catalogue --group Architecture`). `--group` lists a whole category, from every
   pack.
 - In the simple UI: the button "Shape…", under Business apps.
 - In the advanced UI: the Library, under Business apps.
@@ -34,7 +34,7 @@ connector copies their records into a Data warehouse; an Ingestion job is one yo
 Every shape here has the same outline: rounded box.
 
 - **CRM** (`business-apps-crm`): Keeps a company's customers and its sales, from the first talk to the signed deal.
-  - Also found by: deals.
+  - Also found by: deals leads contacts opportunities prospects data.
 - **ERP system** (`business-apps-erp`): Runs a company's orders, buying, making and finance from one shared set of records.
   - Also found by: purchasing.
 - **Help desk** (`business-apps-help-desk`): Keeps customers' questions as tickets until each one is answered.
@@ -53,10 +53,30 @@ Every shape here has the same outline: rounded box.
   - Also found by: excel workbook.
 - **Data connector** (`business-apps-data-connector`): A ready product that copies data out of apps on a schedule and loads it into a warehouse.
   - Also found by: fivetran airbyte.
+- **Ads account** (`business-apps-ads-account`): Where a company buys its adverts and sees what each one cost and brought in.
+  - Also found by: advertising facebook linkedin tiktok.
 - **Salesforce** (`business-apps-salesforce`): A CRM: customers, sales and service cases of a company.
 - **HubSpot** (`business-apps-hubspot`): A CRM with tools for marketing, sales and customer service.
 - **Dynamics 365** (`business-apps-dynamics-365`): Microsoft's business apps: CRM and ERP, sold as separate apps.
 - **Zoho CRM** (`business-apps-zoho-crm`): A CRM for sales teams, one of the many Zoho apps.
 - **Pipedrive** (`business-apps-pipedrive`): A CRM for smaller companies, built round the stages of a deal.
+- **Zendesk** (`business-apps-zendesk`): A help desk: customer questions as tickets, answered by people and agents.
+- **ServiceNow** (`business-apps-servicenow`): Runs requests, incidents and other work inside large companies.
+  - Also found by: itsm.
+- **SAP** (`business-apps-sap`): ERP for large companies: finance, buying and production.
+  - Also found by: s4hana.
+- **Stripe** (`business-apps-stripe`): Takes payments online and runs subscriptions, invoices and payouts.
+- **Shopify** (`business-apps-shopify`): Runs online shops: products, orders, payments and shipping.
+- **Intercom** (`business-apps-intercom`): A help desk with live chat and an AI agent named Fin.
+- **NetSuite** (`business-apps-netsuite`): A cloud ERP by Oracle: accounts, orders and customers in one system.
+- **Workday** (`business-apps-workday`): HR, pay and finance for large companies.
+- **QuickBooks** (`business-apps-quickbooks`): Accounting for small and medium companies, made by Intuit.
+- **Google Analytics** (`business-apps-google-analytics`): Counts visits to websites and apps and shows what people do there.
+  - Also found by: ga4.
+- **Marketo** (`business-apps-marketo`): Marketing automation by Adobe: mailings to people who may buy, and a score for each.
+- **Google Sheets** (`business-apps-google-sheets`): A spreadsheet in the browser that several people edit at once.
+- **Airtable** (`business-apps-airtable`): Shared tables that work as a small database, with apps built on top.
+- **Google Ads** (`business-apps-google-ads`): Adverts on Google search and other sites, paid for by the click.
+  - Also found by: adwords.
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

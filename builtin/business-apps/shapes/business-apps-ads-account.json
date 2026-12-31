@@ -1,0 +1,12 @@
+{
+  "name": "Ads account",
+  "hint": "Where a company buys its adverts and sees what each one cost and brought in",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "like": "service",
+  "glyph": "megaphone",
+  "style": { "fill": "#9c3d2e" },
+  "words": "advertising facebook linkedin tiktok",
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 5710
+}

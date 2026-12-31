@@ -1,0 +1,115 @@
+import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { nodeCount, viewAtRest } from './helpers.ts'
+import { bakery, middle, plateOf } from './namePlateOnStage.ts'
+
+/*
+ * A name that is read on its plate is part of its shape for the pointer: the hover, the press, the double click, the
+ * menu of the right button and a drag there are the shape's, whatever the plate lies over. The bakery and its plates:
+ * namePlateOnStage.ts.
+ */
+
+test.use({ viewport: { width: 1800, height: 1200 } })
+
+/** The labels of the shapes that are pointed at and selected, and the name of the menu that is open. */
+const inHand = (page: Page) =>
+  page.evaluate(() => {
+    const { useDoc, useUI } = window.__app
+    const nodes = useDoc.getState().doc.nodes as Record<string, { label: string }>
+    const { hoveredNodeId, selection, dialog } = useUI.getState()
+    return { pointed: hoveredNodeId ? nodes[hoveredNodeId].label : null, selected: selection.nodeIds.map((id: string) => nodes[id].label), dialog }
+  })
+
+const placeOf = (page: Page, label: string) =>
+  page.evaluate((label) => {
+    const nodes = Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ label: string; position: { x: number; z: number } }>
+    return nodes.find((node) => node.label === label)!.position
+  }, label)
+
+/** Puts the pointer on the middle of the plate of a name, and answers where that is. */
+async function onto(page: Page, label: string): Promise<{ x: number; y: number }> {
+  await expect.poll(async () => (await plateOf(page, label)) !== null).toBe(true)
+  const at = middle((await plateOf(page, label))!.box)
+  await page.mouse.move(at.x - 3, at.y)
+  await page.mouse.move(at.x, at.y)
+  return at
+}
+
+test('the pointer on the plate of a name points at its shape, a click selects it and the right button opens its menu', async ({ page }) => {
+  await bakery(page)
+  const at = await onto(page, 'Oven')
+  await expect.poll(async () => (await inHand(page)).pointed).toBe('Oven')
+  // The name stays where the pointer found it.
+  await page.waitForTimeout(500)
+  expect(middle((await plateOf(page, 'Oven'))!.box)).toEqual(at)
+  await page.mouse.click(at.x, at.y)
+  expect((await inHand(page)).selected).toEqual(['Oven'])
+
+  await page.mouse.move(20, 600)
+  await page.keyboard.press('Escape')
+  await expect.poll(async () => (await inHand(page)).selected).toEqual([])
+  const again = await onto(page, 'Oven')
+  await page.mouse.click(again.x, again.y, { button: 'right' })
+  await expect(page.getByRole('menu', { name: 'Shape menu' })).toBeVisible()
+  expect((await inHand(page)).selected).toEqual(['Oven'])
+})
+
+test('two clicks on the plate of a name open the options of its shape and make no box', async ({ page }) => {
+  await bakery(page)
+  const at = await onto(page, 'Oven')
+  await page.mouse.dblclick(at.x, at.y)
+  await expect(page.getByRole('dialog', { name: 'Oven: options' })).toBeVisible()
+  expect(await nodeCount(page)).toBe(3)
+})
+
+test('a drag that begins on the plate of a name moves the shape, and one with the right button turns the view', async ({ page }) => {
+  await bakery(page)
+  const camera = () => page.evaluate(() => window.__app.bridge.camera.getPose().position as number[])
+  const [stood, from] = [await camera(), await placeOf(page, 'Oven')]
+  let at = await onto(page, 'Oven')
+  await page.mouse.down()
+  await page.mouse.move(at.x - 60, at.y - 20, { steps: 4 })
+  await page.mouse.up()
+  const now = await placeOf(page, 'Oven')
+  expect(Math.hypot(now.x - from.x, now.z - from.z)).toBeGreaterThan(20)
+  expect(await camera()).toEqual(stood)
+
+  await page.keyboard.press('Escape')
+  await viewAtRest(page)
+  at = await onto(page, 'Oven')
+  await page.mouse.down({ button: 'right' })
+  await page.mouse.move(at.x + 80, at.y, { steps: 4 })
+  await page.mouse.up({ button: 'right' })
+  expect(await camera()).not.toEqual(stood)
+  expect(await placeOf(page, 'Oven')).toEqual(now)
+})
+
+test('in the flat view, drawn so small that names are read on plates, a click there selects the shape too', async ({ page }) => {
+  await bakery(page)
+  await page.evaluate(() => {
+    window.__app.useUI.getState().setViewMode('2d')
+    window.__app.runCommand('view.fit')
+  })
+  await viewAtRest(page)
+  await page.evaluate(() => window.__app.bridge.camera.zoomTo(35, { animate: false }))
+  await viewAtRest(page)
+  const at = await onto(page, 'Baker')
+  await page.mouse.click(at.x, at.y)
+  expect((await inHand(page)).selected).toEqual(['Baker'])
+})
+
+test('a name that is read where it lies is its shape’s to press, as one on a plate is', async ({ page }) => {
+  await bakery(page)
+  expect(await plateOf(page, 'Baker')).toBeNull()
+  const at = await page.evaluate(() => {
+    const { bridge, useDoc } = window.__app
+    const baker = (Object.values(useDoc.getState().doc.nodes) as Array<{ label: string; position: { x: number; z: number }; size: { depth: number } }>).find((node) => node.label === 'Baker')!
+    const { camera, gl, scene } = bridge.root!
+    const { left, top, width, height } = gl.domElement.getBoundingClientRect()
+    const point = scene.position.clone().set(baker.position.x, 0, baker.position.z + baker.size.depth / 2 + 16).project(camera)
+    return { x: left + ((point.x + 1) / 2) * width, y: top + ((1 - point.y) / 2) * height }
+  })
+  await page.mouse.move(at.x - 3, at.y)
+  await page.mouse.click(at.x, at.y)
+  expect((await inHand(page)).selected).toEqual(['Baker'])
+})

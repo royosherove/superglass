@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { standsBackFor } from '../model/arrivals'
 import { conceptById } from '../model/defaults'
-import { namedWhole, shapesOfPack, walksPastFirstSets } from '../testing/pastFirstSetsWalk'
+import { metTooFew, namedWhole, shapesOfPack, walksPastFirstSets } from '../testing/pastFirstSetsWalk'
 import { findConcepts, isAwsConcept } from './catalogue'
 import type { ConceptInfo } from './catalogue'
 import { askedOfAws, wholeText, wordsOf } from './searchWords'
@@ -44,7 +44,7 @@ describe('a shape that came to a pack after the first set of that pack, in a sea
         if (passed !== undefined) ahead.push(`${typed}: ${walked.shape} before ${passed.id}`)
         else if (at === 0 && others.length > 0 && !holdsEvery(found[0], words)) ahead.push(`${typed}: ${walked.shape} first with some of the words, before ${others[0].id}`)
       }
-      if (besideAnother <= 10) few.push(walked.shape)
+      if (metTooFew(walked, besideAnother)) few.push(walked.shape)
     }
     expect(few).toEqual([])
     expect(ahead).toEqual([])

@@ -20,6 +20,7 @@ const LED_TO_BY: Record<string, readonly string[]> = {
   user: ['shopper', 'buyer'],
   person: ['seller'],
   'everyday-van': ['delivery'],
+  'business-apps-crm': ['leads', 'contacts', 'opportunities', 'prospects'],
 }
 
 /** A search, and a shape that an everyday word finds for it behind shapes that a word of the search names. */
@@ -27,6 +28,7 @@ const AMONG_THE_FIRST_THREE: readonly (readonly [search: string, shape: string])
   ['daemon', SYSTEM_SERVICE],
   ['systemd unit', SYSTEM_SERVICE],
   ['env', 'programs-environment-variable'],
+  ['customer data', 'business-apps-crm'],
 ]
 
 /** The everyday words that one of AWS's matches where no name, hint or section of the catalogue does: it leads, as it did before these words were read. */

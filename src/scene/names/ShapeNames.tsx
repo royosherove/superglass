@@ -11,7 +11,6 @@ import type { BrandType } from '../../look/brandType'
 import { backgroundOf } from '../../model/backgroundOf'
 import { resolveTextColor } from '../../model/colors'
 import { nodeLabelPlacement } from '../../model/defaults'
-import { resolveNodeFactory } from '../../model/factory'
 import { nodeStandingHeight, rotateLocal } from '../../model/geometry'
 import { labelFloats } from '../../model/labelFloats'
 import { isLayerVisible } from '../../model/layers'
@@ -62,7 +61,7 @@ import type { SheetsUI } from '../stage/sheets/surface'
 import { useGraphicsEpoch } from '../stageSurface'
 import { barTopSeen } from './barTop'
 import { connectorWords, hidingBodies } from './behindOnStage'
-import { nameAsDrawn, nameCounts, namesBegun, namesForEverything, namesOpeningHeld, namesOpeningOver, NOTHING_SAID, noteLines, noteNamesUnder, sayNamesArriving, sayNamesOnPlates, smallName, smallNames, smallNamesEpoch, stackAsked } from './index'
+import { nameAsDrawn, nameCounts, namesBegun, namesForEverything, namesOpeningHeld, namesOpeningOver, NOTHING_SAID, noteLines, noteNamesUnder, sayNamesArriving, sayNamesOnPlates, sayNamesUnderPoint, smallName, smallNames, smallNamesEpoch, stackAsked } from './index'
 import { lineHangs, namesComeFirst, NO_LINES_PLACED, placeLines } from './linesAfter'
 import type { LineAsk, LinesPlaced } from './linesAfter'
 import type { SmallName } from './index'
@@ -76,10 +75,12 @@ import type { MeasuredLine } from './nameLink'
 import { brandFontFor, loadNameFonts, measureName, monoFontsFor, pageHasMonoFace, paintName, plateOffset, plateOver, tabKey, tabReach } from './namePaint'
 import type { NameTab, NameWords } from './namePaint'
 import { roomBeforeMark, roomInZone, titleLines } from './titleMark'
-import { arcShare, atRest, awaitsSize, breakMeasure, cameraTaken, captureIsClip, choiceSeen, cornersOnFace, forcedNames, isSmall, layOutNames, lineWidth, lingers, looksForTabs, NAME_GONE, namesArriving, NO_CHOICE, NAME_ORDER, NAME_REFRESH, NAME_REST, NAME_STILL_HIDDEN, NO_STAGE, nameBlock, nameDrawOrder, nameFades, nameGround, nameInMono, nameOrder, namesAlone, namesInHand, nameStageKey, nameTie, ownSize, readableSize, readAgainst, restsAsOpened, seenAcross, sizeBehind, sizeWaited, stageRemembered, stepClock, stepName, tabInZone, tabSeen, tieOutOf, titleInCorner, titleOnTabAt, whoseLine } from './nameRules'
+import { arcShare, atRest, awaitsSize, breakMeasure, cameraTaken, captureIsClip, choiceSeen, cornersOnFace, endsWork, forcedNames, isSmall, layOutNames, lineWidth, lingers, looksForTabs, NAME_GONE, namesArriving, NO_CHOICE, NAME_ORDER, NAME_REFRESH, NAME_REST, NAME_STILL_HIDDEN, NO_STAGE, nameBlock, nameDrawOrder, nameFades, nameGround, nameInMono, nameOrder, namesAlone, namesInHand, nameStageKey, nameTie, ownSize, rankedBy, readableSize, readAgainst, restsAsOpened, seenAcross, sizeBehind, sizeWaited, stageRemembered, stepClock, stepName, tabInZone, tabSeen, tieOutOf, titleInCorner, titleOnTabAt, whoseLine } from './nameRules'
 import type { ChoiceKept, NameAsk, NameClock, NameLayout, NamePlace, NameRank, NameShown, NameSign, NameSpot, NameStage, NameTie, Pt, ZoneOfTab } from './nameRules'
+import { onPlate, pointedByItsName, useNamePointer } from './platePress'
 import { titleAgainst } from './standsOn'
-import { notesStoodOn, tagsOverTags, tagsOverWords, tagStanding, textAndNoteBoxes, wordsSeen, wordsStanding } from './textsAndNotes'
+import { tagStanding } from './tagStanding'
+import { notesStoodOn, tagsOverTags, tagsOverWords, textAndNoteBoxes, wordsSeen, wordsStanding } from './textsAndNotes'
 import type { LabelView, WordsBlock } from './textsAndNotes'
 import { drawnBaseY } from './travelling'
 
@@ -360,7 +361,7 @@ function namesUnder(layout: NameLayout): Map<ID, Box> {
 }
 
 function noRaycast(): void {
-  /* a readable name takes no pointer: a press goes to what is behind it */
+  /* a plate is not asked by its mesh, which lies where its shape is: the group answers for all of them (platePress.ts) */
 }
 
 /** Where a point of the stage's content is seen, in pixels of the stage from its top left corner; null behind the camera. Changes `world`. */
@@ -490,16 +491,7 @@ const diagramAsDrawn = (): ArchDocument => withShapesOnStage(useDoc.getState().d
  * when that diagram changes, and when the workspace says its diagrams' names (`links`: what a Diagram shape's link is named with).
  */
 function gather(doc: ArchDocument, links: WorkspaceNames, before: ReadonlyMap<ID, Named>): Map<ID, Named> {
-  const degree = new Map<ID, number>()
-  for (const edge of Object.values(doc.edges)) {
-    degree.set(edge.source.nodeId, (degree.get(edge.source.nodeId) ?? 0) + 1)
-    if (edge.target.nodeId !== edge.source.nodeId) degree.set(edge.target.nodeId, (degree.get(edge.target.nodeId) ?? 0) + 1)
-  }
-  const open = doc.openDiagramId ?? null
-  const starts = new Set<ID>()
-  for (const scenario of doc.factory?.scenarios ?? []) {
-    for (const start of scenario.starts ?? []) if ((start.at.diagram ?? null) === open) starts.add(start.at.node)
-  }
+  const { degree, starts } = rankedBy(doc)
   const background = backgroundOf(doc)
   const brandType = brandTypeOf(doc.settings)
   const named = new Map<ID, Named>()
@@ -594,16 +586,6 @@ function gather(doc: ArchDocument, links: WorkspaceNames, before: ReadonlyMap<ID
     was?.plate?.forget()
   }
   return named
-}
-
-/** Where work comes in or goes out: a scenario starts work there, the model reads it as a source, or it is stored as a way out. */
-function endsWork(doc: ArchDocument, node: NodeItem, starts: ReadonlySet<ID>): boolean {
-  if (starts.has(node.id) || node.sim?.role === 'sink') return true
-  try {
-    return resolveNodeFactory(doc, node).role === 'source'
-  } catch {
-    return false
-  }
 }
 
 /**
@@ -951,8 +933,19 @@ function Names() {
       const put = named?.shown.put
       return named && put && named.shown.shown > 0 ? { place: put.place, box: put.box, size: named.size } : null
     })
+    const takeBackUnder = sayNamesUnderPoint((at, answers) => {
+      let found: Named | null = null
+      for (const named of namedRef.current.values()) {
+        const { plate, words, shown } = named
+        if (!plate?.mesh.visible || !words || !shown.put || !(shown.shown > 0) || !(plate.mesh.userData.strength > 0)) continue
+        // Of two plates that meet, the one that is drawn over the other.
+        if ((!found || named.index > found.index) && onPlate(at, shown.put.box, words) && answers(named.id, shown.put.hand && shown.put.place !== named.home && !useUI.getState().selection.nodeIds.includes(named.id))) found = named
+      }
+      return found?.id ?? null
+    })
     return () => {
       takeBack()
+      takeBackUnder()
       meshes.current = null
       root?.remove(first.mesh, second.mesh)
       first.dispose()
@@ -1009,6 +1002,13 @@ function Names() {
   useEffect(() => {
     invalidate()
   }, [drawnDoc, selected, pointed, lens, view, viewMode, appMode, editing, only, linkNames, under])
+
+  /**
+   * The shape whose name is in hand for being pointed at. A shape pointed at by its name alone does not take it in
+   * hand: the name is read already, and it stays under the pointer where it stands. One that came into hand by its
+   * body stays in hand as the pointer goes on to its name.
+   */
+  const inHandAsPointed = (id: ID | null): ID | null => (id !== null && pointedByItsName() === id && pointer.current.last !== id && !pointer.current.left.has(id) ? null : id)
 
   /** The first layout of a drawing: the names in hand (and, with the stack, the names of the shapes that wear a line). */
   const layOutFirst = (renderer: WebGLRenderer, camera: Camera): void => {
@@ -1166,7 +1166,7 @@ function Names() {
     if (everything > 0) seen.atHome = false
     // The shape pointed at, and the shapes the pointer left less than 0.3 s ago. In a capture the one that the film
     // laid, and none that the person left.
-    const hovered = capture ? ([...namedRef.current.keys()].find((id) => shapeDrawnHovered(ui, id)) ?? null) : ui.hoveredNodeId
+    const hovered = capture ? ([...namedRef.current.keys()].find((id) => shapeDrawnHovered(ui, id)) ?? null) : inHandAsPointed(ui.hoveredNodeId)
     const left = pointer.current.left
     if (capture) left.clear()
     else {
@@ -1370,7 +1370,7 @@ function Names() {
       // In Build a shape wears its line while it is pointed at or selected, where no number of the line is the
       // person's own and no lens prints one (the stage's `badgeOf`): that line came with the hand, and where the
       // names stand with nothing in hand is worked out without it.
-      if (look.badge && look.badge.set !== true && ui.lens[ui.factoryView] === 'none' && !capture && (hovered === id || ui.selection.nodeIds.includes(id))) lent.add(id)
+      if (look.badge && look.badge.set !== true && ui.lens[ui.factoryView] === 'none' && !capture && (ui.hoveredNodeId === id || ui.selection.nodeIds.includes(id))) lent.add(id)
       // Its line, for the names: how large its plate is (nothing yet where the plate is still to be made), and where it hangs today.
       let line: { width: number; height: number } | null = null
       if (theirs) {
@@ -1923,5 +1923,6 @@ function Names() {
     }
   })
 
-  return <group ref={group} name="shape-names" />
+  const hears = useNamePointer()
+  return <group ref={group} name="shape-names" {...hears} />
 }

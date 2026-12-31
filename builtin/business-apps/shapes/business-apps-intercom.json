@@ -1,0 +1,11 @@
+{
+  "name": "Intercom",
+  "hint": "A help desk with live chat and an AI agent named Fin",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "like": "service",
+  "glyph": "messages-square",
+  "style": { "fill": "#1b62c4" },
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 5760
+}

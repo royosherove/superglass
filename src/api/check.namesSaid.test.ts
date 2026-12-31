@@ -51,6 +51,19 @@ function inside(name: string): ArchDocument {
   return doc
 }
 
+describe('the name of a layer in what the check found', () => {
+  it('is written out as the name of a shape is, of two shapes on one layer and on two', () => {
+    const doc = applyOps(createDocument('Test'), [
+      { op: 'addLayer', id: 'shelf', name: 'The "cold" shelf' },
+      ...['Oven', 'Till'].map((label) => ({ op: 'addShape', id: label.toLowerCase(), kind: 'box', label, layer: 'shelf', position: { x: 0, z: 0 }, size: { width: 120, depth: 80 } })),
+      { op: 'addShape', id: 'van', kind: 'box', label: 'The "big" van', layer: 'Layer 1', position: { x: 0, z: 0 }, size: { width: 120, depth: 80 } },
+    ]).doc
+    const found = checkReport(doc).findings.map(({ message }) => message)
+    expect(found).toContainEqual(expect.stringContaining('"Oven" (oven) and "Till" (till) overlap on layer "The \\"cold\\" shelf".'))
+    expect(found).toContainEqual(expect.stringMatching(/"Oven" \(oven\) on "The \\"cold\\" shelf" and "The \\"big\\" van" \(van\) on "[^"]+" are on top of each other/))
+  })
+})
+
 describe('the words of a connector in what the check found', () => {
   it('are said with their unseen marks written out, and whole', () => {
     const words = `${HIDDEN} ${'by hand '.repeat(20)}"soon"`

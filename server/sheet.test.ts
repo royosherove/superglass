@@ -10,7 +10,7 @@ import { PAGES_AT_MOST } from './pagesAtOnce'
 import { ExportError } from './render'
 import type { ExportRequestOptions } from './render'
 import { makeSheet, SHEET_CELLS_AT_MOST, sheetLayout, viewsSaid } from './sheet'
-import type { CellAsked, CellFound, SheetOptions, SheetPainter } from './sheet'
+import type { CellAsked, CellFound, Sheet, SheetOptions, SheetPainter } from './sheet'
 import { SLOW_RUNNER } from './testing/slowRunner'
 
 /**
@@ -245,6 +245,12 @@ describe('POST /api/sheet', () => {
   afterAll(async () => {
     await running.close()
     await rm(dir, { recursive: true, force: true })
+  })
+
+  it('names the camera in what it says of a cell by the word that was sent', async () => {
+    const saidOf = async (options: object): Promise<string[]> => ((await (await ask({ of: [{ id: 'shop' }], options })).json()) as Sheet).cells.flatMap((made) => ('said' in made ? (made.said ?? []) : []))
+    expect(await saidOf({ mode: '2d', view: 'front' })).toEqual([expect.stringContaining('Leave "options.view" out')])
+    expect(await saidOf({ mode: '2d', camera: 'front' })).toEqual([expect.stringContaining('Leave "options.camera" out')])
   })
 
   it('answers one PNG and what became of each cell, a diagram inside by its id or its name', async () => {

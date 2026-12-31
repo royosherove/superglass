@@ -252,7 +252,7 @@ describe('screenshot_diagram of several', () => {
     const sheet = saying(['pond', 'tram'])
     const all = await town.call('screenshot_diagram', { ids: ['pond', 'tram'], view: '2d', labels: 'flat' })
     expect(sheet.mock.calls[0][1]).toEqual({ mode: '2d', labelMode: 'flat' })
-    expect(all.text.split('\n')[1]).toBe(NAMES)
+    expect(all.text.split('\n').slice(1)).toEqual([NAMES, 'One of them, larger: screenshot_diagram {"id": "pond", "view": "2d"}'])
     saying(['tram'])
     const one = await town.call('screenshot_diagram', { ids: ['pond', 'tram'], view: '2d', camera: 'Deck' })
     expect(one.text.split('\n')[1]).toBe(`tram: ${NAMES}`)
@@ -271,7 +271,7 @@ describe('export_diagram of several', () => {
 
   it('takes "camera" as another name for "view", of one diagram and of several, and refuses two that differ', async () => {
     const one = await town.call('export_diagram', { id: 'pond', format: 'svg', options: { camera: 'top' } })
-    expect(one.text).toContain('"options.view" changed nothing: an SVG is flat, seen from above.')
+    expect(one.text).toContain('"options.camera" changed nothing: an SVG is flat, seen from above.')
     const spy = vi.spyOn(ArchClient.prototype, 'export')
     await town.call('export_diagram', { ids: ['pond'], format: 'svg', options: { camera: 'top' } })
     expect(spy.mock.calls.map(([, , options]) => options)).toEqual([{ view: 'top' }])
@@ -342,6 +342,14 @@ describe('export_diagram of several', () => {
     spy.mockRestore()
   })
 
+  it('says what the server says of a file beside its options too', async () => {
+    const said = (id: string): string => (id === 'pond' ? 'One picture is not here.' : '')
+    const spy = vi.spyOn(ArchClient.prototype, 'export').mockImplementation(async (id) => ({ bytes: new Uint8Array(3), mime: 'image/svg+xml', filename: `${id}.svg`, renderer: 'node', said: said(id) }))
+    const { text } = await town.call('export_diagram', { ids: ['pond', 'tram'], format: 'svg' })
+    spy.mockRestore()
+    expect(text.split('\n').slice(1)).toEqual(['pond: One picture is not here.'])
+  })
+
   it('has eight lines at the most for what the files said, and then counts the rest', async () => {
     const spy = vi.spyOn(ArchClient.prototype, 'export').mockImplementation(async (id) => ({ bytes: new Uint8Array(3), mime: 'image/png', filename: `${id}.png`, renderer: 'browser', camera: `Names hidden in ${id}.` }))
     const lines = (await town.call('export_diagram', { ids: [...CLEAN, 'mill', 'station'], format: 'png' })).text.split('\n')
@@ -360,5 +368,24 @@ describe('export_diagram of several', () => {
     const { isError, text } = await town.call('export_diagram', args)
     expect([isError, text]).toEqual([true, sentence])
     expect(await readdir(exports())).toEqual(before)
+  })
+
+  it('names the camera by the word that was sent, in every format, of one diagram and of several', async () => {
+    const spy = vi.spyOn(ArchClient.prototype, 'export').mockImplementation(async (id, format) => ({ bytes: new Uint8Array(3), mime: 'application/octet-stream', filename: `${id}.${format}`, renderer: 'node' }))
+    for (const format of ['png', 'jpeg', 'webp', 'mp4', 'gif', 'webm', 'svg', 'glb', 'pptx', 'json']) {
+      for (const of of [{ id: 'pond' }, { ids: ['market'] }]) {
+        const { text } = await town.call('export_diagram', { ...of, format, options: { camera: 'front', mode: '2d' } })
+        expect(text, format).toContain('"options.camera"')
+        expect(text, format).not.toContain('"options.view"')
+      }
+    }
+    spy.mockRestore()
+  })
+
+  it('names it so in a refusal of the server too', async () => {
+    const spy = vi.spyOn(ArchClient.prototype, 'export').mockImplementation(async () => Promise.reject(new Error('"options.view" is no camera.')))
+    for (const of of [{ id: 'pond' }, { ids: ['pond', 'tram'] }]) expect((await town.call('export_diagram', { ...of, format: 'svg', options: { camera: 'nowhere' } })).text).toContain('"options.camera" is no camera.')
+    expect((await town.call('export_diagram', { id: 'pond', format: 'svg', options: { view: 'nowhere' } })).text).toContain('"options.view" is no camera.')
+    spy.mockRestore()
   })
 })

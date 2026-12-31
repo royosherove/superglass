@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { shapesPastFirstSets } from '../../model/arrivals'
 import { chooseShell } from '../../store/shellChoice'
 import type { Shell } from '../../store/shellChoice'
 import { typedKinds } from '../../ui/lean/shapeRows'
@@ -87,11 +88,16 @@ function saidToAWordsEnd(command: Command): string[] {
   return [...firstWordsOf(command.title), ...oldTitlesOf(command.id), ...by.names, ...by.asked, ...by.debuggers]
 }
 
-/** The beginnings a run walks, each once: those that say a command to the end of a word, and one in `ONE_IN` of the others. */
+/**
+ * The beginnings a run walks, each once: those that say a command to the end of a word, and one in `ONE_IN` of the others that begin the name of a shape
+ * which takes the row while it is only begun. A shape past the first set of its pack takes it from no command until it is named.
+ */
 function walked(commands: readonly Command[]): string[] {
   const shapes = commands.filter((command) => !command.hidden && isShape(command))
+  const past = shapesPastFirstSets()
+  const takesTheRowBegun = new Set(shapes.filter((command) => !past.has(command.id.replace('insert.concept.', ''))).flatMap(beginningsOf))
   const saysACommand = new Set(commands.filter((command) => !isShape(command)).flatMap(saidToAWordsEnd).map(fold))
-  return [...new Set(shapes.flatMap(beginningsOf))].filter((typed, at) => at % ONE_IN === 0 || saysACommand.has(typed))
+  return [...new Set(shapes.flatMap(beginningsOf))].filter((typed, at) => (at % ONE_IN === 0 && takesTheRowBegun.has(typed)) || saysACommand.has(typed))
 }
 
 /** The beginnings walked that do not lead with a shape after “/”, each with the row that leads. */
@@ -125,8 +131,6 @@ const NEW = 'new: file.new' // New ticket
 const PACK = 'pack: insert.myShapes' // Package
 const SEARCH = 'search: select.byName' // Searchable documents
 const SHARE = 'share: file.export' // Shared filesystem
-const BACKWARD = 'backward: select.previous' // Backward compatibility check. The lists of Basic step to the shape before.
-const STEP_BACKWARD = 'backward: run.stepBack' // Backward compatibility check. The other two step back in the run.
 // THE WHOLE FIRST WORD OF ITS TITLE.
 const BACK = 'back: visited.back' // Backward compatibility check
 const CHECK = 'check: arrange.checkPicture' // Check point
@@ -146,10 +150,10 @@ const WHAT = 'what: whatIs.open' // WhatsApp
 
 /** Which of them each list holds, in the order of the letters. */
 const STAYS_A_COMMAND: Record<string, readonly string[]> = {
-  'full B0': [BACK, STEP_BACKWARD, CARD, CHANGE, CHAT, CHECK, FACTORY, HAND, HELP, HOLD, LEARN, LET, LINE, LIVE, MARK, NEW, OPEN, PACK, RUN, SEARCH, SHARE, SPREAD, STOP, TOP, TRACE, WHAT],
-  'full BASIC': [AGENT, BACK, BACKWARD, CARD, CHANGE, CHECK, FACTORY, HAND, LEARN, LET, LINE_COLOUR, LIVE, MARK, OPEN, PACK, SPREAD, STOP_AND, STOP, TOP, TRACE, WHAT],
-  'lean B0': [BACK, STEP_BACKWARD, CARD_STAYS, CHANGE, CHAT, CHECK, FACTORY, HAND, HELP, HOLD, LEARN, LET, LINE, LIVE, MARK, NEW, OPEN, PACK, RUN, SEARCH, SHARE, SPREAD, STOP, TOP, TRACE, WHAT],
-  'lean BASIC': [BACK, BACKWARD, CARD_STAYS, CHANGE, CHAT, CHECK, FACTORY, HAND, HELP, LEARN, LET, LINE, LIVE, MARK, NEW, OPEN, PACK, SEARCH, SHARE, SPREAD, STOP_AND, STOP, TOP, TRACE, WHAT],
+  'full B0': [BACK, CARD, CHANGE, CHAT, CHECK, FACTORY, HAND, HELP, HOLD, LEARN, LET, LINE, LIVE, MARK, NEW, OPEN, PACK, RUN, SEARCH, SHARE, SPREAD, STOP, TOP, TRACE, WHAT],
+  'full BASIC': [AGENT, BACK, CARD, CHANGE, CHECK, FACTORY, HAND, LEARN, LET, LINE_COLOUR, LIVE, MARK, OPEN, PACK, SPREAD, STOP_AND, STOP, TOP, TRACE, WHAT],
+  'lean B0': [BACK, CARD_STAYS, CHANGE, CHAT, CHECK, FACTORY, HAND, HELP, HOLD, LEARN, LET, LINE, LIVE, MARK, NEW, OPEN, PACK, RUN, SEARCH, SHARE, SPREAD, STOP, TOP, TRACE, WHAT],
+  'lean BASIC': [BACK, CARD_STAYS, CHANGE, CHAT, CHECK, FACTORY, HAND, HELP, LEARN, LET, LINE, LIVE, MARK, NEW, OPEN, PACK, SEARCH, SHARE, SPREAD, STOP_AND, STOP, TOP, TRACE, WHAT],
 }
 
 describe('the list as “/” opens it, the key that adds a shape by its name', () => {

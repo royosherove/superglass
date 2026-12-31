@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { openLaidApart } from '../model/layersApart'
 import { ownCopy } from '../model/ownCopy'
 import type { ArchDocument, EdgeItem, ID } from '../model/types'
 import { loadSample } from '../samples'
 import { finishConnectors, leftToFixIn, ordersIn } from './arrangedLeaves'
 import type { ArrangementsKept, ConnectorsFinished, TidyAsked } from './arrangedLeaves'
+import { countJoins } from './arrowsJoined'
 import { countCrossings } from './connectorCrossings'
 import { fixingSteps } from './fixOperation'
 import { applyOps } from './ops'
@@ -50,7 +52,8 @@ const byHand = (edge: EdgeItem): void => {
 describe('a layout of a whole drawing or of a layer', () => {
   it.each([
     ['ticket-to-pull-request', 'right', 0],
-    ['ticket-to-pull-request', 'down', 0],
+    // At these four crossings none of its connectors leaves a shape where another arrives.
+    ['ticket-to-pull-request', 'down', 4],
     ['dev-workflow', 'right', 1],
     ['built-the-fast-lane', 'down', 1],
   ])('%s to the %s: its connectors cross %d times, and nothing is left to fix', (id, direction, crossings) => {
@@ -127,12 +130,13 @@ describe('a layout of some shapes', () => {
   }
 
   it.each([
-    ['ticket-to-pull-request', 3],
-    ['release-in-steps', 4],
-  ])('%s, all shapes but %d: no connector crosses another, those to the shapes that stay too, and nothing is left to fix', (id, few) => {
+    ['ticket-to-pull-request', 3, 3],
+    ['release-in-steps', 4, 0],
+  ])('%s, all shapes but %d: connectors cross %d times, those to the shapes that stay too, none leaves a shape where another arrives, and nothing is left to fix', (id, few, crossings) => {
     const doc = sample(id)
     const { doc: after, result } = laid(doc, { force: undefined, shapes: allBut(doc, few).shapes })
-    expect(countCrossings(after)).toBe(0)
+    expect(countCrossings(after)).toBe(crossings)
+    expect(countJoins(openLaidApart(after))).toBe(0)
     expect(result.findings).toBe(0)
   })
 

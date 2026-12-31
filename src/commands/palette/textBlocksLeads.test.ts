@@ -107,7 +107,7 @@ const WHOLE_NAMES: ReadonlyArray<readonly [typed: string, rows: readonly string[
 const ON_THE_WAY_TO_THE_NAME: Readonly<Record<string, string>> = { tit: 'settings.drawingTextSizes', titl: A_COMMAND_LED }
 /** The typings that found nothing before the pack came: a Title leads for each. */
 const NOTHING_LED: readonly string[] = ['monos', 'monospace']
-/** The everyday words of the file that found nothing, from the letters at which nothing else is found: the classic UI's list of Basic does not read them. */
+/** The everyday words of the file that found nothing, from the letters at which nothing else is found. */
 const EVERYDAY_WORDS: readonly string[] = ['headli', 'headline']
 
 describe.each(STATES)('the list of commands of the %s UI in the state %s, with the pack “Text blocks”', (shell, state) => {
@@ -118,8 +118,6 @@ describe.each(STATES)('the list of commands of the %s UI in the state %s, with t
   }
   const leads = (typed: string, toAddAShape: boolean) => leadsTo(enterList(), typed, toAddAShape).to?.id
   const rows = (typed: string, toAddAShape: boolean) => listed(enterList(), typed, [], toAddAShape).map((row) => row.command.id)
-  // The classic UI's list of Basic finds a shape by its name and its hint, not by the everyday words of its file.
-  const readsEverydayWords = !(shell === 'full' && state === 'BASIC')
 
   it('holds the three shapes of the pack, under the names Title, Code block and Terminal', () => {
     expect(TEXT_BLOCKS).toEqual([TITLE, CODE_BLOCK, TERMINAL])
@@ -143,8 +141,8 @@ describe.each(STATES)('the list of commands of the %s UI in the state %s, with t
     for (const typed of ['text blo', 'text bloc', 'text block', 'text blocks']) expect([leads(typed, toAddAShape), rows(typed, toAddAShape).slice(1, 3).sort()], typed).toEqual([c(TITLE), [c(CODE_BLOCK), c(TERMINAL)]])
   })
 
-  it.each(DOORS)('finds a Code block by “snippet”, which found nothing, where the everyday words of a file are read, opened %s', (_door, toAddAShape) => {
-    expect(leads('snippet', toAddAShape)).toBe(readsEverydayWords ? c(CODE_BLOCK) : undefined)
+  it.each(DOORS)('finds a Code block by “snippet”, which found nothing, opened %s', (_door, toAddAShape) => {
+    expect(leads('snippet', toAddAShape)).toBe(c(CODE_BLOCK))
   })
 
   it('still leads with the command that renames a layer for “title” and “Title”, where the list is opened for anything, and the shape stands right under it', () => {
@@ -170,17 +168,17 @@ describe.each(STATES)('the list of commands of the %s UI in the state %s, with t
     expect(leads('note', toAddAShape)).toBe('insert.note')
   })
 
-  it.each(DOORS)('finds a Title by “heading” under the outline of a text, which led for it, where the everyday words of a file are read, opened %s', (_door, toAddAShape) => {
+  it.each(DOORS)('finds a Title by “heading” under the outline of a text, which led for it, opened %s', (_door, toAddAShape) => {
     expect(rows('heading', toAddAShape)[0]).toBe('insert.text')
-    expect(rows('heading', toAddAShape).includes(c(TITLE))).toBe(readsEverydayWords)
+    expect(rows('heading', toAddAShape)).toContain(c(TITLE))
   })
 
   it.each(DOORS)('leads to a Title for “monospace”, from the letters at which nothing else was found, opened %s', (_door, toAddAShape) => {
     expect(NOTHING_LED.map((word) => leads(word, toAddAShape))).toEqual(NOTHING_LED.map(() => c(TITLE)))
   })
 
-  it.each(DOORS)('leads to a Title for “headline”, which found nothing, where the everyday words of a file are read, opened %s', (_door, toAddAShape) => {
-    expect(EVERYDAY_WORDS.map((word) => leads(word, toAddAShape))).toEqual(EVERYDAY_WORDS.map(() => (readsEverydayWords ? c(TITLE) : undefined)))
+  it.each(DOORS)('leads to a Title for “headline”, which found nothing, opened %s', (_door, toAddAShape) => {
+    expect(EVERYDAY_WORDS.map((word) => leads(word, toAddAShape))).toEqual(EVERYDAY_WORDS.map(() => c(TITLE)))
   })
 })
 

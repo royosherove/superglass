@@ -1,6 +1,6 @@
 import type { ArchDocument, CameraPose } from '../model/types'
 import { said as nameSaid } from './clearestView'
-import { fittedTimes } from './fittedScale'
+import { timesOfStage } from './fittedScale'
 import type { FittedPicture } from './fittedScale'
 import { NAME_FLOOR, tooSmall } from './pictureNames'
 import type { SmallName } from './pictureNames'
@@ -10,12 +10,14 @@ import type { SmallName } from './pictureNames'
 export interface NamesPictured extends FittedPicture {
   /** The largest side that a picture may be asked with. */
   most: number
+  /** The options that take the picture in parts, as whoever hands the sentence on names them. */
+  parts?: string
 }
 
 /** What makes letters large enough that would have to be so many times as large: a larger picture, or parts of the drawing where none is large enough. */
-export function largerOrInParts(grow: number, picture: Pick<NamesPictured, 'width' | 'height' | 'most'>): string {
+export function largerOrInParts(grow: number, picture: Pick<NamesPictured, 'width' | 'height' | 'most' | 'parts'>): string {
   const [wide, high] = [picture.width, picture.height].map((side) => Math.ceil((side * grow) / 100) * 100)
-  return Math.max(wide, high) <= picture.most ? `a picture of ${wide} x ${high} px makes them ${NAME_FLOOR} px.` : 'take the picture in parts ("shapes" or "layer").'
+  return Math.max(wide, high) <= picture.most ? `a picture of ${wide} x ${high} px makes them ${NAME_FLOOR} px.` : `take the picture in parts (${picture.parts ?? '"shapes" or "layer"'}).`
 }
 
 /** The small names of a picture as they were looked at on its stage, and the camera that looked. */
@@ -33,7 +35,7 @@ const NAMED = 3
  * it is not known how large the picture draws them. `of`: a name as the sentence has it.
  */
 export function smallNamesSaid(view: ArchDocument, { small, pose }: NamesTaken, picture: NamesPictured, where = 'in this picture', of: (name: SmallName) => string = ({ node }) => nameSaid(node.label, node.id)): { message: string; names: SmallName[] } | null {
-  const times = small.length > 0 && pose ? fittedTimes(view, picture, pose) : null
+  const times = small.length > 0 && pose ? timesOfStage(view, picture, pose) : null
   const names = times === null ? [] : tooSmall(small, times)
   if (times === null || names.length === 0) return null
   const least = names.reduce((all, { high }) => Math.min(all, high * times), Infinity)

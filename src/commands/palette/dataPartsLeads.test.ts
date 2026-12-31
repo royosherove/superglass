@@ -130,7 +130,7 @@ const NOTHING_LED: Readonly<Record<string, string>> = {
   never: 'data-parts-ledger',
   altered: 'data-parts-ledger',
 }
-/** The everyday words of a file, which the classic UI's list of Basic does not read: they found nothing before the pack came. */
+/** The everyday words of a file: they found nothing before the pack came. */
 const EVERYDAY_WORDS: Readonly<Record<string, string>> = {
   pk: 'data-parts-key',
   partition: 'data-parts-key',
@@ -148,8 +148,8 @@ describe.each(STATES)('the list of commands of the %s UI in the state %s, with t
   }
   const leads = (typed: string, toAddAShape: boolean) => leadsTo(enterList(), typed, toAddAShape).to?.id
   const rows = (typed: string, toAddAShape: boolean) => listed(enterList(), typed, [], toAddAShape).map((row) => row.command.id)
-  // The classic UI's list of Basic finds a shape by its name and its hint, not by the everyday words of its file.
-  const readsEverydayWords = !(shell === 'full' && state === 'BASIC')
+  /** The classic UI's list in Basic reads everyday words of three letters or more. */
+  const readsShortWords = !(shell === 'full' && state === 'BASIC')
 
   it('holds the ten shapes of the pack', () => {
     expect(DATA_PARTS).toEqual(['record', 'key', 'pointer', 'column', 'index', 'schema', 'query', 'expiry', 'ledger', 'change-stream'].map((part) => `data-parts-${part}`))
@@ -180,11 +180,11 @@ describe.each(STATES)('the list of commands of the %s UI in the state %s, with t
     if (shell === 'lean') expect(DOORS.map(([, toAddAShape]) => leads('change str', toAddAShape))).toEqual([c('event-stream'), c('event-stream')])
   })
 
-  it.each(DOORS)('still leads with an Event stream for “stream”, and for “cdc” where the everyday words of a file are read, and the Change stream stands right under it, opened %s', (_door, toAddAShape) => {
+  it.each(DOORS)('still leads with an Event stream for “stream”, and for “cdc”, and the Change stream stands right under it, opened %s', (_door, toAddAShape) => {
     expect(rows('stream', toAddAShape).slice(0, 2)).toEqual([c('event-stream'), c('data-parts-change-stream')])
-    expect(leads('cdc', toAddAShape)).toBe(readsEverydayWords ? c('event-stream') : undefined)
+    expect(leads('cdc', toAddAShape)).toBe(c('event-stream'))
     const found = rows('cdc', toAddAShape)
-    expect(found.slice(found.indexOf(c('event-stream')) + 1).slice(0, 1)).toEqual(readsEverydayWords ? [c('data-parts-change-stream')] : found.slice(0, 1))
+    expect(found[found.indexOf(c('event-stream')) + 1]).toBe(c('data-parts-change-stream'))
   })
 
   it('lists each of the ten before every other shape for its whole name, opened to add a shape', () => {
@@ -204,9 +204,9 @@ describe.each(STATES)('the list of commands of the %s UI in the state %s, with t
     expect(Object.fromEntries(Object.keys(NOTHING_LED).map((word) => [word, leads(word, toAddAShape)]))).toEqual(Object.fromEntries(Object.entries(NOTHING_LED).map(([word, shape]) => [word, c(shape)])))
   })
 
-  it.each(DOORS)('leads to a Key for “pk” and “partition key”, and finds a Pointer by “flag” and “marker”, where the everyday words of a file are read, opened %s', (_door, toAddAShape) => {
-    expect(Object.fromEntries(Object.keys(EVERYDAY_WORDS).map((word) => [word, leads(word, toAddAShape)]))).toEqual(Object.fromEntries(Object.entries(EVERYDAY_WORDS).map(([word, shape]) => [word, readsEverydayWords ? c(shape) : undefined])))
-    for (const word of ['flag', 'marker']) expect(rows(word, toAddAShape).includes(c('data-parts-pointer')), word).toBe(readsEverydayWords)
+  it.each(DOORS)('leads to a Key for “partition key”, and for “pk” where everyday words of two letters are read, and finds a Pointer by “flag” and “marker”, opened %s', (_door, toAddAShape) => {
+    expect(Object.fromEntries(Object.keys(EVERYDAY_WORDS).map((word) => [word, leads(word, toAddAShape)]))).toEqual(Object.fromEntries(Object.entries(EVERYDAY_WORDS).map(([word, shape]) => [word, readsShortWords || word.length > 2 ? c(shape) : undefined])))
+    for (const word of ['flag', 'marker']) expect(rows(word, toAddAShape), word).toContain(c('data-parts-pointer'))
   })
 })
 

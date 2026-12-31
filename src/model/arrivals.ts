@@ -91,12 +91,13 @@ export function olderLeadInSearch(shape: string): boolean {
  * older shapes are named by ("Cloud Logging" beside Audit log and Log file), or the first word of its label names an older shape and its second
  * is an everyday word that older shapes are found by ("Gemini platform" beside Gemini CLI and Claude Platform), or its label ends in a short
  * word that a service of AWS is found by ("Cloud VPC" beside VPC, "Cloud IAM" beside IAM, "Cloud NAT" beside NAT Gateway), or its label is
- * two everyday words that older shapes are found by ("Data Factory" beside Data file and Factory engineer):
+ * two everyday words that older shapes are found by ("Data Factory" beside Data file and Factory engineer), or its name begins as the name of a
+ * service of AWS does and its hint is made of words that older shapes are found by ("Snowflake" beside AWS Snowball and Edelbyte):
  * whatever else is typed, the Library and the search of the catalogue pass it over as the first where another shape holds every typed word. Where
  * every shape that holds the typed words is one of these, the one that came first leads (`cameFirstTypedOut`). One more such shape joins by its
  * id, after the others.
  */
-const LEADS_ONLY_TYPED_OUT: readonly string[] = ['gcp-secret-manager', 'gcp-cloud-kms', 'gcp-security-command-center', 'gcp-cloud-monitoring', 'gcp-cloud-logging', 'gcp-vertex-ai', 'gcp-virtual-private-cloud', 'gcp-identity-and-access-management', 'gcp-cloud-nat', 'azure-data-factory']
+const LEADS_ONLY_TYPED_OUT: readonly string[] = ['gcp-secret-manager', 'gcp-cloud-kms', 'gcp-security-command-center', 'gcp-cloud-monitoring', 'gcp-cloud-logging', 'gcp-vertex-ai', 'gcp-virtual-private-cloud', 'gcp-identity-and-access-management', 'gcp-cloud-nat', 'azure-data-factory', 'snowflake']
 
 /** Whether a shape leads only where what was typed is its whole name or its whole label (`LEADS_ONLY_TYPED_OUT`). */
 export function leadsOnlyTypedOut(shape: string): boolean {

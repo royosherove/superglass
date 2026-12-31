@@ -4,6 +4,7 @@ import { group } from '../../model/group'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { bridge } from '../bridge'
+import { sayNamesUnderPoint } from '../names'
 import type { Projector } from './labelPlacement'
 import { edgeNear, pointedAt, pointedFor, pointedNow, selectionNear, selectTarget, targetByKey, targetFromHover, targetOf } from './menuTarget'
 import { mountFakeStage } from './testing/fakeStage'
@@ -229,6 +230,19 @@ describe('what is under a finger: the scene has nothing to say, a finger does no
     expect(edgeNear(store().doc, topDown, { x: 550, y: 308 }, 16)).toBe(edge)
     expect(edgeNear(store().doc, topDown, { x: 550, y: 308 }, 4)).toBeNull()
     expect(edgeNear(store().doc, topDown, { x: 550, y: 300 }, 16, () => false)).toBeNull()
+  })
+
+  it('is the shape whose name is read on a plate there, whatever is behind the plate, and not one that would not answer a mouse', () => {
+    mountStage(0)
+    const takeBack = sayNamesUnderPoint((at, answers) => (Math.abs(at.x - 400) < 20 && Math.abs(at.y - 300) < 8 && answers(b, false) ? b : null))
+    try {
+      expect(pointedAt({ x: 405, y: 300 })).toEqual({ nodeId: b, edgeId: null, onSceneObject: true })
+      expect(pointedAt({ x: 430, y: 300 }).nodeId).toBe(a)
+      ui().showOnly([a])
+      expect(pointedAt({ x: 405, y: 300 }).nodeId).toBe(a)
+    } finally {
+      takeBack()
+    }
   })
 
   it('is empty space where nothing is', () => {

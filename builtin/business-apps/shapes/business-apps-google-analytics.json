@@ -1,0 +1,12 @@
+{
+  "name": "Google Analytics",
+  "hint": "Counts visits to websites and apps and shows what people do there",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "like": "service",
+  "glyph": "radar",
+  "style": { "fill": "#b45309" },
+  "words": "ga4",
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 5764
+}

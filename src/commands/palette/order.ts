@@ -34,7 +34,8 @@ import type { StepsAside } from './stepsAside'
  * Where the list reads what a person means: the words of ./alsoSaid.ts, the everyday words of a shape, and the
  * rules that know what a row is (a shape before Basic's outline, a service typed by its name, a row that steps
  * aside, "a person" for "person"). In AI factory, and in Basic where the simple UI is in use: a new drawing of the simple UI opens in Basic, and a person types
- * there what they would type in AI factory ("s3" for the service of AWS). In the classic UI Basic's list is, to the row, what it was before them.
+ * there what they would type in AI factory ("s3" for the service of AWS). In the classic UI Basic's list is, to the row, what it was before them, and
+ * the shapes that only an everyday word finds are laid with it (`foundByPageWords`).
  * THE ONE CONDITION: every one of those asks here, so it is turned here.
  */
 export function readsWhatIsMeant(): boolean {
@@ -132,7 +133,7 @@ interface FoundBy {
  * names its definition gives it (`meta.names`), the titles it had before it was renamed (../oldTitles.ts) and,
  * where the list reads what is meant, the words of ./alsoSaid.ts. The everyday words of a shape (“backlog” for a
  * work queue) are the rail's own table: asked by the concept the row arms, so no word is written a second time
- * and no keyword string grows.
+ * and no keyword string grows. Where the list does not read what is meant they are asked apart (`foundByPageWords`).
  */
 function foundBy(command: Command, is: RowIs, withAlsoSaid: boolean): FoundBy {
   const meant = readsWhatIsMeant()
@@ -152,10 +153,15 @@ function foundBy(command: Command, is: RowIs, withAlsoSaid: boolean): FoundBy {
   own.push(...names.map((name) => ({ text: name, weight: AS_THE_TITLE, wholeOnly: true })))
   // A title the command had before it was renamed finds it as its title does.
   own.push(...oldTitlesOf(command.id).map((title) => ({ text: title, weight: AS_THE_TITLE })))
-  const words = meant && is.concept !== undefined ? everydayWords(is.concept) : ''
+  const everyday = meant ? everydayField(is) : undefined
   const by = { own, names, alsoSaid: alsoSaid.length, asked, debuggers }
-  // A word found by its start counts, as in the keywords.
-  return words === '' ? by : { ...by, everyday: { text: words, weight: KEYWORD_WEIGHT, wordStartsOnly: true } }
+  return everyday ? { ...by, everyday } : by
+}
+
+/** The everyday words of the shape that a row arms, as a field: undefined where it has none. A word found by its start counts, as in the keywords. */
+function everydayField({ concept }: RowIs): SearchField | undefined {
+  const words = concept === undefined ? '' : everydayWords(concept)
+  return words === '' ? undefined : { text: words, weight: KEYWORD_WEIGHT, wordStartsOnly: true }
 }
 
 /** What the list knows of a command before anything is matched: what its row is and what it is found by. */
@@ -278,15 +284,40 @@ function beginsItsWords(by: FoundBy, typed: string): boolean {
  * words are asked last, by a second ask, and only for a shape that has some and that its own words did not find:
  * a row found so is a solid one.
  */
-function foundByItsWords({ command, is, by }: Known, typed: string): How | null {
+function foundByItsWords(one: Known, typed: string): How | null {
+  const { command, is, by } = one
   if (is.resource && !beginsItsWords(by, typed)) return null
   const own = matchQuery(typed, by.own)
-  if (by.everyday && (!own || own.loose) && hasAWordOf(typed, by.everyday)) {
-    const said = matchQuery(typed, [...by.own, by.everyday])
-    if (said && !said.loose) return { match: said, everyday: true, typedWhole: false, alsoSaid: countedAlsoSaid(said, by), is, also: alsoFoundBy(said, typed, command, by) }
-  }
+  const byEveryday = !own || own.loose ? foundByEverydayWords(one, typed) : null
+  if (byEveryday) return byEveryday
   if (!own) return null
   return { match: own, everyday: false, typedWhole: isTypedWhole(own, command, typed), alsoSaid: countedAlsoSaid(own, by), is, also: alsoFoundBy(own, typed, command, by) }
+}
+
+/** How what was typed found a command by an everyday word of its shape, beside its own words: null where no such word was typed, or another word was found nowhere. */
+function foundByEverydayWords({ command, is, by }: Known, typed: string): How | null {
+  if (!by.everyday || !hasAWordOf(typed, by.everyday)) return null
+  const said = matchQuery(typed, [...by.own, by.everyday])
+  return said && !said.loose ? { match: said, everyday: true, typedWhole: false, alsoSaid: countedAlsoSaid(said, by), is, also: alsoFoundBy(said, typed, command, by) } : null
+}
+
+/** A shorter everyday word brings no shape to that list: "db" and "hr" begin too much. */
+const FEWEST_LETTERS_OF_A_PAGE_WORD = 3
+
+/**
+ * THE CLASSIC UI'S LIST IN BASIC, which does not read what is meant: how an everyday word of three letters or more, typed from its beginning, finds a shape
+ * there, one of those that the page of its pack lists after "Also found by". Such a shape is no row of the search: it is laid with its rows (`withByWords` of
+ * ./model.ts), so they keep their order for it. It says the word that found it. Null for a command that arms no shape, for one that its own words find, and
+ * wherever the list reads what is meant: there the shape is among the other rows.
+ */
+export function foundByPageWords(command: Command, typed: string): How | null {
+  if (readsWhatIsMeant()) return null
+  const is = whatRowIs(command.id)
+  const everyday = is.resource ? undefined : everydayField(is)
+  if (!everyday || !typedWords(typed).some((word) => word.length >= FEWEST_LETTERS_OF_A_PAGE_WORD && hasAWordOf(word, everyday))) return null
+  const { by } = known(command)
+  const own = matchQuery(typed, by.own)
+  return own && !own.loose ? null : foundByEverydayWords({ command, is, by: { ...by, everyday } }, typed)
 }
 
 /** The word of a line of words that the letter at `at` stands in: the everyday words are cut at their spaces. */
@@ -311,11 +342,12 @@ function titleShows(title: string, wording: string): boolean {
  * What the row says beside its title: the other name or the everyday word that found the command, where the title
  * does not show why it is listed (the typed word is not in it, or only as scattered letters). “also: S3” beside
  * “Amazon Simple Storage Service”, “also: backlog” beside “Work queue”: a room sees why the row came. Where the
- * list reads what is meant, as every other rule here: in Basic a row says what it always said.
+ * list reads what is meant, as every other rule here, and of a shape found by `foundByPageWords`: in Basic
+ * every other row says what it always said.
  */
 function alsoFoundBy(match: QueryMatch, typed: string, command: Command, by: FoundBy): string | undefined {
   // Asked of every command found, on every key: nearly all are found by their own words alone.
-  if (!readsWhatIsMeant() || !match.words?.some((found) => found.field >= FIRST_NAME)) return undefined
+  if ((!readsWhatIsMeant() && !by.everyday) || !match.words?.some((found) => found.field >= FIRST_NAME)) return undefined
   const words = typedWords(typed)
   const said = match.words.flatMap((found, index) => {
     const name = otherNameFor(words[index], found.field, by)

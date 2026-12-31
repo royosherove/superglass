@@ -74,8 +74,8 @@ describe.each(STATES)('the list of commands of the %s UI in the state %s, with t
     return offered()
   }
   const leads = (typed: string, toAddAShape: boolean) => leadsTo(enterList(), typed, toAddAShape).to?.id
-  // The classic UI's list of Basic finds a shape by its name and its hint, not by the everyday words of its file.
-  const readsEverydayWords = !(shell === 'full' && state === 'BASIC')
+  // The classic UI's list in Basic has a shape that only an everyday word finds under the rows that hold the word themselves.
+  const everydayWordsLead = !(shell === 'full' && state === 'BASIC')
 
   it('holds the four shapes of the pack', () => {
     expect(INCIDENT_RESPONSE).toHaveLength(4)
@@ -93,8 +93,8 @@ describe.each(STATES)('the list of commands of the %s UI in the state %s, with t
     expect(leads('phase', toAddAShape)).toBe(shell === 'full' && state === 'BASIC' ? 'phase.start' : c('factory-stage'))
   })
 
-  it.each(DOORS)('still leads to a Verifier agent for “proof”, its everyday word, and to Evidence, whose hint says it, where everyday words are not read and nothing led, opened %s', (_door, toAddAShape) => {
-    expect(leads('proof', toAddAShape)).toBe(readsEverydayWords ? c('verifier-agent') : c('incident-evidence'))
+  it.each(DOORS)('still leads to a Verifier agent for “proof”, its everyday word, and to Evidence, whose hint says it, in the classic UI’s Basic, opened %s', (_door, toAddAShape) => {
+    expect(leads('proof', toAddAShape)).toBe(everydayWordsLead ? c('verifier-agent') : c('incident-evidence'))
   })
 })
 

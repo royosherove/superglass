@@ -12,7 +12,7 @@ import { parseDocument, serializeDocument } from './validate'
 
 /**
  * The shapes of the pack "Business apps" (builtin/business-apps): the apps where a company keeps its data, a general shape for each kind and the
- * products by name. Each is a tile with a white mark of our own; the mark of a product whose maker forbids look-alikes recalls no logo.
+ * products by name. Each is a tile with a white mark of our own; the mark of a product whose maker forbids look-alikes, or whose rules we have not read, recalls no logo.
  */
 const PACK = 'business-apps'
 const CRMS: readonly (readonly [id: string, name: string, fill: string])[] = [
@@ -34,9 +34,42 @@ const GENERAL: typeof CRMS = [
   ['business-apps-web-analytics', 'Web analytics', '#7a5230'],
   ['business-apps-spreadsheet', 'Spreadsheet', '#1f6e5a'],
   ['business-apps-data-connector', 'Data connector', '#5c5f66'],
+  ['business-apps-ads-account', 'Ads account', '#9c3d2e'],
 ]
-const SHAPES = [...CRMS.slice(0, 1), ...GENERAL, ...CRMS.slice(1)]
+/** The other products by name: they stand after the CRMs by name. */
+const NAMED: typeof CRMS = [
+  ['business-apps-zendesk', 'Zendesk', '#17494d'],
+  ['business-apps-servicenow', 'ServiceNow', '#1f6b43'],
+  ['business-apps-sap', 'SAP', '#0a6ed1'],
+  ['business-apps-stripe', 'Stripe', '#5b52f0'],
+  ['business-apps-shopify', 'Shopify', '#4a7a2c'],
+  ['business-apps-intercom', 'Intercom', '#1b62c4'],
+  ['business-apps-netsuite', 'NetSuite', '#36677d'],
+  ['business-apps-workday', 'Workday', '#005cb9'],
+  ['business-apps-quickbooks', 'QuickBooks', '#3b5b75'],
+  ['business-apps-google-analytics', 'Google Analytics', '#b45309'],
+  ['business-apps-marketo', 'Marketo', '#5c4c9f'],
+  ['business-apps-google-sheets', 'Google Sheets', '#0b7a43'],
+  ['business-apps-airtable', 'Airtable', '#1d66d2'],
+  ['business-apps-google-ads', 'Google Ads', '#2b5fb0'],
+]
+const SHAPES = [...CRMS.slice(0, 1), ...GENERAL, ...CRMS.slice(1), ...NAMED]
 const IDS = SHAPES.map(([id]) => id)
+/** Words that names, hints and search words of the pack share with older shapes, each with what leads for it in the Library and in the search of the catalogue. */
+const STILL_LEAD: readonly (readonly [typed: string, inTheLibrary: string, inTheCatalogue: string])[] = [
+  ['google', 'gemini-cli', 'gcp-cloud-run'],
+  ['analytics', 'azure-log-analytics', 'data-warehouse'],
+  ['connect', 'cloud-security-group', 'aws-connect'],
+  ['account', 'cloud-account', 'cloud-account'],
+  ['data', 'database', 'database'],
+  ['sheet', 'everyday-letter', 'everyday-letter'],
+  ['payments', 'abstract-payments-billing', 'aws-payment-cryptography'],
+  ['requests', 'strands-factory', 'strands-factory'],
+  ['tickets', 'work-queue', 'work-queue'],
+  ['company', 'abstract-company-knowledge', 'external'],
+  ['customers', 'abstract-intake-customer-voice', 'aws-connect'],
+  ['cost', 'budget', 'wait'],
+]
 const pack = () => SHIPPED_PACKS.find((taken) => taken.id === PACK)
 
 describe('the pack "Business apps"', () => {
@@ -56,6 +89,11 @@ describe('the pack "Business apps"', () => {
       const found = searchLibrary(entries, name)
       expect([found.entries[found.best]?.id, findConcepts(name)[0]?.id], name).toEqual([id, id])
     }
+  })
+
+  it.each(STILL_LEAD)('leaves “%s” with the older shape that leads for it: %s in the Library, %s in the search of the catalogue', (typed, inTheLibrary, inTheCatalogue) => {
+    const found = searchLibrary(libraryEntries(), typed)
+    expect([found.entries[found.best]?.id, findConcepts(typed)[0]?.id]).toEqual([inTheLibrary, inTheCatalogue])
   })
 
   it('finds the six CRMs for “crm”, the general one first', () => {

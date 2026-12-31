@@ -1,0 +1,9 @@
+{
+  "name": "Snowflake",
+  "hint": "A cloud data platform: a warehouse for data, analytics and AI",
+  "group": "Architecture",
+  "kind": "cylinder",
+  "style": { "fill": "#0f7299" },
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 4605
+}

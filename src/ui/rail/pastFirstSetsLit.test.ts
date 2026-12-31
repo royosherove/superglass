@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { namedWhole, packsWithAWord, shapesOfPack, walksPastFirstSets } from '../../testing/pastFirstSetsWalk'
+import { metTooFew, namedWhole, packsWithAWord, shapesOfPack, walksPastFirstSets } from '../../testing/pastFirstSetsWalk'
 import { awsForLibrary, searchWithAws } from './aws'
 import { isPassedOver, libraryEntries, searchLibrary } from './library'
 
@@ -18,7 +18,7 @@ describe('a shape that came to a pack after the first set of that pack, in the L
     const litBesideAnother: string[] = []
     for (const walked of WALKS) {
       const besideAnother = walked.typings.filter((typed) => searchWithAws(catalogue, aws, typed).entries.some((other) => other.id !== walked.shape && !isPassedOver(other, typed)))
-      if (besideAnother.length <= 10) few.push(walked.shape)
+      if (metTooFew(walked, besideAnother.length)) few.push(walked.shape)
       litBesideAnother.push(...besideAnother.filter((typed) => lit(typed) === walked.shape).map((typed) => `${typed}: ${walked.shape}`))
     }
     expect(few).toEqual([])

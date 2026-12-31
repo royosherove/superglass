@@ -12,7 +12,7 @@ import { WINDOW_PACKAGES } from '../testing/windowPackages'
  */
 
 /** The window's files that are pure and come along with the check, with the scorecard's verdict and with the room of a caption. */
-const KNOWN_PURE = [/^src\/scene\/factory\/plateLayout\.ts$/, /^src\/scene\/names\/nameRules\.ts$/, /^src\/scene\/nodes\/(fontMetrics|labelLayout|labelText|textFit)\.ts$/, /^src\/sim\/(eventQueue|rng)\.ts$/, /^src\/ui\/factory\/simulate\/model\//]
+const KNOWN_PURE = [/^src\/scene\/factory\/plateLayout\.ts$/, /^src\/scene\/names\/(nameRules|textsAndNotes)\.ts$/, /^src\/scene\/noteDoc\/noteDoc(Cut|Rows)\.ts$/, /^src\/scene\/nodes\/(fontMetrics|labelLayout|labelText|textFit)\.ts$/, /^src\/sim\/(eventQueue|rng)\.ts$/, /^src\/ui\/factory\/simulate\/model\//]
 
 /** How a file of the window begins, as the table of `src/layering.test.ts` has it. */
 const WINDOW = ['src/ui/', 'src/scene/', 'src/commands/', 'src/store/', 'src/remote/', 'src/export/', 'src/persistence/', 'src/app/', 'src/sim/', 'src/App.tsx', 'src/main.tsx', 'server/', 'cli/', 'mcp/']

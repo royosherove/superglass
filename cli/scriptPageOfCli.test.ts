@@ -129,7 +129,7 @@ describe('the size of a video made by a script in docs/cli.md', () => {
     contexts.length = 0
     const { exit, printed } = await ran(COMMANDS[0], [flag, '1920'])
     expect(exit).toBe(EXIT.refused)
-    expect(printed.join(' ')).toContain('send the size of the video as "options.viewport" with "width" and "height"')
+    expect(printed.join(' ')).toContain(`send the size of the video as ${OPTIONS}.`)
     expect(contexts).toEqual([])
   })
 })

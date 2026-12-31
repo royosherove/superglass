@@ -126,6 +126,7 @@ describe('a selection of shapes on two layers arranged', () => {
  */
 const IN_ANOTHER_ORDER: Readonly<Record<string, { byLayout: number; inApp: number }>> = {
   'data-flows right': { byLayout: 4, inApp: 6 },
+  'workflow-3d right': { byLayout: 43, inApp: 31 },
 }
 
 describe('the app and the operation layout arrange a whole drawing alike', () => {

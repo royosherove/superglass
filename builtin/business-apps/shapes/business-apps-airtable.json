@@ -1,0 +1,11 @@
+{
+  "name": "Airtable",
+  "hint": "Shared tables that work as a small database, with apps built on top",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "like": "service",
+  "glyph": "database",
+  "style": { "fill": "#1d66d2" },
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 5767
+}

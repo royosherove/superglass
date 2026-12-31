@@ -5,6 +5,7 @@ import type { Elsewhere, RowSays } from '../../find/words'
 import { nameKey } from '../../model/shapeFilter'
 import { BY_NAME } from '../../ui/connectTo/commands'
 import { ALSO_SAID } from './alsoSaid'
+import { withByWords } from './model'
 import type { PaletteHeading, PaletteItem, PaletteRow } from './model'
 import { readsWhatIsMeant, titleRung, whatRowIs, wordingsANameFollows } from './order'
 
@@ -249,6 +250,11 @@ function withCommands(list: readonly ListRow[], commands: readonly PaletteRow[])
   if (commands.length === 0 || list.at(-1)?.type !== 'drawing') return [...list, ...commands]
   const key = list.some((row) => row.type === 'heading' && row.key === OVER_COMMANDS) ? OVER_MORE_COMMANDS : OVER_COMMANDS
   return [...list, heading(key, list.some((row) => row.type === 'command') ? MORE_COMMANDS : COMMANDS), ...commands]
+}
+
+/** The list with the shapes that only an everyday word finds (`withByWords` of ./model.ts), under the heading of the commands where they would stand straight under rows of the drawing. */
+export function withShapesByWords(list: readonly ListRow[], byWords: readonly PaletteItem[]): ListRow[] {
+  return list.at(-1)?.type === 'drawing' && !list.some((row) => row.type === 'command' && row.scattered) ? withCommands(list, byWords) : withByWords(list, byWords)
 }
 
 /**

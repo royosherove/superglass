@@ -1,0 +1,11 @@
+{
+  "name": "Zendesk",
+  "hint": "A help desk: customer questions as tickets, answered by people and agents",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "like": "service",
+  "glyph": "ticket",
+  "style": { "fill": "#17494d" },
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 5755
+}

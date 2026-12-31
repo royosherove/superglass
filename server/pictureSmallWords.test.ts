@@ -77,10 +77,25 @@ function rows(row: number, deep: number): ArchDocument {
 describe('a picture whose shapes have names', () => {
   it('says the names that are too small to read in 3D, before the words of connectors, and nothing in the flat view', async () => {
     const doc = rows(9, 70)
-    expect(await said(doc)).toMatch(/^The names of 6 shapes are too small to read in this picture \(about 6 px high\): "Rye bread shelf 18", "Rye bread shelf 19", "Rye bread shelf 20" and 3 more\. A picture of 3200 x 2000 px makes them 11 px\.$/)
+    expect(await said(doc)).toMatch(/^The names of 10 shapes are too small to read in this picture \(about 6 px high\): "Rye bread shelf 18", "Rye bread shelf 19", "Rye bread shelf 20" and 7 more\. A picture of 3200 x 2000 px makes them 11 px\.$/)
     expect(await said(doc, { mode: '2d' })).toBeUndefined()
     doc.edges.e1 = createEdge({ id: 'e1', source: 's0', target: 's1', label: 'fills' })
     expect(await said(doc)).toMatch(/^The names? of \d+ shapes? (is|are) too small .* px\. The words of 1 connector are too small /)
+  })
+
+  it('names the options that take the picture in parts as an export takes them, where no picture is large enough', async () => {
+    const inParts = '"options.shapes" or "options.layer"'
+    const names = await said(rows(16, 120))
+    expect(names).toMatch(/^The names of \d+ shapes are too small to read in this picture /)
+    expect(names).toContain(`Take the picture in parts (${inParts}).`)
+    expect(await said(shelves(80), { mode: '2d' })).toContain(`take the picture in parts (${inParts}).`)
+  })
+
+  it('says those that stand over their boxes and face the camera too, by the labels that the picture was asked with', async () => {
+    const doc = createDocument('Depot')
+    for (let at = 0; at < 144; at++) doc.nodes[`b${at}`] = createNode({ id: `b${at}`, kind: 'box', label: `Goods bay ${at}`, layerId: doc.layers[0].id, x: (at % 12) * 220, z: Math.floor(at / 12) * 100, size: { width: 140, depth: 60, height: 20 } })
+    expect(await said(doc, { labelMode: 'billboard' })).toMatch(/^The names of \d+ shapes are too small to read in this picture /)
+    expect(await said(doc, { labelMode: 'flat' })).toBeUndefined()
   })
 
   it('reckons with the size of the file that was made, and with the camera that was asked', async () => {

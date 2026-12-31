@@ -45,7 +45,8 @@ What a large diagram needs, by command, tool and operation; what a layout and a 
 gave up finding room: run the check), `rerouted` (connectors it gave sides to; with `connectorsOnly` the connectors that the tidy changed, with the counts in `say`), `bent` (connectors it gave bend points round a shape), `labelsMoved` (connectors whose words it moved along the line, off a shape or away from other words), `spacing` (the wider gaps it took where the usual ones hid something in 3D), `sidesReset` (connectors whose sides went back to automatic: set them again with `updateConnector`) and `kept: true` when it left a tidy diagram alone. The findings are `overlap`, `stacked` (shapes of different
 layers on top of each other in 2D: where layers lie over one another the check says first how many of its findings come from
 that, and the one operation that cures them, `setSettings` with `"layersApart": true`), `through`, `shared`, `label`, `empty-zone`, `tight-label` (a label the app
-cannot fit on its shape even at its smallest letters), `loop` (a connector that doubles back, crosses itself or
+cannot fit on its shape even at its smallest letters), `name-covered` (a shape covers the name written under
+another: its sentence ends in the move that uncovers it), `loop` (a connector that doubles back, crosses itself or
 goes round its own end: its sentence ends in the operation that straightens it; `layout` straightens those of the
 shapes that it arranges and does not count the rest) and
 `crowded-loop` (a loop that has no room beside another loop at a shape the two share, or that cannot be seen: its

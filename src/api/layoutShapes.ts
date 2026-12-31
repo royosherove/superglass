@@ -7,6 +7,7 @@ import { layoutDiagram } from './layout'
 import type { LayoutDirection, LeftToFix } from './layout'
 import type { OrdersAsked } from './layoutOrders'
 import type { LayoutStrategy } from './layoutStrategies'
+import { nameReach, roomsOf } from './pictureNames'
 
 /**
  * Some shapes of a diagram arranged among themselves: where they would stand. Pure: the diagram is read and
@@ -15,9 +16,10 @@ import type { LayoutStrategy } from './layoutStrategies'
  *
  * The arrangement is the one `layoutDiagram` makes (./layout.ts) of a copy that holds only those shapes and the
  * connectors between two of them: they follow their own connectors and keep their middle. The block is never
- * set down where a moved shape lies on a shape that stays, nor where a shape would stand in another zone than
- * it stood in (a run reads which zone a shape stands in from where the shape is): it moves across the flow, a
- * grid step at a time, until neither is so. No zone is moved or resized, and no shape that was not asked for.
+ * set down where a moved shape lies on a shape that stays or either covers the name written under the other, nor
+ * where a shape would stand in another zone than it stood in (a run reads which zone a shape stands in from where
+ * the shape is): it moves across the flow, a grid step at a time, until neither is so. No zone is moved or resized,
+ * and no shape that was not asked for.
  * The search counts its work and ends at a bound (`ROOM_WORK_AT_MOST`): past it nothing is placed.
  */
 
@@ -64,8 +66,8 @@ const ROOM_STEPS = 60
 
 /**
  * The most work the search for room of one placing does: past it the search ends and nothing is placed. One
- * unit is one thing held against another, or one cell of a net asked: a face against a face of a shape that
- * stays, a cell of the net of those faces, a cell of a net of zones, a zone that a place is held against. The
+ * unit is one thing held against another, or one cell of a net asked: a face, or the room of a name, against one of
+ * a shape that stays, a cell of the net of those, a cell of a net of zones, a zone that a place is held against. The
  * dearest search found in a drawing of the most shapes a file holds (20,000 shapes in one zone, all of them
  * arranged, every step tried) counts 5.5 million: the bound stands nine times over it.
  */
@@ -121,16 +123,15 @@ function cellsOf(own: Rect2): string[] | null {
 }
 
 /**
- * Whether a face lies on one of `nodes`, asked many times. Their faces are kept by the cells of a net that they
- * touch, so a face is held against its neighbours alone: a block of thousands is tried in every place of its
- * search beside thousands of shapes that stay. `count` is told of every face held against one and of every cell
- * asked, once for each asking.
+ * Whether a face lies on one of `nodes`, asked many times. Their faces, or what `takenBy` says that each takes, are
+ * kept by the cells of a net that they touch, so a face is held against its neighbours alone: a block of thousands
+ * is tried in every place of its search beside thousands of shapes that stay. `count` is told of every face held
+ * against one and of every cell asked, once for each asking.
  */
-function lainOn(nodes: readonly NodeItem[], count?: Count): (asked: Rect2) => boolean {
+function lainOn(nodes: readonly NodeItem[], count?: Count, takenBy = (node: NodeItem): Rect2[] => [face(node)]): (asked: Rect2) => boolean {
   const large: Rect2[] = []
   const net = new Map<string, Rect2[]>()
-  for (const node of nodes) {
-    const own = face(node)
+  for (const own of nodes.flatMap(takenBy)) {
     const cells = cellsOf(own)
     if (!cells) large.push(own)
     for (const cell of cells ?? []) {
@@ -249,7 +250,7 @@ export function placeShapes(content: DiagramContent, asked: ShapesAsked, leftToF
   for (const edge of Object.values(content.edges)) if (among.has(edge.source.nodeId) && among.has(edge.target.nodeId)) copy.edges[edge.id] = structuredClone(edge)
   const theirLayers = new Set(moving.map((id) => copy.nodes[id].layerId))
   const layerIds = content.layers.filter((layer) => theirLayers.has(layer.id)).map((layer) => layer.id)
-  layoutDiagram(copy, { layerIds, grid: asked.grid, direction: asked.direction, strategy: asked.strategy, rankGap: asked.rankGap, nodeGap: asked.nodeGap, orders: asked.orders, stacked: asked.stacked }, leftToFix)
+  layoutDiagram(copy, { layerIds, grid: asked.grid, direction: asked.direction, strategy: asked.strategy, rankGap: asked.rankGap, nodeGap: asked.nodeGap, orders: asked.orders, stacked: asked.stacked, nameReach }, leftToFix)
 
   const grid = Math.max(1, asked.grid)
   const bound = countTo(workAtMost)
@@ -258,10 +259,12 @@ export function placeShapes(content: DiagramContent, asked: ShapesAsked, leftToF
   const floors = floorsKeptClear(content, asked.stacked === true)
   const others = shownShapes(content).filter((node) => !among.has(node.id))
   const stays = new Map(floors.flatMap((floor) => {
-    const onOne = lainOn(others.filter((node) => floor.includes(node.layerId)), count)
+    const onOne = lainOn(others.filter((node) => floor.includes(node.layerId)), count, roomsOf)
     return floor.map((id) => [id, onOne] as const)
   }))
   const zoneOf = zoneFinder(content, count)
+  // The names are measured once: a step moves their rooms as far as the block.
+  const taken = moving.flatMap((id) => roomsOf(copy.nodes[id]).map((room) => ({ stay: stays.get(copy.nodes[id].layerId), room })))
   try {
     const zoneWas = new Map(moving.map((id) => [id, zoneOf(content.nodes[id])?.id ?? null]))
     for (let step = 0; step <= ROOM_STEPS; step++) {
@@ -269,7 +272,7 @@ export function placeShapes(content: DiagramContent, asked: ShapesAsked, leftToF
       const dx = asked.direction === 'down' ? step * grid : 0
       const dz = asked.direction === 'down' ? 0 : step * grid
       const placed = moving.map((id): NodeItem => ({ ...copy.nodes[id], position: { x: copy.nodes[id].position.x + dx, z: copy.nodes[id].position.z + dz } }))
-      if (placed.some((node) => stays.get(node.layerId)?.(face(node)))) continue
+      if (taken.some(({ stay, room }) => stay?.({ minX: room.minX + dx, maxX: room.maxX + dx, minZ: room.minZ + dz, maxZ: room.maxZ + dz }))) continue
       if (placed.some((node) => (zoneOf(node)?.id ?? null) !== zoneWas.get(node.id))) continue
       const nodes: Record<ID, NodeItem> = {}
       for (const node of placed) {

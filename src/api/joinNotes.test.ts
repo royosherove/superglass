@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest'
+import type { ArchDocument } from '../model/types'
+import { loadSample } from '../samples'
+import { examples } from '../samples/list'
+import { checkDiagram, checkReport, describeCheck } from './check'
+import type { CheckNote } from './check'
+import { applyOps, createFromOps } from './ops'
+
+/**
+ * The check names two connectors that meet at a shape so that one is taken for the other, and the operation that
+ * leads them apart. Each operation is sent to the letter here. The words are of a made-up bakery.
+ */
+
+const notes = (doc: ArchDocument, diagram?: string): CheckNote[] => (checkReport(doc, diagram ? { diagram } : {}).notes ?? []).filter(({ kind }) => kind === 'joined-in-words' || kind === 'joined-at-end')
+/** The operation that a note ends in. */
+const said = ({ message }: CheckNote): object | null => (/Send (\{.*\}): it leads the two apart\.$/.exec(message) ? (JSON.parse(/Send (\{.*\}): it/.exec(message)![1]) as object) : null)
+const send = (doc: ArchDocument, operations: object[]): ArchDocument => applyOps(doc, operations as never).doc
+
+const box = (id: string, label: string, x: number, z: number) => ({ op: 'addShape', id, kind: 'box', label, position: { x, z }, size: { width: 100, depth: 80 } })
+/** The flour comes down onto the line from the oven to the counter, in the middle of the word on it. */
+const flour = (): object[] => [
+  box('oven', 'Oven', 0, 0),
+  box('counter', 'Counter', 400, 0),
+  box('mill', 'Mill', 0, -300),
+  { op: 'connect', id: 'e1', from: 'oven', to: 'counter', label: 'bread', fromSide: 'e', toSide: 'w' },
+  { op: 'connect', id: 'e2', from: 'mill', to: 'counter', fromSide: 'e', toSide: 'w' },
+]
+/** The crumbs leave the counter where the bread arrives. */
+const crumbs = (): object[] => [
+  { op: 'addLayer', name: 'Yard', where: 'below' },
+  box('oven', 'Oven', 0, 0),
+  box('counter', 'Counter', 400, 0),
+  { ...box('bin', 'Bin', 160, 300), layer: 'Yard' },
+  { op: 'connect', id: 'e1', from: 'oven', to: 'counter', fromSide: 'e', toSide: 'w' },
+  { op: 'connect', id: 'e2', from: 'counter', to: 'bin', fromSide: 'w', toSide: 'e' },
+]
+const made = (ops: object[]): ArchDocument => createFromOps('Bakery', ops as never).doc
+
+describe('the note of a connector that comes onto the line of another under its words', () => {
+  it('names both, their ids and their shape, and its operation leads them apart', () => {
+    const doc = made(flour())
+    const [note, ...others] = notes(doc)
+    expect(others).toEqual([])
+    expect(note).toMatchObject({ kind: 'joined-in-words', connectors: ['e2', 'e1'], shapes: ['counter'] })
+    expect(note.message).toMatch(/^Connector e2 \("Mill" \(mill\) to "Counter" \(counter\)\) comes onto the line of e1 "bread" \("Oven" \(oven\) to "Counter" \(counter\)\) under the words of that one, so it seems to end at them\. Send \{"op":"updateConnector","connector":"e2","toSide":"n"\}: it leads the two apart\.$/)
+    const after = send(doc, [said(note)!])
+    expect(notes(after)).toEqual([])
+    expect(checkDiagram(after)).toEqual([])
+  })
+})
+
+describe('the note of a connector that arrives where another leaves', () => {
+  it('names both, their ids and their shape, and its operation leads them apart', () => {
+    const doc = made(crumbs())
+    const [note, ...others] = notes(doc)
+    expect(others).toEqual([])
+    expect(note).toMatchObject({ kind: 'joined-at-end', connectors: ['e1', 'e2'], shapes: ['counter'] })
+    expect(note.message).toMatch(/^Connector e1 \(.*\) arrives at "Counter" \(counter\) where e2 \(.*\) leaves it, so its arrowhead lies on the start of that line\. Send /)
+    expect(notes(send(doc, [said(note)!]))).toEqual([])
+  })
+
+  it('drawn inside a shape, has the id of that diagram and so has its operation', () => {
+    const outer = made([box('shop', 'Shop', 0, 0), { op: 'createSubDiagram', shape: 'shop', id: 'g1' }])
+    const { layers, groundLayerId, nodes, edges } = made(crumbs())
+    Object.assign(Object.values(outer.diagrams!)[0], { layers, groundLayerId, nodes, edges })
+    const [note] = notes(outer)
+    const [inside] = Object.keys(outer.diagrams!)
+    expect(note.diagram).toBe(inside)
+    expect(said(note)).toMatchObject({ op: 'updateConnector', diagram: inside })
+    expect(notes(send(outer, [said(note)!]))).toEqual([])
+  })
+})
+
+it('is nothing to fix: it stands among what is noted, and the check counts no finding for it', () => {
+  const doc = made(crumbs())
+  const report = checkReport(doc)
+  expect(report.findings).toEqual([])
+  expect(describeCheck(report)).toMatch(/Noted, nothing to fix:\n(- .*\n)*- Connector e1 /)
+  expect(checkReport(doc, {}, undefined, { notes: false }).notes ?? []).toEqual([])
+})
+
+it('names five one by one and counts the rest', () => {
+  const ops: object[] = [{ op: 'addLayer', name: 'Yard', where: 'below' }, box('counter', 'Counter', 0, 0), { ...box('bin', 'Bin', -300, 1200), layer: 'Yard' }, { op: 'connect', id: 'out', from: 'counter', to: 'bin', fromSide: 'w' }]
+  for (let at = 0; at < 7; at++) ops.push(box(`oven${at}`, `Oven ${at}`, -500, (at - 3) * 200), { op: 'connect', id: `in${at}`, from: `oven${at}`, to: 'counter', fromSide: 'e', toSide: 'w' })
+  const all = notes(made(ops))
+  expect(all).toHaveLength(6)
+  expect(all[5]).toMatchObject({ kind: 'joined-at-end', message: '2 more pairs of connectors meet so. Send the operations above, then check again.', connectors: ['in5', 'out', 'in6'], shapes: ['counter'] })
+})
+
+describe('in the examples that come with the app', () => {
+  const named = examples().flatMap(({ id }) => {
+    const doc = loadSample(id) as ArchDocument
+    const found = notes(doc)
+    return found.length > 0 ? [{ id, doc, found }] : []
+  })
+
+  it('the operations of the notes, sent together, leave fewer such meetings and no more to fix', () => {
+    expect(named.length).toBeGreaterThan(0)
+    for (const { id, doc, found } of named) {
+      const operations = found.flatMap((note) => said(note) ?? [])
+      const after = send(doc, operations)
+      if (operations.length > 0) expect(notes(after).length, id).toBeLessThan(found.length)
+      expect(checkReport(after).findings.length, id).toBeLessThanOrEqual(checkReport(doc).findings.length)
+    }
+  })
+})

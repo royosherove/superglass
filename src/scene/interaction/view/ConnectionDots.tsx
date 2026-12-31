@@ -11,6 +11,7 @@ import { withShapesOnStage } from '../../../store/shapeOnStage'
 import { useNodeShown, useShapeInert } from '../../../store/selectors'
 import { useUI } from '../../../store/uiStore'
 import { nameUnderInFilm } from '../../names/nameInFilm'
+import { nameUnderRay } from '../../names/platePress'
 import { dotHover, dotPointerDown, loopUnderPointer } from '../controller'
 import { DOT_RADIUS_PX, DOT_SIDES } from '../dots'
 import type { DotSide } from '../dots'
@@ -69,6 +70,14 @@ function standFor(g: THREE.Group, nodeId: ID, side: DotSide, camera: THREE.Camer
   )
 }
 
+const NOWHERE = new THREE.Vector3()
+const sight = new THREE.Ray()
+
+/** Whether the middle of a dot lies on the plate that a name is read on: there the name is what is seen, and what is pressed. */
+function onName(centre: THREE.Vector3, camera: THREE.Camera, size: { width: number; height: number }): boolean {
+  return nameUnderRay(sight.set(centre, NOWHERE), camera, size) !== null
+}
+
 /** What is drawn of a dot: its disc on its halo, `grow` times its size. */
 function Disc({ grow, color, halo }: { grow: number; color: string; halo: string }) {
   return (
@@ -117,9 +126,10 @@ function Dot({ nodeId, side, hot, color, halo }: DotProps) {
   // another shape as they are.
   useFrame(({ camera, size }) => {
     const g = group.current
-    const heldBack = g && standFor(g, nodeId, side, camera, size, useVisuals.getState().carriedTo === null)
+    const atRest = useVisuals.getState().carriedTo === null
+    const heldBack = g && standFor(g, nodeId, side, camera, size, atRest)
     if (!g || heldBack === null) return
-    g.visible = !heldBack && !(inReach.current && dotsStepAside(useVisuals.getState()))
+    g.visible = !heldBack && !(atRest && onName(g.position, camera, size)) && !(inReach.current && dotsStepAside(useVisuals.getState()))
     // A nearer view brings a dot that either rule holds back: said where the status line reads it (dotsHeldBack.ts).
     sayHeldBack(nodeId, side, heldBack)
   })
@@ -132,7 +142,7 @@ function Dot({ nodeId, side, hot, color, halo }: DotProps) {
       const doc = withShapesOnStage(getDoc())
       const node = doc.nodes[nodeId]
       if (!camera || !node) return
-      const asked = askDotAtRest(doc, node, side, raycaster.ray, { camera, viewport: get().size, grabPx: GRAB_PX, onLoopLine: loopUnderPointer })
+      const asked = askDotAtRest(doc, node, side, raycaster.ray, { camera, viewport: get().size, grabPx: GRAB_PX, onLoopLine: loopUnderPointer, onName: () => nameUnderRay(raycaster.ray, camera, get().size) !== null })
       const within = asked !== null
       if (within !== inReach.current) {
         inReach.current = within

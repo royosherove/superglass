@@ -6,6 +6,7 @@ import type { LayoutDirection, LeftToFix, PastAFile } from '../../../api/layout'
 import type { OrdersAsked } from '../../../api/layoutOrders'
 import { floorsKeptClear, liesOn, placeShapes, shownShapes } from '../../../api/layoutShapes'
 import type { Count } from '../../../api/layoutShapes'
+import { nameReach } from '../../../api/pictureNames'
 import { crowdedIn3d } from '../../../api/roomIn3d'
 import { tidy as toThreeDecimals } from '../../../commands/arrange'
 import { zoneOfNode } from '../../../model/factory'
@@ -237,7 +238,7 @@ function arrangeEverything(doc: ArchDocument, request: ArrangeRequest, leftToFix
   const roomy = request.layer === undefined && Object.keys(doc.nodes).every((id) => !stays(id))
   const crowded = (arranged: DiagramContent): number => crowdedIn3d({ ...doc, ...arranged })
   const tidies: Tidies = new Map()
-  const { moved } = layoutDiagram(copy, { layerIds, grid: doc.settings.gridSize, direction: request.direction, orders: { ...orders, finished: finishedIn(doc, request.reach, tidies) }, stacked, ...(roomy && { crowded }) }, leftToFix)
+  const { moved } = layoutDiagram(copy, { layerIds, grid: doc.settings.gridSize, direction: request.direction, orders: { ...orders, finished: finishedIn(doc, request.reach, tidies) }, stacked, nameReach, ...(roomy && { crowded }) }, leftToFix)
   const nodes = shapesOf(copy, moved)
   const placed = moved.map((id) => nodes[id]).filter((node) => node.kind !== 'zone')
 

@@ -9,8 +9,8 @@ import { itemsFound } from '../../ui/find/useItemsFound'
 import { registerEveryCommand } from '../defs/everyCommand'
 import { resetApp } from '../defs/testkit'
 import { getCommand } from '../registry'
-import { paletteRows } from './model'
-import { isItemRow, withItems } from './onDrawing'
+import { paletteSearch } from './model'
+import { isItemRow, withItems, withShapesByWords } from './onDrawing'
 import type { DrawingItemRow, ListRow } from './onDrawing'
 import { ON_DRAWING_ROWS } from './onDrawingRows'
 import type { OnDrawingRow } from './onDrawingRows'
@@ -46,7 +46,8 @@ function stage(row: OnDrawingRow): void {
 /** The page's list for what was typed: the commands with what is on the drawing. */
 function pageFor(typed: string): ListRow[] {
   const { doc } = useDoc.getState()
-  return withItems(paletteRows(offered(), typed), itemsFound(doc, reachOf(doc), typed), typed)
+  const { rows, byWords } = paletteSearch(offered(), typed)
+  return withShapesByWords(withItems(rows, itemsFound(doc, reachOf(doc), typed), typed), byWords)
 }
 
 const items = (rows: readonly ListRow[]): DrawingItemRow[] => rows.flatMap((row) => (row.type === 'drawing' && isItemRow(row) ? [row] : []))
