@@ -5,7 +5,8 @@ import type { ArchDocument, NodeItem } from '../../model/types'
 import { itemsOf } from '../find/drawingItems'
 import { choiceList, HANDS_ON, ITEMS_IN_DIALOG } from './choices'
 import type { ConnectChoice, Listing } from './choices'
-import { ADD_INSTEAD, ADD_INSTEAD_HINT, ALREADY, alreadyLeads, NOT_TO_CHOOSE, outOfReach } from './words'
+import { outOfReach } from './outOfReach'
+import { ADD_INSTEAD, ADD_INSTEAD_HINT, ALREADY, alreadyLeads, NOT_TO_CHOOSE } from './words'
 import type { Barred } from './words'
 
 /**

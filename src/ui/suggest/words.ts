@@ -1,3 +1,4 @@
+import { nameInMarksWhole } from '../../api/labelSaid'
 import { conceptById, runsLike } from '../../model/defaults'
 import type { InItsPlace, LedInto } from '../../model/goesWith'
 import type { Has } from '../../model/hasAlready'
@@ -45,11 +46,11 @@ export const SELECT_ONE = 'Select one shape first'
 
 /** Why the command is greyed for a shape the table has no row for: "Nothing usually goes with a queue". */
 export function nothingGoesWith(node: NodeItem): string {
-  return `Nothing usually goes with “${kindName(node)}”`
+  return `Nothing usually goes with ${nameInMarksWhole(kindName(node))}`
 }
 
 /** A shape of the open diagram as a sentence names it: in marks, by the name that the stage draws. */
-export const quoted = (node: NodeItem): string => `“${shapeName(shapeOnStage(useDoc.getState().doc, node))}”`
+export const quoted = (node: NodeItem): string => nameInMarksWhole(shapeName(shapeOnStage(useDoc.getState().doc, node)))
 
 /** What the new shape of a concept is called: the concept's own label, as by every door. */
 function madeName(concept: string): string {
@@ -66,7 +67,7 @@ const DOES_TO: Record<LinkRole, string> = { call: 'calls', uses: 'uses', flow: '
  * @param reads what a run reads the new connector as, as the row says it
  */
 export function offerSays(says: string, concept: string, way: 'out' | 'in' | 'round', reads: LinkRole | null, host: NodeItem): string {
-  const made = `“${madeName(concept)}”`
+  const made = nameInMarksWhole(madeName(concept))
   if (way === 'round') return `${says}: draw a ${made} round ${quoted(host)}`
   if (way === 'out') return `${says}: add ${made}, connected to ${quoted(host)}`
   return reads === null || reads === 'flow' ? `${says}: add ${made} in front of ${quoted(host)}` : `${says}: add ${made}, which ${DOES_TO[reads]} ${quoted(host)}`
@@ -84,7 +85,7 @@ export function listLabel(host: NodeItem): string {
 
 /** What a row of the menu adds, said beside its word: "adds “Long-term memory”". */
 export function rowAdds(concept: string, way: 'out' | 'in' | 'round'): string {
-  return way === 'round' ? `draws a “${madeName(concept)}” round it` : `adds “${madeName(concept)}”`
+  return way === 'round' ? `draws a ${nameInMarksWhole(madeName(concept))} round it` : `adds ${nameInMarksWhole(madeName(concept))}`
 }
 
 /**

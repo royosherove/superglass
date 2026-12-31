@@ -1,6 +1,7 @@
 import { BookmarkPlus, Copy, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { ReactNode, SyntheticEvent } from 'react'
+import { nameInMarksWhole } from '../../api/labelSaid'
 import { commandUnavailable } from '../../commands/meta'
 import { getCommand, isEnabled } from '../../commands/registry'
 import { selectionIsTheStorys } from '../../commands/storySelection'
@@ -67,7 +68,7 @@ export function ScenarioPicker() {
       {renaming === inHand.id ? (
         <ScenarioNameField key={inHand.id} id={inHand.id} name={inHand.name} />
       ) : (
-        <Tooltip content={onItself ? `“${name}”. Choose a scenario. ${SCENARIO_IS}` : ''} shortcut={pick.chord} side="bottom">
+        <Tooltip content={onItself ? `${nameInMarksWhole(name)}. Choose a scenario. ${SCENARIO_IS}` : ''} shortcut={pick.chord} side="bottom">
           <span className="factory-picker__wrap" onPointerEnter={whereItIs} onFocus={whereItIs}>
             <MenuButton label={name} className={PICKER_BUTTON} items={pickerItems} startAtChecked />
           </span>

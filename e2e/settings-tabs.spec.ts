@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
+import { SETTINGS_TABS } from '../src/ui/settings/tabs.ts'
 import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
 import { RESET, SAVED_WITH_THE_DRAWING, THIS_DRAWING } from '../src/ui/settings/words.ts'
 import { openApp, openSettingsHeading, toSettingsTab } from './helpers.ts'
-import { linesOfLook } from './settingsLookKit.ts'
 
 /**
  * The tabs of the dialog "Settings": "General", "Look", "Agent" and "Packs" across its top. A person opens the dialog with
@@ -16,6 +16,10 @@ const INTERFACES = { classic: 'sample=tiny&mode=2d', simple: 'sample=tiny&mode=2
 const TABS = ['General', 'Look', 'Agent', 'Packs']
 /** The command that makes the words of the window one step larger. */
 const TEXT_LARGER = 'settings.textLarger'
+
+/** What stands on the tab "Look", top to bottom, with these headings open and the others closed: a part by its id, a heading by its words. */
+const linesOfLook = (...open: string[]): string[] =>
+  SETTINGS_TABS.filter((one) => one.id === 'look').flatMap((one) => one.lines).flatMap((line) => (typeof line === 'string' ? [line] : [line.heading, ...(open.includes(line.heading) ? line.parts : [])]))
 
 const dialog = (page: Page): Locator => page.locator('.k-dialog.settings')
 const tab = (page: Page, name: string): Locator => dialog(page).getByRole('tab', { name, exact: true })

@@ -1,3 +1,4 @@
+import { nameInMarksWhole } from '../../../api/labelSaid'
 import type { WayOn } from '../../../factory/engine/types'
 import { outcomeWords } from '../../../factory/words'
 import type { ID, LinkRole, ScenarioStep, StepHop } from '../../../model/types'
@@ -154,7 +155,7 @@ function nameOf(ask: StepAsk, way: WayOn, leaves: boolean): string {
   const ends = ask.endsOf(way)
   const shape = leaves ? `${ends.to} from ${ends.from}` : ends.to
   const name = way.role === 'call' ? `a call to ${shape}` : shape
-  return way.on === '' ? name : `${name} if “${outcomeWords(way.on)}”`
+  return way.on === '' ? name : `${name} if ${nameInMarksWhole(outcomeWords(way.on))}`
 }
 
 /** What a step along a way does, in one line. */

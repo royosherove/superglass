@@ -284,10 +284,18 @@ describe('the band of a Sankey', () => {
 
 describe('what holds of every plan', () => {
   const asked: DepotAsked[] = [{ placed: 'laid' }, { placed: 'laid', routing: 'straight', shapes: 'mixed' }, { placed: 'roomy', routing: 'curved' }, { placed: 'tight' }, { placed: 'tight', shapes: 'boxes' }]
-  const drawings = asked.flatMap((one) => [1, 2, 3].map((seed) => ({ name: JSON.stringify([seed, one]), doc: depot(seed, one) })))
+  /** The plan of a drawing, made once for every row that asks it, of a document of which nothing can be written; no row writes in the plan either. */
+  const plannedOnce = (doc: ArchDocument): (() => CurePlan) => {
+    let plan: CurePlan | undefined
+    return () => (plan ??= frozen(planCures(frozen(structuredClone(doc)))))
+  }
+  const drawings = asked.flatMap((one) => [1, 2, 3].map((seed) => {
+    const doc = depot(seed, one)
+    return { name: JSON.stringify([seed, one]), doc, planned: plannedOnce(doc) }
+  }))
 
-  it.each(drawings)('$name: each operation leaves fewer findings and none that is new, and together they give what the plan says is left', ({ doc }) => {
-    const plan = planCures(doc)
+  it.each(drawings)('$name: each operation leaves fewer findings and none that is new, and together they give what the plan says is left', ({ doc, planned }) => {
+    const plan = planned()
     let now = doc
     let found = checkDocument(doc)
     expect(plan.before).toBe(found.length)
@@ -304,9 +312,8 @@ describe('what holds of every plan', () => {
     expect(checkDocument(applied(doc, plan))).toEqual(found)
   })
 
-  it.each(drawings)('$name: no shape, no word and no look changes, and a connector with no finding stays as it was', ({ doc }) => {
-    const plan = planCures(frozen(structuredClone(doc)))
-    const after = applied(doc, plan)
+  it.each(drawings)('$name: no shape, no word and no look changes, and a connector with no finding stays as it was', ({ doc, planned }) => {
+    const after = applied(doc, planned())
     const { edges: were, ...rest } = doc
     const { edges: are, ...stands } = after
     expect(stands).toEqual(rest)
@@ -318,20 +325,21 @@ describe('what holds of every plan', () => {
     }
   })
 
-  it.each(drawings)('$name: with an empty first layer under it the connectors are cured as without it', ({ doc }) => {
+  it.each(drawings)('$name: with an empty first layer under it the connectors are cured as without it', ({ doc, planned }) => {
     const [ground] = doc.layers
+    expect(doc.groundLayerId).toBe(ground.id)
     const first = { ...structuredClone(ground), id: 'l_first', name: FIRST_LAYER_NAME }
     const under: ArchDocument = { ...doc, layers: [first, ...doc.layers], groundLayerId: first.id }
-    expect(planCures(under).operations).toEqual([{ op: 'removeLayer', layer: first.id }, ...planCures({ ...doc, groundLayerId: ground.id }).operations])
+    expect(planCures(under).operations).toEqual([{ op: 'removeLayer', layer: first.id }, ...planned().operations])
   })
 
   it('the same drawing gives the same plan, whatever was planned before it', () => {
-    const once = drawings.map(({ doc }) => planCures(structuredClone(doc)))
+    const once = drawings.map(({ planned }) => planned())
     expect(drawings.toReversed().map(({ doc }) => planCures(doc)).toReversed()).toEqual(once)
   })
 
   it('a second plan of a cured drawing has nothing to add', () => {
-    const plans = drawings.map(({ doc }) => ({ doc, plan: planCures(doc) })).filter(({ plan }) => !plan.ended)
+    const plans = drawings.map(({ doc, planned }) => ({ doc, plan: planned() })).filter(({ plan }) => !plan.ended)
     expect(plans.length).toBeGreaterThan(10)
     for (const { doc, plan } of plans) {
       expect(planCures(applied(doc, plan)).operations).toEqual([])

@@ -1,4 +1,4 @@
-import { SAVED_WITH_THE_DRAWING, TAB_AGENT, TAB_GENERAL, TAB_LOOK, TAB_PACKS, THE_3D_VIEW, THIS_DRAWING } from './words'
+import { SAVED_WITH_THE_DRAWING, TAB_AGENT, TAB_GENERAL, TAB_LOOK, TAB_PACKS, THE_3D_VIEW, THIS_DRAWING } from './words.ts'
 
 /** A heading of a tab with the parts that stand behind it: its line opens and closes them, and they are closed as Settings opens. */
 export interface PartsBehindHeading {

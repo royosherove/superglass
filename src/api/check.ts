@@ -10,7 +10,6 @@ import { linesPass } from '../model/crossed'
 import { flattenToRoot } from '../model/diagrams'
 import type { PlacedNode } from '../model/diagrams'
 import { homeLoopsOf } from '../model/homeLoop'
-import { visibleNodes } from '../model/layers'
 import { openLaidApart } from '../model/layersApart'
 import { ownCopy } from '../model/ownCopy'
 import { withPrompt } from '../model/prompt'
@@ -29,25 +28,22 @@ import { FACE_INSET, faceLabelBox } from '../scene/nodes/labelLayout'
 import { fitScale, fontVariant, layoutText, MIN_FIT } from '../scene/nodes/textFit'
 import { diagramAsked, insideNamed, MAIN_DIAGRAM } from './asked'
 import type { CheckAsked } from './asked'
-import { bandSteps, checkSteps, CheckStopped, findingSteps, labelSteps, layingSteps, READING_STEPS_AT_MOST, ROUTES_OF_A_LOOP, routeSteps, STEPS_OF_A_BEND_POINT, STEPS_OF_A_LEG_AT_A_SHAPE, STEPS_OF_A_SEARCH_STEP, STEPS_OF_A_LOOP, STEPS_OF_A_SANKEY_AT_A_SHAPE, STEPS_OF_A_ZONE, STEPS_OF_A_ZONE_EDGE, STEPS_OF_TWO_BEND_POINTS, STEPS_OF_TWO_CONNECTORS, STEPS_OF_TWO_LEGS, TOO_LARGE, withinSteps } from './checkBound'
+import { bandSteps, checkSteps, CheckStopped, findingSteps, labelSteps, layingSteps, READING_STEPS_AT_MOST, ROUTES_OF_A_LOOP, routeSteps, STEPS_OF_A_BEND_POINT, STEPS_OF_A_LEG_AT_A_SHAPE, STEPS_OF_A_SEARCH_STEP, STEPS_OF_A_LOOP, STEPS_OF_A_SANKEY_AT_A_SHAPE, STEPS_OF_A_ZONE, STEPS_OF_A_ZONE_EDGE, STEPS_OF_TWO_BEND_POINTS, STEPS_OF_TWO_CONNECTORS, STEPS_OF_TWO_LEGS, TOO_LARGE } from './checkBound'
 import type { CheckSteps } from './checkBound'
+import { bodyOf, firstOf, inDiagram, name, nameConnector, shrink, SLACK } from './checkShared'
 import { CLEAREST, clearestView, faultsFrom } from './clearestView'
-import { crowdedWords } from './crowdedWords'
-import type { Sight } from './crowdedWords'
 import { cutsBetween, drawnConnectors, planLegs } from './connectorCrossings'
 import { emptyDiagramSaid, emptyLayersOf, namedLayersSaid, unusedLayerSaid } from './emptySaid'
-import { LONGEST_SHOWN, show, showSome, showWhole } from './fields'
-import { hiddenIn3d } from './hiddenIn3d'
-import type { OnHead } from './hiddenIn3d'
+import { LONGEST_SHOWN, show, showSome } from './fields'
 import { homeLoopCrowded, homeLoopUnseen } from './homeLoopSaid'
 import type { LoopFound } from './homeLoopSaid'
-import { labelsNear } from './labelNear'
 import { layersOver, layersOverSaid, turnedToLayers, withCure } from './layersOver'
 import type { LayersOver } from './layersOver'
 import { levelsOf, openersOf } from './levels'
 import type { Level } from './levels'
 import { unreadFound, unreadNames } from './namesRead'
 import { opened, PICTURE_SIZE, smallNamesIn, smallWords } from './pictureNames'
+import { readOrLeftOut } from './readingNotes'
 import { segmentHits } from './segmentHits'
 import { barsNotFollowed, fullestColumn, namesRoom, sankeyCrowded, sankeyNotFollowed, sankeysSaid, sankeyUneven, thinBands, unevenBars } from './sankeyRead'
 
@@ -62,8 +58,8 @@ import { barsNotFollowed, fullestColumn, namesRoom, sankeyCrowded, sankeyNotFoll
  * somebody named and an empty diagram inside a shape are noted and are no findings: they may be meant.
  *
  * It measures the routes the app itself draws (`geometry/routing.ts`), so what it reports is what the 2D view,
- * the exports and the 3D view show. A drawing that asks for its layers apart in the flat view is judged so. Pure:
- * nothing is changed.
+ * the exports and the 3D view show. A drawing that asks for its layers apart in the flat view is judged so. What is
+ * hard to read, such as a name that a shape hides in 3D, is found in ./readingNotes.ts. Pure: nothing is changed.
  */
 
 export type FindingKind =
@@ -164,34 +160,17 @@ export interface CheckNote {
   diagram?: ID
 }
 
-/** Shapes closer than this are not "overlapping": touching outlines are fine. */
-export const SLACK = 2
+/** The body of a shape as the check reads it, for whoever lays shapes and connectors by it. */
+export { bodyOf, shrink, SLACK }
+
 /** Connectors must share at least this much of a line to be reported. */
 export const SHARED_MIN = 24
 /** How close two parallel legs must be to read as one line. */
 const SAME_LINE = 3
 
-/**
- * The part of the picture a shape takes up: its footprint, and for a shape whose name is a caption underneath
- * it (artwork, a person) the caption too. A connector through the caption makes the name unreadable.
- */
-export function bodyOf(node: NodeItem): Rect2 {
-  const r = footprintBounds(node)
-  const label = node.label.trim()
-  if (label === '' || KINDS[node.kind].labelPlacement !== 'below') return r
-  const longest = Math.max(...label.split('\n').map((line) => line.length))
-  const half = Math.max((r.maxX - r.minX) / 2, (longest * node.style.fontSize * 0.5) / 2)
-  const centre = (r.minX + r.maxX) / 2
-  return { minX: centre - half, maxX: centre + half, minZ: r.minZ, maxZ: r.maxZ + node.style.fontSize * 1.6 + 4 }
-}
-
 /** True when the name of the shape is a caption underneath it. */
 export function hasCaption(node: NodeItem): boolean {
   return node.label.trim() !== '' && KINDS[node.kind].labelPlacement === 'below'
-}
-
-export function shrink(r: Rect2, by: number): Rect2 {
-  return { minX: r.minX + by, maxX: r.maxX - by, minZ: r.minZ + by, maxZ: r.maxZ - by }
 }
 
 function intersects(a: Rect2, b: Rect2): boolean {
@@ -213,18 +192,6 @@ function reachOf(path: readonly Vec3[]): Rect2 {
 /** True when two rectangles have a point in common, their edges counted: a path can pass through a rectangle only where its own `reachOf` meets it so. */
 function meets(a: Rect2, b: Rect2): boolean {
   return a.minX <= b.maxX && a.maxX >= b.minX && a.minZ <= b.maxZ && a.maxZ >= b.minZ
-}
-
-function name(node: NodeItem): string {
-  const label = node.label.replace(/\s+/g, ' ').trim()
-  return label ? `${show(label.length > 40 ? `${label.slice(0, 40)}…` : label)} (${node.id})` : node.id
-}
-
-function nameConnector(content: DiagramContent, edge: EdgeItem): string {
-  const from = content.nodes[edge.source.nodeId]
-  const to = content.nodes[edge.target.nodeId]
-  const label = edge.label.replace(/\s+/g, ' ').trim()
-  return `${edge.id}${label ? ` ${showWhole(label)}` : ''} (${from ? name(from) : edge.source.nodeId} to ${to ? name(to) : edge.target.nodeId})`
 }
 
 export interface Leg {
@@ -434,9 +401,6 @@ function heldWords(edge: EdgeItem): string {
 function hiddenLayers(doc: ArchDocument): Set<ID> {
   return new Set(doc.layers.filter((layer) => !layer.visible).map((layer) => layer.id))
 }
-
-/** A finding with the diagram it is in, where that is not the main one. */
-const inDiagram = <Found extends Finding | CheckNote>(finding: Found, diagram: ID | undefined): Found => (diagram === undefined ? finding : { ...finding, diagram })
 
 /**
  * What working out the route of one connector weighs in `checkWork`: a check routes every connector of its
@@ -748,94 +712,9 @@ function crossingsNote(view: ArchDocument, diagram: ID | undefined, steps: Check
   return [inDiagram({ kind: 'crossings' as const, message: pairs === 1 ? '1 pair of connectors crosses.' : `${pairs} pairs of connectors cross.`, shapes: [] }, diagram)]
 }
 
-/** How many words on arrowheads are said one by one: more are one line with their count. Of the other notes on reading so many are said. */
-const IN_3D_NAMED = 5
-/** How many a sentence on several of one kind names. */
-const FIRST_NAMED = 3
-const firstOf = (all: readonly string[]): string => `${all.slice(0, FIRST_NAMED).join(', ')}${all.length > FIRST_NAMED ? ` and ${all.length - FIRST_NAMED} more` : ''}`
-/** What was found in one diagram of what a reader cannot read. */
-interface ReadIn {
-  notes: CheckNote[]
-  in3d?: DiagramChecked['in3d']
-}
-
-/** What a line of sight, or a name beside the shapes near it, is reckoned at in the steps of a check. */
-const STEPS_OF_A_NAME_IN_3D = 100
-
-/**
- * What a reader cannot read, as notes: in the flat view and in 3D two labels that read as one (./crowdedWords.ts),
- * and in 3D alone what ./hiddenIn3d.ts finds. In 3D the layers stand over one another
- * wherever the flat view draws them, so a drawing whose layers are laid apart is read here as the file has it.
- * `in3d`: from which view 3D was judged, left out where it was not. `reading` counts the work.
- * @throws CheckStopped where `reading` is spent
- */
-function notesOfReading(flat: ArchDocument, diagram: ID | null, judged: ArchDocument, reading: CheckSteps): ReadIn {
-  const apart = flat.settings.layersApart === true
-  const view = apart ? opened(flat, diagram) : judged
-  if (!view) return { notes: [] }
-  const { behind, wordsBehind, hidden, onHeads, crossed, met, eye } = hiddenIn3d(view, exactRoutes(view), PICTURE_SIZE, undefined, reading)
-  const of = diagram ?? undefined
-  // One of a kind is a sentence of its own, and several are one sentence.
-  const stands: CheckNote[] =
-    behind.length > 1
-      ? [inDiagram({ kind: 'shape-behind' as const, message: `In 3D ${behind.length} shapes are more than half behind others: ${firstOf(behind.map((one) => `${name(one.shape)} behind ${named(one.by)}`))}. ${ROOM_IN_3D}`, shapes: behind.map((one) => one.shape.id) }, of)]
-      : behind.map(({ shape, by }) => inDiagram({ kind: 'shape-behind' as const, message: `In 3D ${named(by)} hides more than half of ${name(shape)}. ${ROOM_IN_3D}`, shapes: [shape.id, by.id] }, of))
-  const covered: CheckNote[] =
-    wordsBehind.length > 1
-      ? [inDiagram({ kind: 'words-behind' as const, message: `In 3D the words of ${wordsBehind.length} connectors are behind shapes: ${firstOf(wordsBehind.map((one) => `${nameConnector(view, one.words)} behind ${named(one.by)}`))}. ${WORDS_IN_3D}`, shapes: [], connectors: wordsBehind.map((one) => one.words.id) }, of)]
-      : wordsBehind.map(({ words, by }) => inDiagram({ kind: 'words-behind' as const, message: `In 3D ${named(by)} hides the words of ${nameConnector(view, words)}. ${WORDS_IN_3D}`, shapes: [by.id], connectors: [words.id] }, of))
-  const hides: CheckNote[] =
-    hidden.length > 1
-      ? [inDiagram({ kind: 'hidden-in-3d' as const, message: `In 3D ${hidden.length} names are hidden by the shapes before them${hidden.some((one) => one.inPart) ? ', whole or in part' : ''}: ${firstOf(hidden.map((one) => `${name(one.name)} behind ${named(one.by)}`))}. ${ROOM_IN_3D}`, shapes: hidden.map((one) => one.name.id) }, of)]
-      : hidden.map((one) => inDiagram({ kind: 'hidden-in-3d' as const, message: `In 3D ${named(one.by)} hides ${one.inPart ? 'a part of ' : ''}the name of ${name(one.name)}. ${ROOM_IN_3D}`, shapes: [one.name.id, one.by.id] }, of))
-  const along = (one: OnHead): CheckNote => inDiagram({ kind: 'words-on-head' as const, message: `In 3D the words of ${nameConnector(view, one.words)} lie on the head of ${one.head.id === one.words.id ? 'its own arrow' : `the arrow of ${one.head.id}`}. ${WORDS_IN_3D}`, shapes: [], connectors: [one.words.id] }, of)
-  const words: CheckNote[] =
-    onHeads.length > IN_3D_NAMED
-      ? [inDiagram({ kind: 'words-on-head' as const, message: `In 3D the words of ${onHeads.length} connectors lie on the head of an arrow: ${onHeads.slice(0, 3).map((one) => one.words.id).join(', ')} and ${onHeads.length - 3} more. ${WORDS_IN_3D}`, shapes: [], connectors: onHeads.map((one) => one.words.id) }, of)]
-      : onHeads.map(along)
-  const through: CheckNote[] = crossed.slice(0, IN_3D_NAMED).map(({ name: node, line }) => inDiagram({ kind: 'name-crossed' as const, message: `In 3D the line of ${nameConnector(view, line)} runs through the name of ${name(node)}. ${sent({ op: 'updateShape', ...within(of), shape: node.id, style: { labelMode: 'billboard' } })} stands the name over its shape.`, shapes: [node.id], connectors: [line.id] }, of))
-  const meet: CheckNote[] = met.slice(0, IN_3D_NAMED).map(({ one, other }) => inDiagram({ kind: 'names-meet' as const, message: `In 3D the names of ${name(one)} and ${name(other)} run into each other. ${ROOM_IN_3D}`, shapes: [one.id, other.id] }, of))
-  // Both views of the diagram are looked at, so that what takes two labels apart in one crowds none in the other.
-  const above: Sight = { view: judged, routes: exactRoutes(judged), eye: null }
-  const from: Sight | null = eye && { view, routes: exactRoutes(view), eye }
-  const taken = visibleNodes(judged)
-    .filter((node) => node.kind !== 'text' && (node.kind !== 'zone' || node.rotation % 90 === 0))
-    .map((node) => (node.kind === 'zone' ? { node, box: footprintBounds(node), body: null } : { node, box: bodyOf(node), body: shrink(bodyOf(node), SLACK) }))
-  const crowds = crowdedWords(above, from, taken.flatMap(({ body }) => body ?? []), IN_3D_NAMED, { steps: reading })
-  const way = (cure: (typeof crowds)[number]['cure'], what: string): string => (cure ? `${sent({ op: 'updateConnector', ...within(of), ...cure })} takes ${what} apart.` : 'More room between their shapes, or fewer words.')
-  const crowded = crowds.map(({ one, other, in3d, cure }) => inDiagram({ kind: 'labels-crowded' as const, message: `${in3d ? 'In 3D the' : 'The'} labels of ${nameConnector(judged, one)} and ${nameConnector(judged, other)} stand so close that they read as one. ${way(cure, 'them')}`, shapes: [], connectors: [one.id, other.id] }, of))
-  const near = labelsNear(above, from, taken, crowds.flatMap(({ cure }) => cure ?? []), IN_3D_NAMED - crowded.length, reading).map(({ one, other, cure }): CheckNote => {
-    const label = nameConnector(judged, one)
-    if ('source' in other) return inDiagram({ kind: 'label-near' as const, message: `The labels of ${label} and ${nameConnector(judged, other)} nearly touch. ${way(cure, 'them')}`, shapes: [], connectors: [one.id, other.id] }, of)
-    return inDiagram({ kind: 'label-near' as const, message: `The label of ${label} nearly touches ${other.kind === 'zone' ? 'the edge of ' : ''}${name(other)}. ${way(cure, 'the two')}`, shapes: [other.id], connectors: [one.id] }, of)
-  })
-  const notes = [...stands, ...hides, ...through, ...meet, ...covered, ...words, ...crowded, ...near]
-  return { notes, ...(eye ? { in3d: startViewOf(view.views) ? ('start' as const) : ('usual' as const) } : {}) }
-}
-
-/**
- * `notesOfReading`, or null where they are left out: the check has not the steps left for them, or `reading` is
- * spent. A note stops no check: the findings are the same with it and without.
- */
-function readOrLeftOut(flat: ArchDocument, diagram: ID | null, judged: ArchDocument, steps: CheckSteps, reading: CheckSteps): ReadIn | null {
-  const crossed = flat.settings.layersApart ? STEPS_OF_TWO_CONNECTORS * Object.keys(judged.edges).length ** 2 : 0
-  if (reading.spent || steps.left < STEPS_OF_A_NAME_IN_3D * Object.keys(judged.nodes).length + crossed) return null
-  return withinSteps(() => notesOfReading(flat, diagram, judged, reading))
-}
-
 /** The one note of a check that left out what is hard to read in these diagrams. */
 const readingLeftOut = (rows: readonly DiagramChecked[]): CheckNote =>
   inDiagram({ kind: 'reading-left-out', message: `What is hard to read was not looked for in ${rows.length > 1 ? `${rows.length} diagrams: ` : ''}${firstOf(rows.map(diagramNamed))}. The drawing is too large for that: look at a picture.`, shapes: [] }, rows.length === 1 ? (rows[0].diagram ?? undefined) : undefined)
-
-const within = (diagram: ID | undefined): { diagram?: ID } => (diagram === undefined ? {} : { diagram })
-/** An operation as it is to be sent. */
-const sent = (operation: object): string => `Send ${JSON.stringify(operation)}: it`
-
-const ROOM_IN_3D = 'More room between the rows, or a steeper saved view.'
-const WORDS_IN_3D = '"labelAlong" moves words along their line.'
-
-/** A shape by its words alone, where the sentence is of another: by its id where it has none. */
-const named = (node: NodeItem): string => (node.label.trim() === '' ? node.id : name(node).slice(0, -` (${node.id})`.length))
 
 /** How many shapes the note of the prompt names; the rest are counted. */
 const PROMPTS_NAMED = 3

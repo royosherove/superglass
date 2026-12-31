@@ -1,8 +1,11 @@
 import { FIT_MARGIN } from '../geometry/fitMargin'
-import { basesOf, footprintBounds, leastAndMost } from '../model/geometry'
+import { basesOf, footprintBounds, rectUnion } from '../model/geometry'
+import type { Rect2 } from '../model/geometry'
 import { visibleEdges, visibleNodes } from '../model/layers'
+import { liesApart, openLaidApart } from '../model/layersApart'
 import { connectorTextSize, TEXT_SIZE_BOUNDS } from '../model/textSize'
 import type { ArchDocument, EdgeItem, Vec3 } from '../model/types'
+import { rowNameGrowth, rowNames, rowNamesBox } from '../scene/stage/sheets/rowNames'
 import { fittedScale } from './fittedScale'
 import type { FittedPicture, ScaleAt } from './fittedScale'
 import { NAME_FLOOR } from './pictureNames'
@@ -26,14 +29,21 @@ const READ_FROM = 8
 /** Words that would have to be so many times as large are asked of a larger picture and not of the drawing. */
 const GROWS_AT_MOST = 3
 
-/** A picture is never larger than its size, less the margin on each side, over what it frames. */
-function flatScale(view: ArchDocument, { width, height }: PictureTaken): ScaleAt {
-  const bounds = visibleNodes(view).map(footprintBounds)
-  const long = (ends: number[]): number => {
-    const { least, most } = leastAndMost(ends)
-    return Math.max(most - least, 1)
-  }
-  const scale = (1 - FIT_MARGIN) * Math.min(width / long(bounds.flatMap((r) => [r.minX, r.maxX])), height / long(bounds.flatMap((r) => [r.minZ, r.maxZ])))
+/** How often the scale is reckoned again with the names of the layers as large as the scale before has them, as the picture itself is fitted. */
+const NAME_ROUNDS = 5
+
+/**
+ * A flat picture is never larger than its size, less the margin on each side, over what it frames: the shapes where
+ * the picture has them, and left of them the names of the layers where those are laid apart.
+ */
+function flatScale(view: ArchDocument, { width, height, layerNames }: PictureTaken): ScaleAt | null {
+  const drawn = openLaidApart(view)
+  const shapes = visibleNodes(drawn).reduce<Rect2 | null>((all, shape) => rectUnion(all, footprintBounds(shape)), null)
+  if (shapes === null) return null
+  const fitted = ({ minX, maxX, minZ, maxZ }: Rect2): number => (1 - FIT_MARGIN) * Math.min(width / Math.max(maxX - minX, 1), height / Math.max(maxZ - minZ, 1))
+  const names = layerNames && liesApart(view) ? rowNames(drawn) : []
+  let scale = fitted(shapes)
+  for (let round = 0; names.length > 0 && round < NAME_ROUNDS; round++) scale = fitted(rectUnion(shapes, rowNamesBox(names, shapes.minX, rowNameGrowth(names, scale))!))
   return () => scale
 }
 

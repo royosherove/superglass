@@ -126,6 +126,16 @@ export function cameraDrawsFile(what: unknown, format: string, includeView: unkn
   return !((format === 'pdf' || format === 'pptx') && includeView === false)
 }
 
+/**
+ * Whether a picture of the view is in this file: every picture and clip of the diagram is one, and a PDF or a deck
+ * opens with one where it is asked to. Where nothing is said a PDF of the 3D view does, and a deck does not.
+ */
+export function showsTheView(what: unknown, format: string, includeView: unknown, picture: Pictured): boolean {
+  if (!cameraDrawsFile(what, format, includeView)) return false
+  if (format !== 'pdf' && format !== 'pptx') return true
+  return includeView === true || (format === 'pdf' && !isFlatView(picture))
+}
+
 /** The cameras every picture has that look along the sheets. */
 const LEVEL_CAMERAS = ['front', 'side']
 /** A camera that looks down on the sheets by less than this many degrees stands every name up: `LOW_VIEW_ENTER` of src/scene/nodes/labelView.ts, which the server may not import. */

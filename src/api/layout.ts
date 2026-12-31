@@ -7,7 +7,7 @@ import { readSankeys } from '../model/sankey'
 import type { DiagramContent, EdgeItem, ID, NodeItem, Sankey, Vec2 } from '../model/types'
 import { EXTENT, WORLD } from '../model/validate'
 import { fewestCrossings, FOUND_ORDER, swapped } from './layoutOrders'
-import type { Lines, Ordering, OrdersAsked } from './layoutOrders'
+import type { Finished, Lines, Ordering, OrdersAsked, Tried } from './layoutOrders'
 import { DEFAULT_LAYOUT_STRATEGY } from './layoutStrategies'
 import { legendsStanding } from './legendStanding'
 import type { LayoutDirection, LayoutStrategy } from './layoutStrategies'
@@ -1314,17 +1314,22 @@ export type LeftToFix = (arranged: DiagramContent, moved: readonly ID[]) => numb
  * Where `crowded` of the options is given and several layers are arranged, the gaps are the closest ones with which
  * the 3D view is not crowded, and the usual ones wherever those do. Where none clears it, the closest of those that
  * leave it least crowded are taken, if that is half of what the usual ones leave.
+ *
+ * Where the tries took another order than the arranger's own, both are held beside each other at the end, as they
+ * are once whoever asked has finished them (`finished` of `orders`): the arranger's own is taken where it has fewer
+ * crossings then. A drawing in which the tries move nothing stays as it is.
  */
 export function layoutDiagram(content: DiagramContent, options: LayoutOptions, leftToFix?: LeftToFix): LayoutOutcome {
   // The Sankeys are read once: a copy on which an arrangement is tried holds the same bars under the same ids.
   const sankeys = sankeysStanding(content)
-  const { crowded, orders, layerIds } = options
+  const { orders, layerIds } = options
   const held = new Set(Object.values(content.nodes).map((node) => node.layerId))
-  if (!crowded || layerIds.filter((id) => held.has(id)).length < 2) return arrangedBest(content, options, sankeys, leftToFix)
+  const crowded = layerIds.filter((id) => held.has(id)).length < 2 ? undefined : options.crowded
+  if (!crowded && !orders?.finished) return arrangedBest(content, options, sankeys, leftToFix).outcome
   const with3d = (asked: LayoutOptions): RoomTried => {
     const copy = ownCopy(content)
-    const outcome = arrangedBest(copy, asked, sankeys, leftToFix)
-    return { content: copy, outcome, crowded: crowded(copy) }
+    const arranged = arrangedBest(copy, asked, sankeys, leftToFix)
+    return { content: copy, ...arranged, crowded: crowded?.(copy) ?? 0 }
   }
   let best = with3d(options)
   // Wider gaps make every shape smaller in the picture: they are for a view that is then clear, or half as crowded.
@@ -1336,14 +1341,35 @@ export function layoutDiagram(content: DiagramContent, options: LayoutOptions, l
     const wider = with3d({ ...options, rankGap: gaps.rank, nodeGap: gaps.node, orders: fewer })
     if (wider.crowded <= usual / 2 && wider.crowded < best.crowded) best = { ...wider, outcome: { ...wider.outcome, gaps } }
   }
+  const { own, outcome } = best
+  // A drawing that stands as an earlier layout left it stays so. Wider gaps were taken for the 3D view: an order that is more crowded there has no use of them.
+  if (own && outcome.moved.length > 0 && (!outcome.gaps || (crowded?.(own.content) ?? 0) <= best.crowded) && endsBetter(content, own, { content: best.content, moved: outcome.moved }, options)) {
+    best = { ...best, content: own.content, outcome: { ...outcome, moved: [...own.moved] } }
+  }
   takePlaces(content, best.content, best.outcome.moved)
   return best.outcome
 }
 
+/** Whether `one` has fewer crossings than `than` and no more to fix, once both are finished. */
+function endsBetter(content: DiagramContent, one: Places, than: Places, { orders, layerIds }: LayoutOptions): boolean {
+  const layers = new Set(layerIds)
+  const arranged = new Set(Object.keys(content.nodes).filter((id) => layers.has(content.nodes[id].layerId)))
+  const finished = ({ content: places, moved }: Places): Finished | null => {
+    const copy = ownCopy(content)
+    takePlaces(copy, places, moved)
+    return orders?.finished?.(copy, moved, arranged) ?? null
+  }
+  const is = finished(one)
+  const other = is && finished(than)
+  return !!other && is.crossings < other.crossings && is.toFix <= other.toFix
+}
+
+/** Where the shapes stand in an arrangement, and which of them moved for it. */
+type Places = Pick<Tried, 'content' | 'moved'>
+
 /** An arrangement as it was tried on a copy, and how crowded that is in 3D. */
-interface RoomTried {
+interface RoomTried extends Arranged {
   content: DiagramContent
-  outcome: LayoutOutcome
   crowded: number
 }
 
@@ -1356,9 +1382,15 @@ function takePlaces(content: DiagramContent, from: DiagramContent, ids: readonly
   dropBends(content, new Set(ids))
 }
 
-/** The best arrangement with the gaps of the options. */
-function arrangedBest(content: DiagramContent, options: LayoutOptions, sankeys: SankeysStanding, leftToFix?: LeftToFix): LayoutOutcome {
-  if (!PRESETS[options.strategy ?? DEFAULT_LAYOUT_STRATEGY].connectors) return arrange(content, options, false, sankeys).outcome
+interface Arranged {
+  outcome: LayoutOutcome
+  /** The arrangement in the arranger's own order, where the tries took another. */
+  own?: Places
+}
+
+/** Lays the best arrangement with the gaps of the options in the drawing. */
+function arrangedBest(content: DiagramContent, options: LayoutOptions, sankeys: SankeysStanding, leftToFix?: LeftToFix): Arranged {
+  if (!PRESETS[options.strategy ?? DEFAULT_LAYOUT_STRATEGY].connectors) return { outcome: arrange(content, options, false, sankeys).outcome }
   const movedIn = (arranged: DiagramContent): ID[] => Object.keys(content.nodes).filter((id) => !standsAsItStood(content.nodes[id], arranged.nodes[id]))
   const tried = (drawing: DiagramContent, toPartners: boolean, ordering?: Ordering) => {
     const copy = ownCopy(drawing)
@@ -1374,17 +1406,20 @@ function arrangedBest(content: DiagramContent, options: LayoutOptions, sankeys: 
       toPartners = leftToFix(apart.content, apart.moved) <= leftToFix(whole.content, whole.moved)
     }
   }
-  if (!options.orders) return arrange(content, options, toPartners, sankeys).outcome
+  if (!options.orders) return { outcome: arrange(content, options, toPartners, sankeys).outcome }
   // What stays, and why, is the same in every order: one answer says it for all of them.
   let outcome: LayoutOutcome = { moved: [], locked: [] }
+  // The first one laid is in the arranger's own order: what a layout without the tries would take.
+  let own: Places | undefined
   const lay = (drawing: DiagramContent, ordering: Ordering) => {
     const made = tried(drawing, toPartners, ordering)
     outcome = made.outcome
+    own ??= made
     return made
   }
   const best = fewestCrossings(content, lay, options.orders)
   takePlaces(content, best.content, best.moved)
-  return { ...outcome, moved: [...best.moved] }
+  return { outcome: { ...outcome, moved: [...best.moved] }, ...(own?.content !== best.content && { own }) }
 }
 
 /** Bend points placed by hand describe the arrangement before: connectors of shapes that moved lose them. */

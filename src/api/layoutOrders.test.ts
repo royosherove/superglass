@@ -1,14 +1,15 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createLayer, createNode } from '../model/defaults'
-import type { ArchDocument, ID } from '../model/types'
+import type { ArchDocument, DiagramContent, ID } from '../model/types'
+import { exampleDocument, examples } from '../samples/list'
 import { ticketToPullRequest } from '../samples/factory/ticketToPullRequest'
 import { arrangedLeaves, leftToFixIn, ordersIn } from './arrangedLeaves'
 import { ROUTE_WORK } from './check'
 import { countCrossings } from './connectorCrossings'
 import { layoutDiagram } from './layout'
 import { fewestCrossings, ORDERS_WORK_AT_MOST, swapped } from './layoutOrders'
-import type { OrdersAsked, Ordering } from './layoutOrders'
+import type { Finished, OrdersAsked, Ordering } from './layoutOrders'
 import { applyOps } from './ops'
 
 /** Eighteen drawings of three to five thin layers: each shape as [name, kind, layer, x, z, width, depth], each line by the places of its two shapes. */
@@ -89,6 +90,44 @@ describe('a layout tries other orders where connectors cross', () => {
   })
 })
 
+describe('a layout holds the order that the tries found beside the one of the arranger, both finished', () => {
+  const before = drawn(THIN[3])
+  const placesIn = (content: DiagramContent): string => JSON.stringify(Object.values(content.nodes).map((node) => [node.id, node.position, node.size]))
+  const own = laid(before).places
+  const found = laid(before, ordersIn(before, null)).places
+  /** The places that a layout takes where its two orders are said to end so, and how often it asked. */
+  const taken = (ofOwn: Finished | null, ofFound: Finished | null) => {
+    let asked = 0
+    const finished = (content: DiagramContent): Finished | null => {
+      asked++
+      return placesIn(content) === own ? ofOwn : ofFound
+    }
+    return { places: laid(before, { ...ordersIn(before, null), finished }).places, asked }
+  }
+
+  it('takes the one of the arranger where it ends with fewer crossings', () => {
+    expect(found).not.toBe(own)
+    expect(taken({ crossings: 4, toFix: 0 }, { crossings: 6, toFix: 0 })).toEqual({ places: own, asked: 2 })
+  })
+
+  it('keeps the one that the tries found where both end with as many', () => {
+    expect(taken({ crossings: 4, toFix: 0 }, { crossings: 4, toFix: 0 }).places).toBe(found)
+  })
+
+  it('keeps the one that the tries found where the other leaves more to fix, or where one is not counted', () => {
+    expect(taken({ crossings: 4, toFix: 1 }, { crossings: 6, toFix: 0 }).places).toBe(found)
+    expect(taken(null, { crossings: 6, toFix: 0 }).places).toBe(found)
+    expect(taken({ crossings: 4, toFix: 0 }, null).places).toBe(found)
+  })
+
+  it('finishes nothing where the order of the arranger stands', () => {
+    const clear = THIN.map(drawn).find((doc) => laid(doc).crossings === 0) as ArchDocument
+    let asked = 0
+    laid(clear, { ...ordersIn(clear, null), finished: () => (asked++, null) })
+    expect(asked).toBe(0)
+  })
+})
+
 /** Two rows of `size` shapes, each shape of the first joined to the one opposite in the second, counted from the other end. */
 function crossed(size: number): ArchDocument {
   const doc = createDocument('Bicycle shop')
@@ -111,6 +150,13 @@ describe('the operation layout', () => {
     for (const how of [layout, { op: 'layout', shapes: Object.keys(before.nodes) }]) {
       expect(countCrossings(applyOps(before, [how]).doc)).toBeLessThanOrEqual(1)
     }
+  })
+
+  it('leaves an example with no more crossings than the order of the arranger does, its connectors cured', () => {
+    const before = exampleDocument(examples().find(({ id }) => id === 'data-flows') as ReturnType<typeof examples>[number])
+    const { doc, results } = applyOps(before, [{ ...layout, direction: 'right' }])
+    expect(countCrossings(structuredClone(doc))).toBeLessThanOrEqual(4)
+    expect((results[0] as { findings: number }).findings).toBe(0)
   })
 
   it('takes the order that it finds by itself where no work is left for tries', () => {

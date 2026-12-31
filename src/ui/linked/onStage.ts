@@ -1,3 +1,4 @@
+import { nameInMarksWhole } from '../../api/labelSaid'
 import type { LinkAddress } from '../../model/linkAddress'
 import { LINK_SAYS } from '../../model/linkedDiagram'
 import { parseDocument } from '../../model/validate'
@@ -42,7 +43,7 @@ async function openInTab(parsed: ParsedDocument, id: string, line: string, tone:
   const copy: ParsedDocument = { ...parsed, doc: { ...parsed.doc, id } }
   await inNewTab(() => {
     replaceDocument(copy.doc)
-    reportRepairs(copy, `“${copy.doc.name}”`)
+    reportRepairs(copy, nameInMarksWhole(copy.doc.name))
     notify(`${line}${repairNote(copy.repairs, copy.warnings)}`, tone)
   })
 }

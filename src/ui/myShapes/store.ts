@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { nameInMarksWhole } from '../../api/labelSaid'
 import { toast } from '../../commands/context'
 import { newId } from '../../model/ids'
 import { readItem, storageIsThere, writeItem } from '../../store/browserMemory'
@@ -44,13 +45,13 @@ export function keepShape(shape: OwnShape): Said {
   const answer = first.ok || pictured === shape ? first : keep(kept, shape, id)
   if (!answer.ok) return { words: answer.refusal, tone: 'error' }
   hold(answer.kept)
-  return { words: `“${shape.name}” is kept in my shapes, in this browser. Insert › ${MY_SHAPES} places it in any diagram.`, tone: 'success' }
+  return { words: `${nameInMarksWhole(shape.name)} is kept in my shapes, in this browser. Insert › ${MY_SHAPES} places it in any diagram.`, tone: 'success' }
 }
 
 /** Takes the kept shape that has this body out of the list, and answers that it did. */
 export function removeKept(shape: OwnShape): Said {
   hold(useKept.getState().kept.filter((one) => !sameBody(one, shape)))
-  return { words: `“${shape.name}” was taken out of my shapes.` }
+  return { words: `${nameInMarksWhole(shape.name)} was taken out of my shapes.` }
 }
 
 /** The one selected shape as a shape of its owner's own, or null: nothing or more is selected, or the catalogue draws it. */

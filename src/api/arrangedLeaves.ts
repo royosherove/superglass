@@ -2,11 +2,15 @@ import { isCompassSide } from '../geometry/outline'
 import { openLaidApart } from '../model/layersApart'
 import { ownCopy } from '../model/ownCopy'
 import type { ArchDocument, DiagramContent, EdgeItem, ID } from '../model/types'
-import { arrangingCures, checkContent, checkWork, ROUTE_WORK } from './check'
+import { arrangingCures, checkContent, checkWork, ROUTE_WORK, SIDE_STEP_WORK } from './check'
+import { STEPS_OF_A_SEARCH_STEP } from './checkBound'
 import { countCrossings } from './connectorCrossings'
+import type { CureOperation } from './cures'
+import { fixingSteps } from './fixOperation'
 import type { LeftToFix } from './layout'
+import { curesOfLayout } from './layoutCures'
 import { ORDERS_WORK_AT_MOST } from './layoutOrders'
-import type { OrdersAsked } from './layoutOrders'
+import type { Finished, OrdersAsked } from './layoutOrders'
 import type { Count } from './layoutShapes'
 import { chooseSides } from './reroute'
 
@@ -68,11 +72,46 @@ export function leftToFixIn(doc: ArchDocument, diagramId: ID | null, told?: Coun
   return (arranged, moved) => arrangedLeaves(doc, arranged, diagramId, moved, told, sidesWorkAtMost).findings.length
 }
 
+/** How often the connectors of a diagram of `doc` cross. Routes are remembered per object, and sides are set in place: so they are counted on a copy, as the flat view shows it. */
+const crossingsIn = (doc: ArchDocument, content: DiagramContent): number =>
+  countCrossings(openLaidApart(ownCopy({ ...doc, ...content, diagrams: undefined, openDiagramId: null, trail: [] })))
+
+/** Turns the connectors of `content` as the operations of a cure say. The place of a label is left: no line changes with it. */
+function turnConnectors(content: DiagramContent, operations: readonly CureOperation[]): void {
+  for (const operation of operations) {
+    if (operation.op !== 'updateConnector') continue
+    const edge = content.edges[operation.connector]
+    const { fromSide, toSide, fromOffset, toOffset, waypoints } = operation
+    for (const [end, side, offset] of [[edge.source, fromSide, fromOffset], [edge.target, toSide, toOffset]] as const) {
+      if (side) end.side = side
+      if (side || offset === null) delete end.offset
+    }
+    if (waypoints) edge.waypoints = waypoints
+  }
+}
+
+/** What a step of the check counts as in the unit of `checkWork`. */
+const WORK_OF_A_STEP = SIDE_STEP_WORK / STEPS_OF_A_SEARCH_STEP
+
+/** An arrangement of a diagram of `doc` with its connectors cured as at the end of the operation `layout`, in place. The cures go as far as those of a layout alone in its batch. */
+function finishedIn(doc: ArchDocument, diagramId: ID | null, content: DiagramContent, moved: readonly ID[], arranged: ReadonlySet<ID>, told?: Count): Finished | null {
+  told?.(checkWork(content))
+  const { found, notLookedAt } = arrangedLeaves(doc, content, diagramId, moved, told, ORDERS_WORK_AT_MOST)
+  if (notLookedAt > 0) return null
+  const steps = fixingSteps()
+  const drawn = diagramId === null ? { ...doc, ...content } : { ...doc, diagrams: { ...doc.diagrams, [diagramId]: { ...doc.diagrams?.[diagramId], ...content } } }
+  const { operations, left } = curesOfLayout(drawn as ArchDocument, diagramId, found, arranged, steps)
+  told?.(steps.taken * WORK_OF_A_STEP + Object.keys(content.edges).length * ROUTE_WORK)
+  turnConnectors(content, operations)
+  return { crossings: crossingsIn(doc, content), toFix: left.filter(({ finding }) => arrangingCures(finding)).length }
+}
+
 /**
  * What a layout is handed to try other orders in a diagram of `doc` (./layoutOrders.ts). `workAtMost` ends the
  * tries before the bound of one layout does, where a batch has less of it left, and `told` hears their work.
+ * `cured`: whoever asks cures the connectors at the end, as the operation `layout` does.
  */
-export function ordersIn(doc: ArchDocument, diagramId: ID | null, workAtMost = ORDERS_WORK_AT_MOST, told?: Count): OrdersAsked {
+export function ordersIn(doc: ArchDocument, diagramId: ID | null, workAtMost = ORDERS_WORK_AT_MOST, told?: Count, cured = false): OrdersAsked {
   return {
     workAtMost: Math.min(workAtMost, ORDERS_WORK_AT_MOST),
     routeWork: ROUTE_WORK,
@@ -82,12 +121,12 @@ export function ordersIn(doc: ArchDocument, diagramId: ID | null, workAtMost = O
       // Some connectors have no sides chosen: what is drawn in the end would be another picture.
       if (notLookedAt > 0) return null
       count(Object.keys(arranged.edges).length * ROUTE_WORK)
-      // Routes are remembered per object, and the sides were set in place: the crossings are counted on a copy, as the flat view shows it.
-      return countCrossings(openLaidApart(ownCopy({ ...doc, ...arranged, diagrams: undefined, openDiagramId: null, trail: [] })))
+      return crossingsIn(doc, arranged)
     },
     toFix: (arranged, count) => {
       count(checkWork(arranged))
       return leftIn(doc, arranged, diagramId).findings.length
     },
+    ...(cured && { finished: (content, moved, arranged) => finishedIn(doc, diagramId, content, moved, arranged, told) }),
   }
 }

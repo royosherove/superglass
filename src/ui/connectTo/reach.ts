@@ -5,7 +5,7 @@ import { isLayerUnrevealed } from '../../scene/layerDive'
 import { nodeUnderFloor } from '../../scene/stage/sheets/floorView'
 import { isLayerOutOfFocus, isNodeShown } from '../../store/selectors'
 import { shapeName } from '../wrap/words'
-import { outOfReach } from './words'
+import { outOfReach } from './outOfReach'
 import type { Barred, Obstacle } from './words'
 
 /**

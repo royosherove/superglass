@@ -312,6 +312,13 @@ describe('on a file, with no server', () => {
     ])
   })
 
+  it('names the camera of a deck that is made without a browser, and the flag that puts a picture from it in the deck', async () => {
+    const deck = await arch3d(['export', file, '--format', 'pptx', '--out', 'out/said.pptx', '--view', '3d', '--camera', 'clearest', '--option', 'framing=view'], { cwd: dir })
+    expect(deck.code).toBe(EXIT.ok)
+    const why = 'changed nothing: the slides are flat, seen from above. With --include-view the deck opens with a picture of the view.'
+    expect(deck.out.trimEnd().split('\n').slice(1)).toEqual([`--view, --camera and --option framing ${why}`])
+  })
+
   it('shows --option layerNames=false in the help of export, and every option that the row of --option names is one that the page of the API has for an export', async () => {
     const help = (await arch3d(['export', '--help'], { cwd: dir })).out
     const from = help.indexOf('  --option <key=value>')

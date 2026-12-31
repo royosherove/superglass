@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { keeping } from '../src/ui/chrome/keeping.ts'
+import { SETTINGS_TABS } from '../src/ui/settings/tabs.ts'
 
 /** Opens the app with the given query string and waits until the scene is ready to be driven. */
 export async function openApp(page: Page, query = 'sample=tiny&mode=2d'): Promise<string[]> {
@@ -461,6 +462,10 @@ export async function openSettingsHeading(page: Page, name: string): Promise<voi
   await expect(line).toHaveAttribute('aria-expanded', 'true')
   await expect(page.locator(`[id="${await line.getAttribute('aria-controls')}"]`)).toBeVisible()
 }
+
+/** The parts of Settings that stand behind a heading, top to bottom, by the table that the dialog draws. */
+export const partsBehind = (heading: string): readonly string[] =>
+  SETTINGS_TABS.flatMap((tab) => tab.lines).flatMap((line) => (typeof line !== 'string' && line.heading === heading ? line.parts : []))
 
 /** A place on the page. */
 export interface OnPage {

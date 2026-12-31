@@ -1,3 +1,4 @@
+import { nameInMarksWhole } from '../../api/labelSaid'
 import { asideSaid } from '../../api/view'
 import type { HomeLoopEnd, HomeLoopEndRefused, HomeLoopRefused } from '../../geometry/homeLoopLayout'
 import type { ShapeKind } from '../../model/types'
@@ -222,7 +223,7 @@ function scrollOf(ctx: HintContext): Scroll {
  * the layer's name comes after it. With the longest name the sentence is 120 letters at the most.
  */
 function layerMoveSays(name: string, shift: string): string {
-  return `Hold ${shift} and drag to raise; this drag moves “${shortName(name.trim(), NAME_ROOM_ALONE) || 'Unnamed layer'}”. Esc puts it back.`
+  return `Hold ${shift} and drag to raise; this drag moves ${nameInMarksWhole(shortName(name.trim(), NAME_ROOM_ALONE) || 'Unnamed layer')}. Esc puts it back.`
 }
 
 function gestureHint(gesture: GestureKind, ctx: HintContext, keys: KeyNames): string {

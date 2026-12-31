@@ -1,3 +1,4 @@
+import { nameInMarksWhole } from '../../api/labelSaid'
 import { noWayIn, waysOutOf } from '../../model/block'
 import type { Block, InsertAt } from '../../model/block'
 import { resolveEdgeFactory } from '../../model/factory'
@@ -100,7 +101,7 @@ export function waysOffered(doc: ArchDocument, shape: ID): WayOffered[] {
   const each = outs.map((edge) => {
     const next = doc.nodes[edge.target.nodeId]
     const on = resolveEdgeFactory(doc, edge).on
-    return { value: edge.id, label: `Before ${next ? nameOf(next) : 'the next shape'}${on ? `, on “${on}”` : ''}`, at: { on: edge.id } }
+    return { value: edge.id, label: `Before ${next ? nameOf(next) : 'the next shape'}${on ? `, on ${nameInMarksWhole(on)}` : ''}`, at: { on: edge.id } }
   })
   return [...each, { value: SECOND_WAY, label: 'As a second way out', at: { after: shape, branch: true } }]
 }

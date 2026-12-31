@@ -32,7 +32,7 @@ What each format gives, every option, pictures for slides and videos.
 | `--theme dark\|light` | `theme` | pictures | nothing in the file: it keeps the colours of the drawing (`"palette": "dark"` or a `"background"` in `setSettings` turns them) |
 | `--in <g1>` | `diagram` | all | export the diagram inside a shape, by its id or its name |
 | `--[no-]include-inside` | `includeSubDiagrams` | pptx, pdf | a section per sub-diagram (default on) |
-| `--[no-]include-view` | `includeView` | pptx, pdf | open with a picture of the 3D view (pdf: on; pptx: off) |
+| `--[no-]include-view` | `includeView` | pptx, pdf | open with a picture of the 3D view, from `--camera` (pdf: on; pptx: off) |
 | `--[no-]per-layer` | `perLayer` | pptx, pdf | a slide or page per layer (default on) |
 | `--[no-]layers-apart` | `layersApart` | the flat view, svg, pdf, pptx | draw each layer below the one above it in this one file, or each where its shapes stand (default: as the diagram is set) |
 | `--duration`, `--fps` | `duration`, `fps` | video | seconds; frames per second |

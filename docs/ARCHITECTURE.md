@@ -3799,7 +3799,8 @@ and connectors' labels are not names.
   show (`layOutNames`), and at most `NAMES_MOST` (240) show at once. A name is held against the shapes
   near it alone, which the layout sorts into cells once (`shapeCells`).
 - **A name that a shape hides.** In 3D a name that lies flat shows as well where the body of another shape stands
-  before a quarter of its letters or more (`nameBehind` of `src/geometry/behindBodies.ts`; `behindOnStage.ts` holds
+  before a quarter of its letters or more, or from the far side its own shape (`nameBehind` of
+  `src/geometry/behindBodies.ts`; `behindOnStage.ts` holds
   the bodies as the stage draws them). It takes a place over its shape, right, left or under it, first one that lies
   on no other shape and keeps clear of the words that stay as they are drawn, and never one on the face. Its letters
   are as large as they are seen where the name lies, 11 to 16 px (`sizeBehind`). While the camera moves it stays

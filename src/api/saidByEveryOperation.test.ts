@@ -372,7 +372,7 @@ const NAMES: readonly string[] = [
  */
 const KNOWN: ReadonlyArray<{ says: string; place: string; ops: readonly OpName[]; of: readonly string[] }> = [
   // The layout carries the group of b and g as it stands, which leaves connector ab through g, and says the finding.
-  { says: 'runs through', place: 'src/api/check.ts, nameConnector: the label of a connector in a finding', ops: ['layout'], of: ["the drawing's edges.{}.label"] },
+  { says: 'runs through', place: 'src/api/checkShared.ts, nameConnector: the label of a connector in a finding', ops: ['layout'], of: ["the drawing's edges.{}.label"] },
 ]
 
 describe('what an operation says of a text', () => {

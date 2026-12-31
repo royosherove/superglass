@@ -1,4 +1,5 @@
 import { produce } from 'immer'
+import { nameInMarksWhole } from '../../api/labelSaid'
 import { readFactory } from '../../factory/engine'
 import type { Station } from '../../factory/engine/types'
 import { conceptById, KINDS } from '../../model/defaults'
@@ -55,7 +56,7 @@ export function waysAboveLine(doc: ArchDocument, plan: WrapPlan): string | null 
   if (connectors.size === 0) return null
   const shapes = [...new Set(above.map((way) => way.shape))]
   const one = connectors.size === 1
-  const of = shapes.length === 1 ? ` of “${shapeName(shapes[0])}”` : ''
+  const of = shapes.length === 1 ? ` of ${nameInMarksWhole(shapeName(shapes[0]))}` : ''
   return `${count(connectors.size, 'connector')}${of} ${one ? 'goes in at or comes out of' : 'go in at or come out of'} these shapes. After the wrap ${one ? 'it leads' : 'they lead'} to the new shape, and inside it the app chooses.`
 }
 
@@ -82,7 +83,7 @@ export function waysBelowLine(doc: ArchDocument, plan: WrapPlan, drawn: ArchDocu
   }
   if (connectors.size === 0) return null
   const one = connectors.size === 1
-  const only = shapes.size === 1 ? `“${shapeName(drawn.nodes[[...shapes][0]])}”` : null
+  const only = shapes.size === 1 ? nameInMarksWhole(shapeName(drawn.nodes[[...shapes][0]])) : null
   return `${count(connectors.size, 'connector')} ${one ? 'goes in at or comes out of' : 'go in at or come out of'} a shape inside ${only ?? 'one of these shapes'}. After the wrap ${one ? 'it leads' : 'they lead'} to ${only ?? 'that shape'}, and inside it the app chooses.`
 }
 
@@ -99,7 +100,7 @@ function linesOf(doc: ArchDocument, plan: WrapPlan, drawn: ArchDocument): string
     applyWrap(draft as ArchDocument, draft as ArchDocument, diagramId, plan, { diagram: inner, layers: plan.layers.map((_, i) => `l-as-it-would-be-${i}`) })
   })
   const shape = after.nodes[plan.shape.id]
-  const kind = `As “${kindName(shape)}” it`
+  const kind = `As ${nameInMarksWhole(kindName(shape))} it`
   const read = resolveNodeFactory(after, shape)
 
   const lines: string[] = []

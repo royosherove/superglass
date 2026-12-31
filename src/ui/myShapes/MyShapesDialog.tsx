@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { MouseEvent, ReactNode } from 'react'
+import { nameInMarksWhole } from '../../api/labelSaid'
 import { artworkFromText } from '../../art'
 import { drawnApart, tellNobody } from '../../art/drawn'
 import { MOST_PIXELS_OF_A_SHAPE } from '../../art/drawnSize'
@@ -83,9 +84,9 @@ function Picture({ shape }: { shape: OwnShape }) {
 
 /** What the button of a tile says where the pointer rests on it: what a press adds, and how. */
 function tileSays(name: string, shape: OwnShape): string {
-  if (modelOf(shape.body)) return `Adds the 3D model “${name}” to the drawing`
-  if ('file' in shape.body) return `Adds “${name}” to the drawing, with the file it names`
-  return `Press, then press the drawing where “${name}” should stand. Enter adds it in the middle`
+  if (modelOf(shape.body)) return `Adds the 3D model ${nameInMarksWhole(name)} to the drawing`
+  if ('file' in shape.body) return `Adds ${nameInMarksWhole(name)} to the drawing, with the file it names`
+  return `Press, then press the drawing where ${nameInMarksWhole(name)} should stand. Enter adds it in the middle`
 }
 
 interface TileProps {

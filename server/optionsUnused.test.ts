@@ -27,6 +27,10 @@ const CLIP = 'mp4, webm and gif'
 const PIXELS = `png, jpeg, webp, ${CLIP}`
 const WIDE = ' Size this file with "options.width" and "options.height".'
 const SCALED = ' Size this file with "options.scale".'
+const SLIDES = (keys: string, without = ''): string => `${keys} changed nothing: the slides are flat, seen from above. With "options.includeView"${without} the deck opens with a picture of the view.`
+const FLAT_PAGES = (keys: string): string => `${keys} changed nothing: the pages are flat, seen from above. With "options.includeView" the PDF opens with a picture of the view.`
+const NO_CAMERA = (keys: string): string => `${keys} changed nothing: a 3D model is turned by whoever opens it. A picture (png) has a camera.`
+const NOT_CLOSER = '"options.shapes" changed nothing: only a picture (png) closes in on shapes. "options.layer" takes one layer alone.'
 const notFor = (key: string, formats: string, instead = '') => `"options.${key}" changed nothing: it is for ${formats}.${instead}`
 
 describe('the options of an export that change nothing in its file', () => {
@@ -54,6 +58,18 @@ describe('the options of an export that change nothing in its file', () => {
     ['the font and the titles of a deck beside a PDF', [notFor('slideTitles', 'pptx'), notFor('fontFace', 'pptx')], { fontFace: 'Calibri', slideTitles: false }, { format: 'pdf' }],
     ['the pages of a file beside a picture of a story', [notFor('perLayer', 'pdf and pptx')], { perLayer: false }, { what: 'story' }],
     ['the 3D view and a camera beside an SVG', ['"options.mode" changed nothing: an SVG is flat, seen from above. A picture (png) has the 3D view.', '"options.view" changed nothing: an SVG is flat, seen from above. A picture (png) has a camera.'], { mode: '3d', view: 'top' }, { format: 'svg' }],
+    ['a camera beside a deck', [SLIDES('"options.view"')], { view: 'clearest' }, { format: 'pptx' }],
+    ['all that is of the view beside a deck', [SLIDES('"options.mode", "options.view", "options.framing", "options.viewport" and "options.projection"')], { projection: 'orthographic', viewport: { width: 1200 }, framing: 'view', view: 'top', mode: '3d' }, { format: 'pptx' }],
+    ['a camera beside a deck that says it has no picture of the view', [SLIDES('"options.view"')], { view: 'top', includeView: false }, { format: 'pptx' }],
+    ['a camera beside a deck with no title slide', [SLIDES('"options.view"', ', and "options.slideTitles" left out,')], { view: 'top', slideTitles: false }, { format: 'pptx' }],
+    ['a camera beside a PDF that leaves the picture of the view out', [FLAT_PAGES('"options.mode" and "options.view"')], { mode: '3d', view: 'top', includeView: false }, { format: 'pdf' }],
+    ['the framing and the stage beside a PDF of the flat view', [FLAT_PAGES('"options.framing" and "options.viewport"')], { mode: '2d', framing: 'view', viewport: { width: 1200 } }, { format: 'pdf' }],
+    ['a camera beside a 3D model', [NO_CAMERA('"options.mode" and "options.view"')], { mode: '2d', view: 'top' }, { format: 'glb' }],
+    ['the way of the names beside a file that is flat', [FLAT_NAMES], { labelMode: 'flat' }, { format: 'svg' }],
+    ['the same beside a deck', [FLAT_NAMES], { labelMode: 'billboard' }, { format: 'pptx' }],
+    ['shapes to close in on beside an SVG', [NOT_CLOSER], { shapes: ['Oven'] }, { format: 'svg' }],
+    ['shapes to close in on beside a deck', [NOT_CLOSER], { shapes: ['Oven'] }, { format: 'pptx' }],
+    ['shapes to close in on beside a 3D model', [NOT_CLOSER], { shapes: ['Oven'] }, { format: 'glb' }],
     ['the margin of an SVG beside the drawing itself', [notFor('padding', 'svg')], { padding: 40 }, { format: 'json' }],
   ])('%s: one sentence each', (_asked, sentences, options, of) => {
     expect(said(options, of)).toEqual(sentences)
@@ -74,6 +90,11 @@ describe('the options of an export that change nothing in its file', () => {
     ['what a clip takes', { width: 800, height: 500, fps: 12, duration: 3, quality: 'high' }, { format: 'gif' }],
     ['what an SVG takes, asked flat', { mode: '2d', padding: 40, scale: 2, embedFont: false, background: 'transparent' }, { format: 'svg' }],
     ['what a PDF takes', { pageSize: 'a4', perLayer: false, includeSubDiagrams: false, includeView: false }, { format: 'pdf' }],
+    ['the picture of the view that a PDF of the 3D view opens with', { view: 'top', framing: 'view', viewport: { width: 1200 }, labelMode: 'flat', shapes: ['Oven'] }, { format: 'pdf' }],
+    ['a camera beside a PDF asked flat, which turns that picture to the 3D view', { mode: '2d', view: 'top' }, { format: 'pdf' }],
+    ['the picture of the view that a deck was asked with', { includeView: true, mode: '3d', view: 'top', framing: 'view', viewport: { width: 1200 }, projection: 'orthographic' }, { format: 'pptx' }],
+    ['the flat view of a deck, which is flat', { mode: '2d' }, { format: 'pptx' }],
+    ['the 3D view and the way of the names of a 3D model', { mode: '3d', labelMode: 'billboard' }, { format: 'glb' }],
     ['what a deck takes', { title: 'Bakery', slideTitles: true, fontFace: 'Calibri' }, { format: 'pptx' }],
     ['an option that was left undefined', { theme: undefined, sheets: undefined }],
     ['a name that is near no option, which a newer page may know', { zephyrOfTheSea: 1 }],

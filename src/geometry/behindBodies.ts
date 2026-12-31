@@ -228,13 +228,14 @@ export function bodiesTogether(all: readonly Body[], most = LOOKS_AT_MOST): Bodi
 }
 
 /**
- * What hides a name that lies flat, where `least` of its letters or more are behind other shapes, for an eye that is
- * `toward` a place. Null as well where its own shape is mostly behind another: a name for a shape that is not seen
- * would be read as the name of the shape before it.
+ * What hides a name that lies flat, where `least` of its letters or more are behind shapes, for an eye that is
+ * `toward` a place: another shape, or its own, which hides a name under it from an eye on its far side. Null as well
+ * where its own shape is mostly behind another: a name for a shape that is not seen would be read as the name of the
+ * shape before it.
  */
 export function nameBehind(own: NodeItem, name: NameLies, { near, of, look }: Bodies, toward: Way, least: number = NAME_HIDDEN): Hider | null {
   // Most names have no body near the ways from them to the eye: that is told before any place is asked.
-  const around = near(name, toward).filter(({ node }) => node.id !== own.id)
+  const around = near(name, toward)
   if (around.length === 0) return null
   const standBefore = (among: readonly Body[]) => (at: Vec3): Body[] => {
     if (!look(among.length)) return []

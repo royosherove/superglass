@@ -8,8 +8,8 @@ import type { RunningServer } from './app'
 import { PAGES_AT_MOST } from './pagesAtOnce'
 import { ExportError } from './render'
 import type { ExportRequestOptions } from './render'
-import { makeSheet, SHEET_CELLS_AT_MOST, sheetLayout } from './sheet'
-import type { CellAsked, SheetOptions, SheetPainter } from './sheet'
+import { makeSheet, SHEET_CELLS_AT_MOST, sheetLayout, viewsSaid } from './sheet'
+import type { CellAsked, CellFound, SheetOptions, SheetPainter } from './sheet'
 import { SLOW_RUNNER } from './testing/slowRunner'
 
 /**
@@ -43,9 +43,9 @@ function canvasThatWritesDown(): unknown {
 }
 
 const painter: SheetPainter = { inBlankPage: (work, job) => work(job) }
-const PICTURE = new Uint8Array([1, 2, 3])
+const PICTURE = { bytes: new Uint8Array([1, 2, 3]) }
 const said = (error: unknown): { error: string; status: number } => ({ error: (error as Error).message, status: (error as ExportError).status ?? 500 })
-const cell = (id: string, more: Partial<{ diagram: string; name: string; picture: (options: ExportRequestOptions) => Promise<Uint8Array> }> = {}): CellAsked => ({
+const cell = (id: string, more: Partial<{ diagram: string; name: string; picture: (options: ExportRequestOptions) => Promise<Awaited<ReturnType<CellFound['picture']>>> }> = {}): CellAsked => ({
   id,
   find: async () => ({ diagram: null, name: `The ${id}`, picture: async () => PICTURE, ...more }),
 })
@@ -127,7 +127,7 @@ describe('one sheet', () => {
   it('draws four at a time at the most', async () => {
     let now = 0
     let most = 0
-    const slow = async (): Promise<Uint8Array> => {
+    const slow = async (): Promise<Awaited<ReturnType<CellFound['picture']>>> => {
       most = Math.max(most, ++now)
       await vi.waitFor(() => expect(most).toBe(4), SLOW_RUNNER)
       now -= 1
@@ -139,7 +139,7 @@ describe('one sheet', () => {
 
   it('is not made where no picture can be drawn at all, and nothing more is begun', async () => {
     let asked = 0
-    const none = async (): Promise<Uint8Array> => {
+    const none = async (): Promise<Awaited<ReturnType<CellFound['picture']>>> => {
       asked += 1
       throw new ExportError('This export needs headless Chromium.', 503)
     }
@@ -151,13 +151,32 @@ describe('one sheet', () => {
   it('is left where whoever asked has gone', async () => {
     let gone = false
     let asked = 0
-    const leaves = async (): Promise<Uint8Array> => {
+    const leaves = async (): Promise<Awaited<ReturnType<CellFound['picture']>>> => {
       asked += 1
       gone = true
       throw new ExportError('The export was stopped.', 499)
     }
     await expect(makeSheet(painter, Array.from({ length: 20 }, (_, at) => cell(`d${at}`, { picture: leaves })), {}, { said, gone: () => gone })).rejects.toMatchObject({ status: 499 })
     expect(asked).toBeLessThanOrEqual(4)
+  })
+})
+
+describe('from where the cells of one sheet are seen', () => {
+  const oven = { label: 'oven', seenFrom: 'the usual view' }
+  const shop = { label: 'shop [g1]', seenFrom: '20 degrees round, 50 up, without perspective' }
+
+  it('is kept with each cell, as its picture was taken', async () => {
+    const looked = cell('shop', { picture: async () => ({ ...PICTURE, seenFrom: shop.seenFrom }) })
+    const { cells } = await makeSheet(painter, [cell('oven'), looked], { view: 'clearest' }, { said })
+    expect(cells).toEqual([{ id: 'oven', diagram: null, name: 'The oven', ok: true }, { id: 'shop', diagram: null, name: 'The shop', ok: true, seenFrom: shop.seenFrom }])
+  })
+
+  it('is said of each where they are not all seen from one view, and else of none', () => {
+    expect(viewsSaid([oven, { label: 'mill' }, shop])).toEqual(['Each is seen from its own clearest view: oven from the usual view; shop [g1] from 20 degrees round, 50 up, without perspective.'])
+    // The words of another server are said short, on one line and in letters alone.
+    const [other] = viewsSaid([oven, { label: 'mill', seenFrom: `above${String.fromCodePoint(10)}${'far '.repeat(90)}` }])
+    expect([other.includes(String.fromCodePoint(10)), other.length < 200]).toEqual([false, true])
+    for (const alike of [[], [oven], [oven, { ...shop, seenFrom: oven.seenFrom }], [{ label: 'oven' }, { label: 'mill' }]]) expect(viewsSaid(alike)).toEqual([])
   })
 })
 
@@ -192,7 +211,7 @@ describe('POST /api/sheet', () => {
     running = await startServer({ dir, port: 0, watch: false, appDir: path.join(dir, 'no-app'), agents: false })
     running.exporter.export = async (document: ArchDocument, _format, options = {}) => {
       drawn.push({ name: document.name, options })
-      return { bytes: PICTURE, mime: 'image/png', filename: 'x.png', renderer: 'browser' }
+      return { ...PICTURE, mime: 'image/png', filename: 'x.png', renderer: 'browser' }
     }
     running.exporter.inBlankPage = painter.inBlankPage
     await running.workspace.create({

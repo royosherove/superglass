@@ -30,7 +30,7 @@ vi.mock('../../server', async (importOriginal) => {
     startServer: async (options: Parameters<typeof real.startServer>[0]) => {
       const running = await real.startServer(options)
       own.push(running)
-      running.exporter.export = async (document, _format, asked = {}) => ({ bytes: await draw(document, asked), mime: 'image/png', filename: 'x.png', renderer: 'browser' })
+      running.exporter.export = async (document, _format, asked = {}) => ({ bytes: await draw(document, asked), mime: 'image/png', filename: 'x.png', renderer: 'browser', ...(asked.view === 'clearest' ? { seenFrom: document.name === 'oven' ? 'the usual view' : '20 degrees round, 35 up' } : {}) })
       running.exporter.inBlankPage = (async (_work: unknown, job: { cells: Array<{ name: string; id: string; why: string }> }) =>
         Buffer.concat([PNG, Buffer.from(job.cells.map(({ name, id, why }) => [name, id, why].join('|')).join('\n'))]).toString('base64')) as unknown as typeof running.exporter.inBlankPage
       return running
@@ -157,6 +157,23 @@ describe('one picture of several diagrams', () => {
       ])
       expect(code).toBe(EXIT.notFound)
       expect(own).toHaveLength(1)
+    } finally {
+      await running.close()
+    }
+  })
+
+  it('says from where each is seen where the clearest view of one is not that of another, by a server or without one', async () => {
+    const running = await startServer({ dir, port: 0, appDir: path.join(root, 'no-app'), watch: false, agents: false })
+    try {
+      for (const place of [['--dir', dir], ['--server', running.url]]) {
+        const asked = ['screenshot', 'oven', 'shop', '--every-level', '--sheet', '--camera', 'clearest', '--out', fileOfRow(), ...place]
+        const { out } = await typed(asked)
+        expect(out[1].trim()).toBe('Each is seen from its own clearest view: oven from the usual view; shop from 20 degrees round, 35 up; shop [g1] from 20 degrees round, 35 up.')
+        expect(out.at(-1)).toContain('screenshot "oven" --camera "clearest" ')
+        expect((await typed([...asked, '--json'])).json().results[0].cells[0]).toEqual({ id: 'oven', name: 'oven', ok: true, seenFrom: 'the usual view' })
+      }
+      const alike = await typed(['screenshot', 'shop', '--every-level', '--sheet', '--camera', 'clearest', '--out', fileOfRow(), '--dir', dir])
+      expect(alike.out.join(' ')).not.toContain('seen from')
     } finally {
       await running.close()
     }

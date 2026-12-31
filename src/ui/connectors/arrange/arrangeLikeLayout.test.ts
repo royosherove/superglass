@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { countCrossings } from '../../../api/connectorCrossings'
 import { applyOps, createFromOps } from '../../../api/ops'
 import type { Op } from '../../../api/ops'
 import { footprintBounds } from '../../../model/geometry'
@@ -118,14 +119,32 @@ describe('a selection of shapes on two layers arranged', () => {
   })
 })
 
+/**
+ * The drawings in which the two take another order of the shapes, with the crossings that each then has. Both choose
+ * between the same two orders by the crossings of the finished drawing, and each finishes it in its own way: layout
+ * cures the connectors, the app tidies them.
+ */
+const IN_ANOTHER_ORDER: Readonly<Record<string, { byLayout: number; inApp: number }>> = {
+  'built-the-fast-lane down': { byLayout: 7, inApp: 1 },
+  'dev-workflow right': { byLayout: 8, inApp: 1 },
+  'open-factory-ticket-line down': { byLayout: 2, inApp: 1 },
+  'whiteboard-workflow right': { byLayout: 55, inApp: 25 },
+  'data-flows right': { byLayout: 4, inApp: 6 },
+  'c4-in-layers down': { byLayout: 17, inApp: 7 },
+}
+
 describe('the app and the operation layout arrange a whole drawing alike', () => {
   describe.each(SAMPLES.map((sample) => sample.id))('%s', (id) => {
-    it.each(DIRECTIONS)('%s: every shape stands where layout puts it', (direction) => {
+    it.each(DIRECTIONS)('%s: every shape stands where layout puts it, but in the drawings that are named', (direction) => {
       const doc = loadSample(id) as ArchDocument
       // Where a shape cannot move the two differ by design: the app leaves its layer alone, layout does not.
       expect(request(doc, direction).movable.size, 'every shape of the example can move').toBe(Object.keys(doc.nodes).length)
 
-      expect(places(pressed(doc, direction))).toEqual(places(laidOut(doc, { force: true, direction })))
+      const [inApp, byLayout] = [pressed(doc, direction), laidOut(doc, { force: true, direction })]
+      const apart = IN_ANOTHER_ORDER[`${id} ${direction}`]
+      if (!apart) return expect(places(inApp)).toEqual(places(byLayout))
+      expect(places(inApp)).not.toEqual(places(byLayout))
+      expect({ byLayout: countCrossings(byLayout), inApp: countCrossings(inApp) }).toEqual(apart)
     })
   })
 })

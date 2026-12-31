@@ -14,7 +14,8 @@ import type { TypedAhead } from '../kit'
 import { asked } from './asks'
 import { HANDS_ON } from './choices'
 import ConnectToBody from './ConnectToBody'
-import { ADD_INSTEAD, ADD_INSTEAD_HINT, ALREADY, broughtIntoView, BY_NAME_DIALOG, ENTER_ADDS_A_SHAPE, ENTER_GOES, NOT_TO_CHOOSE, outOfReach } from './words'
+import { outOfReach } from './outOfReach'
+import { ADD_INSTEAD, ADD_INSTEAD_HINT, ALREADY, broughtIntoView, BY_NAME_DIALOG, ENTER_ADDS_A_SHAPE, ENTER_GOES, NOT_TO_CHOOSE } from './words'
 
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())

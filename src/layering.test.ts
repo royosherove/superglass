@@ -115,6 +115,8 @@ const ROWS: Row[] = [
       'src/api/movieFilm.ts -> src/scene/movie/views.ts',
       'src/api/pictureNames.ts -> src/scene/nodes/labelText.ts',
       'src/api/pictureNames.ts -> src/scene/nodes/textFit.ts',
+      // How much room a flat picture gives the names of the layers beside their rows is the rule of the stage that draws them.
+      'src/api/smallWords.ts -> src/scene/stage/sheets/rowNames.ts',
       'src/api/ops.ts -> src/commands/navigate.ts',
       // Why every line stands under less motion is the sentence of the command of the person: a file of plain words that reads nothing.
       'src/api/switchStands.ts -> src/commands/defs/motionHeldWords.ts',

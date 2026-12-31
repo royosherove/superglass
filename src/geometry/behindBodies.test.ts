@@ -28,6 +28,13 @@ describe('a name that the body of another shape stands before', () => {
     expect(nameBehind(bench, name, bodies(bench, shape('oven', 140, { position: { x: -74, z: 140 } })), toward, 0.1)).not.toBeNull()
   })
 
+  it('is behind its own shape for an eye on the far side of it, and for no other', () => {
+    const from = (z: number) => nameBehind(bench, name, bodies(bench), () => ({ x: 0, y: 7002, z }))
+    expect(from(-10000)).toMatchObject({ by: { id: 'bench' } })
+    expect(from(10000)).toBeNull()
+    expect(nameBehind(bench, { ...name, y: 40, corners: [{ x: -30, z: -8 }, { x: 30, z: -8 }, { x: 30, z: 8 }, { x: -30, z: 8 }] }, bodies(bench), () => ({ x: 0, y: 7002, z: -10000 }))).toBeNull()
+  })
+
   it('is not told of what is flat, of parts or seen through', () => {
     const oven = shape('oven', 140)
     expect(behind({ ...oven, kind: 'zone' })).toBeNull()

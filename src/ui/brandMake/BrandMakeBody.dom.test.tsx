@@ -13,8 +13,8 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import BrandMakeBody from './BrandMakeBody'
 import { brandIdFor } from './brandId'
-import { LEAVES, MAKE, NO_ANSWER, NOTHING_TO_TAKE, REPLACE, standsSaid, TAKES } from './brandMakeWords'
-import { saidToPerson } from './brandSayings'
+import { LEAVES, MAKE, NO_ANSWER, NOTHING_TO_TAKE, REPLACE, TAKES } from './brandMakeWords'
+import { saidToPerson, standsSaid } from './brandSayings'
 
 /** How long a row waits for what the page loads when it is first asked for. */
 const SOON = { timeout: 20_000 }

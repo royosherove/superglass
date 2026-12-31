@@ -1,6 +1,6 @@
 import { stat } from 'node:fs/promises'
 import path from 'node:path'
-import { makeSheet, readSheetOptions, SHEET_CELLS_AT_MOST, SHEET_OPTIONS } from '../../server'
+import { makeSheet, readSheetOptions, SHEET_CELLS_AT_MOST, SHEET_OPTIONS, viewsSaid } from '../../server'
 import type { CellAsked, ExportRequestOptions, Sheet, SheetOptions } from '../../server'
 import { flag, text } from '../args'
 import type { Parsed } from '../args'
@@ -81,7 +81,7 @@ async function drawnSheet({ globals }: Context, cells: readonly DiagramOfRun[], 
       return {
         diagram: inside?.id ?? null,
         name: inside?.name ?? (await handle.read()).document.name,
-        picture: async (ofCell) => (await handle.export('png', inside === null ? ofCell : { ...ofCell, diagram: inside.id }, by)).bytes,
+        picture: (ofCell) => handle.export('png', inside === null ? ofCell : { ...ofCell, diagram: inside.id }, by),
       }
     },
   }))
@@ -94,10 +94,10 @@ async function drawnSheet({ globals }: Context, cells: readonly DiagramOfRun[], 
 }
 
 /** The command that takes one of these diagrams by itself, as large as a screenshot is. */
-function oneWhole({ globals }: Context, { named }: DiagramOfRun, { mode }: SheetOptions): string {
+function oneWhole({ globals }: Context, { named }: DiagramOfRun, { mode, view }: SheetOptions): string {
   const drawing = toCopy(named.id ?? named.file, '<the diagram>', LONGEST_PATH)
   const inside = named.level === undefined ? '' : ` --in ${toCopy(named.level, '<its id>')}`
-  return `${commandName()} screenshot ${drawing}${inside}${mode === '2d' ? ' --view 2d' : ''}${placeTyped(globals)} --out one.png`
+  return `${commandName()} screenshot ${drawing}${inside}${mode === '2d' ? ' --view 2d' : ''}${view === undefined ? '' : ` --camera ${toCopy(view, '<the camera>')}`}${placeTyped(globals)} --out one.png`
 }
 
 export async function sheetOfMany(ctx: Context, args: Parsed, typed: ExportRequestOptions, flagOf: (key: string) => string): Promise<Outcome> {
@@ -134,7 +134,7 @@ export async function sheetOfMany(ctx: Context, args: Parsed, typed: ExportReque
           const { label, named } = cells[place]
           if (cell.ok) {
             first ??= cells[place]
-            return { ...named, ...(cell.name === undefined ? {} : { name: cell.name }), ok: true }
+            return { ...named, ...(cell.name === undefined ? {} : { name: cell.name }), ok: true, ...(cell.seenFrom === undefined ? {} : { seenFrom: cell.seenFrom }) }
           }
           const its = exitOf(cell.status)
           if (exit === EXIT.ok) exit = its
@@ -142,6 +142,7 @@ export async function sheetOfMany(ctx: Context, args: Parsed, typed: ExportReque
           lines.push(`${label}: not drawn: ${setIn(cell.error)}`)
           return { ...named, ok: false, error: cell.error, exit: its }
         })
+        lines.push(...viewsSaid(sheet.cells.map((cell, place) => ({ label: cells[place].label, ...(cell.ok ? { seenFrom: cell.seenFrom } : {}) }))))
         const [from, to] = [cells[0].label, cells[cells.length - 1].label]
         return {
           json: { out: target, bytes: sheet.bytes.byteLength, width: sheet.width, height: sheet.height, ...(replaced ? { replaced } : {}), cells: json },

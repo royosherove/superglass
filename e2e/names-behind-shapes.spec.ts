@@ -107,3 +107,15 @@ test('while the view turns the name keeps its place until the shape before it is
   await page.waitForTimeout(500)
   expect(await page.evaluate(() => (window as unknown as { turned: string[] }).turned)).toEqual(['over', 'none'])
 })
+
+test('from the far side of the drawing each name that its own shape hides stands over that shape', async ({ page }) => {
+  await fan(page, '&mode=3d')
+  await page.evaluate(() => {
+    const { camera } = window.__app.bridge
+    const pose = camera.getPose()
+    // Turned half round the middle of what it looks at.
+    return camera.setPose({ ...pose, position: [2 * pose.target[0] - pose.position[0], pose.position[1], 2 * pose.target[2] - pose.position[2]] }, { animate: false })
+  })
+  await viewAtRest(page)
+  await expect.poll(async () => (await plates(page)).map(({ label, place, shown }) => [label, place, shown]).sort()).toEqual([['Orders', 'over', 1], ['Returns', 'over', 1], ['Web shop', 'over', 1]])
+})

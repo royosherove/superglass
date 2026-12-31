@@ -1,3 +1,4 @@
+import { nameInMarksWhole } from '../../api/labelSaid'
 import { readingOrder } from '../../commands/navigate'
 import { conceptById, KINDS } from '../../model/defaults'
 import { listWords as listed } from '../../model/listWords'
@@ -84,7 +85,7 @@ export function layersSentence(shapes: number, layers: number): string {
 }
 
 export function noMatch(text: string): string {
-  return `No shape is called “${text.trim()}”.`
+  return `No shape is called ${nameInMarksWhole(text.trim())}.`
 }
 
 /**
@@ -97,7 +98,7 @@ export function wrappedToast(shapes: number, name: string, crossing: number, ope
   const opens = open ? `${open} opens it, ` : ''
   const back = undo ? `${undo} puts everything back.` : 'Undo puts everything back.'
   const way = opens ? `${opens}${back}` : back
-  return `Wrapped ${count(shapes, 'shape')} in “${name}”.${ends}${besides ? ` ${besides}` : ''} ${way}`
+  return `Wrapped ${count(shapes, 'shape')} in ${nameInMarksWhole(name)}.${ends}${besides ? ` ${besides}` : ''} ${way}`
 }
 
 /**
@@ -128,7 +129,7 @@ export const REASON = 'Select two shapes or more first'
 export function lostWaysToast(ends: ReadonlyArray<{ connector: string; end: 'source' | 'target'; shape: string; name: string }>, undo: string | undefined): string {
   const connectors = new Set(ends.map((one) => one.connector)).size
   const shapes = new Set(ends.map((one) => one.shape))
-  const of = shapes.size === 1 ? ` of “${ends[0].name}”` : ''
+  const of = shapes.size === 1 ? ` of ${nameInMarksWhole(ends[0].name)}` : ''
   const where = whereWords(connectors, ends.some((one) => one.end === 'target'), ends.some((one) => one.end === 'source'))
   return `${count(connectors, 'connector')}${of} no longer ${connectors === 1 ? 'says' : 'say'} ${where}. ${undo ?? 'Undo'} brings that back.`
 }
@@ -189,7 +190,7 @@ export interface Unwrapped {
  */
 export function unwrappedToast(name: string, did: Unwrapped, undo: string | undefined): string {
   const where = did.moved ? `${did.shapes === 1 ? 'is' : 'are'} on this diagram, beside where it stood` : `${did.shapes === 1 ? 'is' : 'are'} back on this diagram`
-  const out = [`Unwrapped “${name}”: ${count(did.shapes, 'shape')} ${where}.`]
+  const out = [`Unwrapped ${nameInMarksWhole(name)}: ${count(did.shapes, 'shape')} ${where}.`]
   const unsaid = unsaidEndsSentence(did, did.entry, did.exit)
   if (unsaid) out.push(unsaid)
   const up = did.above
@@ -197,11 +198,11 @@ export function unwrappedToast(name: string, did: Unwrapped, undo: string | unde
     const one = up.connectors === 1
     const goes = up.goesIn ? `${one ? 'goes' : 'go'} in at ${up.entry}` : ''
     const comes = up.comesOut ? `${one ? 'comes' : 'come'} out of ${up.exit}` : ''
-    out.push(`${count(up.connectors, 'connector')}${up.shape ? ` of “${up.shape}”` : ''} now ${[goes, comes].filter(Boolean).join(' and ')}.`)
+    out.push(`${count(up.connectors, 'connector')}${up.shape ? ` of ${nameInMarksWhole(up.shape)}` : ''} now ${[goes, comes].filter(Boolean).join(' and ')}.`)
   }
   const silent = did.unsaidInside
   if (silent && silent.connectors > 0) {
-    const of = silent.shape ? ` of “${silent.shape}”` : ''
+    const of = silent.shape ? ` of ${nameInMarksWhole(silent.shape)}` : ''
     out.push(`${count(silent.connectors, 'connector')}${of} ${silent.connectors === 1 ? 'does' : 'do'} not say ${whereWords(silent.connectors, silent.goesIn, silent.comesOut)}.`)
   }
   if (did.sides) out.push(`${count(did.sides, 'connector')} did not get ${did.sides === 1 ? 'its' : 'their'} side back.`)

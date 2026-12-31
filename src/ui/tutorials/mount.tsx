@@ -1,4 +1,5 @@
 import { lazy, Suspense, useSyncExternalStore } from 'react'
+import { nameInMarksWhole } from '../../api/labelSaid'
 import { practiceAsked } from '../../persistence/practice'
 import { useKeeping } from '../../persistence/status'
 import { useDoc } from '../../store/docStore'
@@ -247,7 +248,7 @@ async function startAsked(id: string): Promise<void> {
   const { openFresh } = await import('../../tutorials/freshStage')
   await openFresh()
   const ui = useUI.getState()
-  ui.toast(`There is no tutorial called “${id}”. Choose one from the list.`, 'info')
+  ui.toast(`There is no tutorial called ${nameInMarksWhole(id)}. Choose one from the list.`, 'info')
   ui.openDialog('tutorials')
 }
 

@@ -57,7 +57,7 @@ export function fullScreenStarted(key: string, escapeKept: boolean): string {
 
 /** The tooltip of "Present" in AI factory: what a press will present, by the name the strip shows for the scenario in hand. */
 export function presentTip(scenario: string): string {
-  return `Present “${scenario}”`
+  return `Present ${nameInMarksWhole(scenario)}`
 }
 
 /** The tooltip of "Present" in Basic, which has no scenario: the drawing is what is presented. */
@@ -117,13 +117,13 @@ export function presentingLine(what: string, slides: SlidesSaid, saveView: strin
   const counted = at >= 1 && count >= at
   const last = counted && at === count
   const place = counted ? `, ${word} ${at} of ${count}${last ? ', the last' : ''}${name ? `: ${word === 'phase' ? nameInMarks(name) : nameInMarksWhole(name)}` : ''}` : ''
-  const where = inside ? `, inside “${inside}”` : ''
+  const where = inside ? `, inside ${nameInMarksWhole(inside)}` : ''
   const toTheStart = last && count > 1 && firstKey !== '' ? ` ${firstKey} goes back to the start.` : ''
   const howOneIsMade = word === 'view' ? noViewYet(saveView) : NO_STEP_YET
   // The slide's one fact is a sentence of its own after the place: "… phase 2 of 3: “Pilot”. Done 42 a day."
   const told = fact ? ` ${fact}${/[.…!?]$/.test(fact) ? '' : '.'}` : ''
   const ofPhase = asOf === undefined ? '' : ` as of ${nameInMarks(asOf)}`
-  return `Presenting “${what}”${ofPhase}${place}${where}.${told}${toTheStart}${empty ? howOneIsMade : ''}`
+  return `Presenting ${nameInMarksWhole(what)}${ofPhase}${place}${where}.${told}${toTheStart}${empty ? howOneIsMade : ''}`
 }
 
 /** The name, for a screen reader, of the line while presenting: what its sentence and its controls are about. */

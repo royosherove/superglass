@@ -1,5 +1,6 @@
 import { Bookmark, Box, Flag, Pencil, Plus, Square, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
+import { nameInMarksWhole } from '../../api/labelSaid'
 import { isInsideSubDiagram } from '../../model/diagrams'
 import { startViewOf } from '../../model/startView'
 import type { ID, SavedView } from '../../model/types'
@@ -70,7 +71,7 @@ export function SavedViews() {
       {/* In words, not by the pressed button alone. Under the list: a row has no room for them beside a name. */}
       {start && (
         <p className="insp-note">
-          “{start.name}” is the start view: {inside ? 'this diagram' : 'the drawing'} opens with it.
+          {nameInMarksWhole(start.name)} is the start view: {inside ? 'this diagram' : 'the drawing'} opens with it.
         </p>
       )}
       {saveButton}

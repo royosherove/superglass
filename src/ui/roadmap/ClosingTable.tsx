@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { nameInMarksWhole } from '../../api/labelSaid'
 import { newsCounted, PICTURE_SAID, WORKING_OUT } from '../../api/roadmapText'
 import { useRoadmapChoice } from './choice'
 import { phaseFactNow } from './fact'
@@ -32,7 +33,7 @@ export function ClosingTable() {
       ) : (
         <p>{WORKING_OUT}</p>
       )}
-      {roadmap && <p className="roadmap-plate__from">{roadmap.picture ? PICTURE_SAID : roadmap.scenario ? `Numbers from “${roadmap.scenario.name}”, simulated.` : ''}</p>}
+      {roadmap && <p className="roadmap-plate__from">{roadmap.picture ? PICTURE_SAID : roadmap.scenario ? `Numbers from ${nameInMarksWhole(roadmap.scenario.name)}, simulated.` : ''}</p>}
     </section>
   )
 }

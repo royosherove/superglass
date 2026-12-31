@@ -298,9 +298,13 @@ export function hiddenIn3d(view: ArchDocument, routes: ReadonlyMap<ID, RoutedEdg
   const partly = shares.length - shapesBehind.length
   const wordsBehind = wordsMostlyBehind(view, edges, routes, eye, before)
   const behind = new Map<ID, { by: NodeItem; share: number }>()
+  /** Those that their own shape hides, from its far side: a plate shows them too, and there is nothing to say of them. */
+  const behindOwn = new Set<ID>()
   for (const lying of names) {
-    const hider = hiderOf(placesOnName(lying), NAME_HIDDEN, (at) => before(at, lying.node.id))
+    const places = placesOnName(lying)
+    const hider = hiderOf(places, NAME_HIDDEN, (at) => before(at, lying.node.id))
     if (hider) behind.set(lying.node.id, hider)
+    else if (hiderOf(places, NAME_HIDDEN, before)) behindOwn.add(lying.node.id)
   }
   const unseen = new Set(wordsBehind.map(({ words }) => words.id))
   const onHeads = wordsOnHeads(view, edges, routes, baseOf, eye, (at) => before(at).length > 0, steps).filter(({ words }) => !unseen.has(words.id))
@@ -309,7 +313,7 @@ export function hiddenIn3d(view: ArchDocument, routes: ReadonlyMap<ID, RoutedEdg
   const meeting = namesThatMeet(under, steps)
   // Of a shape that is behind another its name goes without saying, and the app gives it no plate for that.
   const goneWhole = new Set(shapesBehind.map(({ shape }) => shape.id))
-  const hiddenHere = new Set([...behind.keys()].filter((id) => !goneWhole.has(id)))
+  const hiddenHere = new Set([...behind.keys(), ...behindOwn].filter((id) => !goneWhole.has(id)))
   let known: ReadonlySet<ID> | undefined
   const lying = (): ReadonlySet<ID> => (known ??= namesLying({ view, shown, names, edges, routes, baseOf, eye, frame, behind: hiddenHere }))
   const found = { behind: shapesBehind, wordsBehind, onHeads, partly, eye, pose, lying }

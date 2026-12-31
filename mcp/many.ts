@@ -13,7 +13,7 @@ import type { Item, Pace, ToLookAt } from '../cli/many'
 import { pathInMarks, pathSaid } from '../cli/pathSaid'
 import { exactId, forgivingId, idFound, inWorkspace } from '../cli/where'
 import type { Where } from '../cli/where'
-import { EXPORT_FORMATS, readSheetOptions, SHEET_CELLS_AT_MOST, SHEET_OPTIONS } from '../server'
+import { EXPORT_FORMATS, readSheetOptions, SHEET_CELLS_AT_MOST, SHEET_OPTIONS, viewsSaid } from '../server'
 import type { ExportFormat, ExportRequestOptions, ExportWhat } from '../server'
 import { PAGES_AT_MOST } from '../server/pagesAtOnce'
 import { fixableSaid, operationWritten } from '../src/api'
@@ -222,14 +222,16 @@ export async function sheetOfSeveral(over: OverLevels, options: ExportRequestOpt
   const inOrder = cells.map(({ label, of }) => (of instanceof CliError || of.inside === null || of.inside.name.trim() === '' ? label : `${label} ${show(of.inside.name)}`))
   const text = answerOf(`${which} in one picture, row by row: ${inOrder.join(', ')}.`, cells.length - refused.length, [
     ...linesToLookAt(refused),
+    ...viewsSaid(sheet.cells.map((cell, at) => ({ label: cells[at].label, ...(cell.ok ? { seenFrom: cell.seenFrom } : {}) }))),
     ...(last < all.length ? [`${all.length - last} more: the same call with "from": ${last + 1}.`] : []),
-    ...(drawn === undefined || cells.length === 1 ? [] : [`One of them, larger: screenshot_diagram ${callOf(drawn)}`]),
+    ...(drawn === undefined || cells.length === 1 ? [] : [`One of them, larger: screenshot_diagram ${callOf(drawn, taken.view)}`]),
   ])
   return { png: sheet.bytes, text }
 }
 
 /** The fields that name one diagram in a call to copy. */
-const callOf = ({ named: { id, level } }: DiagramOfRun): string => `{"id": ${showWhole(id)}${level === undefined ? '' : `, "diagram": ${showWhole(level)}`}}`
+const callOf = ({ named: { id, level } }: DiagramOfRun, camera?: string): string =>
+  `{"id": ${showWhole(id)}${level === undefined ? '' : `, "diagram": ${showWhole(level)}`}${camera === undefined ? '' : `, "camera": ${show(camera)}`}}`
 
 /** Refuses what shows a part of a diagram, or a size, beside a picture of several. */
 export function refuseOfOnePicture(fields: Readonly<Record<string, unknown>>): void {

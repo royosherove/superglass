@@ -175,7 +175,7 @@ describe('what the page says of a 3D picture that reads well', () => {
     const { doc, warnings } = createFromOps('Bakery', [{ op: 'setSettings', ...settings }])
     expect(warnings).toEqual([])
     expect(doc.settings).toMatchObject(settings)
-    expect(typed(said).map(([name]) => name)).toEqual(['screenshot'])
+    expect(typed(said).map(([name]) => name)).toEqual(['check', 'screenshot'])
     for (const words of typed(said)) expectCommand(words)
   })
 })

@@ -311,6 +311,8 @@ export interface ExportedFile {
   phase?: string
   /** Where the camera of a picture stands, or could: a picture that asked for the clearest view, or one from the usual view that hides more than that would. */
   camera?: string
+  /** With the camera "clearest": from where it looks, in a few words. */
+  seenFrom?: string
 }
 
 /** Thrown when an export cannot be done. `status` is the HTTP status it maps to. */
@@ -2010,7 +2012,7 @@ export class Exporter {
     // What the film does not show of what was asked is known only once the page has read the recording: its sentence stands last.
     const notShown = recording && 'take' in recording ? notInVideo(recording.notRecorded) : []
     const small = what === 'diagram' && given === undefined ? smallWordsIn(doc, format, options, rendered, only?.ids) : null
-    return { bytes: rendered, mime, filename, renderer: 'browser', ...saying([...toldWith, ...notShown, ...(small === null ? [] : [small])]), ...(only ? { only: only.shown } : {}), ...(camera.said === undefined ? {} : { camera: camera.said }) }
+    return { bytes: rendered, mime, filename, renderer: 'browser', ...saying([...toldWith, ...notShown, ...(small === null ? [] : [small])]), ...(only ? { only: only.shown } : {}), ...(camera.said === undefined ? {} : { camera: camera.said }), ...(camera.seenFrom === undefined ? {} : { seenFrom: camera.seenFrom }) }
   }
 
   /** @param worked the work that the laying out of the file has done already, in milliseconds */

@@ -1,8 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { THE_3D_VIEW, THIS_DRAWING } from '../src/ui/settings/words.ts'
-import { openApp, openSettingsHeading, toSettingsTab } from './helpers.ts'
-import { partsBehind } from './settingsLookKit.ts'
+import { openApp, openSettingsHeading, partsBehind, toSettingsTab } from './helpers.ts'
 
 /**
  * Settings covers the middle of the drawing. A choice of "Look" whose change the drawing shows beside the window

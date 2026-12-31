@@ -350,7 +350,7 @@ export interface NameAsk {
    */
   labelStays?: boolean
   /**
-   * The body of another shape stands before its letters where it lies (`nameBehind` of geometry/behindBodies.ts). It
+   * The body of a shape stands before its letters where it lies (`nameBehind` of geometry/behindBodies.ts). It
    * stands over its shape first and under it last, where it would lie on the shape that hides it; it takes a place on
    * no other shape while one is free, and keeps clear of the words that stay as they are drawn (`NameStage.asDrawn`).
    */

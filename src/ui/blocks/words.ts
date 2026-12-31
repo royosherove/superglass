@@ -1,4 +1,4 @@
-import { nameOnOneLine } from '../../api/labelSaid'
+import { nameInMarksWhole, nameOnOneLine } from '../../api/labelSaid'
 import type { InsertPlan } from '../../model/block'
 import { phasesOf } from '../../model/phases'
 import type { ArchDocument, ID } from '../../model/types'
@@ -17,7 +17,7 @@ const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n ==
 
 const shape = (doc: ArchDocument, id: ID | undefined): string => (id !== undefined && doc.nodes[id] ? nameOf(doc.nodes[id]) : 'a shape')
 
-const story = (doc: ArchDocument, id: ID | undefined): string => `“${doc.factory?.scenarios.find((one) => one.id === id)?.name ?? 'the story'}”`
+const story = (doc: ArchDocument, id: ID | undefined): string => nameInMarksWhole(doc.factory?.scenarios.find((one) => one.id === id)?.name ?? 'the story')
 
 const listed = (numbers: readonly number[]): string => (numbers.length < 2 ? `step ${numbers[0]}` : `steps ${numbers.slice(0, -1).join(', ')} and ${numbers[numbers.length - 1]}`)
 

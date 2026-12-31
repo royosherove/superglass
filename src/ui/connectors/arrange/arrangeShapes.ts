@@ -1,9 +1,11 @@
 import { leftToFixIn, ordersIn } from '../../../api/arrangedLeaves'
-import { connectorsThrough, planTidy, tidied } from '../../../api/connectorTidy'
+import { connectorsThrough, planTidy, TIDY_WEIGHTS, tidied } from '../../../api/connectorTidy'
+import type { TidyPlan } from '../../../api/connectorTidy'
 import { layoutDiagram, pastAFile, ZonesTooDeep } from '../../../api/layout'
 import type { LayoutDirection, LeftToFix, PastAFile } from '../../../api/layout'
 import type { OrdersAsked } from '../../../api/layoutOrders'
 import { floorsKeptClear, liesOn, placeShapes, shownShapes } from '../../../api/layoutShapes'
+import type { Count } from '../../../api/layoutShapes'
 import { crowdedIn3d } from '../../../api/roomIn3d'
 import { tidy as toThreeDecimals } from '../../../commands/arrange'
 import { zoneOfNode } from '../../../model/factory'
@@ -17,7 +19,8 @@ import type { ArchDocument, DiagramContent, EdgeItem, ID, NodeItem } from '../..
  * rows) that follow the connectors, on the grid, a zone carried with what is in it, a band for each layer. It is
  * handed the count that `layout` hands it (`leftToFixIn`, api/arrangedLeaves.ts), so both choose alike where the
  * shapes of a following layer stand over their partners, and tries other orders where connectors cross as `layout`
- * does (`ordersIn`).
+ * does (`ordersIn`). Where they took another order than the arranger's own, the two are held beside each other as
+ * they are once their connectors are tidied, and the arranger's own is taken where it has fewer crossings then.
  *  - Everything: the layers that hold a shape a person can move are arranged; a shape on such a layer that
  *    stays (locked, or off the stage) is marked locked on the copy, so the layout leaves it. The layout does not
  *    go round a shape that stays: where a moved shape would lie on one, nothing is planned. A zone is carried
@@ -123,21 +126,61 @@ function loopsCarried(doc: ArchDocument, nodes: Record<ID, NodeItem>, touched: r
   return carried
 }
 
+/** The document with its shapes as an arrangement has them, and its connectors tidied for that. */
+interface Tidied {
+  arranged: ArchDocument
+  carried: Record<ID, EdgeItem>
+  tidy: TidyPlan
+}
+
+/** The connectors of moved shapes, given up and tidied in the document as it will be; a loop is carried instead. `workAtMost` ends the tidy, and `told` hears its work (`planTidy`). */
+function tidiedWith(doc: ArchDocument, nodes: Record<ID, NodeItem>, reach: ReadonlySet<ID>, told?: Count, workAtMost?: number): Tidied {
+  const touched = Object.values(doc.edges)
+    .filter((edge) => reach.has(edge.id) && (!!nodes[edge.source.nodeId] || !!nodes[edge.target.nodeId]))
+    .map((edge) => edge.id)
+  const carried = loopsCarried(doc, nodes, touched)
+  const arranged: ArchDocument = { ...doc, nodes: { ...doc.nodes, ...nodes }, edges: { ...doc.edges, ...carried } }
+  return { arranged, carried, tidy: planTidy(arranged, touched, true, TIDY_WEIGHTS, told, workAtMost) }
+}
+
+/** What a press has tidied, by the places of the shapes: the arrangement that it takes is not tidied again. */
+type Tidies = Map<string, Tidied>
+
+const placesOf = (nodes: Record<ID, NodeItem>): string => JSON.stringify(Object.values(nodes).map(({ id, position, size, rotation }) => [id, position, size, rotation]))
+
+const shapesOf = (content: DiagramContent, ids: readonly ID[]): Record<ID, NodeItem> => Object.fromEntries(ids.map((id) => [id, content.nodes[id]]))
+
 /**
- * The connectors of moved shapes, given up and tidied in the document as it will be; a loop is carried instead.
+ * How much work the tidy of one arrangement may tell while two are held beside each other: about a second. The
+ * dearest example that comes with the app tells 6 million. Past it the order that the tries found stands.
+ */
+const FINISH_WORK_AT_MOST = 20_000_000
+
+/** What an arrangement leaves once its connectors are tidied. It is counted among the shapes that the layout is handed. */
+function finishedIn(doc: ArchDocument, reach: ReadonlySet<ID>, tidies?: Tidies): OrdersAsked['finished'] {
+  return (content, moved) => {
+    const among = <Item>(items: Record<ID, Item>, kept: Record<ID, unknown>): Record<ID, Item> => Object.fromEntries(Object.entries(items).filter(([id]) => Object.hasOwn(kept, id)))
+    const nodes = shapesOf(content, moved)
+    let work = 0
+    const done = tidiedWith({ ...doc, nodes: among(doc.nodes, content.nodes), edges: among(doc.edges, content.edges) }, nodes, reach, (units) => (work += units), FINISH_WORK_AT_MOST)
+    // A tidy that its bound ended is not the one that the press would make.
+    if (work >= FINISH_WORK_AT_MOST) return null
+    tidies?.set(placesOf(nodes), done)
+    const { crossings, through, shared, label, round } = done.tidy.after
+    return { crossings, toFix: through + shared + label + round }
+  }
+}
+
+/**
+ * The plan for shapes that stand as `nodes` has them, with their connectors tidied.
  * Every arrangement comes through here with its shapes as they will stand: one that a file cannot hold ends here.
  */
-function withConnectors(doc: ArchDocument, nodes: Record<ID, NodeItem>, request: ArrangeRequest, stayed: number, held = 0): ArrangePlan {
+function withConnectors(doc: ArchDocument, nodes: Record<ID, NodeItem>, request: ArrangeRequest, stayed: number, held = 0, tidies?: Tidies): ArrangePlan {
   const moved = Object.keys(nodes)
   if (moved.length === 0) return nothing(stayed, undefined, held)
   const past = pastAFile(Object.values(nodes))
   if (past.shapes + past.zones > 0) return nothing(stayed, { kind: 'outside', ...past }, held)
-  const touched = Object.values(doc.edges)
-    .filter((edge) => request.reach.has(edge.id) && (!!nodes[edge.source.nodeId] || !!nodes[edge.target.nodeId]))
-    .map((edge) => edge.id)
-  const carried = loopsCarried(doc, nodes, touched)
-  const arranged: ArchDocument = { ...doc, nodes: { ...doc.nodes, ...nodes }, edges: { ...doc.edges, ...carried } }
-  const tidy = planTidy(arranged, touched, true)
+  const { arranged, carried, tidy } = tidies?.get(placesOf(nodes)) ?? tidiedWith(doc, nodes, request.reach)
   // Counted over the whole drawing, before the press and after it: a moved shape may be set down on the line
   // of a connector between two shapes that stayed, and that connector keeps its route.
   const was = connectorsThrough(doc)
@@ -199,9 +242,9 @@ function arrangeEverything(doc: ArchDocument, request: ArrangeRequest, leftToFix
   const stacked = doc.settings.layersApart === true
   const roomy = request.layer === undefined && Object.keys(doc.nodes).every((id) => !stays(id))
   const crowded = (arranged: DiagramContent): number => crowdedIn3d({ ...doc, ...arranged })
-  const { moved } = layoutDiagram(copy, { layerIds, grid: doc.settings.gridSize, direction: request.direction, orders, stacked, ...(roomy && { crowded }) }, leftToFix)
-  const nodes: Record<ID, NodeItem> = {}
-  for (const id of moved) nodes[id] = copy.nodes[id]
+  const tidies: Tidies = new Map()
+  const { moved } = layoutDiagram(copy, { layerIds, grid: doc.settings.gridSize, direction: request.direction, orders: { ...orders, finished: finishedIn(doc, request.reach, tidies) }, stacked, ...(roomy && { crowded }) }, leftToFix)
+  const nodes = shapesOf(copy, moved)
   const placed = moved.map((id) => nodes[id]).filter((node) => node.kind !== 'zone')
 
   // The shapes that stay and stand in the way, each named by what holds it where it is.
@@ -230,11 +273,11 @@ function arrangeEverything(doc: ArchDocument, request: ArrangeRequest, leftToFix
   // The arrangement itself would do it (two zones of one size, each round the other's middle, are fitted one
   // round the other): said as for a selection, whose ways out work here too.
   if (strayed > 0) return nothing(stayed, { kind: 'no-room', shapes: placed.length, apart: new Set(placed.map((node) => zoneOfNode(doc, doc.nodes[node.id])?.id ?? null)).size > 1 }, held)
-  return withConnectors(doc, nodes, request, stayed, held)
+  return withConnectors(doc, nodes, request, stayed, held, tidies)
 }
 
 function arrangeSelection(doc: ArchDocument, selection: readonly ID[], request: ArrangeRequest, leftToFix: LeftToFix, orders: OrdersAsked): ArrangePlan {
-  const placed = placeShapes(doc, { shapes: selection, movable: request.movable, direction: request.direction, grid: doc.settings.gridSize, orders, stacked: doc.settings.layersApart === true }, leftToFix)
+  const placed = placeShapes(doc, { shapes: selection, movable: request.movable, direction: request.direction, grid: doc.settings.gridSize, orders: { ...orders, finished: finishedIn(doc, request.reach) }, stacked: doc.settings.layersApart === true }, leftToFix)
   if (placed.tooLong) return nothing(placed.stayed, { kind: 'too-long', ...placed.tooLong })
   if (placed.noRoom) return nothing(placed.stayed, { kind: 'no-room', ...placed.noRoom })
   return withConnectors(doc, placed.nodes, request, placed.stayed)

@@ -262,7 +262,7 @@ export function fromTheFirstSays(count: number): string {
  * later phase is in hand (Arrange, a bar of a Sankey that its Sankey lays): the one shape's name (none: it is counted), or how many. Such a move is not the phase's.
  */
 export function movedInEveryPhaseSays(name: string | undefined, shapes: number): string {
-  return `${shapes === 1 && name ? `“${name}”` : thingsSaid(shapes, 0)} moved in every phase.`
+  return `${shapes === 1 && name ? nameInMarksWhole(name) : thingsSaid(shapes, 0)} moved in every phase.`
 }
 
 /**

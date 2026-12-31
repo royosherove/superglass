@@ -1,7 +1,7 @@
 import { checkSteps } from '../src/api/checkBound'
-import { asksClearest, CLEAREST, CLEAREST_STEPS_AT_MOST, clearestSaid, clearestView, faultsFrom, hiddenSaid, UNASKED_STEPS_AT_MOST, usualStandsSaid } from '../src/api/clearestView'
+import { asksClearest, CLEAREST, CLEAREST_STEPS_AT_MOST, clearestSaid, clearestView, faultsFrom, hiddenSaid, lookedFrom, UNASKED_STEPS_AT_MOST, usualStandsSaid } from '../src/api/clearestView'
 import type { ArchDocument } from '../src/model/types'
-import { cameraDrawsFile, isFlatView, savedViewAsked } from './pictureNames'
+import { isFlatView, savedViewAsked, showsTheView } from './pictureNames'
 import type { ExportRequestOptions } from './render'
 
 /** The camera "clearest" of a picture: where it stands is reckoned here (src/api/clearestView.ts), so that the page is handed a camera like any other. */
@@ -14,6 +14,8 @@ export interface CameraTaken {
   doc: ArchDocument
   options: ExportRequestOptions
   said?: string
+  /** From where it looks, in a few words, where the camera "clearest" was asked. */
+  seenFrom?: string
 }
 
 /**
@@ -26,14 +28,16 @@ export interface CameraTaken {
  */
 export function cameraTaken(doc: ArchDocument, what: string, format: string, options: ExportRequestOptions, closeUp: boolean, stage: { width: number; height: number }, most = { asked: CLEAREST_STEPS_AT_MOST, unasked: UNASKED_STEPS_AT_MOST }): CameraTaken {
   const { view, mode, projection, diagram } = options
-  if (!cameraDrawsFile(what, format, options.includeView) || isFlatView({ mode, camera: view, views: doc.views })) return { doc, options }
+  const picture = { mode, camera: view, views: doc.views }
+  if (!showsTheView(what, format, options.includeView, picture) || isFlatView(picture)) return { doc, options }
   if (asksClearest(view, doc.views)) {
     const taken = clearestView(doc, stage, projection, checkSteps(most.asked))
-    if (!taken) return { doc, options: { ...options, view: 'iso' }, said: usualStandsSaid(doc) }
+    if (!taken) return { doc, options: { ...options, view: 'iso' }, said: usualStandsSaid(doc), seenFrom: 'the usual view' }
     return {
       doc: { ...doc, views: [...doc.views, { id: CLEAREST, name: CLEAREST, pose: taken.pose }] },
       options: { ...options, view: CLEAREST },
       said: clearestSaid(taken, typeof diagram === 'string' ? diagram : undefined),
+      seenFrom: lookedFrom(taken),
     }
   }
   const usual = view === undefined || (typeof view === 'string' && view.trim().toLowerCase() === 'iso')

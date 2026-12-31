@@ -1,4 +1,5 @@
 import { count, inWords } from '../../api/insertDiagram'
+import { nameInMarksWhole } from '../../api/labelSaid'
 import { inMarks } from './copyNames'
 
 /** What the window of "Put a copy of a diagram here…" says, and what is said after it. Pure. */
@@ -16,7 +17,7 @@ export const REPLACE_INSIDE = 'Replace it'
 
 export const putTitle = (shape: string): string => `Put a copy of a diagram inside ${inMarks(shape)}`
 export const replaceTitle = (shape: string): string => `Replace what is inside ${inMarks(shape)}?`
-export const noneCalled = (typed: string): string => `No diagram of your workspace is called “${typed.trim()}”.`
+export const noneCalled = (typed: string): string => `No diagram of your workspace is called ${nameInMarksWhole(typed)}.`
 export const readingOne = (name: string): string => `Reading ${inMarks(name)}…`
 export const noLongerThere = (name: string): string => `Your workspace no longer has ${inMarks(name)}. Nothing was changed.`
 export const unreadableNow = (name: string): string => `${inMarks(name)} could not be read. Nothing was changed.`

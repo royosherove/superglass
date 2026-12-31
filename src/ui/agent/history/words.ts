@@ -1,3 +1,4 @@
+import { nameInMarksWhole } from '../../../api/labelSaid'
 import { NAME } from '../../../name.mjs'
 import type { Chat } from '../chat'
 
@@ -191,15 +192,15 @@ export const DELETE_REACH = `A delete removes what ${NAME.display} kept. Your ag
  */
 export const IS_OPEN = 'This is the chat you have open.'
 export const AGENT_IS_WORKING = 'The agent is working in the chat you have open. Stop it, or wait for it to finish.'
-export const ofAnother = (diagramName: string): string => `This chat is about “${diagramName}”.`
-export const ofOneGone = (diagramName: string): string => `This chat is about “${diagramName}”, which is no longer in the workspace. It can be read, copied and deleted.`
-export const ofEarlierOne = (diagramName: string): string => `This chat is about an earlier diagram called “${diagramName}”: the one in the workspace now took its place. It can be read, copied and deleted.`
+export const ofAnother = (diagramName: string): string => `This chat is about ${nameInMarksWhole(diagramName)}.`
+export const ofOneGone = (diagramName: string): string => `This chat is about ${nameInMarksWhole(diagramName)}, which is no longer in the workspace. It can be read, copied and deleted.`
+export const ofEarlierOne = (diagramName: string): string => `This chat is about an earlier diagram called ${nameInMarksWhole(diagramName)}: the one in the workspace now took its place. It can be read, copied and deleted.`
 
 /** Beside the reason for a chat of another diagram: the one press that opens that diagram on this stage and goes on there. */
-export const openAndGoOn = (diagramName: string): string => `Open “${diagramName}” and go on with this chat`
+export const openAndGoOn = (diagramName: string): string => `Open ${nameInMarksWhole(diagramName)} and go on with this chat`
 
 /** Under the buttons, where that press could not open the chat's diagram: the stage is as it was. */
-export const notOpened = (diagramName: string): string => `“${diagramName}” could not be opened from the workspace. This chat can be read and copied.`
+export const notOpened = (diagramName: string): string => `${nameInMarksWhole(diagramName)} could not be opened from the workspace. This chat can be read and copied.`
 
 const RETOLD = 'again, shortened, and sees the diagram as it is now.'
 

@@ -242,13 +242,13 @@ describe('hover, pointer, canvasTools and labels beside an export that has nothi
     expect(handed[0]).not.toBe(handed[1])
   })
 
-  it('names no option of the labels beside a picture as svg, which is written in the same bytes however its labels are asked', async () => {
+  it('names no option of the labels beside a picture as svg, which is written in the same bytes however its labels are asked, and says so', async () => {
     expect(await asked('svg', { labels: true })).toEqual({ status: 400, says: REFUSED.labels })
     const plain = (await asked('svg', {})) as ExportedFile
     for (const labelMode of LABEL_MODES) {
       const written = (await asked('svg', { labelMode })) as ExportedFile
       keep(`the diagram as svg, labelMode ${labelMode}\t${sum(written.bytes)}`)
-      expect(written).toEqual(plain)
+      expect(written).toEqual({ ...plain, said: expect.stringMatching(/^"options\.labelMode" changed nothing: /) })
     }
     expect(page.opened).toBe(0)
   })

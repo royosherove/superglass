@@ -1,3 +1,4 @@
+import { nameInMarksWhole } from '../../api/labelSaid'
 import { listWords } from '../../model/listWords'
 import type { PutInPlan } from '../../model/putIn'
 import type { ID, NodeItem } from '../../model/types'
@@ -76,5 +77,5 @@ export function saysPut(plan: PutInPlan, { shapes, zone, nodes }: Told): string 
  * in a zone limits only what stands there; a budget that watches a shape it did not watch limits it from now on.
  */
 export function saysBudget({ holder, onlyIn }: BudgetChange): string {
-  return onlyIn === null ? `“${holder}” now limits what stands in it.` : `“${holder}” now limits only what stands in “${onlyIn}”.`
+  return onlyIn === null ? `${nameInMarksWhole(holder)} now limits what stands in it.` : `${nameInMarksWhole(holder)} now limits only what stands in ${nameInMarksWhole(onlyIn)}.`
 }

@@ -1,3 +1,4 @@
+import { nameInMarksWhole } from '../../api/labelSaid'
 import { cutTo } from '../../model/line'
 import { storeyPlaces } from '../../model/storey'
 import type { ID, Layer, NodeItem } from '../../model/types'
@@ -565,12 +566,12 @@ export function mergeDownRefusal(layers: readonly Layer[], id: ID, ticked: numbe
 
 /** Toast shown after the ticked layers were merged: what happened, and that it can be undone. */
 export function mergedMessage(count: number, into: string, undoKeys: string | undefined): string {
-  return `Merged ${plural(count, 'layer', 'layers')} into “${into}”. ${undoKeys ? `${undoKeys} brings them back.` : 'Undo brings them back.'}`
+  return `Merged ${plural(count, 'layer', 'layers')} into ${nameInMarksWhole(into)}. ${undoKeys ? `${undoKeys} brings them back.` : 'Undo brings them back.'}`
 }
 
 /** Toast shown after one layer was merged into the one below it. */
 export function mergedDownMessage(name: string, into: string, undoKeys: string | undefined): string {
-  return `Merged “${name}” into “${into}”. ${undoKeys ? `${undoKeys} brings it back.` : 'Undo brings it back.'}`
+  return `Merged ${nameInMarksWhole(name)} into ${nameInMarksWhole(into)}. ${undoKeys ? `${undoKeys} brings it back.` : 'Undo brings it back.'}`
 }
 
 /* -------------------------------------------------------------------- split */
@@ -588,7 +589,7 @@ export function splitGoesLine(goes: number, locked: number): string {
 
 /** Toast shown after a layer was split: what went to the new layer `name` beside `from`, what stayed, and that it can be undone. */
 export function splitMessage(goes: number, name: string, from: Pick<Layer, 'name'>, locked: number, undoKeys: string | undefined): string {
-  const beside = `“${name}” beside “${called(from)}”`
+  const beside = `${nameInMarksWhole(name)} beside ${nameInMarksWhole(called(from))}`
   const what = goes === 0 ? `Added the empty layer ${beside}` : `Moved ${plural(goes, 'shape', 'shapes')} to the new layer ${beside}`
   return `${what}${lockedStay(locked)}. ${undoKeys ? `${undoKeys} takes it back.` : 'Undo takes it back.'}`
 }
@@ -656,7 +657,7 @@ export function countTooltip(count: number, selected: number, shown: number | nu
 
 /** Toast shown after a layer is deleted: says what went with it and how to get it back. */
 export function deletedLayerMessage(name: string, shapeCount: number, undoKeys: string | undefined): string {
-  const what = shapeCount === 0 ? `Deleted layer “${name}”.` : `Deleted layer “${name}” with ${plural(shapeCount, 'shape', 'shapes')}.`
+  const what = shapeCount === 0 ? `Deleted layer ${nameInMarksWhole(name)}.` : `Deleted layer ${nameInMarksWhole(name)} with ${plural(shapeCount, 'shape', 'shapes')}.`
   return `${what} ${undoKeys ? `Press ${undoKeys} to bring it back.` : 'Undo brings it back.'}`
 }
 
@@ -685,7 +686,7 @@ export function lockedLayerMessage(layer: Pick<Layer, 'name'>): string {
 
 /** Toast shown after "Move selection here". */
 export function movedSelectionMessage(count: number, layerName: string): string {
-  return `Moved ${plural(count, 'shape', 'shapes')} to “${layerName}”.`
+  return `Moved ${plural(count, 'shape', 'shapes')} to ${nameInMarksWhole(layerName)}.`
 }
 
 /** The click that ticks a layer beside the others, with the held key by its word on this keyboard: "Cmd-click" on a Mac, "Ctrl-click" elsewhere. */

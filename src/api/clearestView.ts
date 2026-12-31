@@ -136,18 +136,22 @@ export const usualStandsSaid = (view: ArchDocument): string | undefined =>
 
 const whole = (place: CameraPose['position']): number[] => place.map(Math.round)
 
+/** From where that is, in a few words: round from the front, and up. */
+export const lookedFrom = ({ look, pose }: Pick<ClearestView, 'look' | 'pose'>): string =>
+  look === USUAL ? 'the usual view' : `${Math.abs(look.round)} degrees round${look.round < 0 ? ' to the left' : ''}, ${look.up} up${pose.projection === 'orthographic' ? ', without perspective' : ''}`
+
 /** Which view a picture was taken from, with the operation that keeps it. `diagram`: the diagram inside a shape that the picture is of. */
 export function clearestSaid({ look, pose, faults, usual, partly, partlyUsual }: ClearestView, diagram?: ID): string {
   const inside = diagram === undefined ? {} : { diagram }
+  const from = lookedFrom({ look, pose })
   const without = pose.projection === 'orthographic'
   const kept = (camera: object): string => `To keep it: ${JSON.stringify({ op: 'saveView', name: KEPT_AS, ...camera, ...inside })}`
   if (look === USUAL) {
     const there = faults === 0 ? `: ${NONE} there` : `. ${COUNTED}: ${faults} there`
     const fewest = faults + partly === 0 ? '' : `${partly > 0 ? `, and ${partly} ${partly === 1 ? 'shape is' : 'shapes are'} partly behind others` : ''}. None of the other views tried has fewer`
-    return `Taken from the usual view${there}${fewest}. ${kept({ look: 'iso', ...(without ? { projection: pose.projection } : {}) })}`
+    return `Taken from ${from}${there}${fewest}. ${kept({ look: 'iso', ...(without ? { projection: pose.projection } : {}) })}`
   }
   const { position, target, projection, zoom } = pose
-  const from = `${Math.abs(look.round)} degrees round${look.round < 0 ? ' to the left' : ''}, ${look.up} up${without ? ', without perspective' : ''}`
   const there = faults > 0 ? `. ${COUNTED}: ${faults} there, ${usual} from the usual view` : `: ${NONE} there${usual > 0 ? `; from the usual view ${usual} ${usual === 1 ? 'is' : 'are'}` : ''}`
   return `Taken from ${from}${there}${partly + partlyUsual > 0 ? `; shapes partly behind others: ${partly} there, ${partlyUsual} from the usual view` : ''}. ${kept({ position: whole(position), target: whole(target), projection, ...(without ? { zoom: Number(zoom.toPrecision(3)) } : {}) })}`
 }

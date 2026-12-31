@@ -1,3 +1,4 @@
+import { nameInMarksWhole } from '../../api/labelSaid'
 import { copyOffset } from '../../commands/copyBeside'
 import { getCommand, isEnabled, runCommand } from '../../commands/registry'
 import { stepFontSize } from '../../commands/styleOps'
@@ -181,7 +182,7 @@ function applyDiagram(by: SimilarBy): void {
     .map((other) => other.id)
   if (ids.length === 0) return
   useDoc.getState().linkSubDiagram(ids, diagram.id)
-  useUI.getState().toast(`Applied “${diagram.name}” to ${ids.length === 1 ? '1 more shape' : `${ids.length} more shapes`}.`)
+  useUI.getState().toast(`Applied ${nameInMarksWhole(diagram.name)} to ${ids.length === 1 ? '1 more shape' : `${ids.length} more shapes`}.`)
 }
 
 /* ---------------------------------------------------------------- actions */

@@ -444,7 +444,7 @@ function numberTooLarge(ops: readonly unknown[]): ServerError | undefined {
 
 /** Whether a part of an answer says of one cell of a sheet that it was drawn, or why it was not. */
 const isSheetCell = (cell: unknown): cell is SheetCell =>
-  isRecord(cell) && (cell.name === undefined || typeof cell.name === 'string') && (cell.ok === true || (cell.ok === false && typeof cell.error === 'string' && typeof cell.status === 'number'))
+  isRecord(cell) && (cell.name === undefined || typeof cell.name === 'string') && ((cell.ok === true && (cell.seenFrom === undefined || typeof cell.seenFrom === 'string')) || (cell.ok === false && typeof cell.error === 'string' && typeof cell.status === 'number'))
 
 export class ArchClient {
   /** `http://127.0.0.1:4317` */

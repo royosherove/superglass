@@ -440,7 +440,7 @@ describe('the size of the text on a new shape of a drawing', () => {
 
 describe('the sources and the size of the text on the shapes of a drawing', () => {
   it('nothing that draws, measures, exports or checks names the setting or asks for it: a shape says its own size', () => {
-    const theirs = SOURCES.filter(([file]) => file.startsWith('src/scene/') || file.startsWith('src/export/') || file === 'src/api/check.ts')
+    const theirs = SOURCES.filter(([file]) => file.startsWith('src/scene/') || file.startsWith('src/export/') || ['src/api/check.ts', 'src/api/checkShared.ts', 'src/api/readingNotes.ts'].includes(file))
     expect(theirs.length).toBeGreaterThan(100)
     expect(theirs.filter(([, text]) => /shapeFontSize|shapeTextSize|ShapeTextSize|SHAPE_TEXT_SIZE/.test(text)).map(([file]) => file)).toEqual([])
   })

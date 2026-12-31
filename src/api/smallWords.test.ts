@@ -52,6 +52,31 @@ describe('the words of connectors in a picture', () => {
     expect(smallWordsSaid(doc, PICTURE)).toMatch(/^The words of 1 connector are too small to read in this picture \(about \d px high\): a picture of \d+ x \d+ px makes them 11 px\.$/)
   })
 
+  it('reckons a flat picture as it lays the layers: one over another, or apart with the names of the layers beside the rows', () => {
+    const stack = (more: Op[]): ArchDocument =>
+      applyOps(createDocument('Bakery'), [
+        { op: 'updateLayer', layer: 'Layer 1', name: 'Customer channels of every branch' },
+        ...['Bakery kitchen', 'Suppliers'].map((name): Op => ({ op: 'addLayer', name })),
+        ...['Customer channels of every branch', 'Bakery kitchen', 'Suppliers'].flatMap((layer, row) => [0, 1].map((at): Op => ({ op: 'addShape', id: `t${row}${at}`, label: `Table ${row}${at}`, layer, position: { x: at * 900, z: 0 } }))),
+        ...[0, 1, 2].map((row): Op => ({ op: 'connect', from: `t${row}0`, to: `t${row}1`, label: 'passes on' })),
+        { op: 'setSettings', connectorFontSize: 5 },
+        ...more,
+      ]).doc
+    const size = (more: Op[], picture = {}): number => sizeIn(smallWordsSaid(stack(more), { ...PICTURE, ...picture }))
+    const APART: Op[] = [{ op: 'setSettings', layersApart: true }]
+    const over = size([])
+    const bare = size(APART, { layerNames: false })
+    const named = size(APART)
+    expect(over).toBeGreaterThan(5)
+    // The rows are wide, so the names at their left take of the width that the drawing had alone.
+    expect(bare).toBe(over)
+    expect(named).toBeGreaterThan(bare)
+    // In a low picture it is the height that the rows take, and laid apart they are three.
+    const low = (more: Op[]): number => size([{ op: 'setSettings', connectorFontSize: 10 }, ...more], { height: 300, layerNames: false })
+    expect(low([])).toBeNaN()
+    expect(low(APART)).toBeGreaterThan(10)
+  })
+
   it('reckons a 3D picture with all that it holds: the names of the layers, and the sheets also where they are hidden', () => {
     const wide = (more: Op[]): ArchDocument =>
       applyOps(createDocument('Bakery'), [

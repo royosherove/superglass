@@ -229,7 +229,7 @@ interface Named {
   tabAt: TabAsked | null
   /** The size its readable words are painted at, in pixels: the floor's, and larger for a name that a shape hides (`sizeBehind`). */
   size: number
-  /** The body of another shape stood before it in the last drawing it was looked at in: while the camera moves it is so until little of it is left there. */
+  /** The body of a shape stood before it in the last drawing it was looked at in: while the camera moves it is so until little of it is left there. */
   behind: boolean
   /** It was small in the last drawing it was measured in: while the camera moves it turns back only from its floor and a quarter. */
   small: boolean
@@ -1341,7 +1341,7 @@ function Names() {
       // A single picture has no other view to read a text or a note in: a name that is large enough on its tag is
       // held ready there, to be asked as a small one is where the tag would cover such words (`tagsOverWords`, below).
       const tag = named.small || !picture ? null : tagSeen(node, base)
-      // A name that is large enough and lies behind another shape is asked as a small one is.
+      // A name that is large enough and lies behind a shape is asked as a small one is.
       const level = in3d && small.lies && !tag && onStage(here) ? liesAt(named, lyingY) : null
       if (level) hides ??= hidingBodies(doc, wallAt.current)
       const wasBehind = named.behind

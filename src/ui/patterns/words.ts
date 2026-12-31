@@ -1,3 +1,5 @@
+import { nameInMarksWhole } from '../../api/labelSaid'
+
 /**
  * The words of the tab "Patterns" that are the page's own: its names, its buttons, its legend. What is said OF a
  * pattern, a made drawing or a reference is the model's (src/patterns/words.ts) and is never written here.
@@ -46,7 +48,7 @@ export const KEYS = {
 export const KEEPING_UNREAD = 'The reference factories this browser keeps could not be read, so none of them is shown.'
 
 /** A kept reference that is refused, named when it has a name: so a person with several can tell which one. */
-export const refusedSays = (name: string | null, sentence: string): string => (name === null ? sentence : `“${name}”: ${sentence}`)
+export const refusedSays = (name: string | null, sentence: string): string => (name === null ? sentence : `${nameInMarksWhole(name)}: ${sentence}`)
 
 /** "4 questions" on a pattern's card. */
 export const questionCount = (count: number): string => (count === 1 ? '1 question' : `${count} questions`)

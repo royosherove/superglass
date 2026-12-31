@@ -1,3 +1,4 @@
+import { nameInMarksWhole } from '../../api/labelSaid'
 import { toast } from '../../commands/context'
 import { layerById } from '../../model/layers'
 import type { ID, Layer } from '../../model/types'
@@ -107,7 +108,7 @@ export function toggleFromTag(id: ID, workOn: ID = id): void {
   const next = nextToWorkOn(id)
   if (!next) return
   activateLayer(next.id)
-  toast(`Now on layer “${nameOf(next.name)}”.`)
+  toast(`Now on layer ${nameInMarksWhole(nameOf(next.name))}.`)
 }
 
 /**

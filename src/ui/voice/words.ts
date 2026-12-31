@@ -1,3 +1,4 @@
+import { nameInMarksWhole } from '../../api/labelSaid'
 import { variableWritten } from '../../api/variables.mjs'
 import { NAME } from '../../name.mjs'
 import type { HearingAbout } from '../../voice/about'
@@ -176,7 +177,7 @@ export function madeNotShown(line: string): string {
 }
 /** The diagram a spoken turn made has come onto the stage: it has a chat of its own, so the talk starts fresh there. */
 export function nowOn(name: string): string {
-  return `Now on “${name}”: a new chat.`
+  return `Now on ${nameInMarksWhole(name)}: a new chat.`
 }
 
 /** "Heard “undo”: Undo": one of the app's own words, and what became of it. */

@@ -1,4 +1,5 @@
-import { outOfReach } from '../connectTo/words'
+import { nameInMarksWhole } from '../../api/labelSaid'
+import { outOfReach } from '../connectTo/outOfReach'
 import type { Obstacle } from '../connectTo/words'
 import { someNames } from '../wrap/words'
 import type { Side } from './map'
@@ -22,7 +23,7 @@ const OUTSIDE: Record<Side, string> = { in: 'From outside', out: 'To outside' }
  */
 export function sideHead(side: Side, neighbours: number, within: string | null): string {
   if (neighbours > 0) return `${COMES_IN[side]} · ${neighbours}`
-  return within === null ? NOTHING[side] : `${NOTHING[side]} within “${within}”`
+  return within === null ? NOTHING[side] : `${NOTHING[side]} within ${nameInMarksWhole(within)}`
 }
 
 /** The shapes outside the open diagram that lead to the shape, or that it leads to, in the one line the map folds to: "From outside: Source control". */
@@ -47,7 +48,7 @@ export function outsideAllLabel(side: Side, shapes: number): string {
  * @param shown the shape's layer is shown in the diagram above
  */
 export function outsideSmall(says: string, above: string, shown: boolean): string {
-  const line = says === '' ? `outside, in “${above}”` : `outside · ${says}`
+  const line = says === '' ? `outside, in ${nameInMarksWhole(above)}` : `outside · ${says}`
   return shown ? line : `${line} · not shown`
 }
 
@@ -57,7 +58,7 @@ export function outsideSmall(says: string, above: string, shown: boolean): strin
  * @param goes a press leaves the diagram for the shape: it promises no going where none does
  */
 export function outsideLabel(name: string, above: string, goes: boolean): string {
-  const where = `${name}, outside this diagram, in “${above}”.`
+  const where = `${name}, outside this diagram, in ${nameInMarksWhole(above)}.`
   return goes ? `${where} Leave and go to it.` : where
 }
 
@@ -92,7 +93,7 @@ export function foldWords(neighbours: Record<Side, number>, outside: Record<Side
  * @param pressed the tile is a button: a press goes to the neighbour
  */
 export function tileLabel(name: string, said: readonly string[], layer: string | null, pressed: boolean): string {
-  const all = [name, ...said, ...(layer === null ? [] : [`on the layer “${layer}”`])].join(', ')
+  const all = [name, ...said, ...(layer === null ? [] : [`on the layer ${nameInMarksWhole(layer)}`])].join(', ')
   return pressed ? `${all}. Go to it.` : `${all}.`
 }
 

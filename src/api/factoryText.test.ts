@@ -1181,7 +1181,7 @@ describe('on the reference, "Agent platform 2027" (check 29)', () => {
 
 describe('what the texts may import (12, first paragraph)', () => {
   it('the engine, the words and the pure folders, each by its own path: no store of a browser, nothing of the interface', () => {
-    for (const file of ['factoryText.ts', 'factory.ts', 'outline.ts', 'check.ts', 'pictureNames.ts', 'index.ts']) {
+    for (const file of ['factoryText.ts', 'factory.ts', 'outline.ts', 'check.ts', 'checkShared.ts', 'readingNotes.ts', 'pictureNames.ts', 'index.ts']) {
       const source = readFileSync(new URL(`./${file}`, import.meta.url), 'utf8')
       const paths = [...source.matchAll(/from '([^']+)'/g)].map((match) => match[1])
       expect(paths.length, file).toBeGreaterThan(0)

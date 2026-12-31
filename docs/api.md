@@ -1147,7 +1147,8 @@ Each cell is drawn on a stage as small as itself, so that the names of the shape
 of them in a sheet of twenty. A diagram that could not be drawn keeps its cell, which says why; `status` is what a request for it alone would
 be answered with. The answer is `503` only where nothing can be drawn at all. `options` takes `mode`, `view`,
 `theme`, `background` and `labelMode` of [an export](#exports), for every cell alike: a sheet shows whole
-diagrams, each at one size. One sheet is made at a time, up to four of its cells side by side. A request that is
+diagrams, each at one size. With `"view": "clearest"` a cell that was drawn has `seenFrom`, from where it is seen
+(`"20 degrees round, 35 up"`, or `"the usual view"`): each diagram has a clearest view of its own. One sheet is made at a time, up to four of its cells side by side. A request that is
 closed ends its sheet.
 
 ---
@@ -4896,7 +4897,8 @@ How it went: done in 1.2 h, $1.80, one person, once.
 | `only` | every shape | A picture (`png`, `jpeg`, `webp`) of the diagram: the id or the label of a shape, or a list of them. The picture shows those shapes alone, with the connectors between them, each where it stands in the picture of the whole diagram: the same frame, the same camera, the same layer sheets and layer names. Pictures taken this way with the same size and camera line up shape for shape, so a diagram can be built up step by step. Nothing of the diagram changes. With `framing` `"view"` the picture is the view as the camera has it, with those shapes alone. It does not go with `shapes`, `layer`, a scenario or a movie. The answer says in the header `X-Superglass-Only` how many shapes the picture shows; an answer without that header did not take `only`. |
 | `projection` | as the camera has it | `"orthographic"`: a 3D picture or clip of the diagram without perspective, from any camera, with no view saved in the diagram. `"perspective"`: with perspective, also from a saved view that has none. Only a picture or a clip of the diagram takes it, or a PDF or a deck that does not leave out the picture of the view |
 
-An option that changes nothing in the file that was asked, such as `padding` beside a picture, and a name that is no
+An option that changes nothing in the file that was asked, such as `padding` beside a picture
+or `view` beside a deck without `includeView`, and a name that is no
 option but near one, are said in the header `X-Superglass-Said`, a sentence for each. The command line says them under `Wrote …`, and the MCP tools under the
 picture or the file.
 

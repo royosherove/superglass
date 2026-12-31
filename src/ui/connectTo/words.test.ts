@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { ADD_INSTEAD, ADD_INSTEAD_HINT, alreadyLeads, broughtIntoView, choosesNothing, CONNECTS_NOTHING, ENTER_ADDS_A_SHAPE, ENTER_GOES, GOES_NOWHERE, notSelected, outOfReach } from './words'
+import { outOfReach } from './outOfReach'
+import { ADD_INSTEAD, ADD_INSTEAD_HINT, alreadyLeads, broughtIntoView, choosesNothing, CONNECTS_NOTHING, ENTER_ADDS_A_SHAPE, ENTER_GOES, GOES_NOWHERE, notSelected } from './words'
 import type { Obstacle } from './words'
 
 /** The sentences of the two dialogs that find a shape by its name, where a shape cannot be chosen. */

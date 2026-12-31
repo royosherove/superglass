@@ -3,12 +3,21 @@
 ## Unreleased
 
 - In 3D, a name that the next shape hides now shows on a small plate at its own shape, in the app and in
-  pictures. The check names a hidden name only where there is no room for that. In a very large drawing
-  the check leaves out its notes on what is hard to read, and says so.
+  pictures. So does a name that its own shape hides when you look from behind. The check names a hidden
+  name only where there is no room for that. In a very large drawing the check leaves out its notes on
+  what is hard to read, and says so.
 - Arrange the shapes takes about half as long on a drawing of 50 shapes. Tidy the connectors and a
   layout are quicker too, and the drawing comes out the same. When a new drawing takes the place of
   another (`superglass new --replace`, `create_diagram`), the answer says how many stories and
   explanations of the earlier one it leaves out. Undo brings them back.
+- An export says when a camera, a view or a framing changed nothing in the file, such as `--camera`
+  beside a PowerPoint deck, and which option puts a picture of the view there. One picture of several
+  diagrams with `--camera clearest` says from where each is seen. A flat picture with its layers laid
+  apart says when the words on its connectors are too small to read.
+- Arrange the shapes and `layout` try several orders of the shapes, and now compare them once the
+  connectors are done. Some drawings end with fewer crossings.
+- A name with quotation marks in it stays between its own marks in the messages of the panels and
+  windows.
 - `layout` takes wider gaps in a diagram of several layers where shapes or names would hide each other in
   3D, and its answer has them as `spacing`. Arrange the shapes in the app does the same. `layout` and
   `fix` slide the label of a connector to a free place on its line, and move two labels apart that read as

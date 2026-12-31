@@ -14,8 +14,9 @@ import type { Count } from './layoutShapes'
  * or its zone.
  *
  * What the arranger does by itself is kept where nothing crosses in it, and wherever no other order has fewer
- * crossings and no more to fix by hand. The tries are made in one fixed order and end at a bound of work, never
- * at a time: the same drawing always gives the same arrangement.
+ * crossings and no more to fix by hand. What follows a layout may turn that about: so the arrangement that the
+ * tries end with is held beside the arranger's own once more, both finished (./layout.ts). The tries are made in one
+ * fixed order and end at a bound of work, never at a time: the same drawing always gives the same arrangement.
  */
 
 /** How the units of each line come into their order. */
@@ -40,12 +41,24 @@ export interface OrdersAsked {
   crossings: (arranged: DiagramContent, moved: readonly ID[], told: Count) => number | null
   /** How many things an arrangement leaves to fix by hand, asked after its crossings. */
   toFix: (arranged: DiagramContent, told: Count) => number
+  /**
+   * What the drawing has once whoever asked has finished an arrangement: its connectors with their sides, cured
+   * or tidied. `moved`: the shapes that stand elsewhere than before the layout. `arranged`: the shapes that it arranged.
+   * Null where that takes more work than one such count may. Absent where nothing follows the sides.
+   */
+  finished?: (content: DiagramContent, moved: readonly ID[], arranged: ReadonlySet<ID>) => Finished | null
   /** The tries of this layout end once they have told this much work, in the unit of `checkWork` (./check.ts). */
   workAtMost: number
   /** What the route of one connector is told as (`ROUTE_WORK`, ./check.ts). It is handed over, so that this file loads no check. */
   routeWork: number
   /** Hears the work of the tries. */
   told?: Count
+}
+
+/** What a finished arrangement leaves. */
+export interface Finished {
+  crossings: number
+  toFix: number
 }
 
 /**

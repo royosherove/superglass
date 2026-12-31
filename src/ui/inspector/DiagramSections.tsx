@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useReducer } from 'react'
+import { nameInMarksWhole } from '../../api/labelSaid'
 import { LAYERS_APART_HINT, LAYERS_APART_TITLE } from '../../commands/defs/layersApartWords'
 import { ICON_SET, NEXT_ICON_SET } from '../../commands/defs/themeWords'
 import { hasOwnCanvas, ONLY_THIS_DIAGRAM, setCanvasColour, turnOnlyThisDiagram, whyNotOnlyThis } from '../../commands/canvasColour'
@@ -101,7 +102,7 @@ export function WholeDocumentNote() {
   if (documentName === null) return null
   return (
     <p className="insp-note insp__scope" data-testid="whole-document-note">
-      {ownCanvas ? `${CANVAS_COLOUR} is for this diagram alone. The other` : 'These'} settings are for the whole document, “{documentName}”: every
+      {ownCanvas ? `${CANVAS_COLOUR} is for this diagram alone. The other` : 'These'} settings are for the whole document, {nameInMarksWhole(documentName)}: every
       diagram in it uses them. Saved views belong to this diagram.
     </p>
   )

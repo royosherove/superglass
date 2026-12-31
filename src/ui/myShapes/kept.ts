@@ -3,6 +3,7 @@
  * THIS BROWSER (its local storage), so they are not on another machine, and an agent cannot place one. Pure: the
  * text in, the list out; `store.ts` is the browser's side.
  */
+import { nameInMarksWhole } from '../../api/labelSaid'
 import { artworkFromText } from '../../art'
 import { readFiles } from '../../files/table'
 import type { Size3 } from '../../model/types'
@@ -29,10 +30,10 @@ export interface KeptShape extends OwnShape {
 }
 
 export const KEPT_FULL = `My shapes holds ${KEPT_LIMITS.shapes} shapes. Take one out to keep another.`
-export const keptAlready = (name: string): string => `“${name}” is in my shapes already.`
+export const keptAlready = (name: string): string => `${nameInMarksWhole(name)} is in my shapes already.`
 export const tooLargeToKeep = (name: string): string =>
-  `“${name}” is too large to keep in this browser: my shapes hold ${KEPT_LIMITS.characters.toLocaleString('en-US')} characters, and this shape alone is more.`
-export const noRoomToKeep = (name: string): string => `My shapes has no room left for “${name}”. Take a shape out to keep it.`
+  `${nameInMarksWhole(name)} is too large to keep in this browser: my shapes hold ${KEPT_LIMITS.characters.toLocaleString('en-US')} characters, and this shape alone is more.`
+export const noRoomToKeep = (name: string): string => `My shapes has no room left for ${nameInMarksWhole(name)}. Take a shape out to keep it.`
 
 type Raw = Record<string, unknown>
 const isRaw = (value: unknown): value is Raw => typeof value === 'object' && value !== null && !Array.isArray(value)

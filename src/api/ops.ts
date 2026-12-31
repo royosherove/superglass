@@ -9194,7 +9194,7 @@ const layout: Handler = (c, f, scope) => {
   if (written !== undefined && reference !== undefined) {
     c.fail('"shapes" and "layer" both say what to arrange: give one of them ("layer" for a whole layer, "shapes" for those shapes alone).')
   }
-  const orders = ordersIn(c.doc, scope.diagramId, BATCH_ORDERS_WORK_AT_MOST - c.arranging.tries, (units) => void (c.arranging.tries += units))
+  const orders = ordersIn(c.doc, scope.diagramId, BATCH_ORDERS_WORK_AT_MOST - c.arranging.tries, (units) => void (c.arranging.tries += units), true)
   const spaced = { grid: c.doc.settings.gridSize, direction, strategy, rankGap, nodeGap, orders, stacked: c.doc.settings.layersApart === true }
   // Gaps that somebody wrote are kept as they are, and so is what a layer or some shapes stand beside.
   const crowded = (arranged: DiagramContent): number => {

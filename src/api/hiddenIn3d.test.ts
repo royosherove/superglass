@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { exactRoutes } from '../geometry/routing'
 import { createDocument, createEdge, createLayer, createNode } from '../model/defaults'
 import type { ArchDocument, ID, NodeItem } from '../model/types'
 import { checkReport, describeCheck } from './check'
 import { checkSteps } from './checkBound'
+import { hiddenIn3d } from './hiddenIn3d'
 import { applyOps } from './ops'
+import { PICTURE_SIZE } from './pictureNames'
 
 /** What the check says of shapes, names and words that nobody sees in 3D. The shop is made up. */
 
@@ -167,6 +170,14 @@ describe('the note of a shape that is behind another in 3D, or its name', () => 
   it('says nothing of a name that a plate shows beside its shape, as every plain layout of a few shapes has one', () => {
     expect(in3d(laidOut())).toEqual([])
     expect(in3d(laidOut(150, -30))).toEqual([])
+  })
+
+  it('says nothing of a name that its own shape hides from its far side, and counts it as shown on a plate', () => {
+    const doc = opensFrom(laidOut(), 180, 35, 1600)
+    expect(in3d(doc)).toEqual([])
+    const { hidden, lying } = hiddenIn3d(doc, exactRoutes(doc), PICTURE_SIZE)
+    expect([hidden, [...lying()]]).toEqual([[], []])
+    expect([...hiddenIn3d(opensFrom(laidOut(), 0, 35, 1600), exactRoutes(doc), PICTURE_SIZE).lying()]).not.toEqual([])
   })
 
   it('names a name behind a solid tile where no plate has room', () => {

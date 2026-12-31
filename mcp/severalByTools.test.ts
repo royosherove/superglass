@@ -186,7 +186,7 @@ describe('screenshot_diagram of several', () => {
     const asked: Array<{ of: string[]; options: unknown }> = []
     vi.spyOn(ArchClient.prototype, 'sheet').mockImplementation(async (of, options): Promise<Sheet> => {
       asked.push({ of: of.map(({ id, diagram }) => `${id}${diagram === undefined ? '' : `/${diagram}`}`), options })
-      return { bytes: new Uint8Array([1, 2, 3]), width: 2400, height: 900, cells: of.map(({ id, diagram = null }) => ({ id, diagram, ...(id === NOT_READ ? { ok: false, error: 'It holds no diagram.', status: 400 } : { ok: true, name: id }) })) }
+      return { bytes: new Uint8Array([1, 2, 3]), width: 2400, height: 900, cells: of.map(({ id, diagram = null }) => ({ id, diagram, ...(id === NOT_READ ? { ok: false, error: 'It holds no diagram.', status: 400 } : { ok: true, name: id, ...(options.view === 'clearest' && { seenFrom: id === 'pond' ? 'the usual view' : '35 degrees round, 60 up' }) }) })) }
     })
     return asked
   }
@@ -216,6 +216,15 @@ describe('screenshot_diagram of several', () => {
     expect(asked).toEqual([{ of: ['pond', 'tram'], options: { mode: '2d' } }, { of: ['market'], options: { mode: '2d' } }])
     const past = await town.call('screenshot_diagram', { ids: ['pond', 'tram'], from: 3 })
     expect([past.isError, past.text]).toEqual([true, '"from" is 3, and there are 2 diagrams.'])
+  })
+
+  it('says from where each is seen where their clearest views differ, and gives the call for one from there', async () => {
+    drawnBy()
+    const { text } = await town.call('screenshot_diagram', { ids: ['pond', 'tram'], camera: 'clearest' })
+    expect(text.split('\n').slice(1)).toEqual([
+      'Each is seen from its own clearest view: pond from the usual view; tram from 35 degrees round, 60 up.',
+      'One of them, larger: screenshot_diagram {"id": "pond", "camera": "clearest"}',
+    ])
   })
 
   it('takes every level of one diagram by its "id"', async () => {

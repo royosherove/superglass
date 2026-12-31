@@ -4,7 +4,7 @@ import type { BrandFrom } from '../../look/brandFrom'
 import { askBrands, brandById, keepBrand, useBrands } from '../../remote/brandsKept'
 import { brandIdFor, idOfName } from './brandId'
 import { madeSaid, NO_ANSWER, TAKEN } from './brandMakeWords'
-import type { BrandStands } from './brandMakeWords'
+import type { BrandStands } from './brandSayings'
 
 /** What came of a press: the brand is kept and worn; one stands in its place, which has to be asked for; or why it was not kept. */
 export type Made = 'made' | { stands: BrandStands } | { refused: string }

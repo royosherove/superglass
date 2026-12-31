@@ -1,3 +1,4 @@
+import { nameInMarksWhole } from '../../api/labelSaid'
 import type { LinkRole } from '../../model/types'
 import { OUTSIDE_THIS_DIAGRAM } from '../../workMark/words'
 
@@ -76,7 +77,7 @@ export const OUTSIDE_GONE = 'That shape is gone.'
 
 /** What the screen reader hears once at arrival: what was left, where the person stands, and the way back by its command's own name (`returns`: whether a place of the inside was taken to come back to). */
 export function leftWords(inside: string, outside: string, above: string, back: string, returns: boolean): string {
-  return `Left “${inside}”. At ${outside}, in “${above}”. ${back} ${returns ? 'returns' : NO_RETURN}.`
+  return `Left ${nameInMarksWhole(inside)}. At ${outside}, in ${nameInMarksWhole(above)}. ${back} ${returns ? 'returns' : NO_RETURN}.`
 }
 
 /** What is said of the way back where no shape of the inside can be lit (every layer hidden, locked or dimmed): the message and the screen reader's sentence end with it. */

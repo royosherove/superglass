@@ -1,13 +1,13 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { AskedError, insideAsked, insideNamed, MAIN_DIAGRAM } from '../src/api/asked'
-import { isRecord, show, showSome } from '../src/api/fields'
+import { isRecord, show, showBare, showSome } from '../src/api/fields'
 import { withoutUnseen } from '../src/api/unseen'
 import { flattenToRoot } from '../src/model/diagrams'
 import type { ArchDocument } from '../src/model/types'
 import { PAGES_AT_MOST, PageLine } from './pagesAtOnce'
 import { isFlatView, isLabelsAsked, LABELS_ASKED } from './pictureNames'
 import { STAGE_SIZE } from './render'
-import type { Exporter, ExportRequestOptions } from './render'
+import type { ExportedFile, Exporter, ExportRequestOptions } from './render'
 
 /**
  * One picture of several diagrams: a cell for each, with its name and its id in letters under it. Whoever made
@@ -62,7 +62,7 @@ export interface CellFound {
   diagram: string | null
   name: string
   /** Makes its picture, a PNG, by these options of an export. */
-  picture: (options: ExportRequestOptions) => Promise<Uint8Array>
+  picture: (options: ExportRequestOptions) => Promise<Pick<ExportedFile, 'bytes' | 'seenFrom'>>
 }
 
 /** One cell as it is asked for. `find` reads its drawing when its turn comes, so that one that cannot be read fails alone. */
@@ -80,8 +80,11 @@ export interface CellFailure {
   status: number
 }
 
-/** What became of one cell. `name` is absent where the drawing could not be read. */
-export type SheetCell = { id: string; diagram: string | null; name?: string } & ({ ok: true } | ({ ok: false } & CellFailure))
+/**
+ * What became of one cell. `name` is absent where the drawing could not be read. `seenFrom`: from where the camera
+ * "clearest" looks at this one, in a few words.
+ */
+export type SheetCell = { id: string; diagram: string | null; name?: string } & ({ ok: true; seenFrom?: string } | ({ ok: false } & CellFailure))
 
 export interface Sheet {
   /** The PNG. */
@@ -282,9 +285,10 @@ export async function makeSheet(painter: SheetPainter, asked: readonly CellAsked
     try {
       if (performance.now() > until) throw new SheetRefused(`The diagrams before it took more than ${SHEET_TAKES_AT_MOST_MS / 60_000} minutes.`, 504)
       found = await find()
-      pictures[at] = await found.picture(ofCells)
+      const { bytes, seenFrom } = await found.picture(ofCells)
+      pictures[at] = bytes
       drawn = true
-      cells[at] = { id, diagram: found.diagram, name: found.name, ok: true }
+      cells[at] = { id, diagram: found.diagram, name: found.name, ok: true, ...(seenFrom === undefined ? {} : { seenFrom }) }
     } catch (error) {
       const failure = error instanceof SheetRefused ? { error: error.message, status: error.status } : said(error)
       if (gone?.() || (failure.status === 503 && !drawn)) over ??= { error }
@@ -315,6 +319,13 @@ export async function makeSheet(painter: SheetPainter, asked: readonly CellAsked
     letters: { gap: GAP, name: NAME_PX, id: ID_PX, under: UNDER },
   } satisfies PaintJob, gone)
   return { bytes: new Uint8Array(Buffer.from(png, 'base64')), width: layout.width, height: layout.height, cells }
+}
+
+/** From where each cell is seen, where they are not all seen from one view: said under a sheet by the command and by the tool. `label`: a cell as its other lines name it. */
+export function viewsSaid(cells: ReadonlyArray<{ label: string; seenFrom?: string }>): string[] {
+  const seen = cells.filter((cell) => cell.seenFrom !== undefined)
+  if (new Set(seen.map(({ seenFrom }) => seenFrom)).size < 2) return []
+  return [`Each is seen from its own clearest view: ${seen.map(({ label, seenFrom = '' }) => `${label} from ${showBare(seenFrom)}`).join('; ')}.`]
 }
 
 /** What `POST /api/sheet` was sent, read. @throws SheetRefused */
@@ -375,7 +386,7 @@ export function sheetRoute({ exporter, drawing, said, readJson, send }: SheetRou
         find: async () => {
           const document = await drawing(id)
           const level = levelNamed(document, diagram)
-          return { ...level, picture: async (ofCell) => (await exporter.export(document, 'png', level.diagram === null ? ofCell : { ...ofCell, diagram: level.diagram }, gone)).bytes }
+          return { ...level, picture: (ofCell) => exporter.export(document, 'png', level.diagram === null ? ofCell : { ...ofCell, diagram: level.diagram }, gone) }
         },
       }))
       const made = await line.run(true, async () => (gone() ? null : makeSheet(exporter, cells, options, { said, gone })), asker.signal)

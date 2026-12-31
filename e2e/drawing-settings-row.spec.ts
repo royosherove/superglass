@@ -2,9 +2,8 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
 import { SAVED_WITH_THE_DRAWING, SETTINGS, SETTINGS_FOR_THIS_DRAWING, SETTINGS_TITLE, TAB_GENERAL, TAB_LOOK, THE_3D_VIEW, THIS_DRAWING } from '../src/ui/settings/words.ts'
-import { openApp, settled } from './helpers.ts'
+import { openApp, partsBehind, settled } from './helpers.ts'
 import { pressChord } from './keys.ts'
-import { partsBehind } from './settingsLookKit.ts'
 
 /**
  * The row of the File menu that opens Settings at what is saved with the drawing, by a real pointer and real keys:

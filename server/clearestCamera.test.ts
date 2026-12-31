@@ -46,6 +46,22 @@ describe('a picture with the camera "clearest"', () => {
     expect(taken({ view: 'clearest' }, doc)).toEqual({ doc, options: { view: 'clearest' } })
   })
 
+  it('is not looked for where a deck or a PDF has no picture of the view', () => {
+    const doc = bakery()
+    for (const [format, includeView] of [['pptx', undefined], ['pptx', false], ['pdf', false]] as const) {
+      const options = { view: 'clearest', includeView }
+      expect(taken(options, doc, false, format)).toEqual({ doc, options })
+    }
+    expect(taken({ view: 'clearest', includeView: true }, doc, false, 'pptx').said).toMatch(/^Taken from /)
+  })
+
+  it('says from where it looks in a few words, as its sentence does', () => {
+    const { said, seenFrom } = taken({ view: 'clearest' })
+    expect(seenFrom).toMatch(/^\d+ degrees round( to the left)?, \d+ up(, without perspective)?$/)
+    expect(said).toContain(`Taken from ${seenFrom}:`)
+    expect([taken({ view: 'clearest' }, createDocument('Bakery')).seenFrom, taken({ view: 'top' }).seenFrom]).toEqual(['the usual view', undefined])
+  })
+
   it('is the usual view where nothing is drawn', () => {
     const { options, said } = taken({ view: 'clearest' }, createDocument('Bakery'))
     expect([options, said]).toEqual([{ view: 'iso' }, undefined])
@@ -57,6 +73,7 @@ describe('a picture with the camera "clearest"', () => {
       doc,
       options: { view: 'iso', width: 800 },
       said: 'Taken from the usual view: the drawing is too large to look for a clearer one. A saved view can be asked for by its name.',
+      seenFrom: 'the usual view',
     })
   })
 })
