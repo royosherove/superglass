@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Box } from '../factory/plateLayout'
-import { layOutNames, NAME_BEHIND_MOST, namePlaces, sizeBehind } from './nameRules'
+import { layOutNames, NAME_BEHIND_MOST, NAME_FAR, namePlaces, sizeBehind } from './nameRules'
 import type { NameAsk, NameStage } from './nameRules'
 
 /** A name that the body of another shape hides where it lies: the bench of a bakery, and an oven that stands before it. */
@@ -47,7 +47,7 @@ describe('the place of a name that a shape hides', () => {
   })
 
   it('leaves it hidden where no place is free', () => {
-    const all = namePlaces(ask()).map(({ box }) => quad(box))
+    const all = namePlaces(ask()).map(({ box }) => quad({ x: box.x - NAME_FAR, y: box.y - NAME_FAR, width: box.width + 2 * NAME_FAR, height: box.height + 2 * NAME_FAR }))
     const { names, why } = layOutNames([ask()], stage({ asDrawn: all }))
     expect(names.size).toBe(0)
     expect(why.get('bench')).toContain('words')

@@ -497,7 +497,7 @@ describe('superglass new --from-open-factory <folder>: the folder is drawn', () 
       out: [
         ...TICKET_LINE_HOLDS,
         `Created "ticket-line" in ${workspace} (4 layers, 17 shapes, 17 connectors)`,
-        `No server is running: start one with "${commandName()} serve --background" to open it in the app.`,
+        `No server is running. To open it in the app, start one: ${commandName()} serve --dir "${workspace}" --background`,
         TICKET_LINE_STAYS,
         TICKET_LINE_KEPT,
       ].join('\n'),

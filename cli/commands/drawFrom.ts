@@ -15,6 +15,7 @@ import { GLOBAL_HELP } from '../command'
 import type { Command, Context, Outcome } from '../command'
 import { CliError, EXIT } from '../errors'
 import { commandName } from '../host/installed'
+import { placeTyped } from '../many'
 import { toCopy } from '../toCopy'
 import { expandHome, resolveWhere } from '../where'
 import type { Where } from '../where'
@@ -63,7 +64,7 @@ const ASKS = ['', `[Asked by the command ${NAME}: no person wrote a message]`, D
  * stranger's (a file's name is in it): it stands in the line only as a line to copy lets a text through. The id
  * is a slug: letters, digits and hyphens, never a hyphen first.
  */
-export const newFromOps = (name: string, id: string): string => `${commandName()} new ${toCopy(name, "<the drawing's name>")} --id ${id} --from-ops -`
+export const newFromOps = (name: string, id: string, place = ''): string => `${commandName()} new ${toCopy(name, "<the drawing's name>")} --id ${id} --from-ops -${place}`
 
 async function drawFrom(ctx: Context, args: Parsed): Promise<Outcome> {
   const file = path.resolve(ctx.io.cwd, expandHome(args.positionals[0], ctx.io.home))
@@ -76,7 +77,7 @@ async function drawFrom(ctx: Context, args: Parsed): Promise<Outcome> {
   const card = cardOf(await stored(where, bytes, name))
   const id = freeId(name, await idsOf(where))
   const told = fileBlock({ sort: 'file', name, bytes: bytes.length, draft: id, card, ...handed }, ASKS)
-  const answer = `Nobody was asked. Answer by ONE call: create_diagram with that "id", "name" and "ops"; or send the ops, as one JSON list, to: ${newFromOps(draftName(name), id)}`
+  const answer = `Nobody was asked. Answer by ONE call: create_diagram with that "id", "name" and "ops"; or send the ops, as one JSON list, to: ${newFromOps(draftName(name), id, placeTyped(ctx.globals))}`
   return { json: { asked: false, id, name: draftName(name), file: card, told }, text: `${told}\n\n${answer}` }
 }
 

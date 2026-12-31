@@ -39,6 +39,9 @@ const LOOPS = [
   { op: 'updateShape', diagram: 'Inside Back', shape: 'B four', position: { x: -300, z: 260 } },
 ]
 
+/** What the command line writes behind a command that it names: the folder that was typed. */
+const OF_THE_FOLDER = / --dir "[^"]+"/
+
 /** The check of one diagram (or of all, with none named) as each door asks it. */
 function checkAsked(diagram?: string): Asked {
   return {
@@ -78,7 +81,8 @@ describe('the check, by all three doors', () => {
       ].join('\n'),
     )
     expect(doors.api.text.trimEnd()).toBe(doors.mcp.text)
-    expect(doors.cli.text).toBe(`${doors.mcp.text}\n\nThe factory's findings are of the whole drawing: npx superglass factory "ticket-line".`)
+    expect(doors.cli.text.replace(OF_THE_FOLDER, '')).toBe(`${doors.mcp.text}\n\nThe factory's findings are of the whole drawing: npx superglass factory "ticket-line".`)
+    expect(doors.cli.text).toMatch(OF_THE_FOLDER)
   })
 
   it('the two connectors that go round their own ends are found by every door, in the same words, each with its operation', async () => {
@@ -120,7 +124,7 @@ describe('the check, by all three doors', () => {
     const dir = await freshWorkspace(LOOPS)
     const told = await byMcp(dir, { tool: 'apply_ops', args: { ops: [{ op: 'layout', diagram: 'g2' }] } })
     expect(told.ok).toBe(true)
-    expect(told.text).toContain('arranging does not straighten the 2 connectors that loop over themselves: check_diagram names the operation that does, for each.')
+    expect(told.text).toContain('arranging does not straighten the 2 connectors that loop over themselves: the check names the operation that does, for each.')
     expect((await byMcp(dir, checkAsked('g2').mcp)).text).toContain('2 things to look at: 2 connectors loop over themselves.')
   })
 })
@@ -312,8 +316,9 @@ describe('a drawing in which nothing says how work runs, and the key of an older
     const doors = await threeDoors(factoryAsked({ only: 'findings' }), QUIET)
     // The command names itself where the API and the tool name the tool.
     const byCommand = `and ${commandName()} check "${DIAGRAM}" still checks`
-    expect(told(doors.cli)).toContain(byCommand)
-    for (const text of [told(doors.api), told(doors.cli).replace(byCommand, 'and check_diagram still checks'), told(doors.mcp)]) {
+    const byCli = told(doors.cli).replace(OF_THE_FOLDER, '')
+    expect(byCli).toContain(byCommand)
+    for (const text of [told(doors.api), byCli.replace(byCommand, 'and check_diagram still checks'), told(doors.mcp)]) {
       expect(text).toBe(told(doors.api))
       expect(text).toMatch(/^Nothing in this drawing says how work runs: (\d+ findings? about running it (is|are) not listed, and )?no load is worked out unasked; what a story cannot do is still said, and check_diagram still checks how it is drawn\. It says how work runs once it holds a shape that takes part in work, such as an agent, a workflow or a step of a flow, or a number of a run set on a shape\. One operation that does it: \{ "op": "addShape", "concept": "agent" \}\.\n/)
       expect(text).not.toMatch(/marked|picture/)
@@ -433,7 +438,7 @@ describe('a drawing in which nothing says how work runs, and the key of an older
     const dir = await freshWorkspace(QUIET)
     expect((await byMcp(dir, { tool: 'get_diagram' })).text).toContain(QUIET_LINE)
     const checked = await arch3d(dir, ['check', DIAGRAM])
-    expect(checked.out).toContain(`\n\nNot read as a factory: nothing in it says how work runs (${commandName()} factory "${DIAGRAM}").`)
+    expect(checked.out).toContain(`\n\nNot read as a factory: nothing in it says how work runs (${commandName()} factory "${DIAGRAM}" --dir "${dir}").`)
     expect(checked.out).not.toContain(QUIET_LINE)
     for (const before of [WITH_CALL, MARKED]) {
       const said = (await arch3d(await freshWorkspace(before), ['check', DIAGRAM])).out

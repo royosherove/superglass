@@ -16,6 +16,7 @@ import type { Command, Context, Outcome } from '../command'
 import { CliError, EXIT, toCliError, UsageError } from '../errors'
 import { bytesOf, PIPE_WITHIN, textOf } from '../files'
 import { commandName } from '../host/installed'
+import { placeTyped } from '../many'
 import { pathSaid } from '../pathSaid'
 import { describeWhere, expandHome, openDiagram, resolveWhere } from '../where'
 import type { Where } from '../where'
@@ -36,9 +37,9 @@ async function shown(where: Where, id: string): Promise<Outcome> {
   return { json: { id, brand, where: describeWhere(where) }, text: said }
 }
 
-async function kept(where: Where, id: string, body: unknown, replace: boolean, force = false): Promise<Outcome> {
+async function kept(ctx: Context, where: Where, id: string, body: unknown, replace: boolean, force = false): Promise<Outcome> {
   const { text: said, ...saved } = where.kind === 'server' ? await askToKeep(where.client, id, body, replace, force) : await putBrand(where.workspace, id, body, replace, force)
-  return { json: { ...saved, where: describeWhere(where) }, text: `${said}\nA new diagram in it: ${commandName()} new "<name>" --brand ${id}`, warnings: saved.warnings }
+  return { json: { ...saved, where: describeWhere(where) }, text: `${said}\nA new diagram in it: ${commandName()} new "<name>" --brand ${id}${placeTyped(ctx.globals)}`, warnings: saved.warnings }
 }
 
 async function removed(where: Where, id: string): Promise<Outcome> {
@@ -216,7 +217,7 @@ ${GLOBAL_HELP}`,
     const where = await resolveWhere(ctx.globals, ctx.io)
     if (verb === 'show') return shown(where, what)
     if (verb === 'remove') return removed(where, what)
-    if (verb === 'from') return kept(where, id ?? '', { from: await diagramOf(ctx, what), ...(text(args, 'name') !== undefined && { name: text(args, 'name') }), ...(logo !== undefined && { logo }) }, flag(args, 'replace') === true, flag(args, 'force') === true)
-    return kept(where, id ?? idOfFile(what), logo === undefined ? sent : withLogo(sent, logo), flag(args, 'replace') === true)
+    if (verb === 'from') return kept(ctx, where, id ?? '', { from: await diagramOf(ctx, what), ...(text(args, 'name') !== undefined && { name: text(args, 'name') }), ...(logo !== undefined && { logo }) }, flag(args, 'replace') === true, flag(args, 'force') === true)
+    return kept(ctx, where, id ?? idOfFile(what), logo === undefined ? sent : withLogo(sent, logo), flag(args, 'replace') === true)
   },
 }

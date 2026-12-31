@@ -6,7 +6,7 @@ import type { MakerSet } from './productShapes'
  * The packs that came to the app after its first catalogue, by their folders, in the order they came. A pack that is new is named last. The shapes of
  * the first catalogue came together: none of them is older than another.
  */
-export const CAME_LATER: readonly string[] = ['c4', 'abstract', 'open-factory', 'cloud', 'cloudflare', 'azure', 'gcp', 'network', 'programs', 'data-platforms', 'threat', 'incident', 'data-parts', 'identity-parts', 'text-blocks', 'everyday']
+export const CAME_LATER: readonly string[] = ['c4', 'abstract', 'open-factory', 'cloud', 'cloudflare', 'azure', 'gcp', 'network', 'programs', 'data-platforms', 'threat', 'incident', 'data-parts', 'identity-parts', 'text-blocks', 'everyday', 'business-apps']
 
 /**
  * The first pack that takes no half-typed word from an older shape in the Library. The packs before it keep the beginnings that they took: the rows of
@@ -108,21 +108,25 @@ export function cameFirstTypedOut(shapes: readonly string[]): string | undefined
   return LEADS_ONLY_TYPED_OUT.find((shape) => shapes.includes(shape))
 }
 
-/** A pack whose first set of shapes ends at one shape: every shape that stands after that one, in the order of the pack, came to the pack later. */
+/**
+ * A pack whose first set of shapes ends at one shape: every shape that stands after that one, in the order of the pack, came to the pack later. A
+ * pack that names no such shape has no first set: every shape of it is held so.
+ */
 export interface FirstSet {
-  /** The folder of the pack. It is the word of the pack too: typed whole, it asks for the pack, and no shape of the pack stands back. */
+  /** The folder of the pack. Where it is one word, it is the word of the pack too: typed whole, it asks for the pack, and no shape of the pack stands back. */
   pack: string
   /** The last shape of the first set. */
-  ends: string
+  ends?: string
 }
 
 /**
  * The packs that keep growing, each with the last shape of its first set. A shape that stands after that one in the order of its pack leads only
  * where what was typed is its whole name or its whole label, or says the folder of the pack as a word; whatever else is typed, the Library, the
  * list of commands and the search of the catalogue lead with what they led with before the shape came, and list the shape lower. A shape that is
- * added to such a pack tomorrow is held with no line more. The shapes of the first set keep the typings that they took: the rows of each name them.
+ * added to such a pack tomorrow is held with no line more. The shapes of the first set keep the typings that they took: the rows of each name them. The pack Business apps has no first
+ * set: its hints say what a company does in words that older shapes are found by, such as "customers", "business" and "companies".
  */
-export const FIRST_SETS: readonly FirstSet[] = [{ pack: 'abstract', ends: 'abstract-gate-production-action' }]
+export const FIRST_SETS: readonly FirstSet[] = [{ pack: 'abstract', ends: 'abstract-gate-production-action' }, { pack: 'business-apps' }]
 
 /** The shapes of a pack as a rule reads them: its folder and the ids of its shapes in the order of the pack. */
 type PackOfShapes = Readonly<{ id: string; shapes: ReadonlyArray<Readonly<{ id: string }>> }>
@@ -136,7 +140,7 @@ export function pastFirstSets(packs: readonly PackOfShapes[], sets: readonly Fir
   for (const { pack, ends } of sets) {
     const shapes = packs.find((taken) => taken.id === pack)?.shapes ?? []
     const end = shapes.findIndex((shape) => shape.id === ends)
-    if (end >= 0) for (const shape of shapes.slice(end + 1)) past.set(shape.id, pack)
+    if (end >= 0 || ends === undefined) for (const shape of shapes.slice(end + 1)) past.set(shape.id, pack)
   }
   return past
 }

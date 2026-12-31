@@ -10,8 +10,9 @@ import type { Parsed } from '../args'
 import { CliError, EXIT, UsageError } from '../errors'
 import { readSource } from '../files'
 import { commandName } from '../host/installed'
+import { placeTyped } from '../many'
 import { forgivingId, resolveWhere } from '../where'
-import { openItWith } from './view'
+import { notServedYet, openItWith } from './view'
 
 /**
  * `superglass live <diagram>`: live events from standard input, one JSON value a line, passed on through the server
@@ -124,7 +125,7 @@ async function run(ctx: Context, diagram: string, file: string | undefined): Ret
   const where = await resolveWhere(ctx.globals, ctx.io)
   if (where.kind !== 'server') {
     throw new CliError(
-      `Live events are shown by the app, which is served by the ${NAME.display} server, and none is running. Start one with "${commandName()} serve --background", open the diagram ("${commandName()} open <diagram>"), then try again.`,
+      `Live events are shown by the app, ${notServedYet(ctx.globals)}`,
       EXIT.unavailable,
     )
   }
@@ -145,7 +146,7 @@ async function run(ctx: Context, diagram: string, file: string | undefined): Ret
   const sent = await sendAll(client, id, messages, said)
   const dropped = sent.dropped + broken
   // Where every message was refused nothing is known of the tabs: one may well have the diagram open.
-  if (sent.answered > 0 && sent.tabs === 0) said(`Nobody has ${showId(id.current())} open in the app, so nobody sees the events. ${openItWith(id.current())}`)
+  if (sent.answered > 0 && sent.tabs === 0) said(`Nobody has ${showId(id.current())} open in the app, so nobody sees the events. ${openItWith(id.current(), placeTyped(ctx.globals))}`)
   return {
     json: { id: id.current(), server: client.url, events: sent.events, tabs: sent.tabs, dropped, warnings },
     text: `${sent.answered > 0 ? passedOn(sent) : 'No event was passed on.'}${dropped > 0 ? ` ${dropped} ${dropped === 1 ? 'was' : 'were'} dropped.` : ''}`,

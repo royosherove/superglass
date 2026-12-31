@@ -49,6 +49,8 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
 - [Architecture](architecture/README.md) (`architecture`, 18 shapes): Building blocks of software: clients, services, functions, data stores, a queue, an AI
   model and boundaries round them.
 - [Azure services](azure/README.md) (`azure`, 42 shapes): Azure's services as shapes drawn by Superglass: code, data, networks, identity, monitoring and AI.
+- [Business apps](business-apps/README.md) (`business-apps`, 6 shapes): The apps where a company keeps its customers and its sales: a CRM of any make, and five
+  CRMs by name.
 - [C4 model](c4/README.md) (`c4`, 10 shapes): The C4 model as shapes, from a person and a software system down to a component, with a boundary and deployment
   nodes.
 - [Channels](channels/README.md) (`channels`, 15 shapes): Where people and agents meet: chat apps, email, text messages, voice, an inbox of what waits for

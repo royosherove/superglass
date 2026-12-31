@@ -545,6 +545,12 @@ everyday-coin
 everyday-receipt
 everyday-home
 everyday-door-key
+business-apps-crm
+business-apps-salesforce
+business-apps-hubspot
+business-apps-dynamics-365
+business-apps-zoho-crm
+business-apps-pipedrive
 abstract-source-control
 abstract-ci-build
 abstract-artifact-registry

@@ -18,10 +18,13 @@ const TOOL = /\b[a-z]+(?:_[a-z]+)*_(?:diagram|scenario|catalogue|factory|view|op
 
 let root: string
 
+/** The folder of the diagrams, which every command here names, and so does every command that its answer names. */
+const folder = (): string => path.join(root, 'diagrams')
+
 async function typed(...args: string[]): Promise<{ code: number; out: string }> {
   const out: string[] = []
   const io: Io = { out: (text) => out.push(text), err: (text) => out.push(text), outBytes: () => undefined, readStdin: async () => '', env: { SUPERGLASS_PORT: '1' }, cwd: root, home: path.join(root, 'home') }
-  return { code: await run([...args, '--dir', path.join(root, 'diagrams')], io), out: out.join('\n') }
+  return { code: await run([...args, '--dir', folder()], io), out: out.join('\n') }
 }
 
 const LOAF = { op: 'addShape', label: 'Loaf', parts: { superglass: 'shape/1', parts: [{ is: 'box', at: [0, 20, 0], size: [80, 40, 40] }] } }
@@ -38,7 +41,7 @@ describe('a drawing of plain shapes', () => {
   it('is told by "factory" with the command that checks how it is drawn, in words and as JSON', async () => {
     const { code, out } = await typed('factory', 'bakery')
     expect(code).toBe(EXIT.ok)
-    expect(out.split('\n')[0]).toContain(`, and ${commandName()} check "bakery" still checks how it is drawn. `)
+    expect(out.split('\n')[0]).toContain(`, and ${commandName()} check "bakery" --dir "${folder()}" still checks how it is drawn. `)
     expect(out).not.toMatch(TOOL)
     expect(JSON.parse((await typed('factory', 'bakery', '--json')).out).text.trimEnd()).toBe(out)
   })
@@ -49,13 +52,13 @@ describe('the check of a drawing of plain shapes', () => {
     const { code, out } = await typed('check', 'bakery')
     expect(code).toBe(EXIT.ok)
     expect(out).toMatch(/^Nothing to fix: /)
-    expect(out.split('\n\n').slice(1)).toEqual([`Not read as a factory: nothing in it says how work runs (${commandName()} factory "bakery").`])
+    expect(out.split('\n\n').slice(1)).toEqual([`Not read as a factory: nothing in it says how work runs (${commandName()} factory "bakery" --dir "${folder()}").`])
   })
 })
 
 describe('a shape of parts', () => {
   it('is answered with the command that shows it standing, in words and as JSON', async () => {
-    const seen = `To see it standing: ${commandName()} screenshot "bakery" --view 3d`
+    const seen = `To see it standing: ${commandName()} screenshot "bakery" --dir "${folder()}" --view 3d`
     const said = await typed('apply', 'bakery', path.join(root, 'loaf.json'), '--dry-run')
     expect(said.code, said.out).toBe(EXIT.ok)
     expect(said.out).toContain(seen)

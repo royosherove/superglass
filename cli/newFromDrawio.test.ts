@@ -136,7 +136,7 @@ const READ_TWO = 'Read “plan.drawio”: 1 page, 2 shapes, 1 connector.'
 const HOLDS_TWO = '(1 layer, 2 shapes, 1 connector)'
 const NOT_CHANGED = '“plan.drawio” was not changed.'
 const NOTHING_WAS_MADE = 'Nothing was made: --dry-run reads the file and writes nothing.'
-const NO_SERVER = `No server is running: start one with "${commandName()} serve --background" to open it in the app.`
+const noServer = (workspace: string): string => `No server is running. To open it in the app, start one: ${commandName()} serve --dir "${workspace}" --background`
 
 /** Four shapes and one connector, with three kinds of thing that a diagram does not carry: three connectors that end on no shape, two pictures and a group. */
 const THREE_KINDS = drawn(
@@ -168,7 +168,7 @@ describe('superglass new --from-drawio: a diagram is made of a draw.io file', ()
     expect(toFile).toEqual({ exit: EXIT.ok, err: '', out: [READ_TWO, `Created out/plan.json ${HOLDS_TWO}`, addToItWith('out/plan.json'), NOT_CHANGED].join('\n') })
 
     const inFolder = await reading(file, ['new', '--from-drawio', 'plan.drawio', '--dir', workspace])
-    expect(inFolder).toEqual({ exit: EXIT.ok, err: '', out: [READ_TWO, `Created "plan" in ${workspace} ${HOLDS_TWO}`, NO_SERVER, NOT_CHANGED].join('\n') })
+    expect(inFolder).toEqual({ exit: EXIT.ok, err: '', out: [READ_TWO, `Created "plan" in ${workspace} ${HOLDS_TWO}`, noServer(workspace), NOT_CHANGED].join('\n') })
 
     const running = await appServer(base)
     try {
@@ -290,7 +290,7 @@ describe('superglass new --from-drawio: what the answer says', () => {
       const file = await fileOf(FOUR)
       const workspace = path.join(path.dirname(file), 'workspace')
       const answer = await reading(file, ['new', '--from-drawio', 'plan.drawio', '--dir', workspace])
-      const created = (id: string, holds: string, ...taken: string[]): string[] => [`Created "${id}" in ${workspace} ${holds}`, ...taken, NO_SERVER]
+      const created = (id: string, holds: string, ...taken: string[]): string[] => [`Created "${id}" in ${workspace} ${holds}`, ...taken, noServer(workspace)]
       expect(answer.out.split('\n')).toEqual([FOUR_PAGES, EACH[0], ...created('billing', HOLDS_TWO), EACH[1], ...created('plan-2', HOLDS_ONE), EACH[2], ...created('billing-2', HOLDS_ONE, '"billing" was taken, so this one is "billing-2".'), NOT_READ, NOT_CHANGED])
       const names = await Promise.all(['billing', 'plan-2', 'billing-2'].map(async (id) => parseDocument(await fromFile(diagramFile(workspace, id))).doc.name))
       expect(names).toEqual(['Billing', 'plan 2', 'Billing'])
@@ -319,8 +319,8 @@ describe('superglass new --from-drawio: what the answer says', () => {
       const file = await fileOf(FOUR)
       const workspace = path.join(path.dirname(file), 'workspace')
       const lines = async (...args: string[]): Promise<string[]> => (await reading(file, ['new', '--from-drawio', 'plan.drawio', '--dir', workspace, ...args])).out.split('\n')
-      expect(await lines('--page', '2')).toEqual(['Read page 2 of 4 of “plan.drawio”: 1 shape, 0 connectors. The other 3 pages were not read.', `Created "plan-2" in ${workspace} ${HOLDS_ONE}`, NO_SERVER, NOT_CHANGED])
-      expect(await lines('--page', 'Billing')).toEqual(['Read page 1 of 4 of “plan.drawio”: 2 shapes, 1 connector. The other 3 pages were not read.', `Created "billing" in ${workspace} ${HOLDS_TWO}`, NO_SERVER, NOT_CHANGED])
+      expect(await lines('--page', '2')).toEqual(['Read page 2 of 4 of “plan.drawio”: 1 shape, 0 connectors. The other 3 pages were not read.', `Created "plan-2" in ${workspace} ${HOLDS_ONE}`, noServer(workspace), NOT_CHANGED])
+      expect(await lines('--page', 'Billing')).toEqual(['Read page 1 of 4 of “plan.drawio”: 2 shapes, 1 connector. The other 3 pages were not read.', `Created "billing" in ${workspace} ${HOLDS_TWO}`, noServer(workspace), NOT_CHANGED])
       expect((await lines('Ledger', '--page', '4', '--id', 'led'))[1]).toBe(`Created "led" in ${workspace} ${HOLDS_ONE}`)
       expect(parseDocument(await fromFile(diagramFile(workspace, 'led'))).doc.name).toBe('Ledger')
       const looked = JSON.parse((await reading(file, ['new', '--from-drawio', 'plan.drawio', '--page', '2', '--dry-run', '--json'])).out) as unknown

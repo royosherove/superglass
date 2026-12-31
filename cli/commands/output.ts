@@ -37,7 +37,7 @@ import { isReadAsInstructions } from '../readAsInstructions'
 import { noSuchStep, bytes as size, wrapped } from '../format'
 import type { Io } from '../io'
 import { commandName } from '../host/installed'
-import { MOST_NAMED, oneAsked, SEVERAL_OPTIONS } from '../many'
+import { MOST_NAMED, oneAsked, placeTyped, SEVERAL_OPTIONS } from '../many'
 import { expandHome, openDiagram } from '../where'
 import type { DiagramHandle } from '../where'
 import { asksForMany, MANY_OPTIONS, outputOfMany } from './outputOfMany'
@@ -675,7 +675,7 @@ async function keptFolderListed(ctx: Context, args: Parsed): Promise<Outcome> {
   const factoryFileLeft = noFactoryFile ? left.find((one) => one.path === FACTORY_FILE) : undefined
   if (out !== undefined && factoryFileLeft !== undefined) throw new CliError(KEPT_FOLDER.factoryFileLeftOut(factoryFileLeft.why), EXIT.refused, { leftOut })
   if (files.length === 0 && left.length === 0) return drawnByHandListed(ctx, document, out, replace)
-  if (files.length === 0) throw new CliError(KEPT_FOLDER.none(commandName()), EXIT.refused)
+  if (files.length === 0) throw new CliError(`${KEPT_FOLDER.none(commandName())}${placeTyped(ctx.globals)}`, EXIT.refused)
   // Kept files of which none is factory.yaml, under that very path, are no factory folder: the dry run says so and a write writes nothing.
   const without = noFactoryFile && factoryFileLeft === undefined
   if (out !== undefined && without) throw new CliError(KEPT_FOLDER.refusedWithoutFactoryFile, EXIT.refused, leftOut.length === 0 ? {} : { leftOut })

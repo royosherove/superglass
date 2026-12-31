@@ -722,6 +722,41 @@ let readings = new WeakMap<object, WeakMap<object, Reading>>()
 const REMEMBERED = 24
 const recent: Reading[] = []
 
+/** Lists a connector at the two shapes it joins. */
+function listAtEnds({ out, into }: Pick<Reading, 'out' | 'into'>, edge: EdgeItem): void {
+  for (const [map, { nodeId }] of [[out, edge.source], [into, edge.target]] as const) {
+    const list = map.get(nodeId)
+    if (list) list.push(edge)
+    else map.set(nodeId, [edge])
+  }
+}
+
+/** A diagram as nothing but its connectors' ends have been read of it. */
+function readAnew({ nodes, edges }: Pick<DiagramContent, 'nodes' | 'edges'>): Reading {
+  const reading: Reading = {
+    nodes,
+    edges,
+    out: new Map(),
+    into: new Map(),
+    base: new Map(),
+    roles: new Map(),
+    working: new Set(),
+    onward: new Map(),
+    noneBut: new Map(),
+    wakes: new Map(),
+    stand: null,
+    whole: null,
+    loops: null,
+    shapes: new Map(),
+    bare: new Map(),
+    links: new Map(),
+    others: new WeakMap(),
+    bareOthers: new WeakMap(),
+  }
+  for (const edge of Object.values(edges)) listAtEnds(reading, edge)
+  return reading
+}
+
 function readingOf(content: DiagramContent, anew = false): Reading {
   let byEdges = readings.get(content.nodes)
   if (!byEdges) {
@@ -730,37 +765,7 @@ function readingOf(content: DiagramContent, anew = false): Reading {
   }
   let reading = anew ? undefined : byEdges.get(content.edges)
   if (!reading) {
-    const out = new Map<ID, EdgeItem[]>()
-    const into = new Map<ID, EdgeItem[]>()
-    const add = (map: Map<ID, EdgeItem[]>, id: ID, edge: EdgeItem): void => {
-      const list = map.get(id)
-      if (list) list.push(edge)
-      else map.set(id, [edge])
-    }
-    for (const edge of Object.values(content.edges)) {
-      add(out, edge.source.nodeId, edge)
-      add(into, edge.target.nodeId, edge)
-    }
-    reading = {
-      nodes: content.nodes,
-      edges: content.edges,
-      out,
-      into,
-      base: new Map(),
-      roles: new Map(),
-      working: new Set(),
-      onward: new Map(),
-      noneBut: new Map(),
-      wakes: new Map(),
-      stand: null,
-      whole: null,
-      loops: null,
-      shapes: new Map(),
-      bare: new Map(),
-      links: new Map(),
-      others: new WeakMap(),
-      bareOthers: new WeakMap(),
-    }
+    reading = readAnew(content)
     byEdges.set(content.edges, reading)
     recent.push(reading)
     if (recent.length > REMEMBERED) {
@@ -1002,9 +1007,12 @@ function ruleAt(view: Reading, edge: EdgeItem): LinkRole {
   return role ?? 'flow'
 }
 
-/** Whether one of these connectors is a hand-off: by what is stored on it, else by the rules. */
+/** What a connector is in a run: by what is stored on it, else by the rules. */
+const roleIn = (view: Reading, edge: EdgeItem): LinkRole => storedLinkRole(edge) ?? ruleAt(view, edge)
+
+/** Whether one of these connectors is a hand-off. */
 function anyHandOff(view: Reading, edges: readonly EdgeItem[] | undefined): boolean {
-  if (edges) for (const edge of edges) if ((storedLinkRole(edge) ?? ruleAt(view, edge)) === 'flow') return true
+  if (edges) for (const edge of edges) if (roleIn(view, edge) === 'flow') return true
   return false
 }
 
@@ -1071,7 +1079,7 @@ function handsOnBeyond(view: Reading, at: ID, asker: ID | null): boolean {
     if (out.target.nodeId === asker) {
       if (passed) passed.push(out)
       else passed = [out]
-    } else if ((storedLinkRole(out) ?? ruleAt(view, out)) === 'flow') {
+    } else if (roleIn(view, out) === 'flow') {
       noteHandOff(view, at, out.target.nodeId)
       return true
     }
@@ -1318,7 +1326,7 @@ export function resolveEdgeFactory(content: DiagramContent, edge: EdgeItem): Edg
       reading = readingOf(content, true)
     }
   }
-  const value = withBag(edge, storedLinkRole(edge) ?? ruleAt(reading, edge))
+  const value = withBag(edge, roleIn(reading, edge))
   if (own) reading.links.set(edge.id, keep(edge, print, value))
   return value
 }
@@ -1659,16 +1667,18 @@ export function loadWords(_doc: ArchDocument, scenario: Scenario): string {
  * it is no part of the line of a factory, and a drawing of such shapes alone has nothing else for Play to move.
  */
 export function connectDefaults(content: DiagramContent, edge: EdgeItem): Pick<EdgeItem, 'style' | 'flow'> {
-  const stored = storedLinkRole(edge)
-  const made = madeAs(edge, stored ?? defaultLinkRole(content, edge))
-  if (stored !== undefined || meaningOf(edge) !== undefined || !bothEndsStayOut(content, edge)) return made
+  return connectDefaultsIn(readingOf(content), edge)
+}
+
+function connectDefaultsIn(view: Reading, edge: EdgeItem): Pick<EdgeItem, 'style' | 'flow'> {
+  const made = madeAs(edge, roleIn(view, edge))
+  if (storedLinkRole(edge) !== undefined || meaningOf(edge) !== undefined || !bothEndsStayOut(view, edge)) return made
   return edge.flow === undefined ? { style: made.style } : { style: made.style, flow: edge.flow }
 }
 
 /** Whether a connector joins two different shapes of which neither takes part in a run. */
-function bothEndsStayOut(content: DiagramContent, edge: EdgeItem): boolean {
+function bothEndsStayOut(view: Reading, edge: EdgeItem): boolean {
   if (edge.source.nodeId === edge.target.nodeId) return false
-  const view = readingOf(content)
   const from = shapeAt(view, edge.source.nodeId)
   const to = shapeAt(view, edge.target.nodeId)
   return from !== undefined && to !== undefined && !takesPart(view, from) && !takesPart(view, to)
@@ -1760,17 +1770,136 @@ export function relookDefaults(before: DiagramContent, after: DiagramContent): R
   for (const edge of Object.values(after.edges)) {
     const was = Object.hasOwn(before.edges, edge.id) ? before.edges[edge.id] : undefined
     if (!was) continue
-    const had = resolveEdgeFactory(before, was).role
-    const is = resolveEdgeFactory(after, edge).role
-    if (had === is || !looksAsMadeButSaidHeads(edge, had)) continue
-    const plain: EdgeItem = { ...edge, style: { ...edge.style, width: DEFAULT_EDGE_STYLE.width } }
-    const { style } = madeAs(plain, is)
-    Object.assign(style, saidHeads(edge))
-    // On again for a role that carries data; as it is for one that carries none.
-    const flow = !carriesNoData(is) && edge.flow?.enabled === false ? { ...edge.flow, enabled: true } : edge.flow
-    out[edge.id] = flow === undefined ? { style } : { style, flow }
+    const look = lookOfNewRole(edge, resolveEdgeFactory(before, was).role, resolveEdgeFactory(after, edge).role)
+    if (look) out[edge.id] = look
   }
   return out
+}
+
+/** What `relookDefaults` lays on a connector that was one role and is another: null where it stays what it was, or keeps the look somebody gave it. */
+function lookOfNewRole(edge: EdgeItem, had: LinkRole, is: LinkRole): Pick<EdgeItem, 'style' | 'flow'> | null {
+  if (had === is || !looksAsMadeButSaidHeads(edge, had)) return null
+  const plain: EdgeItem = { ...edge, style: { ...edge.style, width: DEFAULT_EDGE_STYLE.width } }
+  const { style } = madeAs(plain, is)
+  Object.assign(style, saidHeads(edge))
+  // On again for a role that carries data; as it is for one that carries none.
+  const flow = !carriesNoData(is) && edge.flow?.enabled === false ? { ...edge.flow, enabled: true } : edge.flow
+  return flow === undefined ? { style } : { style, flow }
+}
+
+/* ------------------------------------------------- a diagram that grows */
+
+/**
+ * What is known of a diagram while shapes and connectors are added to it one after another: worked out once, and
+ * brought up to date by each thing that comes, where `connectDefaults` and `relookDefaults` read the whole diagram.
+ * It holds as long as nothing else of the diagram changes than what it is told of.
+ */
+export interface GrowingReading {
+  /** A shape was added. */
+  shapeCame: (node: NodeItem) => void
+  /** The first connector from one shape to another, in document order. */
+  between: (from: ID, to: ID) => EdgeItem | undefined
+  /** A connector was added: what it is in a run, what it is made with (`connectDefaults`), and the looks that the others take for it (`relookDefaults`). */
+  connectorCame: (edge: EdgeItem) => { role: LinkRole; made: Pick<EdgeItem, 'style' | 'flow'>; looks: Record<ID, Pick<EdgeItem, 'style' | 'flow'>> }
+}
+
+export function readAsItGrows(content: Pick<DiagramContent, 'nodes' | 'edges'>): GrowingReading {
+  // On lists of its own: the diagram's may change in place.
+  let view = workedOut(readAnew({ nodes: { ...content.nodes }, edges: { ...content.edges } }))
+  return {
+    shapeCame: (node) => {
+      view.nodes[node.id] = node
+      if (view.out.has(node.id) || view.into.has(node.id)) view = workedOut(readAnew(view))
+    },
+    between: (from, to) => {
+      // Of the two lists that hold it the shorter: a shape may have thousands of connectors.
+      const [out, into] = [view.out.get(from) ?? NO_EDGES, view.into.get(to) ?? NO_EDGES]
+      return (out.length < into.length ? out : into).find((edge) => edge.source.nodeId === from && edge.target.nodeId === to)
+    },
+    connectorCame: (edge) => {
+      const looks: Record<ID, Pick<EdgeItem, 'style' | 'flow'>> = {}
+      const note = (other: EdgeItem, had: LinkRole, is: LinkRole): void => {
+        const look = lookOfNewRole(other, had, is)
+        if (look) looks[other.id] = look
+      }
+      if (quietensItsStart(view, edge)) {
+        const before = view
+        view = workedOut(readAnew({ nodes: view.nodes, edges: { ...view.edges, [edge.id]: edge } }))
+        for (const other of Object.values(before.edges)) note(other, roleIn(before, other), roleIn(view, other))
+      } else for (const other of joinIn(view, edge)) note(other, 'call', 'flow')
+      return { role: roleIn(view, edge), made: connectDefaultsIn(view, edge), looks }
+    },
+  }
+}
+
+/** Every connector of a diagram asked what it is. */
+function workedOut(view: Reading): Reading {
+  for (const edge of Object.values(view.edges)) roleIn(view, edge)
+  return view
+}
+
+/** Whether a connector is the first from a webhook source to an automation: its source takes no part from then on (`startsNothing`), nor does any connector there. */
+function quietensItsStart(view: Reading, edge: EdgeItem): boolean {
+  const from = shapeAt(view, edge.source.nodeId)
+  const to = shapeAt(view, edge.target.nodeId)
+  return from !== undefined && to !== undefined && standingOf(from).webhook && standingOf(to).automation && !storedNodeRole(from) && !startsNothing(view, from)
+}
+
+/** Whether the rules read a connector as a call only because the shape at its end hands no work on: a hand-off further on turns it. */
+const isCallForNow = (view: Reading, edge: EdgeItem): boolean => storedLinkRole(edge) === undefined && view.roles.get(edge) === 'call' && byItsEnds(view, edge) === null
+
+/**
+ * Lays one more connector into a diagram that is worked out, and answers the connectors that were calls and are
+ * hand-offs since then: a new connector changes the others in no other way (but for `quietensItsStart`). They lead
+ * to the shape it leaves, or to the shape such a connector leaves, and so on back.
+ */
+function joinIn(view: Reading, edge: EdgeItem): EdgeItem[] {
+  view.edges[edge.id] = edge
+  listAtEnds(view, edge)
+  if (comesRound(view, edge)) view.roles.set(edge, 'flow')
+  const turned: EdgeItem[] = []
+  const handOffs = roleIn(view, edge) === 'flow' ? [edge] : []
+  for (let next = handOffs.pop(); next; next = handOffs.pop()) {
+    const at = next.source.nodeId
+    const to = next.target.nodeId
+    const known = view.onward.get(at)
+    // Work is handed on from here to this shape, or to two others, already: whoever leads here knows it.
+    if (known === SEVERAL || known === to) continue
+    noteHandOff(view, at, to)
+    view.noneBut.delete(at)
+    for (const into of view.into.get(at) ?? NO_EDGES) {
+      if (into.source.nodeId === to || !isCallForNow(view, into)) continue
+      view.roles.set(into, 'flow')
+      turned.push(into)
+      handOffs.push(into)
+    }
+  }
+  return turned
+}
+
+/**
+ * Whether a new connector closes a round of connectors each of which is a call only because nothing further on is a
+ * hand-off: on a round they are hand-offs, all of them (`ruleAt`). A connector straight back is an answer and does
+ * not lead on. A shape is looked at once: were there a second way to it that leads on along what was passed over
+ * the first time, that way would be a round without the new connector, and its connectors hand-offs already.
+ */
+function comesRound(view: Reading, edge: EdgeItem): boolean {
+  const start = edge.source.nodeId
+  if (storedLinkRole(edge) !== undefined || byItsEnds(view, edge) !== null) return false
+  if (!view.into.get(start)?.some((into) => into.source.nodeId !== edge.target.nodeId && isCallForNow(view, into))) return false
+  const looked = new Set<ID>()
+  const ahead = [edge]
+  for (let next = ahead.pop(); next; next = ahead.pop()) {
+    const at = next.target.nodeId
+    if (looked.has(at)) continue
+    looked.add(at)
+    for (const out of view.out.get(at) ?? NO_EDGES) {
+      if (out.target.nodeId === next.source.nodeId) continue
+      if (out === edge) return true
+      if (isCallForNow(view, out)) ahead.push(out)
+    }
+  }
+  return false
 }
 
 /**

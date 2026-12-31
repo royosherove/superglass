@@ -12,6 +12,7 @@ import { bendsAsideAmong, tidyRefusedSays } from '../../../scene/handles/laterSh
 import { useUI } from '../../../store/uiStore'
 import { CHECK_COMMAND } from './checkCommands'
 import { fixedToast, foundAt, foundSaid, leftToast, NOTHING_TO_FIX } from './foundSaid'
+import { sayOfStep } from './saidOfStep'
 
 /**
  * "Check the picture" and "Fix lines and layers": the check and the cures of `superglass check` (api/check.ts,
@@ -90,7 +91,10 @@ export function fixLinesAndLayers(): void {
   if (operations.length > 0 && !layDrawing(applyOps(doc, operations).doc)) return
   takeBackLast()
   const facts = { before, left: left.length, ended }
-  toast(fixedToast(facts, shortcutLabel('edit.undo')), operations.length > 0 ? 'success' : 'info')
+  const fixed = fixedToast(facts, shortcutLabel('edit.undo'))
   const more = leftToast(facts)
+  if (operations.length > 0) return sayOfStep([fixed, 'success'], [more, 'info', CHECK_COMMAND])
+  // No step was made: there is none that these sentences go with.
+  toast(fixed)
   if (more) toast(more, 'info', CHECK_COMMAND)
 }

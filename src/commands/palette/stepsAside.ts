@@ -1340,6 +1340,14 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     why: '"letter" is a word that the command that switches the keys of one letter is found by, which led for it before the shape Letter came, in Basic too, and it is the whole name of the shape. The command keeps its row: the shape steps aside for it and stands right under it, the first of the shapes. After "/" the shape leads.',
   },
   {
+    aside: 'insert.concept.business-apps-salesforce',
+    for: 'insert.concept.everyday-till',
+    when: 'whether or not the other can run',
+    upTo: ['sale'],
+    inBasicToo: true,
+    why: '"sale" is a word of the hint of the shape Till, which led for it before the shape Salesforce came, and it begins the name of Salesforce. The Till keeps its row: Salesforce stands right under it, and leads from "salesf" on.',
+  },
+  {
     aside: 'insert.concept.text-blocks-title',
     for: 'layer.rename',
     when: 'whether or not the other can run',

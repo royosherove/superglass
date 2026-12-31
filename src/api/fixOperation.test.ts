@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ArchDocument, ID } from '../model/types'
 import { checkDocument, checkReport } from './check'
 import type { Finding, FindingKind } from './check'
-import { checkSteps } from './checkBound'
+import { checkSteps, PICTURE_OF_A_PART } from './checkBound'
 import { FIXING_STEPS_AT_MOST, fixingSteps, leftToFix, TOO_MUCH_FIXING } from './fixOperation'
 import { planCures } from './cures'
 import { nextSaid } from './next'
@@ -159,8 +159,8 @@ describe('what fix says where nothing changes', () => {
   it('a large drawing that the bound ends says so, and the operation that it names goes on', () => {
     const { doc, results, warnings } = fixed(depot(4, { placed: 'laid', routing: 'straight', times: 5 }))
     expect(results[0].fixed).toBeGreaterThan(0)
-    const [line] = warnings.filter((warning) => warning.includes('the drawing is large'))
-    expect(line).toMatch(/^ops\[0\] \(fix\): \d+ stays? not tried to the end: the drawing is large\. Send \{ "op": "fix" \} once more, in a batch of its own: it goes on from here\.$/)
+    const [line] = warnings.filter((warning) => warning.includes('the drawing is large or crowded'))
+    expect(line).toMatch(/^ops\[0\] \(fix\): \d+ stays? not tried to the end: the drawing is large or crowded\. Send \{ "op": "fix" \} once more, in a batch of its own: it goes on from here\.$/)
     expect(applyOps(doc, named(line)).results[0].fixed).toBeGreaterThan(0)
   })
 
@@ -176,8 +176,18 @@ describe('what fix says where nothing changes', () => {
       const { doc, results, warnings } = fixed(made(...long()))
       expect(results[0]).toMatchObject({ fixed: 0, ended: true, ids: [], say: `${NOT_KNOWN}.` })
       expect(results[0]).not.toHaveProperty('findings')
-      expect(warnings).toContainEqual(expect.stringContaining('Not all of it was looked at'))
+      expect(warnings).toEqual([`ops[0] (fix): Not all of it was looked at: the drawing is large or crowded. To see what is wrong, ${PICTURE_OF_A_PART}, and turn a connector with updateConnector "fromSide" / "toSide" or "waypoints".`])
       expect(doc.edges.c0.source.side).toBe('auto')
+    })
+
+    it('has the layout as the next step where shapes overlap, in every diagram or in one', () => {
+      const pair = (more: Raw = {}): Raw[] => [box('pans', 0, 400, more), box('lids', 20, 420, more)]
+      const next = (...asked: Parameters<typeof fixed>): string[] => fixed(...asked).warnings
+      const said = (layout: string): string[] => [`ops[0] (fix): Not all of it was looked at: the drawing is large or crowded. Some shapes overlap: arrange them with ${layout}, then fix again.`]
+      expect(next(made(...long(), ...pair()))).toEqual(said('{ "op": "layout" }'))
+      const inside = made(box('mill', 0, 0), { op: 'createSubDiagram', shape: 'mill' }, ...long({ diagram: 'g1' }, 'x'), ...pair({ diagram: 'g1' }))
+      expect(next(inside, { everywhere: true })).toEqual(said('{ "op": "layout", "diagram": "g1" }'))
+      expect(next(inside, { diagram: 'g1' })).toEqual(said('{ "op": "layout", "diagram": "g1" }'))
     })
 
     it('is answered so for every diagram too, with what was found until then', () => {

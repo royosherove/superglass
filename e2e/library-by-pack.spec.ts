@@ -18,7 +18,7 @@ const CATEGORIES = [
   'Work and code', 'CI/CD', 'Tests', 'Environments', 'Access and safety', 'Flow', 'Architecture',
 ]
 const PACKS = [
-  'Abstract bindings', 'Access and safety', 'Agent processes', 'Agents', 'Architecture', 'C4 model', 'Channels', 'CI/CD', 'Cloud', 'Context', 'Data parts', 'Data platforms', 'Decisions',
+  'Abstract bindings', 'Access and safety', 'Agent processes', 'Agents', 'Architecture', 'Business apps', 'C4 model', 'Channels', 'CI/CD', 'Cloud', 'Context', 'Data parts', 'Data platforms', 'Decisions',
   'Environments', 'Everyday things', 'Extensions', 'Files and programs', 'Flow', 'Harnesses', 'Identity parts', 'Incident response', 'Kiro', 'Models', 'Network', 'Open Factory Spec', 'People', 'Strands', 'Tests', 'Text blocks', 'Threat modelling', 'Tools', 'Triggers', 'Work and code',
   'Workflows',
 ]

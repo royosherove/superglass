@@ -541,7 +541,8 @@ curl -X POST http://127.0.0.1:4317/api/diagrams -H 'Content-Type: application/js
   the new drawing has no place for it, Undo in the page brings it back.
 - The runs kept in the diagram stay. Where it has none, those of a `document` that you send are kept.
 - `"gone": { "stories": 2, "explanations": 1 }` is there where the earlier drawing had stories or explanations that
-  the new one has not: a story counts by its name, an explanation by its words. An undo brings them back.
+  the new one has not: a story counts by its name, an explanation by its words,
+  and equal ones as often as they stand. An undo brings them back.
 - The same drawing again writes nothing: `"changed": false`, the same revision, no step of undo.
 - Where no diagram has the id it is made: `201` and `"created": true`, with no `before`.
 - With `If-Match`, only at that revision: else `409` and the current one, or `404` where there is no such diagram.
@@ -927,7 +928,7 @@ whoever needs the findings alone.
 | `empty-layer` | the layer that a diagram started with (`Layer 1`) is shown and holds nothing, while something is drawn in the diagram: it stands as a blank sheet in 3D. The sentence ends in the operation that removes it, such as `{ "op": "removeLayer", "diagram": "g1", "layer": "l3" }`, and the finding carries `layers`, the id of that layer. Not reported: a hidden layer, a diagram with nothing drawn in it yet, a layer that a later phase fills |
 | `name-unread` | a name stands in a colour that somebody set for it (`textColor`) and that cannot be told from what it stands on: a contrast under 3. A name on its shape is read against the fill, the label of a connector against its plate, and a name beside its shape, a text and the title of a zone against the canvas and the zones that lie there. A gradient counts by both ends and its middle. On a middling colour, where the automatic ink stays under 3 too, a colour that does as well is not reported. The sentence ends in the operation that lets the app choose, such as `{ "op": "updateShape", "shape": "n1", "style": { "textColor": "auto" } }`. Not judged: a name on artwork's own face, over another shape, on a picture, a see-through fill or a tab, on a layer with a solid sheet, a name beside a bar of a Sankey, and a label with no plate. A batch that gives a name such a colour, or lays such a canvas under it, says the same once in its `warnings`, with how many more there are |
 | `copy-behind` | a copy that [`insertDiagram`](#insertdiagram) put inside a shape is behind its original, a diagram of the workspace that was changed since. The sentence names the original and the shape, and has the operation that brings the copy up to date; several copies of one original are one finding. A copy that follows its original has a finding of its own, which says why it was left alone. `cures` has that operation with `"sure": false`, and `fix` leaves it. A change of places and looks alone puts no copy behind |
-| `too-large` | the drawing is too large to check whole: the check counts its work and stops at a bound. This finding is the first of `findings`; after it comes what the check found until it stopped, 100,000 findings of shapes and connectors at the most, and where a loop has no room or a Sankey is crowded in the diagram where it stopped. A diagram that it did not reach is in `notChecked`: `diagram` checks it alone |
+| `too-large` | the drawing is too large or too crowded to check whole: the check counts its work and stops at a bound. This finding is the first of `findings`. Its sentence says what was looked for to the end in the diagram where it stopped and what was not, whether anything was found until then, and what to do next: `{ "op": "layout" }` where shapes of that diagram overlap, the check of that diagram alone where the diagrams before it took most of the work, else a picture of a part. After it comes what the check found until it stopped, 100,000 findings of shapes and connectors at the most, and where a loop has no room or a Sankey is crowded in the diagram where it stopped. A diagram that it did not reach is in `notChecked`: `diagram` checks it alone |
 
 **Notes.** `notes` (left out where there is none) is what is worth a look and is nothing to fix, each with
 `kind`, `message` and `shapes`: `sankey-uneven`, a Sankey with bars that take in and send on unequal amounts;
@@ -3126,8 +3127,8 @@ of the drawing, for shapes that no connector orders. Another name is refused.
   from such a shape to itself too gives up its sides and its bend points, which the app's own arrangement carries), and
   those whose automatic route would cross a shape, run along an unrelated connector, or come round a corner into
   a shape along the very line on which another connector leaves it (the two would read as one arrow with a head
-  at each end) are tried on the other sides and given the cleanest ones (`rerouted`). A straight connector is
-  never moved for that; the one that comes round the corner is. This is a preference, not a promise.
+  at each end) are tried on the other sides and given the cleanest ones (`rerouted`). A straight connector
+  stays for that, and the one that comes round the corner moves. This is a preference, not a promise.
   In a very large drawing the layout chooses sides for as many connectors as a fixed amount of work allows, in
   the order of the file, and a warning says how many it did not look at: those keep the sides they have.
   Connectors are settled one after another, so in a dense diagram one that is settled later can still come to
@@ -3139,6 +3140,12 @@ of the drawing, for shapes that no connector orders. Another name is refused.
   and no shape moves for it: another side, bend points round the shape in the way (`bent`), a label further along its
   line (`labelsMoved`). Two labels that would read as one are slid apart too, in the flat view and in 3D. A connector with bend points of its own whose shapes did not move stays as it is, and so does one between
   shapes that the layout did not arrange. Where nothing is found and no two labels read as one, nothing changes.
+- Where connectors still cross after that, or something is left to fix, the connectors of the shapes that moved are
+  tidied as Arrange the shapes tidies them in the app, and then cured. The drawing gets them so where fewer
+  connectors cross or less is left to fix, and no more of the other; else they stay as they were. The tidy counts with
+  the other orders that the layouts of a batch try: past a fixed amount of work the connectors keep the sides that
+  were chosen for them. A connector whose two shapes stayed keeps its sides, its bend points and the place of its
+  label.
 - What is left is in `warnings`, a line that counts it and says what it needs, then one sentence each, and is counted in
   `findings`: `the arrangement leaves 1 thing that needs a shape moved (1 connector runs through a shape):`. A
   head-to-tail meeting that is left is not reported (the check lets connectors of one shape share a line).
@@ -3148,7 +3155,8 @@ of the drawing, for shapes that no connector orders. Another name is refused.
 - **A diagram in which [the check](#get-apidiagramsidcheck) finds nothing wrong is left as it is** (`kept: true`,
   with a warning that says so), so an arrangement made by hand is not thrown away by a layout that has nothing
   to fix. A connector that loops over itself is not counted here, nor among what a layout leaves: where one stands
-  after the cures a warning says so and names the check. A `crowded-loop` finding is
+  after the cures a warning says so and names the check. Where the drawing is too large or too crowded for one check and none was seen,
+  one warning says that the layout is done, that the drawing was not checked to the end and how to look at a part; `findings` does not count that. A `crowded-loop` finding is
   not counted either. (A label is reported only
   where the app cannot fit it, so a drawing whose only findings were labels the app does fit is left as it is,
   where it was arranged before.) `"force": true` arranges it anyway. A **first draft** is always arranged: a diagram that holds shapes
@@ -3195,8 +3203,8 @@ operations before it left it, so it can stand in the middle of a batch or end it
 - It may take bend points off a connector that has a finding, those set by hand too: `say` names each such connector.
 - A connector between two locked shapes is turned, since no shape moves. One with an end on a locked layer is not.
 - Where nothing can be cured the batch succeeds, changes nothing and says so.
-- One batch can only do so much of it. In a large drawing a `fix` ends early, keeps what it cured and says what to send
-  next. A `fix` after that in the same batch refuses the batch: send it in a batch of its own.
+- One batch can only do so much of it. In a large or crowded drawing a `fix` ends early, keeps what it cured and says what to send
+  next: itself again, or `layout` where shapes overlap and it could cure nothing. A `fix` after that in the same batch refuses the batch: send it in a batch of its own.
 
 A `layout` makes the same cures for what it arranged. Where it leaves something that a `fix` may still cure, the batch
 says so once, as [the next step](#the-next-step): `2 of what is left may go with no shape moved: { "op": "fix" }.` In a very

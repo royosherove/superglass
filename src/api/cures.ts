@@ -150,6 +150,8 @@ export interface CurePlan {
   left: Array<{ finding: Finding; why: WhyLeft }>
   before: number
   ended: boolean
+  /** Where a check of the plan came to the bound: a diagram, null for the main one, in which that check had found shapes that overlap. */
+  overlapIn?: ID | null
 }
 
 export interface CuresAsked {
@@ -236,6 +238,7 @@ export function planCures(doc: ArchDocument, asked: CuresAsked = {}): CurePlan {
   const cures: Cure[] = []
   const apart: ConnectorOperation[] = []
   let ended = false
+  let overlapIn: CurePlan['overlapIn']
   let before = 0
   try {
     for (const id of asked.diagram === undefined ? [null, ...Object.keys(flat.diagrams ?? {})] : [asked.diagram]) {
@@ -260,12 +263,13 @@ export function planCures(doc: ArchDocument, asked: CuresAsked = {}): CurePlan {
   } catch (stop) {
     if (!(stop instanceof CheckStopped)) throw stop
     ended = true
+    overlapIn = stop.overlapIn
   }
   const left = levels.flatMap((level) => {
     const stacked = stacksOf(level.found)
     return level.found.map((finding) => ({ finding, why: whyLeft(level, finding, kinds, stacked) }))
   })
-  return { cures, operations: cures.map((cure) => cure.operation), ...(asked.apart && { apart }), left, before, ended }
+  return { cures, operations: cures.map((cure) => cure.operation), ...(asked.apart && { apart }), left, before, ended, ...(overlapIn !== undefined && { overlapIn }) }
 }
 
 /** The document with no shape that carries the text of its picture: the check and the router read none of it, and it can be most of a file. */
@@ -328,7 +332,10 @@ function stand(level: Level, now: ArchDocument, found: Finding[]): void {
 function findingsOf(level: Level, now: ArchDocument, steps: CheckSteps): Finding[] {
   steps.take(level.letters)
   const { findings } = checkReport(level.alone(now), {}, steps, { notes: false })
-  if (steps.spent) throw new CheckStopped()
+  if (steps.spent) {
+    const overlap = findings.find(({ kind }) => kind === 'overlap')
+    throw new CheckStopped(overlap && (overlap.diagram ?? null))
+  }
   return findings.filter((finding) => (finding.diagram ?? null) === level.id)
 }
 

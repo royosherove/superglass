@@ -10,11 +10,12 @@ import { ServerError } from '../client'
 import type { SentActions } from '../client'
 import { flag, list, number, parserSaid, text } from '../args'
 import { DIAGRAM_ARGUMENT, GLOBAL_HELP } from '../command'
-import type { Command, Outcome } from '../command'
+import type { Command, Context, Outcome } from '../command'
 import { CliError, EXIT, UsageError } from '../errors'
 import { readSource } from '../files'
 import { noSuchStep, wrapped } from '../format'
 import { commandName } from '../host/installed'
+import { placeTyped, serveItWith } from '../many'
 import { toCopy } from '../toCopy'
 import { forgivingId, resolveWhere } from '../where'
 
@@ -38,8 +39,12 @@ type ShapeRule = Partial<Record<ShowOnlyField, string[]>>
 /** The options of a rule, as a sentence names them: "--concept, --kind, --family, --does or --state". */
 const RULE_OPTIONS = SHOW_ONLY_FIELDS.map((field) => `--${field}`).join(', ').replace(/, (?=[^,]*$)/, ' or ')
 
+/** What a command that needs the app says where no server runs. A command with --dir works on the folder alone: once the folder is served it is sent without. */
+export const notServedYet = ({ dir }: Context['globals']): string =>
+  `which is served by the ${NAME.display} server, and none is running. Start one with "${serveItWith(dir)}", open the diagram ("${commandName()} open <diagram>"), then try again${dir === undefined ? '' : ' without --dir'}.`
+
 /** The line that says how a diagram is opened in the app, for a person to copy: it names the diagram only where a shell hands its id on as it is. */
-export const openItWith = (id: string): string => `Open it with: ${commandName()} open ${toCopy(id, '<the diagram>', LONGEST_FOUND_ID)}`
+export const openItWith = (id: string, place = ''): string => `Open it with: ${commandName()} open ${toCopy(id, '<the diagram>', LONGEST_FOUND_ID)}${place}`
 
 /** "none", however it is written: no what-if. */
 export function isNone(written: string): boolean {
@@ -188,32 +193,32 @@ export function flowRefusalInFlags(message: string): string {
  * What a page says of a slide in the words of the command line: the page names the fields of the action
  * ('"present": true starts one'); whoever typed words is told the words.
  */
-export function presentInWords(sentence: string): string {
-  return sentence.replace('"present": true starts one', `"${commandName()} view <diagram> present" starts one`).replace('"slide": "first" goes', '"present first" goes')
+export function presentInWords(sentence: string, place = ''): string {
+  return sentence.replace('"present": true starts one', `"${commandName()} view <diagram> present${place}" starts one`).replace('"slide": "first" goes', '"present first" goes')
 }
 
 /** What a page says of a step round in the flat view names the field of the action: after the verb orbit, which takes no other, it names the command to run first. */
-export function orbitInWords(sentence: string): string {
-  return sentence.replace(SEND_3D_WITH_IT, `Run "${commandName()} view <diagram> 3d" first.`)
+export function orbitInWords(sentence: string, place = ''): string {
+  return sentence.replace(SEND_3D_WITH_IT, `Run "${commandName()} view <diagram> 3d${place}" first.`)
 }
 
 /**
  * What the command says once the tabs have answered a list of actions: the sentences, the fields of --json and
- * the exit code. `asked`: the verb and the rule that were typed, the address of the server, and what is said of
- * a drawing with no phases.
+ * the exit code. `asked`: the verb and the rule that were typed, the address of the server, what is said of
+ * a drawing with no phases, and the place that was typed.
  */
-export function sentSaid(sent: SentActions & ViewReport, asked: { verb: string | undefined; rule: ShapeRule; server: string; noPhases: string }): Outcome {
-  const { verb, rule, noPhases } = asked
+export function sentSaid(sent: SentActions & ViewReport, asked: { verb: string | undefined; rule: ShapeRule; server: string; noPhases: string; place?: string }): Outcome {
+  const { verb, rule, noPhases, place } = asked
   // After --work: the piece of work the tab follows, as the run says it, and why when it is not the one asked for.
   const follows = sent.following === undefined ? '' : sent.note !== undefined ? ` ${sent.note}` : sent.following === null ? '' : ` Following ${JSON.stringify(sent.following)}.`
   const went = sent.moved ? ` The tab was showing another diagram, so it was taken to ${sent.diagram === undefined || sent.diagram === 'root' ? 'the main diagram' : `sub-diagram ${sent.diagram}`} first.` : ''
   const records = verb === 'record'
-  const seen = sent.tabs === 0 ? `Nobody has ${showId(sent.id)} open in the app, so ${records ? `nothing was done. ${RECORD_NEEDS_A_TAB}` : 'nobody saw it.'} ${openItWith(sent.id)}` : `Done in ${sent.tabs === 1 ? 'the tab' : `the ${sent.tabs} tabs`} that ${sent.tabs === 1 ? 'has' : 'have'} ${showId(sent.id)} open.${went}${follows}`
+  const seen = sent.tabs === 0 ? `Nobody has ${showId(sent.id)} open in the app, so ${records ? `nothing was done. ${RECORD_NEEDS_A_TAB}` : 'nobody saw it.'} ${openItWith(sent.id, place)}` : `Done in ${sent.tabs === 1 ? 'the tab' : `the ${sent.tabs} tabs`} that ${sent.tabs === 1 ? 'has' : 'have'} ${showId(sent.id)} open.${went}${follows}`
   const followed = sent.following === undefined ? {} : { following: sent.following, ...(sent.note === undefined ? {} : { note: sent.note }) }
   // What the page did with it, where a page said so: a list its person's busy hand dropped changed nothing.
   const dropped = droppedSaid(sent)
   // What a page says of a slide or of a step round names the fields of the action: after the verb present or orbit it is said in the words that were typed.
-  const worded = (sentence: string): string => (verb === 'present' ? presentInWords(sentence) : verb === 'orbit' ? orbitInWords(sentence) : sentence)
+  const worded = (sentence: string): string => (verb === 'present' ? presentInWords(sentence, place) : verb === 'orbit' ? orbitInWords(sentence, place) : sentence)
   // What a page refused (a name that matches no row of its colour legend, a slide that is not there): nothing of that action was done there.
   const refusedByPage = sent.tabs === 0 ? null : refusedSaid(sent)
   const refused = refusedByPage === null ? null : worded(refusedByPage)
@@ -704,7 +709,7 @@ Examples
     const where = await resolveWhere(ctx.globals, ctx.io)
     if (where.kind !== 'server') {
       throw new CliError(
-        `The view lives in the app, which is served by the ${NAME.display} server, and none is running. Start one with "${commandName()} serve --background", open the diagram ("${commandName()} open <diagram>"), then try again.`,
+        `The view lives in the app, ${notServedYet(ctx.globals)}`,
         EXIT.unavailable,
       )
     }
@@ -718,7 +723,7 @@ Examples
       const view = await id.run((name) => client.view(name))
       return {
         json: { id: view.id, server: client.url, tabs: view.tabs, view: view.view, at: view.at },
-        text: view.view === null ? `Nobody has ${showId(view.id)} open in the app. ${openItWith(view.id)}` : `${view.text}\n${view.tabs === 1 ? 'One tab has' : `${view.tabs} tabs have`} ${showId(view.id)} open.`,
+        text: view.view === null ? `Nobody has ${showId(view.id)} open in the app. ${openItWith(view.id, placeTyped(ctx.globals))}` : `${view.text}\n${view.tabs === 1 ? 'One tab has' : `${view.tabs} tabs have`} ${showId(view.id)} open.`,
       }
     }
 
@@ -780,6 +785,6 @@ Examples
     }
     // Who opens the view Phases of a drawing with none is told what a phase is and how one is added.
     const noPhases = verb === 'scenario' && text(args, 'view') === 'phases' ? noPhasesSaid((await id.run((name) => client.get(name))).document).map((line) => `\n${line}`).join('') : ''
-    return sentSaid(sent, { verb, rule, server: client.url, noPhases })
+    return sentSaid(sent, { verb, rule, server: client.url, noPhases, place: placeTyped(ctx.globals) })
   },
 }

@@ -15,12 +15,13 @@ import { SOLID_FROM } from './standingBody'
 
 /** The part of a shape, or of the words of a connector, that has to be behind other shapes. */
 export const HIDDEN = 0.5
-/** The part of the letters of a name that has to be behind them: a name of six letters that lacks two is not read. */
+/** The part of the letters of one line of a name that has to be behind them: a name of six letters that lacks two is not read, nor one of three lines that lacks a word. */
 export const NAME_HIDDEN = 0.25
-/** A name is looked at in this many places along its line and across it. */
+/** Each line of a name is looked at in this many places along it and across it; one of several lines at each step along it once, at two heights in turn. */
 const ALONG = 7
 const ACROSS = 3
-/** The part of a name of one line, from its top and from its foot, that a line may touch: the room over and under its letters. */
+const ACROSS_ONE_OF_SEVERAL = 2
+/** The part of a line of a name, from its top and from its foot, that the line of a connector may touch: the room over and under its letters. */
 export const AIR = 0.2
 /** A shape is looked at in this many places each way over the ground, and at these heights of its body. */
 const OVER_THE_GROUND = 4
@@ -55,25 +56,41 @@ export function bodyOnStage(node: NodeItem, base: number): Body | null {
   return { node, height, ...standing(standingOutline(node).map((p) => ({ x: p.x + node.position.x, z: p.z + node.position.z })), base, base + height * filledOf(node)) }
 }
 
-/** The corners of a name that lies level at the height `y`: north-west, north-east, south-east, south-west; and how many lines it has. */
+/** So far over the top of another shape a shape stands on it still, in units. */
+const RESTS = 2
+
+/** Whether a shape stands on or in another one, each at the height of its base: what is under its name is then the ground that it stands on. */
+export function standsIn(own: NodeItem, base: number, other: NodeItem, under: number): boolean {
+  return base >= under && base <= under + other.size.height + RESTS && pointInOutline(standingOutline(other), { x: own.position.x - other.position.x, z: own.position.z - other.position.z })
+}
+
+/** The corners of a name that lies level at the height `y`: north-west, north-east, south-east, south-west; and its lines. */
 export interface NameLies {
   corners: readonly [Vec2, Vec2, Vec2, Vec2]
   y: number
   lines: readonly string[]
+  /** How wide each line is, where that is known: the widest is as wide as the name, and a shorter one stands in the middle of it. */
+  widths?: readonly number[]
 }
 
-/** The places of a name that are looked at: on its letters, not on the room over and under them. */
-export function placesOnName({ corners: [nw, ne, , sw], y, lines }: NameLies): Vec3[] {
-  const air = AIR / Math.max(lines.length, 1)
-  const places: Vec3[] = []
-  for (let i = 0; i < ALONG; i++) {
-    for (let j = 0; j < ACROSS; j++) {
-      const along = (i + 0.5) / ALONG
-      const across = air + ((j + 0.5) / ACROSS) * (1 - 2 * air)
-      places.push({ x: nw.x + (ne.x - nw.x) * along + (sw.x - nw.x) * across, y, z: nw.z + (ne.z - nw.z) * along + (sw.z - nw.z) * across })
+/** The places of a name that are looked at, line by line: on its letters, not on the room over and under them, nor beside a short line. */
+export function placesOnName({ corners: [nw, ne, , sw], y, lines, widths }: NameLies): Vec3[][] {
+  const count = Math.max(lines.length, 1)
+  const across = count > 1 ? ACROSS_ONE_OF_SEVERAL : ACROSS
+  const widest = widths ? leastAndMost(widths).most : 0
+  return Array.from({ length: count }, (_, line) => {
+    const wide = widest > 0 ? widths![line] / widest : 1
+    const places: Vec3[] = []
+    for (let i = 0; i < ALONG; i++) {
+      for (let j = 0; j < across; j++) {
+        if (count > 1 && j !== i % across) continue
+        const right = 0.5 + ((i + 0.5) / ALONG - 0.5) * wide
+        const down = (line + AIR + ((j + 0.5) / across) * (1 - 2 * AIR)) / count
+        places.push({ x: nw.x + (ne.x - nw.x) * right + (sw.x - nw.x) * down, y, z: nw.z + (ne.z - nw.z) * right + (sw.z - nw.z) * down })
+      }
     }
-  }
-  return places
+    return places
+  })
 }
 
 /** The shape that is before the most of some places, and the share of them that any shape is before. */
@@ -94,6 +111,15 @@ export function hiderOf(places: readonly Vec3[], least: number, before: (at: Vec
   }
   if (times.size === 0) return null
   return { by: [...times].reduce((most, one) => (one[1] > most[1] ? one : most))[0], share: 1 - open / places.length }
+}
+
+/** What hides a name, where some are before `least` or more of the places of any one of its lines: the shape that is before the most of the whole name, and the share of all of it. */
+export function hiderOfName(lines: readonly (readonly Vec3[])[], least: number, before: (at: Vec3) => readonly NodeItem[]): Hider | null {
+  for (const places of lines) {
+    const hider = hiderOf(places, least, before)
+    if (hider) return lines.length === 1 ? hider : hiderOf(lines.flat(), 0, before)
+  }
+  return null
 }
 
 /** Whether two bodies stand in one another: they are drawn so, or it is a finding of the flat view. */
@@ -228,7 +254,7 @@ export function bodiesTogether(all: readonly Body[], most = LOOKS_AT_MOST): Bodi
 }
 
 /**
- * What hides a name that lies flat, where `least` of its letters or more are behind shapes, for an eye that is
+ * What hides a name that lies flat, where `least` of the letters of a line of it or more are behind shapes, for an eye that is
  * `toward` a place: another shape, or its own, which hides a name under it from an eye on its far side. Null as well
  * where its own shape is mostly behind another: a name for a shape that is not seen would be read as the name of the
  * shape before it.
@@ -243,7 +269,7 @@ export function nameBehind(own: NodeItem, name: NameLies, { near, of, look }: Bo
     return among.filter((body) => standsBefore(body, at, way))
   }
   const before = standBefore(around)
-  const hider = hiderOf(placesOnName(name), least, (at) => before(at).map(({ node }) => node))
+  const hider = hiderOfName(placesOnName(name), least, (at) => before(at).map(({ node }) => node))
   const body = hider && of.get(own.id)
   if (!body) return hider
   const [west, north, east, south] = body.around

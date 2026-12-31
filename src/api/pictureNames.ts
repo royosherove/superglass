@@ -235,6 +235,8 @@ export interface LyingName {
   /** The size it is drawn at, in the drawing's units, and its lines. */
   drawnAt: number
   lines: string[]
+  /** How wide each line is; absent where the font sets its lines from the left. */
+  widths?: number[]
 }
 
 /** The names of the open diagram that lie flat in its 3D view. Not the title of a zone, a text, a name on a picture's own face, or a name that floats. */
@@ -245,11 +247,15 @@ function lyingHere(view: ArchDocument, baseOf: (node: NodeItem) => number): Lyin
     if (node.kind === 'zone' || node.kind === 'text' || node.label.trim() === '') return []
     const { fontSize, bold, italic, font } = node.style
     const variant = fontVariant(bold, italic)
+    /** The widths of lines that stand in the middle of the name. */
+    const widthsOf = (said: readonly string[], size: number): { widths?: number[] } => (font === 'mono' || said.length < 2 ? {} : { widths: said.map((line) => lineWidth(line, size, variant, typeFor(node.style))) })
     const lines = (width: number, size: number): string[] => wrapLines(displayText(node.label, font), width, (text) => lineWidth(text, size, variant, typeFor(node.style)))
     if (nodeLabelPlacement(node) === 'below') {
       if (captionFloats(node)) return []
       const name = nameOnStage(node)
-      return name ? [{ node, lies: 'under', corners: name.corners, y: baseOf(node), drawnAt: fontSize, lines: lines(captionWidth(standingSize(node)), fontSize) }] : []
+      if (!name) return []
+      const said = lines(captionWidth(standingSize(node)), fontSize)
+      return [{ node, lies: 'under', corners: name.corners, y: baseOf(node), drawnAt: fontSize, lines: said, ...widthsOf(said, fontSize) }]
     }
     if (nodeLabelPlacement(node) !== 'face' || node.kind === 'art' || labelFloats(view, node)) return []
     const room = faceLabelBox(node.kind, standingSize(node), fontSize)
@@ -257,7 +263,7 @@ function lyingHere(view: ArchDocument, baseOf: (node: NodeItem) => number): Lyin
     const said = lines(room.maxWidth, drawnAt)
     const block = nameBlock(said.map((line) => lineWidth(line, drawnAt, variant, typeFor(node.style))), drawnAt)
     const { x, z } = node.position
-    return [{ node, lies: 'face', corners: cornersOnFace({ x, z }, block, room), y: baseOf(node) + node.size.height, drawnAt, lines: said }]
+    return [{ node, lies: 'face', corners: cornersOnFace({ x, z }, block, room), y: baseOf(node) + node.size.height, drawnAt, lines: said, ...widthsOf(said, drawnAt) }]
   })
 }
 
@@ -279,12 +285,20 @@ export interface SeenName {
   degree: number
 }
 
-/** What the plates of a picture are laid out among: the shapes as they are seen, the frame, the names that a shape in front hides, and the words of connectors by their corners. */
+/** What the plates of a picture are laid out among: the shapes as they are seen, each with the corners of its body, the frame, the names that a shape in front hides, and the words of connectors by their corners. */
 export interface AmongPlates {
-  shapes: ReadonlyArray<{ id: ID; box: InPicture & { width: number; height: number } }>
+  shapes: ReadonlyArray<{ id: ID; box: InPicture & { width: number; height: number }; body: readonly InPicture[] }>
+  /** Whether the first of two shapes stands on or in the other. */
+  standsIn: (id: ID, other: ID) => boolean
   frame: { width: number; height: number }
   behind: ReadonlySet<ID>
   words: ReadonlyArray<readonly InPicture[]>
+}
+
+/** The names that no plate shows, and those of them that only the body of another shape keeps from one, each with that shape. */
+export interface WithoutPlate {
+  names: ReadonlySet<ID>
+  keptOff: ReadonlyMap<ID, ID>
 }
 
 /**
@@ -293,7 +307,7 @@ export interface AmongPlates {
  * plate that the app draws them on. Each step is the scene's own rule. What else stands on a stage (texts, titles,
  * signs, numbers) is not told here, so a plate may have less room than this says and never more.
  */
-export function namesWithoutPlate(seen: readonly SeenName[], { shapes, frame, behind, words }: AmongPlates, type?: BrandType): Set<ID> {
+export function namesWithoutPlate(seen: readonly SeenName[], { shapes, standsIn, frame, behind, words }: AmongPlates, type?: BrandType): WithoutPlate {
   const boxes = new Map(shapes.map((shape) => [shape.id, shape.box]))
   const asDrawn: Array<readonly InPicture[]> = [...words]
   const asked = seen.flatMap(({ lying: { node, lies, drawnAt, lines }, here, along, up, corners, degree }, index) => {
@@ -319,6 +333,6 @@ export function namesWithoutPlate(seen: readonly SeenName[], { shapes, frame, be
     }]
   })
   const asks = nameOrder(asked).map(({ id, width, height, lies, shape, labelStays, top, behind: hidden, onTwoLines }) => ({ id, width, height, lies, shape, labelStays, top, behind: hidden, onTwoLines }))
-  const { names } = layOutNames(asks, { frame, before: [], signs: [], tabs: [], lines: [], shapes, asDrawn })
-  return new Set(seen.map(({ lying }) => lying.node.id).filter((id) => !names.has(id)))
+  const { names, keptOff } = layOutNames(asks, { frame, before: [], signs: [], tabs: [], lines: [], shapes, standsIn, asDrawn })
+  return { names: new Set(seen.map(({ lying }) => lying.node.id).filter((id) => !names.has(id))), keptOff }
 }

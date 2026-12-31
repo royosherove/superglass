@@ -1,0 +1,12 @@
+{
+  "name": "CRM",
+  "hint": "Keeps a company's customers and its sales, from the first talk to the signed deal",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "like": "service",
+  "glyph": "user",
+  "style": { "fill": "#4b6584" },
+  "words": "deals",
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 5700
+}

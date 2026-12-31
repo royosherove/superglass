@@ -24,7 +24,8 @@ export const KEPT: readonly string[] = folder.filter((concept) => !drawable.incl
 
 /** The part of `MORE_IN_ICON_TILES` that is listed by hand, from A to Z: it gains a name when Icon tiles draws such a shape. */
 const DRAWN_BESIDES: readonly string[] = [
-  'azure-data-explorer', 'clickhouse', 'counter', 'dashboard', 'data-catalog', 'data-parts-change-stream', 'data-parts-column', 'data-parts-expiry', 'data-parts-index', 'data-parts-key', 'data-parts-ledger', 'data-parts-pointer', 'data-parts-query', 'data-parts-record', 'data-parts-schema', 'data-warehouse',
+  'azure-data-explorer', 'business-apps-crm', 'business-apps-dynamics-365', 'business-apps-hubspot', 'business-apps-pipedrive', 'business-apps-salesforce', 'business-apps-zoho-crm',
+  'clickhouse', 'counter', 'dashboard', 'data-catalog', 'data-parts-change-stream', 'data-parts-column', 'data-parts-expiry', 'data-parts-index', 'data-parts-key', 'data-parts-ledger', 'data-parts-pointer', 'data-parts-query', 'data-parts-record', 'data-parts-schema', 'data-warehouse',
   'databricks', 'databricks-foreign-catalog', 'dataset', 'delta-table', 'e2b', 'edelbyte', 'gauge', 'grok-bot', 'iceberg-table', 'identity-parts-group', 'identity-parts-permission', 'identity-parts-role', 'identity-parts-token', 'ingestion-job', 'jira', 'kiro-acp', 'kiro-crew', 'kiro-headless', 'kiro-mobile',
   'kiro-vscode', 'linear', 'mdf-recording', 'meta-muse', 'metric', 'net-access-point', 'net-firewall', 'net-internet', 'net-load-balancer',
   'net-modem', 'net-router', 'net-server', 'net-switch', 'notebook', 'notion', 'open-factory-automation', 'open-factory-benchmark', 'open-factory-configuration',

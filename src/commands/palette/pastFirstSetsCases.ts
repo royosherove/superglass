@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { conceptById } from '../../model/defaults'
 import { chooseShell } from '../../store/shellChoice'
 import type { Shell } from '../../store/shellChoice'
-import { insideDealt, namedWhole, shapesOfPack, walksPastFirstSets } from '../../testing/pastFirstSetsWalk'
+import { insideDealt, namedWhole, packsWithAWord, shapesOfPack, walksPastFirstSets } from '../../testing/pastFirstSetsWalk'
 import type { Command } from '../registry'
 import type { ListState } from './firstRows'
 import { MAX_RESULTS } from './model'
@@ -86,7 +86,7 @@ export function pastFirstSetsStandBehind(shell: Shell, state: ListState): void {
         chooseShell(shell)
         enter(state)
         const now = offered()
-        for (const pack of new Set(WALKS.map((walked) => walked.pack))) {
+        for (const pack of packsWithAWord(WALKS)) {
           const shapes = shapesOfPack(pack).map(c)
           const rows = listed(now, pack, [], toAddAShape).map((row) => row.command.id)
           const head = rows.slice(0, Math.min(shapes.length, MAX_RESULTS))

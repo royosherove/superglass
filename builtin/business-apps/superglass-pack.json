@@ -1,0 +1,15 @@
+{
+  "format": "superglass-pack",
+  "version": 1,
+  "name": "Business apps",
+  "about": "The apps where a company keeps its customers and its sales: a CRM of any make, and five CRMs by name.",
+  "use": "When a drawing shows where the data of a company comes from: its customers, its deals and its service cases. For the tables they end in, see Data platforms.",
+  "together": "A CRM keeps the customers, whichever product it is; Salesforce, HubSpot, Dynamics 365, Zoho CRM and Pipedrive say which one. An Ingestion job copies its records into a Data warehouse. An AI agent reads it to answer, or writes to it.",
+  "bar": false,
+  "release": "1.0.0",
+  "brings": {
+    "shapes": {
+      "contract": 1
+    }
+  }
+}

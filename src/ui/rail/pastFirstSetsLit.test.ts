@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { namedWhole, shapesOfPack, walksPastFirstSets } from '../../testing/pastFirstSetsWalk'
+import { namedWhole, packsWithAWord, shapesOfPack, walksPastFirstSets } from '../../testing/pastFirstSetsWalk'
 import { awsForLibrary, searchWithAws } from './aws'
 import { isPassedOver, libraryEntries, searchLibrary } from './library'
 
@@ -31,7 +31,7 @@ describe('a shape that came to a pack after the first set of that pack, in the L
   })
 
   it('is listed with its pack in the order of the pack, the first shape of the pack lit, where the word of the pack is typed', () => {
-    for (const pack of new Set(WALKS.map((walked) => walked.pack))) {
+    for (const pack of packsWithAWord(WALKS)) {
       const shapes = shapesOfPack(pack)
       for (const typed of [pack, pack.toUpperCase(), `${pack} bindings`]) {
         const found = searchLibrary(catalogue, typed)

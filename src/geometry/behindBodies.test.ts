@@ -28,6 +28,18 @@ describe('a name that the body of another shape stands before', () => {
     expect(nameBehind(bench, name, bodies(bench, shape('oven', 140, { position: { x: -74, z: 140 } })), toward, 0.1)).not.toBeNull()
   })
 
+  it('is judged line by line: one that lacks a quarter of one line is behind it, though most of its letters are in sight', () => {
+    // Three lines under the bench, and a low oven that stands before the lowest alone.
+    const long: NameLies = { ...name, corners: [{ x: -40, z: 58 }, { x: 40, z: 58 }, { x: 40, z: 106 }, { x: -40, z: 106 }], lines: ['Bench of', 'the bakery', 'by the door'] }
+    const before = (lies: NameLies, x: number) => nameBehind(bench, lies, bodies(bench, shape('oven', 160, { position: { x, z: 160 } }, 13)), toward)
+    expect(before(long, 0)).toMatchObject({ by: { id: 'oven' } })
+    expect(before(long, 0)!.share).toBeLessThan(0.5)
+    expect(before(long, 65)).toMatchObject({ by: { id: 'oven' } })
+    expect(before(long, 65)!.share).toBeLessThan(0.1)
+    // A short line stands in the middle of the name: what is before the empty ends of its row is before no letter.
+    expect(before({ ...long, widths: [80, 70, 20] }, 65)).toBeNull()
+  })
+
   it('is behind its own shape for an eye on the far side of it, and for no other', () => {
     const from = (z: number) => nameBehind(bench, name, bodies(bench), () => ({ x: 0, y: 7002, z }))
     expect(from(-10000)).toMatchObject({ by: { id: 'bench' } })

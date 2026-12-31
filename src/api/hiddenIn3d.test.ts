@@ -190,6 +190,20 @@ describe('the note of a shape that is behind another in 3D, or its name', () => 
     expect(in3d(strewn(laidOut(180), 'o'))).toEqual([])
   })
 
+  it('says it of a name of several lines where one line of it is gone, and not where nothing but the bare end of its row is', () => {
+    const shelf = (label: string) => {
+      const doc = shop((put) => {
+        put('n4', label, 0, 0, { height: 10, style: { fontSize: 30 } })
+        put('n5', 'Orders', 120, 100, { height: 60 })
+      })
+      doc.nodes.n4.size = { width: 200, depth: 130, height: 10 }
+      doc.nodes.n5.size = { width: 90, depth: 60, height: 60 }
+      return in3d(strewn(doc, 'n4'))
+    }
+    expect(shelf('Basket\nof bread\nand rolls')).toMatchObject([{ kind: 'hidden-in-3d', message: expect.stringContaining('In 3D "Orders" hides a part of the name of "Basket') }])
+    expect(shelf('Basket\nof bread\nor')).toEqual([])
+  })
+
   it('takes a figure that narrows upward, and a picture with gaps, for lower than a solid body of their height', () => {
     const before = (look: Partial<NodeItem>) => {
       const doc = laidOut(155)

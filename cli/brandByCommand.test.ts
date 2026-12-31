@@ -53,13 +53,15 @@ async function typed(args: string[]): Promise<Ran> {
   return { exit, out: out.join('\n'), err: err.join('\n') }
 }
 
-/** One line on the folder and on the server: its answer, which is the same on both. */
+/** One line on the folder and on the server: its answer, which is the same on both but for the place behind a command that it names, taken off here. */
 async function both(...args: string[]): Promise<Ran> {
   server ??= await startServer({ dir: served, port: 0, watch: false })
   const folder = await typed([...args, '--dir', shelf])
   const answered = await typed([...args, '--server', server.url])
-  expect(answered).toEqual(folder)
-  return folder
+  const bare = (ran: Ran, place: string): Ran => ({ ...ran, out: ran.out.replaceAll(place, ''), err: ran.err.replaceAll(place, '') })
+  const same = bare(folder, ` --dir "${shelf}"`)
+  expect(bare(answered, ` --server "${server.url}"`)).toEqual(same)
+  return same
 }
 
 const LAID = 'On a whole drawing: { "op": "setSettings", "brand": "crumb" }'

@@ -54,6 +54,7 @@ drawn only round a colour that has a hue of its own.
   When every layer is arranged each layer gets a band of its own down the page, top layer first, so nothing covers
   anything else in the 2D view, and a shape lines up with its partners on other layers. Unconnected shapes go in
   rows; with `strategy: "grid"` every shape takes a cell of a grid and no connector is read. Locked shapes stay put. The same diagram always gives the same result.
+  The connectors of the shapes that moved get their sides from it, tidied so that few of them cross: set a side of your own after the layout, not before.
 - To place by hand instead, keep 280 between column centres (160 wide + 120) and 140 to 160 between rows.
 - Good diagrams: 2 to 4 layers; 3 to 7 shapes on each; labels of one to three words; a connector label only where
   it says something ("HTTPS", "publishes"); one main direction of flow (a connector that runs against it stays as it is drawn: route it by its sides rather than turning it); detail moved into sub-diagrams.

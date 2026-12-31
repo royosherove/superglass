@@ -17,6 +17,7 @@ import { NAME_ROOM_ALONE, shortName } from '../../phases/words'
 import { planArrangement } from './arrangeShapes'
 import type { ArrangePlan, ArrangeRefusal } from './arrangeShapes'
 import { pictureCheckCommands } from './checkCommands'
+import { sayOfStep } from './saidOfStep'
 import {
   ARRANGE_ALREADY,
   ARRANGE_DOWN_TITLE,
@@ -54,7 +55,8 @@ import type { ArrangeFacts, HeldBy } from './sentences'
 /**
  * "Tidy the connectors" and "Arrange the shapes": the two things that "auto arrange" can mean. The shapes are
  * arranged all of them, a selection among themselves, or those of the layer in hand ("Arrange this layer"). None
- * ever runs by itself; each is one undo step, says what it did and names the way back. The plans are pure (api/connectorTidy.ts,
+ * ever runs by itself; each is one undo step, says what it did and names the way back, and Undo takes what it said
+ * off the page (./saidOfStep.ts). The plans are pure (api/connectorTidy.ts,
  * ./arrangeShapes.ts); this file asks what a person can reach, writes the plan in one step and says the toasts.
  * It is the same in the flat view and in 3D, in Basic and in AI factory.
  *
@@ -101,9 +103,8 @@ export function tidyConnectors(): void {
   }, { placesOfFile: true })
   // The store kept none of it and said why.
   if (currentDoc() === doc) return
-  toast(tidiedToast(changed.length, plan.handMadeGone, shortcutLabel('edit.undo')), 'success')
   const facts = tidiedFacts({ kept: plan.handMadeKept, crossings: plan.after.crossings, crossingsBefore: plan.before.crossings, through: plan.through, freedOnly: plan.freedOnly, left })
-  if (facts) toast(facts)
+  sayOfStep([tidiedToast(changed.length, plan.handMadeGone, shortcutLabel('edit.undo')), 'success'], [facts])
 }
 
 /* ------------------------------------------------------------------- arrange */
@@ -311,9 +312,8 @@ function carryOut(plan: ArrangePlan, at: Arranging, done: (shapes: number) => st
   const routes = at.fromPhaseOn ? writeFromPhaseOn(plan, at.doc) : writeInEveryPhase(plan)
   // The store kept none of it and said why.
   if (currentDoc() === before) return false
-  toast(done(moved.length), 'success')
   const facts = arrangedFacts({ handMade: routes.handMade, through: routes.through, throughOffStage: routes.throughOffStage, stayed: plan.stayed, held: plan.held })
-  if (facts) toast(facts)
+  sayOfStep([done(moved.length), 'success'], [facts])
   return true
 }
 

@@ -20,6 +20,7 @@ import type { Command, Context, Outcome } from '../command'
 import { EXIT, UsageError } from '../errors'
 import { plural, table } from '../format'
 import { commandName } from '../host/installed'
+import { placeTyped } from '../many'
 import { toCopy } from '../toCopy'
 import { workspaceHere } from './pack'
 
@@ -236,23 +237,23 @@ function partAsJson({ kinds, concepts, groups, categories, moreTypes, moreResour
   return { kinds, concepts, groups, categories, ...(moreTypes === undefined ? {} : { moreTypes }), ...(moreResources === undefined ? {} : { moreResources }) }
 }
 
-const addOne = (): string => `Add one with: ${commandName()} add-shape <diagram> --concept <id> --label "…"`
+const addOne = (place: string): string => `Add one with: ${commandName()} add-shape <diagram> --concept <id> --label "…"${place}`
 
 /** Words by which a picture of one's own is looked for, which no catalogue holds. */
 const OWN_PICTURE = new Set(['logo', 'logos', 'svg', 'svgs', 'brand', 'brands'])
 
 /** Said last where a search asks for a picture of one's own: the command that draws one from its file. */
-function ownPicture(searches: readonly string[]): string {
+function ownPicture(searches: readonly string[], place: string): string {
   const asked = searches.some((search) => search.toLowerCase().split(/[^a-z]+/).some((word) => OWN_PICTURE.has(word)))
-  return asked ? `\n\nA logo or any SVG file of your own: ${commandName()} add-shape <diagram> --svg logo.svg --standing. It stands in 3D; without --standing it lies flat.` : ''
+  return asked ? `\n\nA logo or any SVG file of your own: ${commandName()} add-shape <diagram> --svg logo.svg --standing${place}. It stands in 3D; without --standing it lies flat.` : ''
 }
 
 /** Several searches in one call, each answered under its own words. */
-function searchesAnswered(searches: ReadonlyArray<{ search: string; selection: CatalogueSelection }>): Outcome {
+function searchesAnswered(searches: ReadonlyArray<{ search: string; selection: CatalogueSelection }>, place: string): Outcome {
   const nothing = searches.every(({ selection }) => foundNothing(selection))
   return {
     json: { searches: searches.map(({ search, selection }) => ({ search, ...partAsJson(selection) })) },
-    text: `${searches.map(({ search, selection }) => searchInBrief(search, selection)).join('\n\n')}${nothing ? '' : `\n\n${addOne()}`}${ownPicture(searches.map(({ search }) => search))}`,
+    text: `${searches.map(({ search, selection }) => searchInBrief(search, selection)).join('\n\n')}${nothing ? '' : `\n\n${addOne(place)}`}${ownPicture(searches.map(({ search }) => search), place)}`,
     ...(nothing ? { exit: EXIT.notFound } : {}),
   }
 }
@@ -334,10 +335,10 @@ export function listPacks(from?: PacksFrom): PacksListed | Promise<PacksListed> 
 }
 
 /** The packs as a table, a line a folder, and under it how one of them is read; then the packs of the workspace, a line each. */
-function packsText({ packs, sets, yours }: PacksListed): string {
+function packsText({ packs, sets, yours }: PacksListed, place: string): string {
   const rows = [...packs.map((pack) => [pack.id, pack.name, String(pack.shapes), pack.about]), ...sets.map((set) => [set.id, set.name, 'icon set', set.about])]
   const counts = `${plural(packs.length, 'pack')} of shapes and ${plural(sets.length, 'icon set')}`
-  const installed = yours ? `\n\n${yourPacksSaid(yours.packs, `The page of one: ${commandName()} catalogue --pack <id>`, appPackAsked)}` : ''
+  const installed = yours ? `\n\n${yourPacksSaid(yours.packs, `The page of one: ${commandName()} catalogue --pack <id>${place}`, appPackAsked)}` : ''
   return `Packs (--pack)\n\n${table(['FOLDER', 'NAME', 'SHAPES', 'WHAT IT IS'], rows)}\n\n${counts}. What one is and what each of its shapes means: ${commandName()} catalogue --pack <folder>${installed}`
 }
 
@@ -531,6 +532,7 @@ ${HELP_OF_AWS.examples}  ${NAME.command} catalogue --search queue --search "rate
   options: { group: { type: 'string' }, search: { type: 'string', multiple: true }, kinds: { type: 'boolean' }, theme: { type: 'string' }, all: { type: 'boolean' }, packs: { type: 'boolean' }, pack: { type: 'string' } },
   positionals: [0, 0],
   run: async (ctx, args) => {
+    const place = placeTyped(ctx.globals)
     // A switch that is written off ("--no-packs", "--no-kinds") is not asked for.
     const asked = ['packs', 'pack', 'group', 'search', 'kinds', 'theme', 'all'].filter((name) => args.values[name] !== undefined && args.values[name] !== false)
     if (asked[0] === 'packs' || asked[0] === 'pack') {
@@ -543,7 +545,7 @@ ${HELP_OF_AWS.examples}  ${NAME.command} catalogue --search queue --search "rate
         return { json: found, text: pageText(found) }
       }
       const listed = from === null ? listPacks() : await listPacks(from)
-      return { json: listed, text: packsText(listed) }
+      return { json: listed, text: packsText(listed, place) }
     }
     const theme = text(args, 'theme')
     const full = catalogue(theme)
@@ -562,13 +564,13 @@ ${HELP_OF_AWS.examples}  ${NAME.command} catalogue --search queue --search "rate
       const picked = selectCatalogue(full, { group, search })
       return kindsOnly ? { kinds: search === undefined ? full.kinds : picked.kinds, concepts: [], groups: [], categories: [] } : picked
     }
-    if (searches.length > 1) return searchesAnswered(searches.map((search) => ({ search, selection: select(search) })))
+    if (searches.length > 1) return searchesAnswered(searches.map((search) => ({ search, selection: select(search) })), place)
     const selection = select(searches[0])
-    const footer = selection.concepts.length > 0 ? `\n\n${plural(selection.concepts.length, 'concept')}. ${addOne()}` : ''
+    const footer = selection.concepts.length > 0 ? `\n\n${plural(selection.concepts.length, 'concept')}. ${addOne(place)}` : ''
     return {
       json: narrowed ? partAsJson(selection) : full,
       // A theme named alone asks for the sizes that it draws at, which the list says and the first answer does not.
-      text: (asked.length === 0 ? catalogueInBrief(full) : catalogueText(selection, { group, search: searches[0] })) + footer + ownPicture(searches),
+      text: (asked.length === 0 ? catalogueInBrief(full) : catalogueText(selection, { group, search: searches[0] })) + footer + ownPicture(searches, place),
       ...(foundNothing(selection) ? { exit: EXIT.notFound } : {}),
     }
   },

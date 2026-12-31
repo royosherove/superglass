@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" data-height="18">
+  <path d="M19 1H77A18 18 0 0 1 95 19V77A18 18 0 0 1 77 95H19A18 18 0 0 1 1 77V19A18 18 0 0 1 19 1Z" fill="#b71c1c" stroke="#6e1c24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="0"/>
+  <path d="M19 8H77A11 11 0 0 1 88 19V77A11 11 0 0 1 77 88H19A11 11 0 0 1 8 77V19A11 11 0 0 1 19 8Z" fill="none" stroke="#891c21" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M36.75 48.25H44.25A1.5 1.5 0 0 1 45.75 49.75V57.25A1.5 1.5 0 0 1 44.25 58.75H36.75A1.5 1.5 0 0 1 35.25 57.25V49.75A1.5 1.5 0 0 1 36.75 48.25ZM66.75 48.25H74.25A1.5 1.5 0 0 1 75.75 49.75V57.25A1.5 1.5 0 0 1 74.25 58.75H66.75A1.5 1.5 0 0 1 65.25 57.25V49.75A1.5 1.5 0 0 1 66.75 48.25Z" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" data-role="mark"/>
+  <path d="M21.5 35.5H29.5A3 3 0 0 1 32.5 38.5V46.5A3 3 0 0 1 29.5 49.5H21.5A3 3 0 0 1 18.5 46.5V38.5A3 3 0 0 1 21.5 35.5ZM51.5 35.5H59.5A3 3 0 0 1 62.5 38.5V46.5A3 3 0 0 1 59.5 49.5H51.5A3 3 0 0 1 48.5 46.5V38.5A3 3 0 0 1 51.5 35.5Z" fill="#ffffff" stroke="#ffffff" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" data-role="mark"/>
+</svg>

@@ -11,11 +11,11 @@ import { crowded } from './testing/yard'
 
 /**
  * What the layouts asked and told since it was last set to nought: the routes that their choosings of sides
- * tried, the steps that the router's searches took in those choosings and what the choosings told the budget,
- * what the checks told it, and what the batch had told and tried as each layout ended. And the first shape of
- * each drawing whose routes were all worked out.
+ * tried, the steps that the router's searches took in those choosings and what the choosings told, what of that the
+ * budget was told (`budget`: a choosing that a layout kept is told again), what the checks told, and what the batch
+ * had told and tried as each layout ended. And the first shape of each drawing whose routes were all worked out.
  */
-const seen = vi.hoisted(() => ({ choosing: false, routes: 0, steps: 0, told: 0, checked: 0, ends: [] as Array<{ told: number; routes: number }>, drawings: [] as string[] }))
+const seen = vi.hoisted(() => ({ choosing: false, routes: 0, steps: 0, told: 0, budget: 0, checked: 0, ends: [] as Array<{ told: number; routes: number }>, drawings: [] as string[] }))
 
 // The check, the choosing of sides and the router are watched; each is the real one.
 vi.mock('./check', async (importOriginal) => {
@@ -30,7 +30,7 @@ vi.mock('./check', async (importOriginal) => {
     try {
       return real.loopsLeft(...asked)
     } finally {
-      seen.ends.push({ told: seen.checked + seen.told, routes: seen.routes })
+      seen.ends.push({ told: seen.checked + seen.budget, routes: seen.routes })
     }
   }
   return { ...real, checkWork, loopsLeft }
@@ -57,6 +57,18 @@ vi.mock('./reroute', async (importOriginal) => {
   return { ...real, chooseSides }
 })
 
+vi.mock('./arrangedLeaves', async (importOriginal) => {
+  const real = await importOriginal<typeof import('./arrangedLeaves')>()
+  const noted = (told?: (units: number) => void) => (units: number): void => {
+    seen.budget += units
+    told?.(units)
+  }
+  const leftToFixIn: typeof real.leftToFixIn = (doc, diagram, told, ...rest) => real.leftToFixIn(doc, diagram, noted(told), ...rest)
+  const finishConnectors: typeof real.finishConnectors = (doc, content, diagram, moved, arranged, asked) =>
+    real.finishConnectors(doc, content, diagram, moved, arranged, { ...asked, sides: { ...asked.sides, told: noted(asked.sides.told) } })
+  return { ...real, leftToFixIn, finishConnectors }
+})
+
 vi.mock('../geometry/routing', async (importOriginal) => {
   const real = await importOriginal<typeof import('../geometry/routing')>()
   const routeEdge: typeof real.routeEdge = (...asked) => {
@@ -70,12 +82,23 @@ vi.mock('../geometry/routing', async (importOriginal) => {
   return { ...real, routeEdge, exactRoutes }
 })
 
-// One row puts the tries of other orders aside: they are not told to the budget.
+// One row puts the tries of other orders aside, and the tidy at the end of a layout: they are not told to the budget.
 vi.mock('./layoutOrders', async (real) => (await import('./testing/ordersAside')).ordersAside(await real()))
+vi.mock('./connectorTidy', async (importOriginal) => {
+  const real = await importOriginal<typeof import('./connectorTidy')>()
+  const planTidy: typeof real.planTidy = (doc, ids, ...rest) => {
+    const { checked } = seen
+    const plan = real.planTidy(doc, tries.aside ? [] : ids, ...rest)
+    // The checks that a tidy counts are told with its own work.
+    seen.checked = checked
+    return plan
+  }
+  return { ...real, planTidy }
+})
 
 /** Sets what was seen to nought. */
 function unseen(): void {
-  Object.assign(seen, { routes: 0, steps: 0, told: 0, checked: 0, ends: [] })
+  Object.assign(seen, { routes: 0, steps: 0, told: 0, budget: 0, checked: 0, ends: [] })
 }
 
 /** Layouts that each move every shape: to the right and down by turns. */
@@ -118,7 +141,7 @@ describe('what the layouts of a batch tell of the choosing of sides', () => {
     // It is the choosings that used it up: the checks alone told less than half of it.
     expect(seen.checked).toBeLessThan(BATCH_LAYOUT_WORK_AT_MOST / 2)
     // The layout refused told nothing and tried no route.
-    expect({ told: seen.checked + seen.told, routes: seen.routes }).toEqual(seen.ends[began - 1])
+    expect({ told: seen.checked + seen.budget, routes: seen.routes }).toEqual(seen.ends[began - 1])
   }, roomFor(75))
 })
 

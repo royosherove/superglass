@@ -2,7 +2,7 @@ import { contentOf, newSubDiagram, subDiagramsOf } from '../model/diagrams'
 import type { ArchDocument, DiagramContent, ID } from '../model/types'
 import { checkReport, summarizeFindings } from './check'
 import type { Finding, FindingKind } from './check'
-import { checkSteps, CheckStopped } from './checkBound'
+import { checkSteps, CheckStopped, layoutWritten, PICTURE_OF_A_PART } from './checkBound'
 import type { CheckSteps } from './checkBound'
 import { CURED_KINDS, planCures, withoutPictures } from './cures'
 import type { Cure, CuredKind, CurePlan, WhyLeft } from './cures'
@@ -32,7 +32,7 @@ const NEVER_FIXED: Record<Exclude<FindingKind, CuredKind>, string> = {
   'sankey-crowded': 'the frame of the Sankey or its bars would have to change. Use setSankey.',
   'name-unread': 'a colour is yours to choose. Use updateShape "style": { "textColor": "auto" }: the check says it for each name.',
   'copy-behind': 'the original is another diagram of the workspace. Use updateFromOriginal: the check says it for each copy.',
-  'too-large': 'it says that the check stopped before its end. Use "diagram" to work on one diagram at a time.',
+  'too-large': 'the check stopped before its end, and its sentence says what to do next.',
 }
 
 const KINDS_LISTED = CURED_KINDS.map((kind) => `"${kind}"`).join(', ')
@@ -79,6 +79,7 @@ export function layoutsPart(steps: CheckSteps): CheckSteps {
     return !ended && steps.count(more)
   }
   return {
+    whole: 0,
     get taken() {
       return steps.taken
     },
@@ -161,7 +162,7 @@ function cured(cures: readonly Cure[]): string[] {
 }
 
 /** Why what stays stays, a line for each reason, each with what to send next. */
-function leftSaid({ cures, left, ended }: CurePlan, asked: FixAsked, diagram: ID | null): string[] {
+function leftSaid({ cures, left, ended, overlapIn }: CurePlan, asked: FixAsked, diagram: ID | null): string[] {
   const of = (reason: WhyLeft): Finding[] => left.flatMap(({ finding, why }) => (why === reason ? [finding] : []))
   const [shape, colour, layers, noWay, notAsked, locked, later, bound] = [of('shape'), of('colour'), of('layers'), of('no-way'), of('not-asked'), of('locked'), of('later'), of('bound')]
   const named = (all: readonly Finding[]): string => ids(all.flatMap(({ connectors }) => connectors))
@@ -174,12 +175,15 @@ function leftSaid({ cures, left, ended }: CurePlan, asked: FixAsked, diagram: ID
   if (colour.length > 0) lines.push(`${stays(colour.length)}: a colour is yours to choose (${summarizeFindings(colour)}). The check gives the operation for each.`)
   if (notAsked.length > 0) lines.push(`${stays(notAsked.length)} of kinds that were not asked for (${summarizeFindings(notAsked)}): leave "kinds" out to fix those too.`)
   if (ended) {
-    const next = asked.everywhere
-      ? `Fix one diagram at a time, each in a batch of its own${bound.length > 0 ? `: ${again({ diagram: bound[0].diagram ?? null })}` : ', with "diagram"'}.`
-      : cures.length > 0
-        ? `Send ${again({ diagram })} once more, in a batch of its own: it goes on from here.`
-        : 'Turn one connector at a time with updateConnector "fromSide" / "toSide" or "waypoints".'
-    lines.push(`${bound.length > 0 ? `${stays(bound.length)} not tried to the end` : 'Not all of it was looked at'}: the drawing is large. ${next}`)
+    const next =
+      cures.length === 0 && overlapIn !== undefined
+        ? `Some shapes overlap: arrange them with ${layoutWritten(overlapIn)}, then fix again.`
+        : asked.everywhere
+          ? `Fix one diagram at a time, each in a batch of its own${bound.length > 0 ? `: ${again({ diagram: bound[0].diagram ?? null })}` : ', with "diagram"'}.`
+          : cures.length > 0
+            ? `Send ${again({ diagram })} once more, in a batch of its own: it goes on from here.`
+            : `To see what is wrong, ${PICTURE_OF_A_PART}, and turn a connector with updateConnector "fromSide" / "toSide" or "waypoints".`
+    lines.push(`${bound.length > 0 ? `${stays(bound.length)} not tried to the end` : 'Not all of it was looked at'}: the drawing is large or crowded. ${next}`)
   }
   return lines
 }

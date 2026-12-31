@@ -203,6 +203,8 @@ const CONCEPT_ROWS: Array<[ids: string, differs: Differs, more?: { call?: string
   ['everyday-card-terminal', { by: 'system', takes: 5 }],
   ['everyday-parcel everyday-letter everyday-shopping-basket', { by: 'system', takes: 0 }],
   ['everyday-coin everyday-receipt everyday-door-key', { role: 'none' }],
+  // The pack "Business apps" (builtin/business-apps): an app that answers, as the shapes of Data platforms do.
+  ['business-apps-crm business-apps-salesforce business-apps-hubspot business-apps-dynamics-365 business-apps-zoho-crm business-apps-pipedrive', { by: 'system', takes: 0.02 }],
 ]
 const NAMED = CONCEPT_ROWS.flatMap(([ids, differs, more]) => ids.split(' ').map((id) => ({ id, differs, more })))
 

@@ -1080,7 +1080,9 @@ describe('the parts of an AI factory (the core, section 6)', () => {
     const textBlocks = packGroups().find((pack) => pack.pack === 'text-blocks')?.concepts.map((shape) => shape.id) ?? []
     // And the shapes of the pack "Everyday things": "proof", an everyday word of a Receipt, is one of a Verifier agent too.
     const everydayThings = packGroups().find((pack) => pack.pack === 'everyday')?.concepts.map((shape) => shape.id) ?? []
-    const added = new Set([...Object.values(NEW).flat(), ...everydayThings, ...cloud, ...products, ...dataPlatforms, ...incidentResponse, ...dataParts, ...identityParts, ...textBlocks, ...CONCEPTS.filter((c) => c.id.startsWith('abstract-') || c.id.startsWith('open-factory-')).map((c) => c.id)])
+    // And the shapes of the pack "Business apps": "deals", an everyday word of a CRM, begins with the letters that begin "deadline", a word of an approval.
+    const businessApps = packGroups().find((pack) => pack.pack === 'business-apps')?.concepts.map((shape) => shape.id) ?? []
+    const added = new Set([...Object.values(NEW).flat(), ...everydayThings, ...businessApps, ...cloud, ...products, ...dataPlatforms, ...incidentResponse, ...dataParts, ...identityParts, ...textBlocks, ...CONCEPTS.filter((c) => c.id.startsWith('abstract-') || c.id.startsWith('open-factory-')).map((c) => c.id)])
     const conceptOf = (id: string) => {
       const concept = CONCEPTS.find((c) => c.id === id)
       if (!concept) throw new Error(`no concept ${id}`)

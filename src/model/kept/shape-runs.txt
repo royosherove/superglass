@@ -546,6 +546,12 @@ everyday-coin {"role":"none","takes":0.2,"varies":0.3}
 everyday-receipt {"role":"none","takes":0.2,"varies":0.3}
 everyday-home {"by":"person","takes":60,"varies":0.3}
 everyday-door-key {"role":"none","takes":0.2,"varies":0.3}
+business-apps-crm {"takes":0.2,"varies":0.3}
+business-apps-salesforce {"takes":0.2,"varies":0.3}
+business-apps-hubspot {"takes":0.2,"varies":0.3}
+business-apps-dynamics-365 {"takes":0.2,"varies":0.3}
+business-apps-zoho-crm {"takes":0.2,"varies":0.3}
+business-apps-pipedrive {"takes":0.2,"varies":0.3}
 abstract-source-control {"takes":0.2,"varies":0.3}
 abstract-ci-build {"takes":0.2,"varies":0.3}
 abstract-artifact-registry {"takes":0.2,"varies":0.3}

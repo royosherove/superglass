@@ -52,26 +52,30 @@ export interface EditorMetrics {
   /** Corner radius in pixels. */
   radius: number
   /**
-   * True when the view is zoomed out so far that the label itself is too small to edit. The editor then keeps a
-   * readable size over the label instead of matching it.
+   * True when the view is zoomed out so far that the label itself is too small to edit, and where the name is read
+   * on a plate beside its shape. The editor is then a small field of its own instead of matching the label.
    */
   cramped: boolean
 }
 
-/** How big the editor is on screen for a label seen at `scale` pixels per world unit. */
-export function editorMetrics(frame: LabelFrame, scale: number): EditorMetrics {
-  const cramped = frame.fontSize * scale < MIN_FONT_PX
+/**
+ * How big the editor is on screen for a label seen at `scale` pixels per world unit. `onPlate`: the label is read on
+ * a plate beside its shape, whose lines break where its own do at that scale.
+ */
+export function editorMetrics(frame: LabelFrame, scale: number, onPlate = false): EditorMetrics {
+  const small = frame.fontSize * scale < MIN_FONT_PX
+  const cramped = small || onPlate
   const padX = cramped ? CRAMPED.padX : frame.padX * scale
   const padY = cramped ? CRAMPED.padY : frame.padY * scale
   let outer: number | null = null
   if (frame.wrapWidth !== null) {
     outer = frame.wrapWidth * scale + padX * 2
-    if (cramped) outer = Math.max(outer, CRAMPED.minWidth)
+    if (cramped && !onPlate) outer = Math.max(outer, CRAMPED.minWidth)
   }
   // A cramped editor no longer stands for the label's box, so it only takes the room its text needs.
   const hug = frame.hug || cramped
   return {
-    fontSize: cramped ? MIN_FONT_PX : frame.fontSize * scale,
+    fontSize: small ? MIN_FONT_PX : frame.fontSize * scale,
     width: hug ? null : outer,
     maxWidth: hug ? outer : null,
     lineRoom: frame.textAlign === 'left' ? outer : null,

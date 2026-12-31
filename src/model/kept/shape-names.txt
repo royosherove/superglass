@@ -1012,3 +1012,9 @@ Coin	everyday-coin
 Receipt	everyday-receipt
 Home	everyday-home
 Door key	everyday-door-key
+CRM	business-apps-crm
+Salesforce	business-apps-salesforce
+HubSpot	business-apps-hubspot
+Dynamics 365	business-apps-dynamics-365
+Zoho CRM	business-apps-zoho-crm
+Pipedrive	business-apps-pipedrive

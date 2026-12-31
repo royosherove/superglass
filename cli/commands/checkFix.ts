@@ -6,7 +6,7 @@ import type { Context } from '../command'
 import { CliError, toCliError } from '../errors'
 import { plural } from '../format'
 import { commandName } from '../host/installed'
-import { labelsSaid, placeTyped } from '../many'
+import { labelsSaid, placeOf, placeTyped } from '../many'
 import { nextTyped } from '../nextTyped'
 import { LONGEST_PATH } from '../pathSaid'
 import { toCopy } from '../toCopy'
@@ -115,7 +115,7 @@ const THE_DIAGRAM = '<the diagram>'
 const diagramTyped = (written: string): string => toCopy(written, THE_DIAGRAM, LONGEST_PATH)
 
 /** The drawing of a command that names one, as it was typed: typed again it is read the same way. */
-export const asTyped = (ctx: Context, written: string, handle: DiagramHandle): DrawingTyped => ({ drawing: diagramTyped(written), place: handle.id() === null ? '' : placeTyped(ctx.globals) })
+export const asTyped = (ctx: Context, written: string, handle: DiagramHandle): DrawingTyped => ({ drawing: diagramTyped(written), place: placeOf(handle, ctx.globals) })
 
 /**
  * One of several drawings, named so that the name finds this one again. An id out of a list is opened to the
@@ -158,7 +158,7 @@ export function triedSaid({ after, fixed, before, left }: FixRun): string {
   return [
     `Would fix ${fixed === 0 ? 'none' : fixed} of ${plural(before, 'thing')}; nothing was changed.`,
     ...operations.slice(0, OPERATIONS_LISTED).map((operation) => `- ${operationWritten(operation)}`),
-    ...(after.operations === undefined && fixed > 0 ? ['- The check did not say which operations: the server is of an earlier version, or the drawing is too large to check whole.'] : []),
+    ...(after.operations === undefined && fixed > 0 ? ['- The check did not say which operations: the server is of an earlier version, or the drawing is too large or too crowded to check whole.'] : []),
     ...(more > 0 ? [`- and ${more} more: --json has them, in "operations".`] : []),
     ...(fixableAtLeast ? ['- and what the fix finds after these: the drawing is large, and a dry run lists the first.'] : []),
     ...left,
@@ -209,7 +209,7 @@ export function typedAgain({ positionals, all, inside }: { positionals: readonly
 
 const insideTyped = (inside: string | null): string => ` --in ${toCopy(inside ?? MAIN_DIAGRAM, '<the diagram inside>')}`
 
-/** The last line of a check that found something that `--fix` cures: how much, and the command. `count`: how many things it found. */
-export function fixLine(ctx: Context, found: Pick<CheckAnswer, 'fixable' | 'fixableAtLeast'>, count: number, typed: string): string | undefined {
-  return found.fixable ? nextTyped({ id: 'check-fix', count: found.fixable, of: count, ...(found.fixableAtLeast && { atLeast: true }) }, typed, placeTyped(ctx.globals)).say : undefined
+/** The last line of a check that found something that `--fix` cures: how much, and the command. `count`: how many things it found, `place`: what stands behind the command. */
+export function fixLine(place: string, found: Pick<CheckAnswer, 'fixable' | 'fixableAtLeast'>, count: number, typed: string): string | undefined {
+  return found.fixable ? nextTyped({ id: 'check-fix', count: found.fixable, of: count, ...(found.fixableAtLeast && { atLeast: true }) }, typed, place).say : undefined
 }

@@ -107,7 +107,7 @@ describe('superglass example list and show', () => {
     const { description } = exampleCalled(LAYERED) ?? { description: '' }
     const { layers, shapes, connectors } = exampleHolds(examples().find(({ id }) => id === LAYERED) ?? examples()[0])
     expect(code).toBe(EXIT.ok)
-    expect(out.split('\n')).toEqual([`${LAYERED}: Layered system (Architecture)`, `  ${description}`, `  It holds ${layers} layers, ${shapes} shapes, ${connectors} connectors.`, `  To start from it: ${commandName()} example copy ${LAYERED}`])
+    expect(out.split('\n')).toEqual([`${LAYERED}: Layered system (Architecture)`, `  ${description}`, `  It holds ${layers} layers, ${shapes} shapes, ${connectors} connectors.`, `  To start from it: ${commandName()} example copy ${LAYERED} --dir "${dir}"`])
   })
 
   it.each(examples())('says what $id holds: its phases and the diagrams inside only where it has some', async (listed) => {
@@ -129,13 +129,14 @@ describe('superglass example list and show', () => {
     for (const id of ids) expect([id, (await example('show', id)).code]).toEqual([id, EXIT.ok])
   })
 
-  it.each(['list', `show ${LAYERED}`])('"%s" reads no folder and asks no server: it says the same where the folder is not there, and no folder is made', async (typed) => {
+  it.each(['list', `show ${LAYERED}`])('"%s" reads no folder and asks no server: it says the same where the folder is not there, but for the folder in the line that copies, and no folder is made', async (typed) => {
     const there = await example(...typed.split(' '))
     const empty = await mkdtemp(path.join(root, 'empty-'))
-    const nowhere = await line(['example', ...typed.split(' '), '--dir', path.join(empty, 'not-there')], empty)
+    const notThere = path.join(empty, 'not-there')
+    const nowhere = await line(['example', ...typed.split(' '), '--dir', notThere], empty)
     const unsaid = await line(['example', ...typed.split(' ')], empty)
-    expect([nowhere.code, nowhere.out, nowhere.err]).toEqual([EXIT.ok, there.out, ''])
-    expect([unsaid.code, unsaid.out, unsaid.err]).toEqual([EXIT.ok, there.out, ''])
+    expect([nowhere.code, nowhere.out, nowhere.err]).toEqual([EXIT.ok, there.out.replace(dir, notThere), ''])
+    expect([unsaid.code, unsaid.out, unsaid.err]).toEqual([EXIT.ok, there.out.replace(` --dir "${dir}"`, ''), ''])
     expect(await lying(empty)).toEqual({})
   })
 
@@ -196,7 +197,7 @@ describe('superglass example copy', () => {
     const folder = await fresh()
     const { code, out, err } = await copy(folder, LAYERED)
     expect([code, err]).toEqual([EXIT.ok, ''])
-    expect(out.split('\n')).toEqual([`Created "${LAYERED}" in ${folder}`, `No server is running: start one with "${commandName()} serve --background" to open it in the app.`])
+    expect(out.split('\n')).toEqual([`Created "${LAYERED}" in ${folder}`, `No server is running. To open it in the app, start one: ${commandName()} serve --dir "${folder}" --background`])
     expect(await readdir(folder)).toEqual([FILE])
   })
 
@@ -256,7 +257,7 @@ describe('superglass example copy', () => {
     it('puts the copy into the server’s workspace and says where to open it, the second with the next number', async () => {
       const first = await line(['example', 'copy', LAYERED, '--server', running.url])
       expect(first.code).toBe(EXIT.ok)
-      expect(first.out.split('\n')).toEqual([`Created "${LAYERED}" on ${running.url}`, `Not opened yet. Open it with: ${commandName()} open "${LAYERED}", or give this address: ${running.url}/?doc=${LAYERED}`])
+      expect(first.out.split('\n')).toEqual([`Created "${LAYERED}" on ${running.url}`, `Not opened yet. Open it with: ${commandName()} open "${LAYERED}" --server "${running.url}", or give this address: ${running.url}/?doc=${LAYERED}`])
       const second = (await line(['example', 'copy', LAYERED, '--server', running.url, '--json'])).json()
       expect(second).toEqual({ id: `${LAYERED}-2`, server: running.url, url: expect.stringContaining(`${LAYERED}-2`), example: LAYERED })
       expect((await readdir(workspace)).filter((name) => name.endsWith(TECH.drawing.written)).sort()).toEqual([SECOND, FILE].sort())

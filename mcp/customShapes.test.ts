@@ -33,6 +33,8 @@ function batch(ops: readonly unknown[]): Asked {
   }
 }
 
+/** The same sentence as the command line says it: with its own command, on the folder that was typed. */
+const SEEN_BY_COMMAND = new RegExp(`^"Lego person": 6 parts, .* 44 deep\\. To see it standing: ${commandName()} screenshot "${DIAGRAM}" --dir "[^"]+" --view 3d\\.$`)
 const figureIn = (doc: ArchDocument) => ({ shape: doc.nodes.lego, connector: doc.edges.toLego })
 
 afterAll(closeThreeDoors)
@@ -50,7 +52,7 @@ describe('addShape with "parts", by every door', () => {
         expect(door.text.split('Warnings:')[1].trim().split('\n')).toEqual([expect.stringContaining('toLego is a relation, drawn dotted with no heads')])
       } else {
         const answer = JSON.parse(door.text) as { warnings?: string[]; results: Array<{ op: string; say?: string }> }
-        expect(answer.results.find((result) => result.op === 'addShape')?.say).toBe(by === 'cli' ? SAID.replace('screenshot_diagram in "3d"', `${commandName()} screenshot "${DIAGRAM}" --view 3d`) : SAID)
+        expect(answer.results.find((result) => result.op === 'addShape')?.say).toEqual(by === 'cli' ? expect.stringMatching(SEEN_BY_COMMAND) : SAID)
         expect(answer.warnings).toEqual([relation])
       }
       const { shape, connector } = figureIn(door.document)

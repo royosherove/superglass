@@ -121,16 +121,11 @@ describe('a selection of shapes on two layers arranged', () => {
 
 /**
  * The drawings in which the two take another order of the shapes, with the crossings that each then has. Both choose
- * between the same two orders by the crossings of the finished drawing, and each finishes it in its own way: layout
- * cures the connectors, the app tidies them.
+ * between the same two orders by the crossings of the finished drawing and both tidy the connectors, but layout also
+ * cures what the check finds after it, and keeps the sides that it chose where a tidy leaves no less.
  */
 const IN_ANOTHER_ORDER: Readonly<Record<string, { byLayout: number; inApp: number }>> = {
-  'built-the-fast-lane down': { byLayout: 7, inApp: 1 },
-  'dev-workflow right': { byLayout: 8, inApp: 1 },
-  'open-factory-ticket-line down': { byLayout: 2, inApp: 1 },
-  'whiteboard-workflow right': { byLayout: 55, inApp: 25 },
   'data-flows right': { byLayout: 4, inApp: 6 },
-  'c4-in-layers down': { byLayout: 17, inApp: 7 },
 }
 
 describe('the app and the operation layout arrange a whole drawing alike', () => {

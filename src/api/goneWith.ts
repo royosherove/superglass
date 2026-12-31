@@ -8,9 +8,15 @@ export interface Gone {
   explanations: number
 }
 
+/** How many of `before` have no counterpart in `after`: each there answers for one here, so two alike need two. */
 const missing = (before: readonly string[], after: readonly string[]): number => {
-  const there = new Set(after)
-  return before.filter((one) => !there.has(one)).length
+  const left = new Map<string, number>()
+  for (const one of after) left.set(one, (left.get(one) ?? 0) + 1)
+  return before.filter((one) => {
+    const there = left.get(one) ?? 0
+    left.set(one, there - 1)
+    return there <= 0
+  }).length
 }
 
 /** A story is known by its name, since a drawing that is made anew numbers its stories anew. */

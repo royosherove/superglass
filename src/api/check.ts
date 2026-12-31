@@ -28,7 +28,7 @@ import { FACE_INSET, faceLabelBox } from '../scene/nodes/labelLayout'
 import { fitScale, fontVariant, layoutText, MIN_FIT } from '../scene/nodes/textFit'
 import { diagramAsked, insideNamed, MAIN_DIAGRAM } from './asked'
 import type { CheckAsked } from './asked'
-import { bandSteps, checkSteps, CheckStopped, findingSteps, labelSteps, layingSteps, READING_STEPS_AT_MOST, ROUTES_OF_A_LOOP, routeSteps, STEPS_OF_A_BEND_POINT, STEPS_OF_A_LEG_AT_A_SHAPE, STEPS_OF_A_SEARCH_STEP, STEPS_OF_A_LOOP, STEPS_OF_A_SANKEY_AT_A_SHAPE, STEPS_OF_A_ZONE, STEPS_OF_A_ZONE_EDGE, STEPS_OF_TWO_BEND_POINTS, STEPS_OF_TWO_CONNECTORS, STEPS_OF_TWO_LEGS, TOO_LARGE } from './checkBound'
+import { bandSteps, checkSteps, CheckStopped, findingSteps, labelSteps, layingSteps, PICTURE_OF_A_PART, READING_STEPS_AT_MOST, ROUTES_OF_A_LOOP, routeSteps, STEPS_OF_A_BEND_POINT, STEPS_OF_A_LEG_AT_A_SHAPE, STEPS_OF_A_SEARCH_STEP, STEPS_OF_A_LOOP, STEPS_OF_A_SANKEY_AT_A_SHAPE, STEPS_OF_A_ZONE, STEPS_OF_A_ZONE_EDGE, STEPS_OF_TWO_BEND_POINTS, STEPS_OF_TWO_CONNECTORS, STEPS_OF_TWO_LEGS, tooLargeSaid } from './checkBound'
 import type { CheckSteps } from './checkBound'
 import { bodyOf, firstOf, inDiagram, name, nameConnector, shrink, SLACK } from './checkShared'
 import { CLEAREST, clearestView, faultsFrom } from './clearestView'
@@ -448,8 +448,9 @@ function checkOpen(doc: ArchDocument, diagram: ID | undefined, steps: CheckSteps
   return findings
 }
 
-/** Walks one diagram for `checkOpen` and lays what it finds in `findings`; `steps` end the walk by throwing. */
+/** Walks one diagram for `checkOpen` and lays what it finds in `findings`; `steps` end the walk by throwing, and hold how far it came. */
 function lookOpen(doc: ArchDocument, diagram: ID | undefined, steps: CheckSteps, findings: Finding[]): void {
+  steps.whole = 0
   const keep = (finding: Finding): void => {
     steps.take(findingSteps(finding.message))
     findings.push(finding)
@@ -477,6 +478,7 @@ function lookOpen(doc: ArchDocument, diagram: ID | undefined, steps: CheckSteps,
       else add('stacked', `${name(a)} on "${layerName(a.layerId)}" and ${name(b)} on "${layerName(b.layerId)}" are on top of each other in the 2D view and the flat exports.`, [a.id, b.id])
     }
   }
+  steps.whole += 1
 
   for (const zone of zones) {
     steps.take(STEPS_OF_A_ZONE * nodes.length)
@@ -497,6 +499,7 @@ function lookOpen(doc: ArchDocument, diagram: ID | undefined, steps: CheckSteps,
       if (!within && intersects(shrink(r, SLACK), frame)) add('overlap', `${name(node)} straddles the edge of zone ${name(zone)}.`, [node.id, zone.id])
     }
   }
+  steps.whole += 1
 
   // A bar of a Sankey is too slim to carry its name: its words lie beside it, and `sankeysCrowded` says where a column has no room for them.
   steps.take(STEPS_OF_A_SANKEY_AT_A_SHAPE * sankeysHeld(doc) * Object.keys(doc.nodes).length)
@@ -507,6 +510,7 @@ function lookOpen(doc: ArchDocument, diagram: ID | undefined, steps: CheckSteps,
     const tight = tightLabel(node)
     if (tight) add('tight-label', tightLabelWords(node, tight), [node.id])
   }
+  steps.whole += 1
 
   // The router asks before each connector of each of its walks, the first walk over every connector of the drawing in the
   // document's order: a route is counted whole there, before any of it is worked out, and what `take` throws ends the routing.
@@ -589,6 +593,7 @@ function lookOpen(doc: ArchDocument, diagram: ID | undefined, steps: CheckSteps,
       }
     }
   }
+  steps.whole += 1
 
   // How many legs the connectors after each one have together: every leg of a connector is held against each of them.
   const legsAfter = new Array<number>(edges.length).fill(0)
@@ -612,6 +617,7 @@ function lookOpen(doc: ArchDocument, diagram: ID | undefined, steps: CheckSteps,
       )
     }
   }
+  steps.whole += 1
 }
 
 /**
@@ -672,6 +678,7 @@ function namesUnread(doc: ArchDocument, diagram: ID | undefined, steps: CheckSte
       steps.take(findingSteps(message))
       findings.push(inDiagram({ kind: 'name-unread', message, shapes: 'shape' in name ? [name.shape.id] : [], connectors: 'connector' in name ? [name.connector.id] : [] }, diagram))
     }
+    steps.whole += 1
   } catch (stop) {
     if (!(stop instanceof CheckStopped)) throw stop
   }
@@ -812,11 +819,15 @@ function foundIn(doc: ArchDocument, diagramId: ID | null, look: Looked, steps: C
   return view ? look(view, diagramId ?? undefined, steps) : []
 }
 
-/** The one sentence of a check that stopped at its bound, as a finding of the diagram where it stopped. */
-const stoppedIn = (diagramId: ID | null): Finding => inDiagram({ kind: 'too-large', message: TOO_LARGE, shapes: [], connectors: [] }, diagramId ?? undefined)
+/** What a check says first where it stopped at its bound in `diagramId`. `found`: what it found until then in every diagram; `before`: the steps that the diagrams before that one took. */
+function stoppedIn(diagramId: ID | null, found: readonly Finding[], steps: CheckSteps, before = 0): Finding {
+  const overlap = found.some(({ kind, diagram }) => kind === 'overlap' && (diagram ?? null) === diagramId)
+  const message = tooLargeSaid({ diagram: diagramId, whole: steps.whole, found: found.length > 0, overlap, late: before > steps.taken / 2 })
+  return inDiagram({ kind: 'too-large', message, shapes: [], connectors: [] }, diagramId ?? undefined)
+}
 
-/** What a check found: where its steps are spent in `diagramId`, the one sentence first and then what it found until then. */
-const stopSaid = (found: Finding[], steps: CheckSteps, diagramId: ID | null): Finding[] => (steps.spent ? [stoppedIn(diagramId), ...found] : found)
+/** What a check found: where its steps are spent in `diagramId`, the finding that says so first and then what it found until then. */
+const stopSaid = (found: Finding[], steps: CheckSteps, diagramId: ID | null, before?: number): Finding[] => (steps.spent ? [stoppedIn(diagramId, found, steps, before), ...found] : found)
 
 /** The diagrams of a document that has its main diagram open, in the order of the check: the main one (`null`) first, then every sub-diagram. */
 const diagramsOf = (flat: ArchDocument): Array<ID | null> => [null, ...Object.keys(flat.diagrams ?? {})]
@@ -833,8 +844,9 @@ export function checkDocument(doc: ArchDocument): Finding[] {
   const steps = checkSteps()
   const findings: Finding[] = []
   for (const id of diagramsOf(flat)) {
+    const before = steps.taken
     for (const finding of foundIn(flat, id, checkWhole, steps)) findings.push(finding)
-    if (steps.spent) return stopSaid(findings, steps, id)
+    if (steps.spent) return stopSaid(findings, steps, id, before)
   }
   return findings
 }
@@ -853,7 +865,7 @@ const TITLES: Record<FindingKind, [one: string, many: string]> = {
   'empty-layer': ['layer is empty', 'layers are empty'],
   'name-unread': ['name cannot be read', 'names cannot be read'],
   'copy-behind': ['original has changed since it was copied', 'originals have changed since they were copied'],
-  'too-large': ['drawing is too large to check whole', 'drawings are too large to check whole'],
+  'too-large': ['drawing was not checked whole', 'drawings were not checked whole'],
 }
 
 /**
@@ -883,11 +895,15 @@ export interface LoopsKept {
   looking: (open: ArchDocument) => void
 }
 
-/** How the clause of `loopsLeft` ends where the check stopped at its bound before it had looked through every diagram: `rest` stands for the loops that it did not see. */
-const notAllSeen = (rest: 'them' | 'more'): string => `, and this drawing is too large to look through whole for ${rest}: check_diagram names those it finds and the operation that straightens each.`
+/** How the clause of `loopsLeft` ends where the check stopped at its bound before it had looked through every diagram, with some seen. */
+const MORE_NOT_SEEN = ', and this drawing is too large or too crowded to look through whole for more: the check names those it finds and the operation that straightens each.'
 
-/** What arranging says of the connectors that loop over themselves where the check stopped at its bound before it had seen one. */
-export const LOOPS_NOT_ALL_SEEN = `arranging does not straighten a connector that loops over itself${notAllSeen('them')}`
+/**
+ * What a layout says where the check stopped at its bound before it had seen a connector that loops over itself:
+ * the one sentence on what was not checked (./layoutCures.ts does not count the bound among what the arrangement
+ * leaves). It names no check of the whole drawing, which would stop at the same bound.
+ */
+export const LAYOUT_NOT_CHECKED = `the layout is done, and the drawing was not checked to the end: it is too large or too crowded for one check. To see how it came out, ${PICTURE_OF_A_PART}.`
 
 /**
  * What `layout` says of the connectors that loop over themselves, which it does not cure; null where none does.
@@ -916,10 +932,10 @@ export function loopsLeft(doc: ArchDocument, arranged: ID | null, kept?: LoopsKe
     if (!seen) kept?.found.set(id, { looping: found, steps: steps.taken - before })
     loops.push(...found)
   }
-  if (loops.length === 0) return steps.spent ? LOOPS_NOT_ALL_SEEN : null
+  if (loops.length === 0) return steps.spent ? LAYOUT_NOT_CHECKED : null
   const places = [...new Set(loops.map((finding) => finding.diagram ?? MAIN_DIAGRAM))]
   const elsewhere = places.length === 1 && places[0] === (arranged ?? MAIN_DIAGRAM) ? '' : ` (${places.length === 1 ? `in ${places[0]}` : places.map((place) => `${loops.filter((finding) => (finding.diagram ?? MAIN_DIAGRAM) === place).length} in ${place}`).join(', ')})`
-  const ending = steps.spent ? notAllSeen('more') : ': check_diagram names the operation that does, for each.'
+  const ending = steps.spent ? MORE_NOT_SEEN : ': the check names the operation that does, for each.'
   return `arranging does not straighten ${loops.length === 1 ? 'the connector that loops over itself' : `the ${loops.length} connectors that loop over themselves`}${elsewhere}${ending}`
 }
 
@@ -1006,6 +1022,7 @@ export function checkReport(doc: ArchDocument, asked: CheckAsked = {}, steps: Ch
       notChecked.push(row)
       continue
     }
+    const before = steps.taken
     // One view of the diagram for the whole row: the names of its picture are told from the routes that the check worked out.
     const view = openedFlat(flat, row.diagram, steps)
     const found = view ? checkWhole(view, row.diagram ?? undefined, steps) : []
@@ -1013,7 +1030,7 @@ export function checkReport(doc: ArchDocument, asked: CheckAsked = {}, steps: Ch
     for (const finding of found) findings.push(finding)
     const crossing = view && !steps.spent ? crossingsNote(view, row.diagram ?? undefined, steps) : []
     if (steps.spent) {
-      findings.unshift(stoppedIn(row.diagram))
+      findings.unshift(stoppedIn(row.diagram, findings, steps, before))
       checked.push({ ...row, findings: found.length + 1 })
       continue
     }
@@ -1094,6 +1111,6 @@ export function describeCheck(report: CheckReport, limit?: number): string {
   }
   // After a check that stopped at its bound the others were not reached: asking for them all would stop there again.
   const stopped = report.findings[0]?.kind === 'too-large'
-  if (report.notChecked.length > 0) lines.push(`Not checked: ${report.notChecked.map(diagramNamed).join(', ')}.${stopped ? '' : ' Leave "diagram" out to check them all.'}`)
+  if (report.notChecked.length > 0) lines.push(`Not checked: ${report.notChecked.map(diagramNamed).join(', ')}.${stopped ? ' Check each of them alone.' : ' Leave "diagram" out to check them all.'}`)
   return `${lines.join('\n')}\n`
 }

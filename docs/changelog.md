@@ -2,10 +2,19 @@
 
 ## Unreleased
 
+- A new pack, Business apps, has a shape for a CRM of any make, and Salesforce, HubSpot, Dynamics 365,
+  Zoho CRM and Pipedrive by name.
+- Large drawings are made faster: a batch of 3,000 shapes and 3,000 connectors takes about a second.
+- A check that stops because a drawing is too large or too crowded says what it looked for, what it did
+  not, and what to do next. A command that an answer suggests carries the `--dir` or `--server` that you
+  typed, so you can run it as it stands. `superglass new --replace` counts equal explanations and stories
+  one by one.
+- Undo of Tidy the connectors, Arrange the shapes, Fix lines and layers or Arrange in lanes by team also
+  takes away what the app said about that step. In 3D, Rename opens its text box where the name is shown.
 - In 3D, a name that the next shape hides now shows on a small plate at its own shape, in the app and in
-  pictures. So does a name that its own shape hides when you look from behind. The check names a hidden
-  name only where there is no room for that. In a very large drawing the check leaves out its notes on
-  what is hard to read, and says so.
+  pictures. So does a name that its own shape hides when you look from behind. Where there is no room at
+  its shape the name is left out, and the check says so. In a very large drawing the check leaves out its
+  notes on what is hard to read, and says so.
 - Arrange the shapes takes about half as long on a drawing of 50 shapes. Tidy the connectors and a
   layout are quicker too, and the drawing comes out the same. When a new drawing takes the place of
   another (`superglass new --replace`, `create_diagram`), the answer says how many stories and
@@ -15,7 +24,8 @@
   diagrams with `--camera clearest` says from where each is seen. A flat picture with its layers laid
   apart says when the words on its connectors are too small to read.
 - Arrange the shapes and `layout` try several orders of the shapes, and now compare them once the
-  connectors are done. Some drawings end with fewer crossings.
+  connectors are done. `layout` also tidies the connectors as Arrange the shapes does: in many drawings far
+  fewer of them cross.
 - A name with quotation marks in it stays between its own marks in the messages of the panels and
   windows.
 - `layout` takes wider gaps in a diagram of several layers where shapes or names would hide each other in

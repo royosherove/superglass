@@ -1,10 +1,12 @@
 import { placesRead } from '../model/layersApart'
-import type { NodeItem } from '../model/types'
+import type { ID, NodeItem } from '../model/types'
+import { MAIN_DIAGRAM } from './asked'
+import { showWhole } from './fields'
 
 /**
  * The bound of one check of a drawing. The check counts its steps as it walks, each about five nanoseconds of
  * work: one for every two things that it holds against each other by their numbers, and more for what costs
- * more. Past the bound it stops, and its answer says so in one sentence before what it found until then.
+ * more. Past the bound it stops, and its answer says so before what it found until then.
  */
 
 /**
@@ -142,17 +144,59 @@ export const STEPS_OF_TWO_FIGURES = 20
 /** Every two labels or names that are kept as one pair count as so many steps: a list of them stays within a bound too. */
 export const STEPS_OF_A_PAIR = 600
 
-/** The one sentence of a check that stopped at its bound: every place that answers a check says it first. */
-export const TOO_LARGE = 'This drawing is too large to check whole: the check stopped part way, and what follows is what it found until then.'
+/** How the finding of a check that stopped at its bound begins: every place that answers a check says that finding first. */
+export const TOO_LARGE = 'This drawing is too large or too crowded to check whole, and the check stopped part way.'
+
+/** What a check looks for in one diagram, in its order: each is looked for to the end before the next begins (`CheckSteps.whole` counts them). */
+const LOOKED_FOR = [
+  'shapes that overlap',
+  'empty zones',
+  'labels that do not fit their shapes',
+  'connectors through shapes, connectors that double back, connector labels on shapes',
+  'connectors along one line',
+  'names that cannot be read',
+  'crossings, what is hidden in 3D',
+]
+
+/** How a part of a drawing is looked at that no check reaches: the fields of a picture, which every door has. */
+export const PICTURE_OF_A_PART = 'look at a picture of a part, with "shapes" or "layer"'
+
+/** The operation that arranges the shapes of one diagram, null for the main one, as it is to be sent. */
+export const layoutWritten = (diagram: ID | null): string => `{ "op": "layout"${diagram === null ? '' : `, "diagram": ${showWhole(diagram)}`} }`
+
+/** What is known of a check that stopped, for its finding. */
+export interface Stopped {
+  /** The diagram where it stopped, null for the main one. */
+  diagram: ID | null
+  /** How many of the things of `LOOKED_FOR` it had looked for to the end there. */
+  whole: number
+  /** Whether it found anything until then, in any diagram. */
+  found: boolean
+  /** Whether shapes of that diagram overlap. */
+  overlap: boolean
+  /** Whether the diagrams before that one took most of the steps, so that a check of it alone goes further. */
+  late: boolean
+}
+
+/** The finding of a check that stopped: what was looked for to the end and what was not, whether anything was found, and one next step. */
+export function tooLargeSaid({ diagram, whole, found, overlap, late }: Stopped): string {
+  const [done, open] = [LOOKED_FOR.slice(0, whole), LOOKED_FOR.slice(whole)]
+  const looked = done.length === 0 ? 'Nothing was looked for to the end.' : `Looked for to the end: ${done.join(', ')}. Not to the end: ${open.join(', ')}.`
+  const next = overlap ? `arrange the shapes with ${layoutWritten(diagram)}, then check again` : late ? `check ${diagram === null ? MAIN_DIAGRAM : showWhole(diagram)} alone` : PICTURE_OF_A_PART
+  return `${TOO_LARGE} ${looked} ${found ? 'What follows was found until then.' : 'Nothing was found until then.'} Next: ${next}.`
+}
 
 /** What is said of a diagram that a check which stopped at its bound did not reach. */
-export const NOT_REACHED = 'The check did not reach this diagram: the drawing is too large to check whole, and the check stopped before it.'
+export const NOT_REACHED = 'The check did not reach this diagram: the drawing is too large or too crowded to check whole, and the check stopped before it.'
 
-/** Thrown where a check passes its bound. */
+/** Thrown where a check passes its bound. `overlapIn`: the diagram, null for the main one, in which it had found shapes that overlap, where whoever throws knows of one. */
 export class CheckStopped extends Error {
-  constructor() {
+  readonly overlapIn: ID | null | undefined
+
+  constructor(overlapIn?: ID | null) {
     super(TOO_LARGE)
     this.name = 'CheckStopped'
+    this.overlapIn = overlapIn
   }
 }
 
@@ -174,6 +218,8 @@ export interface CheckSteps {
   readonly spent: boolean
   /** How many may still be taken. */
   readonly left: number
+  /** How many of the things that a check looks for it has looked for to the end in the diagram in hand: who looks counts them here. */
+  whole: number
   /** Counts so many more, before they are taken; past the bound it throws `CheckStopped`. */
   take(count: number): void
   /** `take` for a walk that is made all the same: false where that passes the bound. */
@@ -187,6 +233,7 @@ export function checkSteps(bound: number = CHECK_STEPS_AT_MOST): CheckSteps {
     return taken <= bound
   }
   return {
+    whole: 0,
     get taken() {
       return taken
     },

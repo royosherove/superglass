@@ -56,6 +56,6 @@ export function boxesHeld(asks: readonly NameAsk[], stage: NameStage, opts: Name
   }
   const before = countingList(stage.before, () => void (others += 1))
   const tagsStand = stage.tagsStand && { ...stage.tagsStand, boxes: countingList(stage.tagsStand.boxes, () => void (others += 1)) }
-  const layout = layOutNames(asks, { ...stage, shapes: counted, before, tagsStand }, { ...opts, from: { names, cover: new Map(), why: new Map() } })
+  const layout = layOutNames(asks, { ...stage, shapes: counted, before, tagsStand }, { ...opts, from: { names, cover: new Map(), why: new Map(), keptOff: new Map() } })
   return { all: shapes + others, shapes, layout }
 }

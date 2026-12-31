@@ -23,8 +23,8 @@ describe('the words under a picture after a check that stopped at its bound', ()
     expect(linesOf('Inside Front', 0)).toEqual(lines)
   })
 
-  it('says the one sentence of the bound first under a picture of the diagram where the check stopped', () => {
-    expect(linesOf(undefined, 0)).toContain(`The check finds:\n- ${TOO_LARGE}`)
+  it('says the finding of the bound first under a picture of the diagram where the check stopped', () => {
+    expect(linesOf(undefined, 0)).toContainEqual(expect.stringContaining(`The check finds:\n- ${TOO_LARGE} `))
   })
 
   it('says that the check finds nothing wrong of a diagram that it reached and found in order', () => {

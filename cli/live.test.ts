@@ -77,6 +77,9 @@ async function live(stdin: string, args: string[] = ['line'], cwd = '/', pipeWit
   return { code, out: out.join('\n'), err, json: () => JSON.parse(out.join('\n')) }
 }
 
+/** What is said once no tab got the events: the command that opens the diagram on the server that was named. */
+const NOBODY_SEES = (): string => `Nobody has "line" open in the app, so nobody sees the events. Open it with: npx superglass open "line" --server "${address}"`
+
 const nobody = (events: number) => ({ status: 200, body: { id: 'line', tabs: 0, events, skipped: 0 } })
 const tooMany = { status: 429, body: { error: 'Too many live messages for one diagram: 50 a second at the most. Put several events in one message.' } }
 
@@ -135,7 +138,7 @@ describe('superglass live', () => {
     const ran = await live(Array.from({ length: 501 }, () => '{"node":"A"}').join('\n'))
     expect(ran.code).toBe(EXIT.unavailable)
     expect(ran.out).toBe('Passed 501 events on to 0 tabs.')
-    expect(ran.err).toEqual(['Nobody has "line" open in the app, so nobody sees the events. Open it with: npx superglass open "line"'])
+    expect(ran.err).toEqual([NOBODY_SEES()])
   })
 
   it('exits 5 as well when every message was refused, and says nothing of who has the diagram open: no answer said', async () => {
@@ -152,7 +155,7 @@ describe('superglass live', () => {
     const ran = await live(Array.from({ length: 501 }, () => '{"node":"A"}').join('\n'))
     expect(ran.code).toBe(EXIT.unavailable)
     expect(ran.out).toBe('Passed 1 event on to 0 tabs. 500 were dropped.')
-    expect(ran.err).toEqual([tooMany.body.error, 'Nobody has "line" open in the app, so nobody sees the events. Open it with: npx superglass open "line"'])
+    expect(ran.err).toEqual([tooMany.body.error, NOBODY_SEES()])
   })
 
   it('ends as every command ends for a diagram that is not there', async () => {
@@ -257,7 +260,7 @@ describe('superglass live', () => {
       events: 1,
       tabs: 0,
       dropped: 1,
-      warnings: ['Line 2 is not JSON: it was passed over.', 'Nobody has "line" open in the app, so nobody sees the events. Open it with: npx superglass open "line"'],
+      warnings: ['Line 2 is not JSON: it was passed over.', NOBODY_SEES()],
     })
   })
 })

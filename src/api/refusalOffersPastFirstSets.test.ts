@@ -37,7 +37,8 @@ function refused(written: string): string[] {
 describe('what a refusal offers for a text that names no shape, with shapes past the first set of their pack', () => {
   it('lays its two parts past the first set', () => {
     expect([...past.keys()]).toEqual(expect.arrayContaining([...laid]))
-    expect(past.has(FIRST_SETS[0].ends)).toBe(false)
+    const ends = FIRST_SETS.find((set) => set.pack === PACK)?.ends ?? ''
+    expect([shapesOfThePack.some((shape) => shape.id === ends), past.has(ends)]).toEqual([true, false])
   })
 
   it.each([

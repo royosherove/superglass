@@ -4,7 +4,7 @@ import { BufferAttribute, BufferGeometry, Mesh, MeshBasicMaterial, Vector3 } fro
 import type { Camera, Group, Material, Object3D, WebGLRenderer } from 'three'
 import { connectorLook, playbackIsAnimating, stagePicture, stageTies, stationLook, stepShapes } from '../../factory'
 import { pictureIsSingle } from '../../factory/workShown'
-import { nameBehind, NAME_HIDDEN } from '../../geometry/behindBodies'
+import { nameBehind, NAME_HIDDEN, standsIn } from '../../geometry/behindBodies'
 import type { Bodies, NameLies } from '../../geometry/behindBodies'
 import { brandTypeOf } from '../../look/brandType'
 import type { BrandType } from '../../look/brandType'
@@ -62,7 +62,7 @@ import type { SheetsUI } from '../stage/sheets/surface'
 import { useGraphicsEpoch } from '../stageSurface'
 import { barTopSeen } from './barTop'
 import { connectorWords, hidingBodies } from './behindOnStage'
-import { nameAsDrawn, nameCounts, namesBegun, namesForEverything, namesOpeningHeld, namesOpeningOver, NOTHING_SAID, noteLines, noteNamesUnder, sayNamesArriving, smallName, smallNames, smallNamesEpoch, stackAsked } from './index'
+import { nameAsDrawn, nameCounts, namesBegun, namesForEverything, namesOpeningHeld, namesOpeningOver, NOTHING_SAID, noteLines, noteNamesUnder, sayNamesArriving, sayNamesOnPlates, smallName, smallNames, smallNamesEpoch, stackAsked } from './index'
 import { lineHangs, namesComeFirst, NO_LINES_PLACED, placeLines } from './linesAfter'
 import type { LineAsk, LinesPlaced } from './linesAfter'
 import type { SmallName } from './index'
@@ -192,7 +192,7 @@ interface Named {
    */
   drawn: { own: string[]; width: number; height: number }
   /** Where the drawing's own name lies on its shape or under it, for what may stand before it (`liesAt`): undefined until it is asked, null for a name that lies nowhere. */
-  lying: NameLies['corners'] | null | undefined
+  lying: Pick<NameLies, 'corners' | 'widths'> | null | undefined
   /** What its lines were last looked at for before the mark of its zone (`breakBeforeMark`): the room there, and where it was drawn. */
   beforeMark: string
   /**
@@ -223,6 +223,8 @@ interface Named {
   /** What its plate was last painted from, and the hairline that is on it. */
   words: NameWords | null
   tie: NameTie | null
+  /** How much longer that hairline is than that of a name at its place. */
+  tieOut: number
   /** The tab that is on its plate, under the title of a zone in its own corner. */
   tab: NameTab | null
   /** In the drawing in hand: what that tab is asked by, where the stage lays the lying title of its zone on one (`tabAsked`). */
@@ -293,6 +295,9 @@ function tabUnder(named: Named, put: { place: NamePlace; box: Box }): NameTab | 
   const seen = tabSeen(tabAt.zone, tabAt.corner, tabAt.pixelsPerUnit, put.box, words.size)
   return seen && { ...seen, paint }
 }
+
+/** The shape whose name is open in its field, or null. */
+const nameBeingTyped = ({ editing }: Pick<ReturnType<typeof useUI.getState>, 'editing'>): ID | null => (editing?.type === 'node' ? editing.id : null)
 
 /** Where a name stands and where it goes back to. */
 type Stands = Pick<Named, 'place' | 'out' | 'onTwo' | 'home' | 'homeOnTwo'>
@@ -577,6 +582,7 @@ function gather(doc: ArchDocument, links: WorkspaceNames, before: ReadonlyMap<ID
       shown: was?.shown ?? NAME_GONE,
       words: null,
       tie: was?.tie ?? null,
+      tieOut: was?.tieOut ?? 0,
       tab: was?.tab ?? null,
       tabAt: null,
       size: 0,
@@ -641,12 +647,13 @@ function makeBlock(named: Named, drawnAt: number): void {
 function liesAt(named: Named, y: number): NameLies | null {
   const { node, drawn: { own: lines }, madeFor: drawnAt } = named
   if (named.lying === undefined) {
-    if (named.lies === 'face') {
-      const variant = fontVariant(named.bold, named.italic)
-      named.lying = cornersOnFace(node.position, nameBlock(lines.map((line) => lineWidth(line, drawnAt, variant, named.type)), drawnAt), faceLabelBox(node.kind, standingSize(node), node.style.fontSize))
-    } else named.lying = named.lies === 'under' ? (nameOnStage(node)?.corners ?? null) : null
+    const variant = fontVariant(named.bold, named.italic)
+    const widths = lines.map((line) => lineWidth(line, drawnAt, variant, named.type))
+    const corners = named.lies === 'face' ? cornersOnFace(node.position, nameBlock(widths, drawnAt), faceLabelBox(node.kind, standingSize(node), node.style.fontSize)) : named.lies === 'under' ? nameOnStage(node)?.corners : undefined
+    // The lines of a name in the monospace font begin at one left edge: each is looked at as wide as the name.
+    named.lying = corners ? { corners, ...(named.mono ? {} : { widths }) } : null
   }
-  return named.lying && { corners: named.lying, y, lines }
+  return named.lying && { ...named.lying, y, lines }
 }
 
 /** The seed text of a name whose block is made, where the pen writes it: asked anew only where the drawing or the size of the name has changed. */
@@ -939,7 +946,13 @@ function Names() {
     const all = namedRef.current
     const seen = motion.current
     const stood = standing.current
+    const takeBack = sayNamesOnPlates((id) => {
+      const named = namedRef.current.get(id)
+      const put = named?.shown.put
+      return named && put && named.shown.shown > 0 ? { place: put.place, box: put.box, size: named.size } : null
+    })
     return () => {
+      takeBack()
       meshes.current = null
       root?.remove(first.mesh, second.mesh)
       first.dispose()
@@ -1170,7 +1183,7 @@ function Names() {
     const stepped = stepShapes()
 
     // Every shape that is drawn, as it is seen; and of those the names that are small.
-    const shapes: Array<{ id: ID; box: Box }> = []
+    const shapes: Array<NameStage['shapes'][number]> = []
     /** Where the words of a text or a note stand up out of their shape: the box of the words as they are drawn. */
     const wordsStand = new Map<ID, Box>()
     const lying: LabelView = { in3d, low: in3d && lowView(), floats: false }
@@ -1296,7 +1309,7 @@ function Names() {
       if (behind) continue
       const box: Box = { x: minX, y: minY, width: maxX - minX, height: maxY - minY }
       const zone = node.kind === 'zone'
-      if (!zone) shapes.push({ id, box })
+      if (!zone) shapes.push({ id, box, body: in3d && node.kind !== 'text' ? [...corners, ...crown] : undefined })
       const block = wordsStanding(node, labelsOf(node))
       const stood = block && standingSeen(point.set(node.position.x, base + block.foot, node.position.z), block, root, camera, width, height)
       if (stood) wordsStand.set(id, stood)
@@ -1318,7 +1331,7 @@ function Names() {
       const theirs = look.badge !== null && (!choiceOn || wornWithNothingChosen(look.badge))
       if (choiceOn && worn?.box) after.push({ id, box: worn.box, rim, hand: hovered === id || shapeDrawnSelected(ui, id), selected: shapeDrawnSelected(ui, id), lit: look.emphasis >= 0.999, own: theirs })
       // No small name on the stage: the shape has none, or its name is being typed.
-      if (!named || !small || (ui.editing?.type === 'node' && ui.editing.id === id)) continue
+      if (!named || !small || nameBeingTyped(ui) === id) continue
       if (blockIsOld(named, small.drawnAt)) makeBlock(named, small.drawnAt)
       // Where today's name lies, from the shape's middle: under it, on its face, in its corner.
       const stands = standingSize(node)
@@ -1559,7 +1572,7 @@ function Names() {
     // The bar over a selection, as `stageBars` read it in this very reading (never the page's box of this moment held against a reading a
     // quarter second old): the names of the selected shapes are laid out without it. The bar keeps off them, never they off the bar.
     const bar = selectionBarRead()
-    const stage: NameStage = { frame: { width, height }, before, rooms, signs, piles, tabs: quads, lines, shapes, covered, asDrawn: anyBehind ? asDrawn : undefined, ownBar: bar && { box: bar, over: new Set(ui.selection.nodeIds) }, tagsStand, ownNotes: notesStoodOn(asks, notes, state.gave) }
+    const stage: NameStage = { frame: { width, height }, before, rooms, signs, piles, tabs: quads, lines, shapes, standsIn: (id, other) => standsIn(doc.nodes[id], bases.get(id)!, doc.nodes[other], bases.get(other)!), covered, asDrawn: anyBehind ? asDrawn : undefined, ownBar: bar && { box: bar, over: new Set(ui.selection.nodeIds) }, tagsStand, ownNotes: notesStoodOn(asks, notes, state.gave) }
     // The places each name does not try in this drawing (`nameBars.ts`). No ground while the camera moves or
     // has only just stopped, nor while a diagram arrives: there the names are laid out by another rule, and
     // what a name leaves then it has not left for anything of its own doing.
@@ -1668,6 +1681,7 @@ function Names() {
     /** The names in hand where this drawing shows them: the layout above may have taken one off a line as drawn. */
     const inHand: Box[] = []
     const under = new Map<ID, Box>()
+    const typed = nameBeingTyped(useUI.getState())
     const delta = motion.current.delta
     // While the pointer has only just left a shape, one drawing more: its name stays for 0.3 s, then goes. And one
     // more where a line took a name from its place: the lines are laid out again for where the names stand now.
@@ -1680,15 +1694,18 @@ function Names() {
       const put = named.spot ? (layout.names.get(named.id) ?? null) : null
       const plate = named.plate
       const drawn = !!plate && plate.mesh.visible
-      if (state.settled) {
+      if (state.settled && typed !== named.id) {
         named.home = put && !put.twoLines ? put.place : null
         named.homeOnTwo = put?.twoLines ? put.place : null
       }
       // The layout's word: what the next layout keeps, what a line and a tag give way to, what hangs under a name.
-      if (named.place !== null && !put) named.leftAt = motion.current.clock.now
-      named.place = put ? put.place : null
-      named.out = put?.out ?? 0
-      named.onTwo = put?.twoLines === true
+      // A name that is being typed is in no layout: it keeps its place for when its field closes.
+      if (typed !== named.id) {
+        if (named.place !== null && !put) named.leftAt = motion.current.clock.now
+        named.place = put ? put.place : null
+        named.out = put?.out ?? 0
+        named.onTwo = put?.twoLines === true
+      }
       if (put) {
         if (!put.hand) ordinary.push(put.box)
         if (put.place === 'under') under.set(named.id, put.box)
@@ -1720,22 +1737,24 @@ function Names() {
       // The hairline to its shape, where it stands over or beside it: painted in this very drawing, so that a
       // picture, which has no next drawing, has it too.
       const tie = nameTie(next.put, next.put.hand && state.outlined.has(named.id))
+      const tieOut = tie ? (next.put.out ?? 0) : 0
       // And its words as this drawing has them, on one line or on two.
       const lines = linesOf(named, next.put.twoLines === true)
       // The tab under a title in its own corner, as this drawing sees it. A name that is going keeps the one it has.
       const tab = next.put === put ? tabUnder(named, put) : named.tab
       // And the colour its rim is painted in, which follows where it stands.
       const rim = readAgainst(named.against, next.put.place, tab !== null)
-      if (named.words && (tie !== named.tie || lines !== named.words.lines || rim !== named.words.rim || named.size !== named.words.size || tabKey(tab) !== tabKey(named.tab))) {
+      if (named.words && (tie !== named.tie || lines !== named.words.lines || rim !== named.words.rim || named.size !== named.words.size || tabKey(tab) !== tabKey(named.tab) || tieOut !== named.tieOut)) {
         named.tie = tie
+        named.tieOut = tieOut
         named.tab = tab
         named.words = { ...named.words, lines, size: named.size, rim, linkFrom: linkFrom(named, lines), tab }
-        paintName(plate, { ...named.words, tie })
+        paintName(plate, { ...named.words, tie, tieOut })
       }
       // From where the shape's middle is seen to the middle of the plate's top (y up): the box is on whole pixels.
       // A name that is going stays where it stood by its shape.
       const reach = tabReach(named.tab, next.put.box)
-      if (next.put === put) plate.uniforms.shiftPixels.value.set(put.box.x + put.box.width / 2 + plateOffset(named.tie, reach) - named.spot.x, named.spot.y - (put.box.y - plateOver(reach)))
+      if (next.put === put) plate.uniforms.shiftPixels.value.set(put.box.x + put.box.width / 2 + plateOffset(named.tie, reach, named.tieOut) - named.spot.x, named.spot.y - (put.box.y - plateOver(reach, named.tie, named.tieOut)))
       const strength = small.strength * (small.words ?? 1) * named.through * next.shown
       setPlate(plate, { opacity: strength })
       plate.mesh.userData = { box: next.put.box, place: next.put.place, hand: next.put.hand, near: next.put.near, strength, forced: next.put.forced, out: next.put.out ?? 0, shown: next.shown, tie: named.tie, tab: named.tab, lines, font: named.mono ? 'mono' : undefined, pen: named.words?.pen !== undefined }
@@ -1887,7 +1906,7 @@ function Names() {
         resolution,
         tab: entry.tab,
       }
-      const block = paintName(plate, { ...entry.words, tie: entry.tie })
+      const block = paintName(plate, { ...entry.words, tie: entry.tie, tieOut: entry.tieOut })
       const made = entry.two && entry.words.lines === entry.two.lines ? entry.two : entry
       made.width = block.width
       made.height = block.height

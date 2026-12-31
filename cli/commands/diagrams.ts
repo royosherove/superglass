@@ -45,8 +45,8 @@ import { counts, jsonPrinted, plural, resultLine, sentence, table } from '../for
 import { serverLookedAt, startedApp } from '../host/found'
 import { commandName, webAppWords } from '../host/installed'
 import { stopLine } from '../host/words'
-import { asksSeveral, diagramsAsked, folderTyped, labelsSaid, MOST_NAMED, oneAsked, oneByOne, placeTyped, SEVERAL_OPTIONS } from '../many'
-import { afterMaking } from '../newDiagram'
+import { asksSeveral, diagramsAsked, folderTyped, labelsSaid, MOST_NAMED, oneAsked, oneByOne, placeTyped, serveItWith, SEVERAL_OPTIONS } from '../many'
+import { afterMaking, noServerYet } from '../newDiagram'
 import { openOnce } from '../openOnce'
 import { LONGEST_PATH, pathSaid } from '../pathSaid'
 import { nextTyped } from '../nextTyped'
@@ -356,7 +356,7 @@ async function madeInWorkspace(ctx: Context, asked: Asked): Promise<Made> {
       json: { id: created.id, server: where.client.url, name: created.name, revision: created.revision, url: created.url, ...takenKey(created), ...(created.tabsTold === undefined ? {} : { tabsTold: created.tabsTold }) },
       where: `${showId(created.id)} on ${where.client.url}`,
       summary: created.summary,
-      hint: created.before === undefined ? afterMaking(created) : `A page that has it open shows this one. Address: ${created.url}`,
+      hint: created.before === undefined ? afterMaking(created, ctx.globals) : `A page that has it open shows this one. Address: ${created.url}`,
       next: readNext(created.next),
     }
   }
@@ -371,7 +371,7 @@ async function madeInWorkspace(ctx: Context, asked: Asked): Promise<Made> {
     json: { id: created.id, file: target, name: created.document.name, revision: null, ...takenKey(created) },
     where: `${showId(created.id)} in ${where.workspace.dir}`,
     summary: summarize(created.document),
-    hint: `No server is running: start one with "${commandName()} serve --background" to open it in the app.`,
+    hint: noServerYet(ctx.globals),
     next: created.next,
   }
 }
@@ -731,9 +731,6 @@ async function servedAt(ctx: Context, handle: DiagramHandle, mode: '2d' | '3d' |
   return serving ? { client: serving, id, url: serving.urlOf(id, mode) } : null
 }
 
-/** The command that serves a diagram's folder, for a person to copy: it names the folder only where there is one and a shell hands its name on as it is. */
-export const serveItWith = (folder: string): string => `${commandName()} serve --dir ${toCopy(folder, '<the folder>', LONGEST_PATH)} --background`
-
 const openCommand: Command = {
   name: 'open',
   group: 'Diagrams',
@@ -805,7 +802,7 @@ export function toFixText(problems: ReadonlyArray<Pick<FactoryProblemInfo, 'leve
 }
 
 /** The command that lists the factory's findings of a diagram, for a person to copy: it names the diagram as it was typed, only where a shell hands it on as it is. */
-export const factoryOfIt = (diagram: string): string => commandOver('factory', diagram)
+export const factoryOfIt = (diagram: string, place = ''): string => commandOver('factory', diagram, place)
 
 /** One diagram as the check of several says it: a clean one in a line, else with its findings under it. `fixed` stands before what is left, and `more`, how the fix goes on, after it. */
 function checkSaid({ findings, checked, notChecked, layersOver }: CheckReport, fixed = '', more?: string): string {
@@ -861,7 +858,7 @@ async function checkSeveral(ctx: Context, args: Parsed, fixing: Fixing): Promise
       ...(fixed.length > 0 ? [severalFixedSaid(ctx, fixed, fixing)] : []),
       ...(toFix.length > 0 ? [`Factory findings, ${toFix.reduce((sum, { count }) => sum + count, 0)} in ${plural(toFix.length, 'diagram')}${which}: ${toFix[0].command}`] : []),
     ].join(' ')
-    const line = fixing === 'dry-run' ? undefined : fixLine(ctx, { fixable: cures.fixable, ...(cures.atLeast && { fixableAtLeast: true }) }, findings, typedAgain({ positionals: args.positionals, all: flag(args, 'all') }))
+    const line = fixing === 'dry-run' ? undefined : fixLine(placeTyped(ctx.globals), { fixable: cures.fixable, ...(cures.atLeast && { fixableAtLeast: true }) }, findings, typedAgain({ positionals: args.positionals, all: flag(args, 'all') }))
     return line === undefined ? counted : `${counted}\n${line}`
   })
 }
@@ -952,7 +949,9 @@ Examples
     const written = oneAsked(args)
     const handle = await openDiagram(written, ctx.globals, ctx.io)
     const asked = readCheckAsked(one === undefined ? {} : { diagram: one })
-    const typed = typedOf(asTyped(ctx, written, handle))
+    const again = asTyped(ctx, written, handle)
+    const typed = typedOf(again)
+    const factory = factoryOfIt(written, again.place)
     const found = await handle.check(asked)
     const run = fixing === 'no' ? undefined : await fixFound(handle, found, asked, typed, fixing)
     // `kept`: the properties the drawing keeps without knowing them, named in one line. They are no finding: the exit code is the picture's alone.
@@ -961,13 +960,13 @@ Examples
     const ending = { warnings: run?.warnings, kept, exit: report.findings.length > 0 ? EXIT.refused : EXIT.ok }
     if (run && run.before > 0 && fixing === 'dry-run') return { json: answer, text: triedSaid(run), ...ending }
     const said = `${run && run.before > 0 ? `${fixSaid(run, typed.undo)}\n\n` : ''}${describeCheck(report).trimEnd()}`
-    const line = fixLine(ctx, report, report.findings.length, typedAgain({ positionals: [written], inside: one === undefined ? undefined : report.checked[0].diagram }))
+    const line = fixLine(again.place, report, report.findings.length, typedAgain({ positionals: [written], inside: one === undefined ? undefined : report.checked[0].diagram }))
     const last = line === undefined ? '' : `\n\n${line}`
     // The factory's list is of the whole drawing: with one diagram asked for it is left out, and a line says where it is.
-    if (one !== undefined) return { json: answer, text: `${said}\n\nThe factory's findings are of the whole drawing: ${factoryOfIt(written)}.${last}`, ...ending }
+    if (one !== undefined) return { json: answer, text: `${said}\n\nThe factory's findings are of the whole drawing: ${factory}.${last}`, ...ending }
     // Of the factory, the findings alone; a drawing marked as not meant to run says so where the list stands.
     const { problems, marked } = await handle.factory({ only: 'findings' })
-    return { json: { ...answer, factory: problems }, text: `${said}${marked === undefined ? '' : `\n\n${notReadAsFactory(marked, factoryOfIt(written))}`}${toFixText(problems)}${last}`, ...ending }
+    return { json: { ...answer, factory: problems }, text: `${said}${marked === undefined ? '' : `\n\n${notReadAsFactory(marked, factory)}`}${toFixText(problems)}${last}`, ...ending }
   },
 }
 
@@ -1044,7 +1043,7 @@ Examples
       const refused = refusedUntilItAnswers(ctx, client.url)
       return {
         json: { running: false, url: client.url, folder, usedByCommandsHere: refused !== undefined },
-        text: `No ${NAME.display} server is answering at ${client.url}.\nStart one with: ${commandName()} serve --background   (it returns at once; plain "${commandName()} serve" runs until interrupted)\n${refused ?? `Until then, commands work on the folder ${folder} directly.`}`,
+        text: `No ${NAME.display} server is answering at ${client.url}.\nStart one with: ${serveItWith(ctx.globals.dir)}   (it returns at once; without --background it runs until interrupted)\n${refused ?? `Until then, commands work on the folder ${folder} directly.`}`,
         exit: EXIT.unavailable,
       }
     }

@@ -410,6 +410,6 @@ describe('check --fix at a server that answers otherwise', () => {
 
   it('says of a dry run that it was not told the operations, where the check names none', async () => {
     const { out } = await against({ check, ops }, '--fix', '--dry-run')
-    expect(lines(out).slice(0, 2)).toEqual(['Would fix 1 of 1 thing; nothing was changed.', '- The check did not say which operations: the server is of an earlier version, or the drawing is too large to check whole.'])
+    expect(lines(out).slice(0, 2)).toEqual(['Would fix 1 of 1 thing; nothing was changed.', '- The check did not say which operations: the server is of an earlier version, or the drawing is too large or too crowded to check whole.'])
   })
 })

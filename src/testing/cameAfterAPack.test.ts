@@ -41,13 +41,13 @@ describe('ofAPackAfter: whether a shape came with a pack that came after this on
 })
 
 describe('cameAfterEveryPack: whether a shape came to a pack after the first set of that pack', () => {
-  it('says yes of each shape that stands in its pack after the last shape of the first set, and no of every other shape of a pack and of an id that no pack brings', () => {
+  it('says yes of each shape that stands in its pack after the last shape of the first set or in a pack that has no first set, and no of every other shape of a pack and of an id that no pack brings', () => {
     const later: string[] = []
     for (const pack of SHIPPED_PACKS) {
-      const ends = FIRST_SETS.find((set) => set.pack === pack.id)?.ends
-      const end = pack.shapes.findIndex((shape) => shape.id === ends)
+      const set = FIRST_SETS.find((one) => one.pack === pack.id)
+      const end = pack.shapes.findIndex((shape) => shape.id === set?.ends)
       for (const [at, shape] of pack.shapes.entries()) {
-        const past = end >= 0 && at > end
+        const past = set !== undefined && (set.ends === undefined || (end >= 0 && at > end))
         expect(cameAfterEveryPack(shape.id), shape.id).toBe(past)
         if (past) later.push(shape.id)
       }

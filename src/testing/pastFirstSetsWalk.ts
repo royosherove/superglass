@@ -68,5 +68,11 @@ export function insideDealt(walks: readonly Walked[], shares: number): string[][
 /** The whole name and the whole label of a shape as a person may type them: in small letters and in capitals, each once. */
 export const namedWhole = (walked: Walked): string[] => [...new Set([walked.name, walked.label].flatMap((said) => [said.toLowerCase(), said.toUpperCase()]))]
 
+/**
+ * The packs of these walks whose folder is one word, each once: that word asks for the pack in the Library and in the list of commands, which read a
+ * folder of several words ("business-apps") as those words.
+ */
+export const packsWithAWord = (walks: readonly Walked[]): string[] => [...new Set(walks.map((walked) => walked.pack))].filter((pack) => wordsOf(pack).length === 1)
+
 /** The ids of the shapes of a pack of the app, in the order of the pack. */
 export const shapesOfPack = (pack: string): string[] => (SHIPPED_PACKS.find((taken) => taken.id === pack)?.shapes ?? []).map((shape) => shape.id)

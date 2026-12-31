@@ -40,6 +40,8 @@ export interface NameWords {
   resolution: number
   /** The hairline that ties the name to its shape where it does not stand under it: which way it runs; null for none. */
   tie?: NameTie | null
+  /** How far beyond its place the name stands: that much longer is its hairline. */
+  tieOut?: number
   /** The first of its lines that says what its shape links to, where one does: from it on the words are lighter. */
   linkFrom?: number
   /** The tab that the title of a zone lies on, where the zone draws one: painted under everything else; null for none. */
@@ -147,7 +149,7 @@ export function brandFontFor(type: BrandType | undefined, asked: BrandType | und
 
 /** How far the painted plate reaches past the name's block on every side: the soft part of its rim. */
 export const NAME_BLEED = NAME_RIM - NAME_PAD
-/** How much further it reaches on the side its hairline runs to. */
+/** How much further it reaches on the side its hairline runs to, for a name at its place. */
 export const NAME_TIE_REACH = NAME_TIE_LENGTH - NAME_BLEED
 
 /** How far a tab reaches past the block of its name and the soft part of the rim, on each side: nothing where they hold it. */
@@ -176,13 +178,14 @@ export function tabKey(tab: NameTab | null | undefined): string {
  * How far the middle of a painted plate stands right of the middle of its name's block: half of what a hairline
  * to the side adds, and half of what a tab reaches further to the right than to the left.
  */
-export function plateOffset(tie: NameTie | null | undefined, reach: TabReach = NO_REACH): number {
-  return (tie === 'left' ? -NAME_TIE_REACH / 2 : tie === 'right' ? NAME_TIE_REACH / 2 : 0) + (reach.right - reach.left) / 2
+export function plateOffset(tie: NameTie | null | undefined, reach: TabReach = NO_REACH, tieOut = 0): number {
+  const along = NAME_TIE_REACH + tieOut
+  return (tie === 'left' ? -along / 2 : tie === 'right' ? along / 2 : 0) + (reach.right - reach.left) / 2
 }
 
-/** How far the top of a painted plate stands over the top of its name's block: the soft part of the rim, and what a tab reaches over it. */
-export function plateOver(reach: TabReach = NO_REACH): number {
-  return NAME_BLEED + reach.top
+/** How far the top of a painted plate stands over the top of its name's block: the soft part of the rim, what a tab reaches over it, and a hairline that runs up. */
+export function plateOver(reach: TabReach = NO_REACH, tie?: NameTie | null, tieOut = 0): number {
+  return NAME_BLEED + reach.top + (tie === 'up' ? NAME_TIE_REACH + tieOut : 0)
 }
 
 /** The outline of a tab on a canvas: a corner of no radius is square. */
@@ -207,25 +210,27 @@ export function paintName(plate: Plate, words: NameWords): { width: number; heig
   // Words in the monospace font are set from the left, so that their columns line up, as the shape's own name sets them.
   const align = mono ? 'left' : words.align
   const tie = words.tie ?? null
+  const tieOut = tie ? (words.tieOut ?? 0) : 0
+  const [tieReach, tieLength] = [NAME_TIE_REACH + tieOut, NAME_TIE_LENGTH + tieOut]
   const tab = words.tab ?? null
   const linkFrom = words.linkFrom ?? lines.length
   const widths = lines.map((line) => measureName(line, size, bold, italic, font))
   const block = nameBlock(widths, size)
-  const key = `${lines.join('\n')}|${size}|${bold}|${italic}|${ink}|${rim}|${align}|${resolution}|${block.width}|${tie ?? ''}|${linkFrom}|${tabKey(tab)}${mono ? '|mono' : ''}${words.type && brandFaceNow(words.type) ? `|${words.type.id}` : ''}${words.pen === undefined ? '' : `|pen ${words.pen}`}`
+  const key = `${lines.join('\n')}|${size}|${bold}|${italic}|${ink}|${rim}|${align}|${resolution}|${block.width}|${tie ?? ''}${tieOut || ''}|${linkFrom}|${tabKey(tab)}${mono ? '|mono' : ''}${words.type && brandFaceNow(words.type) ? `|${words.type.id}` : ''}${words.pen === undefined ? '' : `|pen ${words.pen}`}`
   if (plate.painted === key) return block
-  const sideways = tie === 'left' || tie === 'right' ? NAME_TIE_REACH : 0
+  const sideways = tie === 'left' || tie === 'right' ? tieReach : 0
   const reach = tabReach(tab, block)
   const context = beginPaint(
     plate,
     block.width + NAME_BLEED * 2 + sideways + reach.left + reach.right,
-    block.height + NAME_BLEED * 2 + (tie === 'down' ? NAME_TIE_REACH : 0) + reach.top + reach.bottom,
+    block.height + NAME_BLEED * 2 + (tie === 'down' || tie === 'up' ? tieReach : 0) + reach.top + reach.bottom,
     resolution,
   )
   if (!context) return block
   plate.painted = key
   /** Where the name's block begins on the plate: a hairline to the left and what a tab reaches to the left stand before it, what a tab reaches up over it. */
-  const left = reach.left + (tie === 'left' ? NAME_TIE_REACH : 0) + NAME_BLEED
-  const top = plateOver(reach)
+  const left = reach.left + (tie === 'left' ? tieReach : 0) + NAME_BLEED
+  const top = plateOver(reach, tie, tieOut)
   // The tab first, under the words and their rim: whole in its paint, so that it is seen as that colour.
   if (tab) {
     context.fillStyle = tab.paint
@@ -251,9 +256,10 @@ export function paintName(plate: Plate, words: NameWords): { width: number; heig
     context.globalAlpha = paint ? paint.alpha : NAME_TIE_INK
     context.fillStyle = paint ? `rgb(${part(paint.color[0])}, ${part(paint.color[1])}, ${part(paint.color[2])})` : ink
     const middle = top + Math.floor(block.height / 2)
-    if (tie === 'down') context.fillRect(left + Math.floor(block.width / 2), top + block.height, NAME_TIE_WIDE, NAME_TIE_LENGTH)
-    else if (tie === 'left') context.fillRect(left - NAME_BLEED - NAME_TIE_REACH, middle, NAME_TIE_LENGTH, NAME_TIE_WIDE)
-    else context.fillRect(left + block.width, middle, NAME_TIE_LENGTH, NAME_TIE_WIDE)
+    if (tie === 'down') context.fillRect(left + Math.floor(block.width / 2), top + block.height, NAME_TIE_WIDE, tieLength)
+    else if (tie === 'up') context.fillRect(left + Math.floor(block.width / 2), top - tieLength, NAME_TIE_WIDE, tieLength)
+    else if (tie === 'left') context.fillRect(left - NAME_BLEED - tieReach, middle, tieLength, NAME_TIE_WIDE)
+    else context.fillRect(left + block.width, middle, tieLength, NAME_TIE_WIDE)
     context.globalAlpha = 1
   }
   if (words.pen !== undefined && strokePenName(context, { seed: words.pen, lines, widths, size, bold, italic, ink, rim, leftOf: (width) => (align === 'left' ? x : x - width / 2), baseline })) return block

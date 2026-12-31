@@ -259,19 +259,19 @@ describe('layout does not count a loop', () => {
     const before = moved()
     const applied = applyOps(before, [{ op: 'layout', diagram: 'g2' }])
     expect(applied.doc.diagrams?.g2.nodes).toEqual(before.diagrams?.g2.nodes)
-    expect(applied.warnings.filter((warning) => warning.includes('loop'))).toEqual(['ops[0] (layout): arranging does not straighten the 2 connectors that loop over themselves: check_diagram names the operation that does, for each.'])
+    expect(applied.warnings.filter((warning) => warning.includes('loop'))).toEqual(['ops[0] (layout): arranging does not straighten the 2 connectors that loop over themselves: the check names the operation that does, for each.'])
   })
 
   it('aimed at the main diagram while the loops stand in a diagram inside: nothing moves, and the clause says where they are', () => {
     const before = moved()
     const applied = applyOps(before, [{ op: 'layout' }])
     expect(applied.doc.nodes).toEqual(before.nodes)
-    expect(applied.warnings.filter((warning) => warning.includes('loop'))).toEqual(['ops[0] (layout): arranging does not straighten the 2 connectors that loop over themselves (in g2): check_diagram names the operation that does, for each.'])
+    expect(applied.warnings.filter((warning) => warning.includes('loop'))).toEqual(['ops[0] (layout): arranging does not straighten the 2 connectors that loop over themselves (in g2): the check names the operation that does, for each.'])
   })
 
   it('two connectors that operations bend into loops in a diagram inside, between two layouts of the main diagram, are in what the second layout says', () => {
     const applied = applyOps(drawn(), [{ op: 'layout' }, ...MOVED, { op: 'layout' }])
-    expect(applied.warnings.filter((warning) => warning.includes('loop'))).toEqual([`ops[${MOVED.length + 1}] (layout): arranging does not straighten the 2 connectors that loop over themselves (in g2): check_diagram names the operation that does, for each.`])
+    expect(applied.warnings.filter((warning) => warning.includes('loop'))).toEqual([`ops[${MOVED.length + 1}] (layout): arranging does not straighten the 2 connectors that loop over themselves (in g2): the check names the operation that does, for each.`])
   })
 
   it('says nothing of loops where there is none', () => {

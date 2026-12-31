@@ -3,6 +3,7 @@ import { passesOverEnter } from '../../commands/palette/enterPassed'
 import { chordFromEvent, commandsForChord, isEnabled, typedWithAltGr } from '../../commands/registry'
 import { getRoutes } from '../../geometry/routing'
 import { backgroundOf } from '../../model/backgroundOf'
+import { nodeBaseY } from '../../model/geometry'
 import { connectorTextSize } from '../../model/textSize'
 import type { Color, NodeItem } from '../../model/types'
 import { apartOnStage } from '../../store/apartOnStage'
@@ -10,12 +11,13 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import type { EditingTarget } from '../../store/uiStore'
 import { isImeKey } from '../../ui/kit/chord'
-import { bridge, worldToScreen } from '../bridge'
+import { bridge, stageOnPage, worldToScreen } from '../bridge'
 import { stageContent } from '../diagramTransition'
 import { loopsStandArched } from '../homeLoops/arched'
 import { homeLoopTextSize } from '../homeLoops/labelPlace'
 import { homeLoopLabelSpot, homeLoopTextBlock, plateOfBlock } from '../homeLoops/labelsDrawn'
 import { useVisuals } from '../interaction/visuals'
+import { nameOnPlate } from '../names'
 import { wordsStayWhole } from '../nodes/labelText'
 import { NOTHING_TYPED, useNameTyped } from '../nodes/nameTyped'
 import type { WheelLike } from '../stage/input'
@@ -25,7 +27,9 @@ import { cleanLabel, commitLabel, currentLabel, justCreatedText, justMade, keepL
 import { edgeLabelFrame, lineLabelFrame, nodeLabelFrame } from './labelFrame'
 import type { LabelFrame } from './labelFrame'
 import { editorMetrics, placeLabel } from './labelPlacement'
-import type { EditorBox, Projector } from './labelPlacement'
+import type { EditorBox, Placement, Projector } from './labelPlacement'
+import { fieldOnPlate } from './namePlateField'
+import type { PlateField } from './namePlateField'
 import { findCanvasHost, isPressHeld } from './stageDom'
 import { INKED, INKS_LAYER, sameInks, typedInks } from './typedInks'
 import type { TypedSpan } from './typedInks'
@@ -33,6 +37,9 @@ import type { TypedSpan } from './typedInks'
 /**
  * Everything the inline label editor does once its field is on the page: keep it on the label, take the keys,
  * and write the text to the document when the edit ends. Plain DOM, so none of it re-renders anything.
+ *
+ * WHERE IT STANDS: on the label; and for the name of a shape that the 3D view shows on a plate beside the shape as
+ * the field opens, over that plate (namePlateField.ts), by the shape until it closes.
  *
  * WAYS OUT (all of them keep what was typed, as in Miro and Figma)
  *   Enter, Escape, Tab          commit and close
@@ -111,6 +118,19 @@ function frameOf(target: EditingTarget, text: string, low: boolean): LabelFrame 
   }
   const route = getRoutes(doc).get(target.id)
   return route ? edgeLabelFrame(route, connectorTextSize(doc.edges[target.id], doc.settings)) : null
+}
+
+/**
+ * The field of a shape's name that the 3D view shows on a plate at this moment: it opens over the plate, where the
+ * name is read, and not where the name lies in the drawing. Null for every other text.
+ */
+function plateFieldOf(target: EditingTarget, text: string, low: boolean): PlateField | null {
+  if (target.type !== 'node' || useUI.getState().viewMode !== '3d') return null
+  const [plate, stage, frame] = [nameOnPlate(target.id), stageOnPage(), frameOf(target, text, low)]
+  if (!plate || !stage || !frame) return null
+  const { doc } = useDoc.getState()
+  const node = doc.nodes[target.id]
+  return fieldOnPlate({ ...plate, box: { ...plate.box, ...stage.toPage(plate.box.x, plate.box.y) } }, node, nodeBaseY(doc, node), frame.fontSize, worldToScreen)
 }
 
 /** A stretch of the layer of the inks: its letters as text, in its colour. */
@@ -393,15 +413,28 @@ export function runEditorSession(target: EditingTarget, box: HTMLElement, input:
     write('pointer-events', 'none')
   }
 
+  /** The field over the plate that the name was read on as it opened, for as long as the view is 3D. */
+  const opensOn = plateFieldOf(target, input.value, box.hasAttribute('data-low-view'))
+  const overPlate = (): PlateField | null => (useUI.getState().viewMode === '3d' ? opensOn : null)
+  /** Where a field of this size stands: over the plate, else on the label. */
+  const placeOf = (frame: LabelFrame, size: EditorBox): Placement | null => {
+    const plate = overPlate()
+    if (!plate) return placeLabel(frame, project, size)
+    const { doc } = useDoc.getState()
+    const node = doc.nodes[target.id]
+    return plate.place(node, nodeBaseY(doc, node), project, size)
+  }
+
   /** Re-projects the label and moves the field onto it. */
   const place = () => {
     // Whether a word wider than its line stays whole is the stage's rule, and needs no camera to be said.
     write('--so-break', wordsStayWhole(input.value) ? 'normal' : 'anywhere')
     const frame = frameOf(target, input.value, box.hasAttribute('data-low-view'))
-    const probe = frame && placeLabel(frame, project, NO_BOX)
-    if (!frame || !probe) return hide()
+    const plate = overPlate()
+    const scale = plate ? plate.scale : frame && placeLabel(frame, project, NO_BOX)?.scale
+    if (!frame || !scale) return hide()
 
-    const metrics = editorMetrics(frame, probe.scale)
+    const metrics = editorMetrics(frame, scale, plate !== null)
     write('text-align', frame.textAlign)
     write('font-size', px(metrics.fontSize))
     write('width', metrics.width === null ? 'max-content' : px(metrics.width))
@@ -418,7 +451,7 @@ export function runEditorSession(target: EditingTarget, box: HTMLElement, input:
 
     // Only now is the box as big as it will be this frame; centre it on the text block.
     const size = { width: box.offsetWidth, height: box.offsetHeight, padX: metrics.padX, padY: metrics.padY }
-    const at = placeLabel(frame, project, size)
+    const at = placeOf(frame, size)
     const host = box.offsetParent
     if (!at || !host) return hide()
     const origin = host.getBoundingClientRect()

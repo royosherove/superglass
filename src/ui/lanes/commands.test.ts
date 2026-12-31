@@ -101,15 +101,16 @@ describe('“Arrange in lanes by team”', () => {
       draft.views.push({ id: 'view', name: 'From the side', pose: { position: [0, 800, 800], target: [0, 0, 0], projection: 'perspective', zoom: 1 } })
     })
     press()
-    expect(toasts().at(-1)).toContain(VIEWS_STAY)
+    expect(toasts()[0]).toContain(VIEWS_STAY)
   })
 
-  it('is ONE step: Undo gives the drawing back deep-equal', () => {
+  it('is ONE step: Undo gives the drawing back deep-equal, and takes what it said off the page', () => {
     const before = doc()
     press()
     expect(doc()).not.toEqual(before)
     undo()
     expect(doc()).toEqual(before)
+    expect(toasts()).toEqual([])
   })
 
   it('keeps every connector’s ends, label and what is set for a run', () => {
@@ -202,6 +203,7 @@ describe('“Put the shapes back as before the lanes”', () => {
     expect(toasts().at(-1)).toBe(putBackSays(4, undoKey()))
     undo()
     expect(doc()).toEqual(edited)
+    expect(toasts()).not.toContain(putBackSays(4, undoKey()))
   })
 
   it('once the shapes are back is greyed and says so; Undo of it brings the lanes and the way back again', () => {

@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest'
+import { findConcepts } from '../api/catalogue'
+import { applyOps } from '../api/ops'
+import { parseArtwork } from '../art/parse'
+import { packArtwork, shapeThemes } from '../art/registry'
+import { fallbackTile } from '../art/tile'
+import { libraryEntries, searchLibrary } from '../ui/rail/library'
+import { cloudMakers } from './cloudMakers'
+import { contrast } from './colors'
+import { conceptById, conceptLook, CONCEPTS, createDocument, SHIPPED_PACKS } from './defaults'
+import { parseDocument, serializeDocument } from './validate'
+
+/**
+ * The shapes of the pack "Business apps" (builtin/business-apps): the apps where a company keeps its data, a general shape for each kind and the
+ * products by name. Each is a tile with a white mark of our own; the mark of a product whose maker forbids look-alikes recalls no logo.
+ */
+const PACK = 'business-apps'
+const CRMS: readonly (readonly [id: string, name: string, fill: string])[] = [
+  ['business-apps-crm', 'CRM', '#4b6584'],
+  ['business-apps-salesforce', 'Salesforce', '#0b6fb8'],
+  ['business-apps-hubspot', 'HubSpot', '#c2410c'],
+  ['business-apps-dynamics-365', 'Dynamics 365', '#1f4fbf'],
+  ['business-apps-zoho-crm', 'Zoho CRM', '#b71c1c'],
+  ['business-apps-pipedrive', 'Pipedrive', '#017737'],
+]
+const SHAPES = CRMS
+const IDS = SHAPES.map(([id]) => id)
+const pack = () => SHIPPED_PACKS.find((taken) => taken.id === PACK)
+
+describe('the pack "Business apps"', () => {
+  it('holds its shapes in this order, each under its name in its colour, as a rounded box of the family Architecture', () => {
+    expect(pack()?.shapes.map((shape) => shape.id)).toEqual(IDS)
+    for (const [id, name, fill] of SHAPES) expect(conceptById(id), id).toMatchObject({ name, label: name, group: 'Architecture', kind: 'roundedBox', style: { fill } })
+  })
+
+  it('stays off the left bar and is no pack of a cloud maker', () => {
+    expect(pack()?.bar).toBe(false)
+    expect(cloudMakers().map((maker) => maker.id)).not.toContain(PACK)
+  })
+
+  it('leads to each shape for its whole name, in the Library and in the search of the catalogue', () => {
+    const entries = libraryEntries()
+    for (const [id, name] of SHAPES) {
+      const found = searchLibrary(entries, name)
+      expect([found.entries[found.best]?.id, findConcepts(name)[0]?.id], name).toEqual([id, id])
+    }
+  })
+
+  it('finds the six CRMs for “crm”, the general one first', () => {
+    const crms = CRMS.map(([id]) => id)
+    const inLibrary = searchLibrary(libraryEntries(), 'crm')
+    expect(inLibrary.entries[inLibrary.best]?.id).toBe(crms[0])
+    expect(inLibrary.entries.map((entry) => entry.id)).toEqual(expect.arrayContaining(crms))
+    const byAnAgent = findConcepts('crm').map((concept) => concept.id)
+    expect(byAnAgent[0]).toBe(crms[0])
+    expect(byAnAgent).toEqual(expect.arrayContaining(crms))
+  })
+
+  it('is drawn by the names of its shapes, and the drawing is saved and opened again with nothing mended', () => {
+    const laid = applyOps(createDocument('Where the data comes from'), SHAPES.map(([, name]) => ({ op: 'addShape', concept: name })))
+    const opened = parseDocument(JSON.parse(serializeDocument(laid.doc)))
+    expect(opened.repairs).toBe(0)
+    expect(Object.values(opened.doc.nodes).map((node) => node.concept)).toEqual(IDS)
+  })
+})
+
+describe('how a shape of the pack "Business apps" is drawn', () => {
+  it('is the tile of the tile maker in its colour, with a white mark of its own that no other of the pack has', () => {
+    const butTheMark = (artwork: ReturnType<typeof packArtwork>) => artwork && { ...artwork, elements: artwork.elements.filter((element) => element.role !== 'mark') }
+    const marks = IDS.map((id) => {
+      const tile = packArtwork(`tiles/${id}`)
+      expect(butTheMark(tile), id).toEqual(butTheMark(parseArtwork(fallbackTile(conceptById(id)!) as string).artwork))
+      const mark = tile?.elements.filter((element) => element.role === 'mark') ?? []
+      expect(mark.length, id).toBeGreaterThan(0)
+      expect(new Set(mark.map((element) => element.stroke)), id).toEqual(new Set(['#ffffff']))
+      return JSON.stringify(mark.map((element) => element.geometry))
+    })
+    expect(new Set(marks).size).toBe(IDS.length)
+  })
+
+  it('has a colour on which white words are read', () => {
+    for (const [id, , fill] of SHAPES) expect(contrast('#ffffff', fill), id).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('shows that tile in every icon set, so that a product is known by its mark in each, and is a rounded box in Classic shapes', () => {
+    const others = shapeThemes().map((set) => set.id).filter((set) => set !== 'classic' && set !== 'tiles')
+    expect(others.length).toBeGreaterThan(0)
+    for (const [id, , fill] of SHAPES) {
+      const spec = conceptById(id)!
+      for (const set of others) expect(packArtwork(`${set}/${id}`), `${id} in ${set}`).toEqual(packArtwork(`tiles/${id}`))
+      expect(conceptLook(spec, 'classic'), id).toMatchObject({ kind: 'roundedBox', style: { fill } })
+    }
+  })
+
+  it('has a sign that no other shape of Architecture names', () => {
+    const signs = IDS.map((id) => conceptById(id)?.glyph)
+    expect(new Set(signs).size).toBe(IDS.length)
+    const others = CONCEPTS.filter((spec) => spec.group === 'Architecture' && !IDS.includes(spec.id)).map((spec) => spec.glyph)
+    expect(signs.filter((sign) => sign === undefined || others.includes(sign))).toEqual([])
+  })
+})

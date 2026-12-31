@@ -38,7 +38,7 @@ describe('the lists of a walk of an older pack', () => {
       read.push(shape)
       return false
     })
-    expect(read).toEqual(expect.arrayContaining(FIRST_SETS.map((set) => set.ends)))
+    expect(read).toEqual(expect.arrayContaining(FIRST_SETS.flatMap((set) => set.ends ?? [])))
     expect(read.filter(cameAfterEveryPack)).toEqual([])
   })
 
@@ -48,7 +48,7 @@ describe('the lists of a walk of an older pack', () => {
       read.push(shapeOf(command))
       return false
     })
-    expect(read).toEqual(expect.arrayContaining(FIRST_SETS.map((set) => set.ends)))
+    expect(read).toEqual(expect.arrayContaining(FIRST_SETS.flatMap((set) => set.ends ?? [])))
     expect(read.filter(cameAfterEveryPack)).toEqual([])
   })
 })

@@ -795,7 +795,7 @@ describe('a place a floor hides, and a camera that moves on without rest', () =>
       { x: 125, y: 101, width: 40, height: 23 },
       { x: 47, y: 101, width: 40, height: 23 },
     ]
-    const beside = layOutNames(a, stage(a, { before: [...plates, ...walls] }), { from: { names: new Map([['b', other]]), cover: new Map(), why: new Map() } })
+    const beside = layOutNames(a, stage(a, { before: [...plates, ...walls] }), { from: { names: new Map([['b', other]]), cover: new Map(), why: new Map(), keptOff: new Map() } })
     expect(beside.names.get('a')).toMatchObject({ place: 'under', forced: true })
   })
 

@@ -29,7 +29,8 @@ describe('when a shape came', () => {
     expect(arrivalOf('data-parts-pointer')).toBe(CAME_LATER.indexOf('data-parts') + 1)
     expect(arrivalOf('identity-parts-group')).toBe(CAME_LATER.indexOf('identity-parts') + 1)
     expect(arrivalOf('text-blocks-title')).toBe(CAME_LATER.indexOf('text-blocks') + 1)
-    expect(arrivalOf('everyday-shop')).toBe(CAME_LATER.length)
+    expect(arrivalOf('everyday-shop')).toBe(CAME_LATER.indexOf('everyday') + 1)
+    expect(arrivalOf('business-apps-crm')).toBe(CAME_LATER.length)
   })
 
   it('is nothing for a shape that no pack of the app brings', () => {

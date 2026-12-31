@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { cloudMakers } from '../model/cloudMakers'
-import { CONCEPTS, conceptById, conceptLook, createDocument, createNode, KINDS } from '../model/defaults'
+import { CONCEPTS, conceptById, conceptLook, createDocument, createNode, KINDS, SHIPPED_PACKS } from '../model/defaults'
 import { applyShapeTheme } from '../model/themes'
 import { CUSTOM_GLYPHS } from '../glyphs/custom'
 import { MAKER_SHAPES } from '../testing/makerPacks'
@@ -97,8 +97,11 @@ const GLYPHS: Record<string, string> = {
 /** The shapes of the packs of the cloud makers as their folders hold them, each with its pack. */
 const OF_MAKERS = cloudMakers().flatMap((pack) => pack.shapes.map((shape) => ({ pack: pack.id, id: shape.id })))
 
+/** The shapes of the pack "Business apps", as its folder holds them. */
+const OF_BUSINESS_APPS = (SHIPPED_PACKS.find((pack) => pack.id === 'business-apps')?.shapes ?? []).map((shape) => ({ pack: 'business-apps', id: shape.id }))
+
 /** Those that came after `MAKER_GLYPHS` was closed: the sign of each is the glyph that its own file names. */
-const LATER = OF_MAKERS.filter((shape) => !Object.hasOwn(MAKER_GLYPHS, shape.id))
+const LATER = [...OF_MAKERS.filter((shape) => !Object.hasOwn(MAKER_GLYPHS, shape.id)), ...OF_BUSINESS_APPS]
 
 /** The glyph that the file of a shape names, as the file says it. */
 const glyphInFile = (pack: string, id: string): unknown =>
@@ -120,7 +123,7 @@ describe('the glyph of a concept', () => {
     expect(Object.keys(MAKER_GLYPHS)).toEqual(MAKER_SHAPES.map((shape) => shape.id).filter((id) => !later.has(id)))
   })
 
-  it('is, for a service of a cloud maker that came after the list, the glyph that its own file names: the app draws that glyph', () => {
+  it('is, for a service of a cloud maker that came after the list and for a business app, the glyph that its own file names: the app draws that glyph', () => {
     for (const { pack, id } of LATER) {
       const named = glyphInFile(pack, id)
       expect(named, id).toBeTypeOf('string')
@@ -143,14 +146,14 @@ describe('the glyph of a concept', () => {
     expect(WITH_GLYPH.filter((concept) => Object.hasOwn(GLYPHS, concept.id) && !GLYPH_NAMES.includes(concept.glyph ?? '')).map((concept) => concept.id)).toEqual(['gcp-cloud-armor', 'gcp-cloud-interconnect', 'gcp-cloud-vpn', 'gcp-secret-manager'])
   })
 
-  it('is on no zone, and on no part of the general vocabularies but "External system" and the services of a cloud maker that stand in Flow or in Architecture by the shape that each is like', () => {
+  it('is on no zone, and on no part of the general vocabularies but "External system", the business apps and the services of a cloud maker that stand in Flow or in Architecture by the shape that each is like', () => {
     for (const id of ZONES) {
       expect(conceptById(id)?.kind, id).toBe('zone')
       expect(conceptById(id)?.glyph, id).toBeUndefined()
     }
     expect(WITH_GLYPH.filter((concept) => concept.kind === 'zone')).toEqual([])
     // The table of twins keeps the shapes of a pack together; the catalogue places a later shape at its end: the two lists are held as sets.
-    expect(WITH_GLYPH.filter((concept) => concept.group === 'Flow' || concept.group === 'Architecture').map((concept) => concept.id).sort()).toEqual(['external', ...MAKER_SHAPES.map((shape) => shape.id).filter((id) => ['Flow', 'Architecture'].includes(conceptById(id)?.group ?? ''))].sort())
+    expect(WITH_GLYPH.filter((concept) => concept.group === 'Flow' || concept.group === 'Architecture').map((concept) => concept.id).sort()).toEqual(['external', ...OF_BUSINESS_APPS.map((shape) => shape.id), ...MAKER_SHAPES.map((shape) => shape.id).filter((id) => ['Flow', 'Architecture'].includes(conceptById(id)?.group ?? ''))].sort())
   })
 
   it('has a picture among the Icon tiles, one for each: a file, or for a named service or a service of a cloud maker whose file is not drawn yet the tile that the app makes', () => {

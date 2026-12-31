@@ -219,10 +219,10 @@ describe('superglass view', () => {
   it('says nobody is looking when no tab has the diagram open, and exits with 5 when asked to change that view', async () => {
     const seen = await arch3d(['view', 'checkout', ...server])
     expect(seen.code).toBe(EXIT.ok)
-    expect(seen.out).toBe('Nobody has "checkout" open in the app. Open it with: npx superglass open "checkout"')
+    expect(seen.out).toBe(`Nobody has "checkout" open in the app. Open it with: npx superglass open "checkout" --server "${running.url}"`)
     const sent = await arch3d(['view', 'checkout', 'show-only', 'Orders', ...server])
     expect(sent.code).toBe(EXIT.unavailable)
-    expect(sent.out).toMatch(/^Nobody has "checkout" open in the app, so nobody saw it\./)
+    expect(sent.out).toBe(`Nobody has "checkout" open in the app, so nobody saw it. Open it with: npx superglass open "checkout" --server "${running.url}"`)
   })
 
   it('sends the actions to a tab that has the diagram open, and reports what that tab shows', async () => {

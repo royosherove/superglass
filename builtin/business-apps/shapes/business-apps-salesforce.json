@@ -1,0 +1,11 @@
+{
+  "name": "Salesforce",
+  "hint": "A CRM: customers, sales and service cases of a company",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "like": "service",
+  "glyph": "thumbs-up",
+  "style": { "fill": "#0b6fb8" },
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 5750
+}

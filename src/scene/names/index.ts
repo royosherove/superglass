@@ -4,6 +4,7 @@ import { isNodeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { invalidate } from '../bridge'
 import type { Box } from '../factory/plateLayout'
+import type { NamePlace } from './nameRules'
 
 /**
  * A shape's readable name: under the least size of read words a
@@ -198,6 +199,29 @@ export function readableNameBox(id: ID): Box | null {
 /** The same box for a reader that only looks (where a dialog may stand beside a shape): it asks nothing, so no stack is tried for it. */
 export function nameBoxUnder(id: ID): Box | null {
   return under.get(id) ?? null
+}
+
+/** A readable name as the stage has it on its plate: the place beside its shape, its box in pixels of the stage (y down), and the size of its letters in pixels. */
+export interface NameDrawnAt {
+  place: NamePlace
+  box: Box
+  size: number
+}
+
+const noPlates = (): NameDrawnAt | null => null
+let onPlate: (id: ID) => NameDrawnAt | null = noPlates
+
+/** Said by `ShapeNames.tsx` while it stands: where the plate of a shape's name is in the last drawing. Answers the function that takes it back. */
+export function sayNamesOnPlates(find: typeof onPlate): () => void {
+  onPlate = find
+  return () => {
+    if (onPlate === find) onPlate = noPlates
+  }
+}
+
+/** The plate that a shape's name is read on in the last drawing. Null where the name is read where it lies, or not at all. */
+export function nameOnPlate(id: ID): NameDrawnAt | null {
+  return onPlate(id)
 }
 
 /** True once `readableNameBox` has been asked: the stack is tried. */

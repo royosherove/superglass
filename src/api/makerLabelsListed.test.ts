@@ -23,7 +23,7 @@ const LISTED: readonly (readonly [typed: string, ...shapes: string[]])[] = [
   ['azure sql database', 'azure-sql-database', 'azure-database-for-postgresql', 'azure-database-for-mysql'],
   ['cosmos db', 'azure-cosmos-db', 'rag-db', 'sandbox'],
   ['azure cosmos db', 'azure-cosmos-db', 'azure-sql-database', 'azure-database-for-postgresql'],
-  ['service bus', 'azure-service-bus', 'service-twin', 'service'],
+  ['service bus', 'azure-service-bus', 'business-apps-salesforce', 'business-apps-hubspot'],
   ['azure service bus', 'azure-service-bus', 'azure-app-service', 'azure-kubernetes-service'],
   ['front door', 'azure-front-door', 'llm-gateway', 'gateway'],
   ['azure front door', 'azure-front-door', 'azure-api-management', 'llm-gateway'],

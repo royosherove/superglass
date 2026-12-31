@@ -96,7 +96,7 @@ import type { Spot } from '../model/diagrams'
 import { DIM_AUTO, DIM_LEVEL } from '../model/dimSetting'
 import { layTurn, NOTATIONS } from '../model/notations'
 import type { NotationTurn } from '../model/notations'
-import { adoptChanges, BUILT_IN_SCENARIOS, connectDefaults, createWhatIf, DEFAULT_FACTORY_DOC, defaultLinkRole, edgeLookForRole, edgeLookForRoleWithMeaning, headsAsMade, kindsOf, noteDashSaid, relookAtShapes, relookDefaults, resolveEdgeFactory, resolveNodeFactory, staysOut, runsFrom, scenarioIdFromOutside, WORK_KINDS, withoutRefs } from '../model/factory'
+import { adoptChanges, BUILT_IN_SCENARIOS, createWhatIf, DEFAULT_FACTORY_DOC, defaultLinkRole, edgeLookForRole, edgeLookForRoleWithMeaning, headsAsMade, kindsOf, noteDashSaid, relookAtShapes, resolveEdgeFactory, resolveNodeFactory, staysOut, runsFrom, scenarioIdFromOutside, WORK_KINDS, withoutRefs } from '../model/factory'
 import { DEG2RAD, footprintBounds, footprintUnion, pointInFootprint, rectsIntersect, rotateLocal } from '../model/geometry'
 import { ACCOUNT_ID_MAX_LENGTH, accountIdOf, accountZoneConcepts, isAccountZone } from '../model/accountId'
 import { PatternWork } from '../model/labelPattern'
@@ -220,7 +220,8 @@ import type {
   WhatIf,
   WorkKindId,
 } from '../model/types'
-import { arrangedLeaves, leftToFixIn, ordersIn } from './arrangedLeaves'
+import { finishConnectors, leftToFixIn, ordersIn } from './arrangedLeaves'
+import type { ArrangementsKept } from './arrangedLeaves'
 import { brandAsked, brandLaid, COLOURS_ARE_A_BRAND, FONT_IS_OF_A_BRAND, withRoad } from './brandLaid'
 import type { BrandAsked } from './brandLaid'
 import { brandsOfBatch } from './brandsForBatch'
@@ -238,7 +239,7 @@ import { writeCover } from './coverDoor'
 import { removeDecisionNamed, setDecision as setDecisionBy } from './decisions'
 import type { CuredKind, CureOperation } from './cures'
 import { CONNECTOR_TEXT_COLOURS } from './diff'
-import { curesOfLayout, layoutLeavesSays } from './layoutCures'
+import { layoutLeavesSays } from './layoutCures'
 import { fixingSteps, fixSays, leftToFix, planFix, readFix, staying, TOO_MUCH_FIXING } from './fixOperation'
 import type { DecisionDoor } from './decisions'
 import { explanationField, heldByHandAlone } from './explanationField'
@@ -272,6 +273,8 @@ import type { ShapeLook, ThingAsked } from './legendThings'
 import { LEGEND_SAMPLE, lineLegendRows } from './lineLegendRows'
 import type { Count } from './layoutShapes'
 import { tidyConnectorsAlone } from './connectorsAlone'
+import { connectorsAfter, connectorsRead } from './connectorsKept'
+import type { ConnectorsKept } from './connectorsKept'
 import { connectorsNamed } from './connectorsNamed'
 import { writeRoute } from './connectorTidy'
 import { DEFAULT_LAYOUT_STRATEGY, LAYOUT_STRATEGIES, LAYOUT_STRATEGY_NAMES } from './layoutStrategies'
@@ -2467,6 +2470,8 @@ interface Context {
   spots: Map<DiagramContent, Map<ID, SpotsOfALayer>>
   /** The kept footprints that no operation could have touched since they were read or last held against their layer. */
   spotsSure: Set<SpotsOfALayer>
+  /** What `connect` has read of the connectors of each diagram, for the next one. */
+  connectorsKept: ConnectorsKept
   /** Which shapes of a diagram are bars of a Sankey, with the count of the connectors walked for it, while one updateShape follows another: none makes a band or takes one. Only updateShape reads it. */
   barsSought: Map<DiagramContent, BarsOfSankeys>
   /** What updateShape said of one bar of a Sankey: said anew as the batch ends, where the batch carried that Sankey whole after it was said (`sayBarsCarried`). */
@@ -6088,10 +6093,10 @@ const NOTHING_TRAVELS_YET = 'Nothing travels round it in a run yet: it is a rela
 /**
  * The sentence about a loop that this operation made, or whose logic it said or took off: `said`, and for a
  * person who works in AI factory that no work goes round it, where neither the operation nor the connector says
- * what it is in a run and the rules read it as a relation.
+ * what it is in a run and the rules read it as a relation. `role` answers what they read it as.
  */
-function loopSays(c: Context, scope: Scope, edge: EdgeItem, said: string): string {
-  const idle = c.interface === 'factory' && edge.factory?.role === undefined && resolveEdgeFactory(asItStands(scope.content), edge).role === 'link'
+function loopSays(c: Context, edge: EdgeItem, said: string, role: () => LinkRole): string {
+  const idle = c.interface === 'factory' && edge.factory?.role === undefined && role() === 'link'
   return idle ? `${said} ${NOTHING_TRAVELS_YET}` : said
 }
 
@@ -6211,7 +6216,9 @@ const connect: Handler = (c, f, scope) => {
   if (fontSaid && amount !== undefined) c.fail(FONT_NOT_ON_A_BAND)
   if (amount !== undefined) tellSankeyWork(c, scope.content, 1)
   const sankey = amount === undefined ? undefined : sankeyForBand(c, readSankeys(scope.content), from, to, back)
-  const twin = Object.values(scope.content.edges).find((e) => e.source.nodeId === from.id && e.target.nodeId === to.id)
+  // The connectors as they were read before this one (see below).
+  const read = connectorsRead(c.connectorsKept, scope.content)
+  const twin = read.between(from.id, to.id)
   if (twin) {
     c.warn(
       isLoop(twin)
@@ -6225,8 +6232,6 @@ const connect: Handler = (c, f, scope) => {
   if (sankey) Object.assign(edge, { value: amount, sankey: sankey.id, ...(back && { back: true }) })
   // A band sizes the bars at its ends: a search for a free spot that follows reads the footprints anew.
   if (sankey) c.spots.delete(scope.content)
-  // The diagram as it was read before this connector: what the others were then (see below).
-  const before = c.interface === 'factory' ? asItStands(scope.content) : undefined
   scope.content.edges[id] = edge
   noteHeadsSaid(edge, written)
   noteMovement(c, id, written)
@@ -6234,13 +6239,13 @@ const connect: Handler = (c, f, scope) => {
   explain?.([], [id])
   phases?.([], [id])
   if (factory && factoryFields) shareFits(c, scope.content, edge, edge.factory?.share, undefined, factoryFields.path('share'))
+  const { role: readAs, made, looks } = read.connectorCame(edge)
   if (c.interface === 'factory') {
     // In AI factory a connector that is made gets, once, the look of what the rules read it as and no data flow
     // in Basic along a use or a relation, but for a relation between two shapes that both stay out of a run
-    // (`connectDefaults`, asked of the diagram with the connector in it: 3.2).
+    // (`connectDefaults`, of the diagram with the connector in it: 3.2).
     // A role is stored only when the op gave one, and what the op says of the look and the flow itself wins,
     // field by field.
-    const made = connectDefaults(asItStands(scope.content), edge)
     edge.style = { ...made.style, ...written }
     if (made.flow) edge.flow = { ...made.flow, ...flow }
     // One more connector may change what the others are in a run: "agent, reviewer, merge" drawn left to right
@@ -6248,7 +6253,7 @@ const connect: Handler = (c, f, scope) => {
     // exactly the look and the data flow it was made with takes those of what it is read as now; one the op or
     // a person styled keeps them, and so does an arrowhead that an operation or a person said, whatever the rest
     // of its look becomes (`relookDefaults` is the one that knows).
-    if (before) layLooks(scope.content, relookDefaults(before, asItStands(scope.content)))
+    layLooks(scope.content, looks)
   }
   noteDashSaid(edge, written)
   edge.style = connectorJoins(edge, drawnWith(c, scope)).style
@@ -6258,7 +6263,7 @@ const connect: Handler = (c, f, scope) => {
   // A loop always says that it is one: an agent that named one shape twice by mistake reads what it drew.
   const head = told.say ?? `${connectedHead(scope, edge)}.`
   // What the choice laid says what the loop is in a run: the clause about a relation is for a loop of which nothing else is said.
-  const ofTheConnector = !isLoop(edge) ? told.say : round === '' ? loopSays(c, scope, edge, head) : `${head} ${round}`
+  const ofTheConnector = !isLoop(edge) ? told.say : round === '' ? loopSays(c, edge, head, () => readAs) : `${head} ${round}`
   // A band says that it is one, after what the connector says of itself.
   const say = sankey && amount !== undefined ? `${ofTheConnector ?? head} ${bandMadeSaid(sankey, amount, back)}` : ofTheConnector
   if (c.interface === 'factory') c.connectorsNoted.push({ index: c.index, content: scope.content, edge, head, usualFlow })
@@ -6352,7 +6357,7 @@ const updateConnector: Handler = (c, f, scope) => {
   phases?.([], [edge.id])
   const ofARun = reverse ? turnRound(c, scope, edge) : ''
   const told = writeWays(c, scope, edge, ways, reverse === true, false, called).say ?? (called !== undefined || ofARun !== '' ? `${updatedHead(scope, edge, called)}.` : undefined)
-  const ofTheLoop = told === undefined || called === undefined ? told : round === '' ? loopSays(c, scope, edge, told) : `${told} ${round}`
+  const ofTheLoop = told === undefined || called === undefined ? told : round === '' ? loopSays(c, edge, told, () => resolveEdgeFactory(asItStands(scope.content), edge).role) : `${told} ${round}`
   const ofTheRest = ofTheLoop === undefined ? undefined : `${ofTheLoop}${ofARun === '' ? '' : ` ${ofARun}`}`
   // The heads are read last: a turn of this operation may lay the look of the connector anew.
   const ofTheConnector = change && change.headsBack.length > 0 ? `${ofTheRest ?? `${updatedHead(scope, edge, called)}.`} ${headsBackSays(edge, change.headsBack, chosen)}` : ofTheRest
@@ -9194,7 +9199,10 @@ const layout: Handler = (c, f, scope) => {
   if (written !== undefined && reference !== undefined) {
     c.fail('"shapes" and "layer" both say what to arrange: give one of them ("layer" for a whole layer, "shapes" for those shapes alone).')
   }
-  const orders = ordersIn(c.doc, scope.diagramId, BATCH_ORDERS_WORK_AT_MOST - c.arranging.tries, (units) => void (c.arranging.tries += units), true)
+  // The connectors are tidied where that leaves less. Its work is told with the tries: past their bound none is tidied.
+  const kept: ArrangementsKept = new Map()
+  const tellTries: Count = (units) => void (c.arranging.tries += units)
+  const orders = ordersIn(c.doc, scope.diagramId, BATCH_ORDERS_WORK_AT_MOST - c.arranging.tries, tellTries, { cured: true, kept })
   const spaced = { grid: c.doc.settings.gridSize, direction, strategy, rankGap, nodeGap, orders, stacked: c.doc.settings.layersApart === true }
   // Gaps that somebody wrote are kept as they are, and so is what a layer or some shapes stand beside.
   const crowded = (arranged: DiagramContent): number => {
@@ -9209,7 +9217,7 @@ const layout: Handler = (c, f, scope) => {
   const roomy = rankGap === undefined && nodeGap === undefined && (reference === undefined || reference === 'all')
   const answer = { op: 'layout' as const, ...(strategy && { strategy }) }
   // The layout cannot count what it leaves: that takes the document, and the sides the connectors get afterwards.
-  const counted = leftToFixIn(c.doc, scope.diagramId, budgetOf(c), SIDES_WORK_AT_MOST)
+  const counted = leftToFixIn(c.doc, scope.diagramId, budgetOf(c), SIDES_WORK_AT_MOST, kept)
   const leftToFix: LeftToFix = (arranged, moved) => {
     tellCheck(c, arranged)
     return counted(arranged, moved)
@@ -9263,11 +9271,14 @@ const layout: Handler = (c, f, scope) => {
   // A search for room that ended at its bound moved nothing: no check follows it, and the answer counts no findings.
   if (named?.tooLong) return { ...answer, ids: outcome.moved, layers: layers.map((l) => l.id), rerouted: [], say: named.say }
   tellCheck(c, scope.content)
-  const { rerouted, found, reset: freed, notLookedAt } = arrangedLeaves(c.doc, scope.content, scope.diagramId, outcome.moved, budgetOf(c), SIDES_WORK_AT_MOST)
-  // The connectors of what was arranged are cured as `fix` cures them. No shape moves for it.
   const onLayers = new Set(layers.map((layer) => layer.id))
   const arranged = new Set(named ? outcome.moved : Object.values(scope.content.nodes).flatMap((node) => (onLayers.has(node.layerId) ? [node.id] : [])))
-  const cured = curesOfLayout(c.doc, scope.diagramId, found, arranged, c.fixing)
+  // The connectors of what was arranged are cured as `fix` cures them. No shape moves for it.
+  const { rerouted, reset: freed, notLookedAt, cures: cured } = finishConnectors(c.doc, scope.content, scope.diagramId, outcome.moved, arranged, {
+    steps: c.fixing,
+    sides: { told: budgetOf(c), workAtMost: SIDES_WORK_AT_MOST, kept },
+    tidy: { workAtMost: BATCH_ORDERS_WORK_AT_MOST - c.arranging.tries, told: tellTries },
+  })
   for (const operation of cured.operations) carryOut(c, operation)
   const findings = cured.left.filter(({ finding }) => arrangingCures(finding))
   const { sided, bent, labelsMoved } = cured
@@ -11251,6 +11262,7 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
     const byName: Context['byName'] = new Map()
     const spots: Context['spots'] = new Map()
     const spotsSure: Context['spotsSure'] = new Set()
+    const connectorsKept: ConnectorsKept = new Map()
     const barsSought: Context['barsSought'] = new Map()
     const barsNoted: BarNoted[] = []
     const barsMoved: Context['barsMoved'] = new Map()
@@ -11303,7 +11315,7 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
         warnings.push(line)
         if (name === 'layout' || name === 'fix') letPass(warnings, [line])
       }
-      const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, turnsEnded, scenariosSet, connectorsNoted, unexplained, written, arranging, fixing, leftByLayout, searching, walking, askTheCount, intended, svgWork, zonesCounted, loopsFound, laidOnOriginals, diagramsMade, layersUpdated, layersAdded, hand, loopCounts, labelled, byName, spots, spotsSure, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, hasDiagram: opts.hasDiagram, diagramCalled: opts.diagramCalled, originals: opts.originals, brands: opts.brands, brandHere, madeEmpty, copyWithSaid, storiesCopied, warnings, index, fail, several: fail, warn }
+      const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, turnsEnded, scenariosSet, connectorsNoted, unexplained, written, arranging, fixing, leftByLayout, searching, walking, askTheCount, intended, svgWork, zonesCounted, loopsFound, laidOnOriginals, diagramsMade, layersUpdated, layersAdded, hand, loopCounts, labelled, byName, spots, spotsSure, connectorsKept, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, hasDiagram: opts.hasDiagram, diagramCalled: opts.diagramCalled, originals: opts.originals, brands: opts.brands, brandHere, madeEmpty, copyWithSaid, storiesCopied, warnings, index, fail, several: fail, warn }
       // Where the operation before said a bar by hand or gave one a column, the bars follow now: this operation meets
       // the drawing that one operation a batch leaves. A diagram that the batch holds no more is left.
       for (const content of barsBehind) if (diagramIdIn(work, content) !== undefined) laySankeysNow(c, content)
@@ -11328,6 +11340,7 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
       const said = stood ? withoutLayersLeft(c, stood, answer) : answer
       results.push(said)
       labelsAfter(c, name as OpName, scope.content, said)
+      connectorsAfter(connectorsKept, name as OpName, f.source(), scope.content, said.id)
       // Each answer is counted once, as it is made, with the warnings that came since the last: the batch ends here where they pass what one batch answers.
       answered += JSON.stringify(said).length
       for (; warned < warnings.length; warned++) answered += JSON.stringify(warnings[warned]).length

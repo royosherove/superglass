@@ -132,7 +132,7 @@ function checkSaid({ findings, checked, notChecked }: CheckedDiagram): string | 
   const all = checked.length + notChecked.length
   const levels = notChecked.length === 0 ? plural(all, 'diagram') : `${checked.length} of ${plural(all, 'diagram')}`
   if (findings.length > 0) return firstOf(`${plural(findings.length, 'thing')} to look at (${levels})`, findings.map(({ diagram, message }) => `${diagram ? `[${diagram}] ` : ''}${message}`))
-  return notChecked.length === 0 ? undefined : `nothing to fix in ${levels}; the drawing is too large to check whole, and check_diagram with "id" and "diagram" checks the others one at a time.`
+  return notChecked.length === 0 ? undefined : `nothing to fix in ${levels}; the drawing is too large or too crowded to check whole, and check_diagram with "id" and "diagram" checks the others one at a time.`
 }
 
 /** `check_diagram` over several. */

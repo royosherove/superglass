@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { ArchDocument } from '../model/types'
 import { loadSample } from '../samples'
+import { LAYOUT_NOT_CHECKED } from './check'
 import { applyOps } from './ops'
 import type { OpResult } from './ops'
 import { SIDES_WORK_AT_MOST, sidesNotChosen } from './reroute'
@@ -81,10 +82,10 @@ describe('a layout whose choosing of sides ends at its bound of work', () => {
     expect(ended.result).toMatchObject({ op: 'layout', ids: (whole.result as { ids: string[] }).ids })
   })
 
-  it('says once how many connectors were not looked at and what to do, before it lists what is left', () => {
+  it('says once how many connectors were not looked at and what to do, before it says that the drawing was not checked to the end', () => {
     expect(notLookedAt(ended.warnings)).toEqual([`ops[0] (layout): ${sidesNotChosen(ended.notLookedAt)}`])
     const at = (words: string): number => ended.warnings.findIndex((warning) => warning.includes(words))
-    expect(at('the arrangement leaves')).toBeGreaterThan(at('not looked at'))
+    expect(at(LAYOUT_NOT_CHECKED)).toBeGreaterThan(at('not looked at'))
   })
 
   it('gives sides to the connectors that it looked at, the sides of the whole layout, and leaves the others as they are', () => {

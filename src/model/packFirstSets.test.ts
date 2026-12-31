@@ -23,6 +23,11 @@ describe('the shapes past the first set of a pack, for two made packs', () => {
     expect(heldOf([packOf('elm', 'abcde'), packOf('oak', 'abcdefgh')], [ELM])).toEqual(['elm-d of elm', 'elm-e of elm'])
   })
 
+  it('are every shape of a pack that names no first set, a shape that it gains at its head too', () => {
+    expect(heldOf([packOf('elm', 'abc'), packOf('oak', 'ab')], [{ pack: 'oak' }])).toEqual(['oak-a of oak', 'oak-b of oak'])
+    expect(heldOf([packOf('oak', 'zab')], [{ pack: 'oak' }])).toEqual(['oak-z of oak', 'oak-a of oak', 'oak-b of oak'])
+  })
+
   it('go by the order of the pack and never by the names of the shapes: a shape laid before the end of the first set is of the first set', () => {
     expect(heldOf([packOf('elm', 'zbcay')], [ELM])).toEqual(['elm-a of elm', 'elm-y of elm'])
   })
@@ -44,16 +49,16 @@ describe('the shapes past the first set of a pack, for two made packs', () => {
 describe('the first sets of the app', () => {
   const past = [...shapesPastFirstSets().keys()]
 
-  it('each name a pack of the app and a shape of that pack', () => {
+  it('each name a pack of the app and, where they end at a shape, a shape of that pack', () => {
     expect(FIRST_SETS.length).toBeGreaterThan(0)
-    const slips = FIRST_SETS.filter(({ pack, ends }) => SHIPPED_PACKS.find((taken) => taken.id === pack)?.shapes.some((shape) => shape.id === ends) !== true)
+    const slips = FIRST_SETS.filter(({ pack, ends }) => SHIPPED_PACKS.find((taken) => taken.id === pack)?.shapes.some((shape) => ends === undefined || shape.id === ends) !== true)
     expect(slips).toEqual([])
   })
 
-  it('hold the shapes of the pack Abstract bindings that stand after its first fourteen, in the order of the pack, and none of the fourteen', () => {
+  it('hold the shapes of the pack Abstract bindings that stand after its first fourteen, in the order of the pack, and none of the fourteen, and then every shape of the pack Business apps', () => {
     const pack = SHIPPED_PACKS.find((taken) => taken.id === 'abstract')?.shapes.map((shape) => shape.id) ?? []
     expect(pack.indexOf('abstract-gate-production-action')).toBe(13)
-    expect(past).toEqual(pack.slice(14))
+    expect(past).toEqual([...pack.slice(14), ...(SHIPPED_PACKS.find((taken) => taken.id === 'business-apps')?.shapes.map((shape) => shape.id) ?? [])])
     expect(past.length).toBeGreaterThan(0)
     expect(pack.slice(0, 14).filter(leadsOnlyNamed)).toEqual([])
     expect(past.filter((shape) => !leadsOnlyNamed(shape) || leadsOnlyTypedOut(shape))).toEqual([])

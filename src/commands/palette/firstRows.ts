@@ -2981,6 +2981,7 @@ const DATA_PLATFORMS_UNDER_AN_OLDER_SHAPE: readonly FirstRows[] = [
   ...inStates(['B0', 'BASIC'], 'asa', [...WAIT_FOR_ASA, c('mdf-recording'), c('azure-static-web-apps')], 'steps aside under rows that wait for the older shape that was the first row that could run for these letters, and stands right under it', { greyed: WAIT_FOR_ASA }),
   ...inStates(['BASIC'], 'kms', ['insert.keepShape', c('aws-key-management-service'), c('gcp-cloud-kms')], 'steps aside under a row that waits for the older shape that was the first row that could run for this word, and stands right under it', { greyed: ['insert.keepShape'] }),
   ...inStates(['B0', 'BASIC'], 'google cloud m', [c('gcp-memorystore'), c('gcp-cloud-monitoring')], DATA_PLATFORM_STEPS_ASIDE),
+  ...inStates(['B0', 'BASIC'], 'sale', [c('everyday-till'), c('business-apps-salesforce')], DATA_PLATFORM_STEPS_ASIDE),
   ...inStates(['B0', 'BASIC'], 'google cloud lo', [c('gcp-cloud-load-balancing'), c('gcp-cloud-logging')], DATA_PLATFORM_STEPS_ASIDE),
   ...inStates(['B0', 'BASIC'], 'gcp lo', [c('gcp-cloud-load-balancing'), c('gcp-cloud-logging')], DATA_PLATFORM_STEPS_ASIDE),
   ...inStates(['B0', 'BASIC'], 'google cloud g', [c('gcp-cloud-run'), c('gcp-vertex-ai')], DATA_PLATFORM_STEPS_ASIDE),

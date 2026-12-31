@@ -89,7 +89,7 @@ async function refused(file: string, ...more: string[]): Promise<[number, string
 const sentence = (words: string): string => `${NAME.command}: ${words}`
 const usage = (words: string): string => `${sentence(words)}\nRun "${commandName()} new --help" for its options.`
 const NOTHING_WAS_MADE = 'Nothing was made: --dry-run reads the file and writes nothing.'
-const NO_SERVER = `No server is running: start one with "${commandName()} serve --background" to open it in the app.`
+const noServer = (workspace: string): string => `No server is running. To open it in the app, start one: ${commandName()} serve --dir "${workspace}" --background`
 const shapesOf = async (workspace: string, id: string): Promise<string[]> => Object.values(parseDocument(JSON.parse(await readFile(diagramFile(workspace, id), 'utf8'))).doc.nodes).map((node) => node.label)
 
 describe('superglass new --from: every format of the list, by its own sample', () => {
@@ -208,7 +208,7 @@ describe('superglass new --from: a format that is read by a reader of the list',
         'Left out: 2 pictures, now plain boxes.',
         'Left out: 1 row of a table.',
         `Created "plan" in ${workspace} (1 layer, 2 shapes, 0 connectors)`,
-        NO_SERVER,
+        noServer(workspace),
         '“plan.chart” was not changed.',
       ].join('\n'),
     })

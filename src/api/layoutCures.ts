@@ -35,6 +35,9 @@ export interface CuresOfLayout {
   fixable: number
 }
 
+/** True where the check of the arrangement stopped at its bound: the layout says that apart (`loopsLeft` in ./check.ts), and it is nothing that the arrangement leaves. */
+const isTheBound = ({ kind }: Finding): boolean => kind === 'too-large'
+
 /** The kinds of a finding about connectors. An empty layer is no matter of an arrangement. */
 const OF_CONNECTORS = CURED_KINDS.filter((kind) => kind !== 'empty-layer')
 
@@ -51,7 +54,8 @@ function aloneIn(doc: ArchDocument, diagram: ID | null): ArchDocument {
 
 /**
  * The cures for one diagram of `doc` as a layout leaves it. `found`: all that the check finds in it. `arranged`: the
- * shapes that the layout arranged. `steps`: the count that the batch has for `fix`.
+ * shapes that the layout arranged. `steps`: the count that the batch has for `fix`. A drawing that the check did
+ * not look through to the end gets no cure.
  */
 export function curesOfLayout(doc: ArchDocument, diagram: ID | null, found: readonly Finding[], arranged: ReadonlySet<ID>, steps: CheckSteps): CuresOfLayout {
   const { edges } = diagram === null ? doc : subDiagramsOf(doc)[diagram]
@@ -59,6 +63,8 @@ export function curesOfLayout(doc: ArchDocument, diagram: ID | null, found: read
     Object.values(edges).flatMap(({ id, source, target, waypoints = [] }) => (waypoints.length === 0 && (arranged.has(source.nodeId) || arranged.has(target.nodeId)) ? [id] : [])),
   )
   const mayGo = (finding: Finding): boolean => isOfConnectors(finding) && finding.connectors.some((id) => connectors.has(id))
+  // A `fix` would come to its bound there too, so none of it is said to be fixable.
+  if (found.some(isTheBound)) return { ...standing(found.filter((finding) => !isTheBound(finding)), (finding) => (mayGo(finding) ? 'bound' : 'not-asked')), fixable: 0 }
   const part = layoutsPart(steps)
   if (!found.some(mayGo)) {
     const said = Object.values(edges).filter(({ label }) => label?.trim())
@@ -109,7 +115,7 @@ function reasonOf({ finding: { kind }, why }: Left[number]): keyof typeof REASON
   if (why === 'colour') return 'own'
   if (why !== 'shape') return why
   if (kind === 'tight-label') return 'words'
-  return kind === 'empty-zone' || kind === 'too-large' ? 'own' : 'move'
+  return kind === 'empty-zone' ? 'own' : 'move'
 }
 
 /** What a layout leaves, in one line above the findings: how many things, of which kinds, and what they need. */

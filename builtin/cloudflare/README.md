@@ -24,8 +24,8 @@ R2, D1, KV and Queues, and calls Workers AI through AI Gateway.
   the pack [Triggers](../triggers/README.md), and connect it to the shape that works first.
 - An LLM gateway here usually goes with: Model (`llm-inference`). A model here usually goes with: Gateway in front (`llm-gateway`).
 - Packs with shapes of the same categories: [Abstract bindings](../abstract/README.md), [Access and safety](../access-and-safety/README.md),
-  [Architecture](../architecture/README.md), [Azure services](../azure/README.md), [C4 model](../c4/README.md), [Cloud](../cloud/README.md),
-  [Data parts](../data-parts/README.md), [Data platforms](../data-platforms/README.md), [Everyday things](../everyday/README.md),
+  [Architecture](../architecture/README.md), [Azure services](../azure/README.md), [Business apps](../business-apps/README.md), [C4 model](../c4/README.md),
+  [Cloud](../cloud/README.md), [Data parts](../data-parts/README.md), [Data platforms](../data-platforms/README.md), [Everyday things](../everyday/README.md),
   [Google Cloud services](../gcp/README.md), [Identity parts](../identity-parts/README.md), [Incident response](../incident/README.md),
   [Models](../models/README.md), [Network](../network/README.md), [Open Factory Spec](../open-factory/README.md), [Files and programs](../programs/README.md),
   [Text blocks](../text-blocks/README.md), [Threat modelling](../threat/README.md), [Workflows](../workflows/README.md).

@@ -14,6 +14,7 @@ export const PLAIN_PACKS_OFF_THE_BAR: readonly { folder: string; name: string }[
   { folder: 'identity-parts', name: 'Identity parts' },
   { folder: 'text-blocks', name: 'Text blocks' },
   { folder: 'everyday', name: 'Everyday things' },
+  { folder: 'business-apps', name: 'Business apps' },
 ]
 
 /** Every pack whose small file says that it stays off the left bar, in the order in which they join it: the makers' first, then the plain ones. */

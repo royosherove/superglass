@@ -24,8 +24,8 @@ code uses Cloud Storage, Cloud SQL and Firestore and sends messages by Pub/Sub. 
   ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).
 - A model here usually goes with: Gateway in front (`llm-gateway`). A trigger here usually goes with: Agent (`agent`), Guardrail (`guardrail`).
 - Packs with shapes of the same categories: [Abstract bindings](../abstract/README.md), [Access and safety](../access-and-safety/README.md),
-  [Architecture](../architecture/README.md), [Azure services](../azure/README.md), [C4 model](../c4/README.md), [CI/CD](../ci-cd/README.md),
-  [Cloud](../cloud/README.md), [Cloudflare services](../cloudflare/README.md), [Data parts](../data-parts/README.md),
+  [Architecture](../architecture/README.md), [Azure services](../azure/README.md), [Business apps](../business-apps/README.md), [C4 model](../c4/README.md),
+  [CI/CD](../ci-cd/README.md), [Cloud](../cloud/README.md), [Cloudflare services](../cloudflare/README.md), [Data parts](../data-parts/README.md),
   [Data platforms](../data-platforms/README.md), [Environments](../environments/README.md), [Everyday things](../everyday/README.md), [Flow](../flow/README.md),
   [Identity parts](../identity-parts/README.md), [Incident response](../incident/README.md), [Models](../models/README.md), [Network](../network/README.md),
   [Open Factory Spec](../open-factory/README.md), [Files and programs](../programs/README.md), [Text blocks](../text-blocks/README.md),

@@ -4,7 +4,7 @@ import { exactRoutes } from '../geometry/routing'
 import { createDocument, createEdge, createNode } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
 import { loadSample, SAMPLES } from '../samples'
-import { checkDiagram, checkDocument, checkReport, describeCheck, LOOPS_NOT_ALL_SEEN, loopsLeft } from './check'
+import { checkDiagram, checkDocument, checkReport, describeCheck, LAYOUT_NOT_CHECKED, loopsLeft } from './check'
 import type { LoopsKept } from './check'
 import { bandSteps, CHECK_STEPS_AT_MOST, checkSteps, findingSteps, labelSteps, LETTERS_OF_A_USUAL_FINDING, routeSteps, STEPS_OF_A_BEND_POINT, STEPS_OF_A_FINDING, STEPS_OF_A_LEG_AT_A_SHAPE, STEPS_OF_A_LETTER, STEPS_OF_A_LETTER_OUTSIDE_ASCII, STEPS_OF_A_LETTER_SAID, STEPS_OF_A_ROUTE_AT_A_CONNECTOR, STEPS_OF_A_SANKEY_AT_A_SHAPE, STEPS_OF_A_SEARCH_STEP, STEPS_OF_A_ZONE, STEPS_OF_A_ZONE_EDGE, STEPS_OF_TWO_BEND_POINTS, STEPS_OF_TWO_CONNECTORS, STEPS_OF_TWO_LEGS, TOO_LARGE } from './checkBound'
 import { createFromOps } from './ops'
@@ -99,7 +99,8 @@ const pairs = (count: number): number => (count * (count - 1)) / 2
 /** The steps of the labels of the first so many shapes of `drawing`. */
 const labels = (shapes: number): number => Array.from({ length: shapes }, (_, at) => labelSteps(`s${at}`)).reduce((sum, steps) => sum + steps, 0)
 
-const STOPPED = { kind: 'too-large', message: TOO_LARGE, shapes: [], connectors: [] }
+/** The finding of a check that stopped in the main diagram, or in the one that is named. What its sentence says of each stop is in ./checkStopsSaid.test.ts. */
+const STOPPED = { kind: 'too-large', message: expect.stringContaining(TOO_LARGE), shapes: [], connectors: [] }
 
 describe('the steps of a check are counted', () => {
   it('shapes that stand apart: one step for every two of them and the steps of each label', () => {
@@ -205,8 +206,8 @@ describe('a check that passes its bound', () => {
     ])
     expect(report.checked).toEqual([{ diagram: null, shapes: 1500, connectors: 0, findings: report.findings.length }])
     const said = describeCheck(report).split('\n')
-    expect(said[0]).toContain('1 drawing is too large to check whole')
-    expect(said[1]).toBe(`- ${TOO_LARGE}`)
+    expect(said[0]).toContain('1 drawing was not checked whole')
+    expect(said[1].startsWith(`- ${TOO_LARGE} Nothing was looked for to the end. What follows was found until then. Next: arrange the shapes`)).toBe(true)
   })
 
   it('a drawing as large as a file holds: an answer, and the steps stand at the bound', () => {
@@ -329,7 +330,7 @@ describe('a check that passes its bound', () => {
     expect(report.findings).toEqual([STOPPED])
     expect(report.checked.map((row) => [row.diagram, row.findings])).toEqual([[null, 1]])
     expect(report.notChecked.map((row) => row.diagram)).toEqual(['g1'])
-    expect(describeCheck(report)).toContain('Not checked: g1 "Inside Front".\n')
+    expect(describeCheck(report)).toContain('Not checked: g1 "Inside Front". Check each of them alone.\n')
     const inside = checkReport(doc, { diagram: 'g1' }, checkSteps(0))
     expect(inside.findings).toEqual([{ ...STOPPED, diagram: 'g1' }])
   })
@@ -340,7 +341,7 @@ describe('what arranging says of the connectors that loop over themselves, past 
 
   it('a drawing that is too large to look through whole: the one sentence, and nothing is kept of it', () => {
     const kept = keeping()
-    expect(loopsLeft(drawing(1500, 9), null, kept)).toBe(LOOPS_NOT_ALL_SEEN)
+    expect(loopsLeft(drawing(1500, 9), null, kept)).toBe(LAYOUT_NOT_CHECKED)
     expect([...kept.found.keys()]).toEqual([])
   })
 
@@ -354,7 +355,7 @@ describe('what arranging says of the connectors that loop over themselves, past 
     inside.nodes = drawing(1500, 9).nodes
     for (const node of Object.values(inside.nodes)) node.layerId = inside.groundLayerId
     const kept = keeping()
-    expect(loopsLeft(doc, null, kept)).toBe(LOOPS_NOT_ALL_SEEN)
+    expect(loopsLeft(doc, null, kept)).toBe(LAYOUT_NOT_CHECKED)
     expect([...kept.found.keys()]).toEqual([null])
   })
 
@@ -374,7 +375,7 @@ describe('what arranging says of the connectors that loop over themselves, past 
     Object.values(doc.diagrams ?? {}).forEach((inside, at) => Object.assign(inside, loops(labelledDrawing(150 + at, 10_000).nodes, inside.groundLayerId)))
     const looked: number[] = []
     const kept: LoopsKept = { found: new Map(), looking: (open) => looked.push(Object.keys(open.nodes).length) }
-    const said = 'arranging does not straighten the 2 connectors that loop over themselves (1 in main, 1 in g1), and this drawing is too large to look through whole for more: check_diagram names those it finds and the operation that straightens each.'
+    const said = 'arranging does not straighten the 2 connectors that loop over themselves (1 in main, 1 in g1), and this drawing is too large or too crowded to look through whole for more: the check names those it finds and the operation that straightens each.'
     expect(loopsLeft(doc, null)).toBe(said)
     expect(loopsLeft(doc, null, kept)).toBe(said)
     expect(loopsLeft(doc, null, kept)).toBe(said)

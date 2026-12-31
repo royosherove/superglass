@@ -7,6 +7,7 @@ import type { Context, Outcome } from './command'
 import { CliError, EXIT, toCliError, UsageError } from './errors'
 import type { ExitCode } from './errors'
 import { keptSaid } from './format'
+import { commandName } from './host/installed'
 import { LONGEST_PATH, pathSaid } from './pathSaid'
 import { toCopy } from './toCopy'
 import { describeWhere, exactId, forgivingId, inWorkspace, listsThem, openDiagram, parseDiagramRef, resolveWhere, shown } from './where'
@@ -243,5 +244,11 @@ export function placeTyped({ server, dir }: Context['globals']): string {
   return dir === undefined ? '' : folderTyped(dir)
 }
 
+/** The place for a line about this drawing: a file is found by its path, wherever the workspace is. */
+export const placeOf = (handle: Pick<DiagramHandle, 'id'>, globals: Context['globals']): string => (handle.id() === null ? '' : placeTyped(globals))
+
 /** A folder as the place of a line to copy. */
 export const folderTyped = (folder: string): string => ` --dir ${toCopy(folder, '<the folder>', LONGEST_PATH)}`
+
+/** The command that serves a folder of diagrams, for a person to copy. With no folder it serves the one that every command falls back to. */
+export const serveItWith = (folder?: string): string => `${commandName()} serve${folder === undefined ? '' : folderTyped(folder)} --background`

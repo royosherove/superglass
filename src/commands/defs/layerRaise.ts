@@ -2,7 +2,8 @@ import { layerById, layerIndex } from '../../model/layers'
 import { ROOM_FULL_FROM, roomShownAs, roomThatShows } from '../../model/layerRoom'
 import { GAP_MAX } from '../../model/stageGaps'
 import type { ArchDocument, ID, Layer } from '../../model/types'
-import { historyStep, useDoc } from '../../store/docStore'
+import { useDoc } from '../../store/docStore'
+import { onceStepUndone } from '../../store/stepUndone'
 import { useUI } from '../../store/uiStore'
 import { downAgainSays, raisedLabel, raisedOf } from '../../ui/chrome/statusText'
 import { beginSpread, endSpread, setSpread } from '../../ui/layers/layerOps'
@@ -60,15 +61,8 @@ const spreadOpenedSays = (spread: number): string => `Spread is now ${spread} so
  * that step spreads the layers apart again and raises nothing. Heard until that step is undone or is gone from the history.
  */
 function undoPutsBack(layerId: ID, room: number, sentence: string): void {
-  const step = useDoc.getState().past.at(-1)
-  if (!step) return
-  const forget = useDoc.subscribe((state, before) => {
-    if (state.past === before.past) return
-    const undone = historyStep() === 'undo' && before.past.at(-1) === step
-    if (!undone && state.past.includes(step)) return
-    forget()
-    if (!undone) return
-    state.setLayerGap(layerId, room)
+  onceStepUndone(() => {
+    useDoc.getState().setLayerGap(layerId, room)
     untoast(sentence)
     unsay()
   })

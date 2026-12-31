@@ -312,7 +312,7 @@ describe('hints never tell an agent to run something that does not return', () =
     expect(status.code).toBe(EXIT.unavailable)
     expect(status.out).toContain('superglass serve --background')
     const made = await arch3d(['new', 'Checkout'], { cwd: here })
-    expect(made.out).toContain('"npx superglass serve --background"')
+    expect(made.out).toContain('start one: npx superglass serve --background')
     const open = await arch3d(['open', 'checkout', '--print'], { cwd: here })
     expect(open.code).toBe(EXIT.unavailable)
     expect(open.err).toMatch(/superglass serve --dir ".*" --background/)

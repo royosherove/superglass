@@ -618,7 +618,7 @@ describe('against a running server', () => {
     const made = await arch3d(['new', 'Seen first', ...server])
     expect([made.code, made.out.split('\n')]).toEqual([
       EXIT.ok,
-      [`Created "seen-first" on ${running.url} (1 layer, 0 shapes, 0 connectors)`, `Not opened yet. Open it with: ${commandName()} open "seen-first", or give this address: ${running.url}/?doc=seen-first`],
+      [`Created "seen-first" on ${running.url} (1 layer, 0 shapes, 0 connectors)`, `Not opened yet. Open it with: ${commandName()} open "seen-first" --server "${running.url}", or give this address: ${running.url}/?doc=seen-first`],
     ])
     // The rows after this one find the workspace as they left it.
     await arch3d(['delete', 'seen-first', ...server])

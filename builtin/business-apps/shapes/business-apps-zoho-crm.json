@@ -1,0 +1,11 @@
+{
+  "name": "Zoho CRM",
+  "hint": "A CRM for sales teams, one of the many Zoho apps",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "like": "service",
+  "glyph": "shapes",
+  "style": { "fill": "#b71c1c" },
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 5753
+}

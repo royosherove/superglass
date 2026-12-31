@@ -1,25 +1,70 @@
 import { isCompassSide } from '../geometry/outline'
 import { openLaidApart } from '../model/layersApart'
 import { ownCopy } from '../model/ownCopy'
-import type { ArchDocument, DiagramContent, EdgeItem, ID } from '../model/types'
+import type { AnchorSide, ArchDocument, DiagramContent, EdgeItem, ID } from '../model/types'
 import { arrangingCures, checkContent, checkWork, ROUTE_WORK, SIDE_STEP_WORK } from './check'
 import { STEPS_OF_A_SEARCH_STEP } from './checkBound'
-import { countCrossings } from './connectorCrossings'
+import type { CheckSteps } from './checkBound'
+import { countCrossings, drawnConnectors } from './connectorCrossings'
+import { planTidy, TIDY_WEIGHTS, writeRoute } from './connectorTidy'
+import type { TidyPlan } from './connectorTidy'
 import type { CureOperation } from './cures'
 import { fixingSteps } from './fixOperation'
 import type { LeftToFix } from './layout'
 import { curesOfLayout } from './layoutCures'
+import type { CuresOfLayout } from './layoutCures'
 import { ORDERS_WORK_AT_MOST } from './layoutOrders'
 import type { Finished, OrdersAsked } from './layoutOrders'
 import type { Count } from './layoutShapes'
 import { chooseSides } from './reroute'
 
+/** What was worked out for one arrangement: a layout comes back to the same one more than once. */
+interface Kept {
+  /** The connectors whose sides were set, with their two sides, and the work of choosing them. */
+  sides: ReadonlyArray<readonly [ID, AnchorSide, AnchorSide]>
+  units: number
+  /** The plan that tidies its connectors, once one was asked for: null for one that its bound ended. */
+  tidy?: TidyPlan | null
+}
+
+/** The arrangements of one layout by where every shape stands and how every connector runs (`arrangementOf`). It holds for one document. */
+export type ArrangementsKept = Map<string, Kept>
+
+const arrangementOf = (content: DiagramContent, movedIds: readonly ID[]): string =>
+  JSON.stringify([
+    movedIds,
+    Object.values(content.nodes).map(({ id, position, size, rotation }) => [id, position, size, rotation]),
+    Object.values(content.edges).map(({ id, source, target, waypoints }) => [id, source, target, waypoints]),
+  ])
+
+/** What a choosing of sides is handed besides the drawing. */
+interface SidesAsked {
+  /** Hears the work of the choosing: the same for an arrangement that is kept, so that a bound of work ends at the same place. */
+  told?: Count
+  workAtMost?: number
+  kept?: ArrangementsKept
+}
+
+/** The connectors of the shapes that moved, with their sides given again. */
+interface SidesGiven {
+  /** Those that were given sides. */
+  rerouted: ID[]
+  /** The ends that were on a side before, of each connector that had one. */
+  sidedEnds: ReadonlyMap<ID, ReadonlyArray<EdgeItem['source']>>
+  /** How many connectors the choosing did not look at. */
+  notLookedAt: number
+  /** What is kept of this arrangement, where it is. */
+  known?: Kept
+}
+
+/** The connectors of which a side stood and is automatic now: nothing in a file says who set a side, so every one is named. */
+const backOnAutomatic = (sidedEnds: SidesGiven['sidedEnds']): ID[] => [...sidedEnds].filter(([, ends]) => ends.some((end) => end.side === 'auto')).map(([id]) => id)
+
 /**
- * Gives the connectors of the shapes that moved their sides again, in `content`: the connectors that were given
- * sides, those whose sides started again from automatic, and how many connectors the choosing did not look at.
- * `told` hears the work of choosing them, which ends at `sidesWorkAtMost` where one is handed (`chooseSides`).
+ * Gives the connectors of the shapes that moved their sides again, in `content`. The choosing (`chooseSides`) ends at
+ * `workAtMost` where one is handed.
  */
-function giveSidesAgain(doc: ArchDocument, content: DiagramContent, movedIds: readonly ID[], told?: Count, sidesWorkAtMost?: number): { rerouted: ID[]; reset: ID[]; notLookedAt: number } {
+function giveSidesAgain(doc: ArchDocument, content: DiagramContent, movedIds: readonly ID[], { told, workAtMost = Infinity, kept }: SidesAsked): SidesGiven {
   // The sides of a connector describe the arrangement it was drawn in, as its bend points do: where a shape
   // moved they start again from automatic, and the ones whose automatic route crosses a shape or shares a
   // line with an unrelated connector are given the sides that keep them clear.
@@ -34,11 +79,27 @@ function giveSidesAgain(doc: ArchDocument, content: DiagramContent, movedIds: re
     if (edge.source.side !== 'up' && edge.source.side !== 'down') edge.source.side = 'auto'
     if (edge.target.side !== 'up' && edge.target.side !== 'down') edge.target.side = 'auto'
   }
+  const arrangement = kept ? arrangementOf(content, movedIds) : ''
+  const known = kept?.get(arrangement)
+  if (known && known.units < workAtMost) {
+    for (const [id, source, target] of known.sides) {
+      content.edges[id].source.side = source
+      content.edges[id].target.side = target
+    }
+    told?.(known.units)
+    return { rerouted: known.sides.map(([id]) => id), sidedEnds, notLookedAt: 0, known }
+  }
   let notLookedAt = 0
-  const rerouted = chooseSides(doc, content, moved, told, sidesWorkAtMost, (connectors) => (notLookedAt = connectors))
-  // Nothing in a file says who set a side: every connector of which a side stood and is automatic now is named.
-  const reset = [...sidedEnds].filter(([, ends]) => ends.some((end) => end.side === 'auto')).map(([id]) => id)
-  return { rerouted, reset, notLookedAt }
+  let units = 0
+  const hears: Count = (work) => {
+    units += work
+    told?.(work)
+  }
+  const rerouted = chooseSides(doc, content, moved, hears, workAtMost, (connectors) => (notLookedAt = connectors))
+  if (!kept || notLookedAt > 0) return { rerouted, sidedEnds, notLookedAt }
+  const made: Kept = { sides: rerouted.map((id) => [id, content.edges[id].source.side, content.edges[id].target.side]), units }
+  kept.set(arrangement, made)
+  return { rerouted, sidedEnds, notLookedAt, known: made }
 }
 
 /** All that the check finds in an arrangement, and what of it there is still to fix. */
@@ -56,10 +117,9 @@ export function arrangedLeaves(
   content: DiagramContent,
   diagramId: ID | null,
   movedIds: readonly ID[],
-  told?: Count,
-  sidesWorkAtMost?: number,
-): { rerouted: ID[]; findings: ReturnType<typeof checkContent>; found: ReturnType<typeof checkContent>; reset: ID[]; notLookedAt: number } {
-  const sides = giveSidesAgain(doc, content, movedIds, told, sidesWorkAtMost)
+  asked: SidesAsked = {},
+): SidesGiven & ReturnType<typeof leftIn> {
+  const sides = giveSidesAgain(doc, content, movedIds, asked)
   return { ...sides, ...leftIn(doc, content, diagramId) }
 }
 
@@ -68,16 +128,22 @@ export function arrangedLeaves(
  * much each leaves to fix in a diagram of `doc`. `diagramId` names the diagram in a finding, `told`
  * hears the work of each count as `arrangedLeaves` tells it, and each count is handed `sidesWorkAtMost` whole.
  */
-export function leftToFixIn(doc: ArchDocument, diagramId: ID | null, told?: Count, sidesWorkAtMost?: number): LeftToFix {
-  return (arranged, moved) => arrangedLeaves(doc, arranged, diagramId, moved, told, sidesWorkAtMost).findings.length
+export function leftToFixIn(doc: ArchDocument, diagramId: ID | null, told?: Count, sidesWorkAtMost?: number, kept?: ArrangementsKept): LeftToFix {
+  return (arranged, moved) => arrangedLeaves(doc, arranged, diagramId, moved, { told, workAtMost: sidesWorkAtMost, kept }).findings.length
 }
 
-/** How often the connectors of a diagram of `doc` cross. Routes are remembered per object, and sides are set in place: so they are counted on a copy, as the flat view shows it. */
-const crossingsIn = (doc: ArchDocument, content: DiagramContent): number =>
-  countCrossings(openLaidApart(ownCopy({ ...doc, ...content, diagrams: undefined, openDiagramId: null, trail: [] })))
+/** How often the connectors of a diagram of `doc` cross, with `cures` carried out. Routes are remembered per object, and sides are set in place: so they are counted on a copy, as the flat view shows it. */
+function crossingsIn(doc: ArchDocument, content: DiagramContent, cures: readonly CureOperation[] = []): number {
+  const view = viewOf(doc, content)
+  turnConnectors(view, cures)
+  return countCrossings(openLaidApart(view))
+}
+
+/** A diagram of `doc` as a drawing of its own, on objects of its own. */
+const viewOf = (doc: ArchDocument, content: DiagramContent): ArchDocument => ownCopy({ ...doc, ...content, diagrams: undefined, openDiagramId: null, trail: [] })
 
 /** Turns the connectors of `content` as the operations of a cure say. The place of a label is left: no line changes with it. */
-function turnConnectors(content: DiagramContent, operations: readonly CureOperation[]): void {
+function turnConnectors(content: Pick<DiagramContent, 'edges'>, operations: readonly CureOperation[]): void {
   for (const operation of operations) {
     if (operation.op !== 'updateConnector') continue
     const edge = content.edges[operation.connector]
@@ -93,31 +159,122 @@ function turnConnectors(content: DiagramContent, operations: readonly CureOperat
 /** What a step of the check counts as in the unit of `checkWork`. */
 const WORK_OF_A_STEP = SIDE_STEP_WORK / STEPS_OF_A_SEARCH_STEP
 
-/** An arrangement of a diagram of `doc` with its connectors cured as at the end of the operation `layout`, in place. The cures go as far as those of a layout alone in its batch. */
-function finishedIn(doc: ArchDocument, diagramId: ID | null, content: DiagramContent, moved: readonly ID[], arranged: ReadonlySet<ID>, told?: Count): Finished | null {
-  told?.(checkWork(content))
-  const { found, notLookedAt } = arrangedLeaves(doc, content, diagramId, moved, told, ORDERS_WORK_AT_MOST)
-  if (notLookedAt > 0) return null
+/** The connectors of an arrangement as a layout ends with them. */
+export interface ConnectorsFinished {
+  /** Those that were given sides, before the cures. */
+  rerouted: ID[]
+  /** Those of which a side stood and is automatic now, before the cures. */
+  reset: ID[]
+  /** How many connectors a choosing of sides that ended at its bound did not look at. */
+  notLookedAt: number
+  /** The cures of what is left, still to be carried out. */
+  cures: CuresOfLayout
+  /** How often the connectors cross once the cures are carried out: null where some were not looked at. */
+  crossings: number | null
+}
+
+/** How much work a tidy may tell, and who hears it. */
+export interface TidyAsked {
+  workAtMost: number
+  told?: Count
+}
+
+/**
+ * The most work that the tidy of one arrangement tells. The dearest example that comes with the app tells 6 million.
+ * Past it the connectors stay with their sides chosen.
+ */
+const TIDY_WORK_AT_MOST = 20_000_000
+
+/** The plan of "Tidy the connectors" (./connectorTidy.ts) for the drawn connectors of the shapes that moved, given up whole as after "Arrange the shapes" in the app. Null where it takes more work than it may. */
+function tidyOfMoved(doc: ArchDocument, content: DiagramContent, movedIds: readonly ID[], { workAtMost, told }: TidyAsked): TidyPlan | null {
+  const most = Math.min(workAtMost, TIDY_WORK_AT_MOST)
+  const view = viewOf(doc, content)
+  const drawn = drawnConnectors(view)
+  const moved = new Set(movedIds)
+  let work = 0
+  let plan: TidyPlan | null = null
+  // A plan reads each pair of connectors before the first one is asked, and once more with those given up.
+  if (drawn.length * (drawn.length - 1) < most) {
+    const touched = drawn.filter(({ source, target }) => moved.has(source.nodeId) || moved.has(target.nodeId)).map(({ id }) => id)
+    plan = planTidy(view, touched, true, TIDY_WEIGHTS, (units) => {
+      work += units
+      told?.(units)
+    }, most)
+  }
+  // A plan that its bound ended is not the one that the app would make.
+  return work >= most ? null : plan
+}
+
+/** What a finished arrangement leaves in the connectors for the check to find: a connector that loops over itself counts here. */
+const toFixIn = ({ left }: CuresOfLayout): number => left.filter(({ finding }) => arrangingCures(finding) || finding.kind === 'loop').length
+
+/**
+ * Finishes the connectors of an arrangement of a diagram of `doc`, in place: those of the shapes that moved get
+ * their sides again, and the cures of what the check then finds are planned out of `steps`. Where that leaves a
+ * crossing or something to fix, the connectors are tidied too, as the app tidies them after "Arrange the shapes", and
+ * cured: they are taken so where that leaves fewer crossings or less to fix, and no more of the other. At the bound of that work the first way stands. A connector whose two shapes stayed keeps its route.
+ */
+export function finishConnectors(
+  doc: ArchDocument,
+  content: DiagramContent,
+  diagramId: ID | null,
+  movedIds: readonly ID[],
+  arranged: ReadonlySet<ID>,
+  { steps, sides, tidy }: { steps: CheckSteps; sides: SidesAsked; tidy: TidyAsked },
+): ConnectorsFinished {
+  const curesIn = (one: DiagramContent, found: ReturnType<typeof checkContent>, count: CheckSteps): CuresOfLayout =>
+    curesOfLayout(diagramId === null ? { ...doc, ...one } : { ...doc, diagrams: { ...doc.diagrams, [diagramId]: { ...doc.diagrams![diagramId], ...one } } }, diagramId, found, arranged, count)
+  const { rerouted, sidedEnds, notLookedAt, found, known } = arrangedLeaves(doc, content, diagramId, movedIds, sides)
+  const sided = { rerouted, reset: backOnAutomatic(sidedEnds), notLookedAt, cures: curesIn(content, found, steps) }
+  if (notLookedAt > 0) return { ...sided, crossings: null }
+  const crossings = crossingsIn(doc, content, sided.cures.operations)
+  const stands = { ...sided, crossings }
+  if (movedIds.length === 0 || crossings + toFixIn(sided.cures) === 0) return stands
+
+  const plan = known?.tidy === undefined ? tidyOfMoved(doc, content, movedIds, tidy) : known.tidy
+  if (known) known.tidy = plan
+  if (!plan || Object.keys(plan.edges).length === 0) return stands
+  const turned = { ...content, edges: ownCopy(content.edges) }
+  for (const [id, edge] of Object.entries(plan.edges)) writeRoute(turned.edges[id], edge)
+  const count = fixingSteps()
+  const cures = curesIn(turned, checkContent(doc, turned, diagramId), count)
+  const crossingsTidied = crossingsIn(doc, turned, cures.operations)
+  tidy.told?.(checkWork(content) + count.taken * WORK_OF_A_STEP + 2 * Object.keys(content.edges).length * ROUTE_WORK)
+  const [toFix, toFixTidied] = [toFixIn(sided.cures), toFixIn(cures)]
+  if (crossingsTidied > crossings || toFixTidied > toFix || (crossingsTidied === crossings && toFixTidied === toFix)) return stands
+  for (const [id, edge] of Object.entries(plan.edges)) writeRoute(content.edges[id], edge)
+  const given = Object.values(content.edges).filter(({ source, target }) => isCompassSide(source.side) || isCompassSide(target.side))
+  const turnedHere = new Set([...rerouted, ...Object.keys(plan.edges)])
+  return { rerouted: given.filter(({ id }) => turnedHere.has(id)).map(({ id }) => id), reset: backOnAutomatic(sidedEnds), notLookedAt, cures, crossings: crossingsTidied }
+}
+
+/** What an arrangement of a diagram of `doc` leaves once its connectors are finished (`finishConnectors`), in place. The cures go as far as those of a layout alone in its batch. */
+function finishedIn(doc: ArchDocument, diagramId: ID | null, content: DiagramContent, moved: readonly ID[], arranged: ReadonlySet<ID>, told: Count, tidy: TidyAsked, kept?: ArrangementsKept): Finished | null {
+  told(checkWork(content))
   const steps = fixingSteps()
-  const drawn = diagramId === null ? { ...doc, ...content } : { ...doc, diagrams: { ...doc.diagrams, [diagramId]: { ...doc.diagrams?.[diagramId], ...content } } }
-  const { operations, left } = curesOfLayout(drawn as ArchDocument, diagramId, found, arranged, steps)
-  told?.(steps.taken * WORK_OF_A_STEP + Object.keys(content.edges).length * ROUTE_WORK)
-  turnConnectors(content, operations)
-  return { crossings: crossingsIn(doc, content), toFix: left.filter(({ finding }) => arrangingCures(finding)).length }
+  const { cures, crossings } = finishConnectors(doc, content, diagramId, moved, arranged, { steps, sides: { told, workAtMost: ORDERS_WORK_AT_MOST, kept }, tidy })
+  told(steps.taken * WORK_OF_A_STEP + Object.keys(content.edges).length * ROUTE_WORK)
+  return crossings === null ? null : { crossings, toFix: toFixIn(cures) }
 }
 
 /**
  * What a layout is handed to try other orders in a diagram of `doc` (./layoutOrders.ts). `workAtMost` ends the
  * tries before the bound of one layout does, where a batch has less of it left, and `told` hears their work.
- * `cured`: whoever asks cures the connectors at the end, as the operation `layout` does.
+ * `cured`: whoever asks finishes the connectors at the end, as the operation `layout` does (`finishConnectors`).
+ * `kept` holds what was worked out on the way for whoever asks next.
  */
-export function ordersIn(doc: ArchDocument, diagramId: ID | null, workAtMost = ORDERS_WORK_AT_MOST, told?: Count, cured = false): OrdersAsked {
+export function ordersIn(doc: ArchDocument, diagramId: ID | null, workAtMost = ORDERS_WORK_AT_MOST, told?: Count, { cured = false, kept }: { cured?: boolean; kept?: ArrangementsKept } = {}): OrdersAsked {
+  let left = workAtMost
+  const hears: Count = (units) => {
+    left -= units
+    told?.(units)
+  }
   return {
     workAtMost: Math.min(workAtMost, ORDERS_WORK_AT_MOST),
     routeWork: ROUTE_WORK,
-    told,
+    told: hears,
     crossings: (arranged, moved, count) => {
-      const { notLookedAt } = giveSidesAgain(doc, arranged, moved, count, ORDERS_WORK_AT_MOST)
+      const { notLookedAt } = giveSidesAgain(doc, arranged, moved, { told: count, workAtMost: ORDERS_WORK_AT_MOST, kept })
       // Some connectors have no sides chosen: what is drawn in the end would be another picture.
       if (notLookedAt > 0) return null
       count(Object.keys(arranged.edges).length * ROUTE_WORK)
@@ -127,6 +284,6 @@ export function ordersIn(doc: ArchDocument, diagramId: ID | null, workAtMost = O
       count(checkWork(arranged))
       return leftIn(doc, arranged, diagramId).findings.length
     },
-    ...(cured && { finished: (content, moved, arranged) => finishedIn(doc, diagramId, content, moved, arranged, told) }),
+    ...(cured && { finished: (content, moved, arranged) => finishedIn(doc, diagramId, content, moved, arranged, hears, { workAtMost: left, told: hears }, kept) }),
   }
 }

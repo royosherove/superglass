@@ -122,7 +122,7 @@ describe('add-shape --svg', () => {
     const { code, out, err } = await inFolder('add-shape', id, '--svg', 'rye-bakery_logo.svg', '--standing', '--label', 'Rye')
     expect([code, err]).toEqual([EXIT.ok, ''])
     expect(out).toContain('2 parts out of an SVG in 2 colours')
-    expect(out).toContain(`${commandName()} screenshot "${id}" --view 3d`)
+    expect(out).toContain(`${commandName()} screenshot "${id}" --dir "${folder}" --view 3d`)
     const [shape] = await shapes()
     expect(shape).toMatchObject({ kind: 'art', label: 'Rye', size: { width: 120, height: 80 } })
     expect(shape.artSvg).toBeUndefined()

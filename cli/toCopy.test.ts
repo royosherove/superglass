@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { draftName } from '../src/fromFile/words'
-import { addToItWith, factoryOfIt, serveItWith } from './commands/diagrams'
+import { addToItWith, factoryOfIt } from './commands/diagrams'
+import { serveItWith } from './many'
 import { newFromOps } from './commands/drawFrom'
 import { runItWith } from './commands/factory'
 import { serveBesideWith } from './commands/running'
@@ -45,7 +46,7 @@ const LINES: ReadonlyArray<readonly [what: string, line: (text: string) => strin
   ['a scenario to run, by its diagram', (diagram) => pasted(runItWith(diagram, 'N'), 'Run it with: '), (diagram) => ['run', diagram, 'N']],
   ['a new file to add a shape to', (file) => pasted(addToItWith(file), 'for example: '), (file) => ['add-shape', file, '--concept', 'service', '--label', 'Orders']],
   ['a folder to serve', serveItWith, (folder) => ['serve', '--dir', folder, '--background']],
-  ['a diagram whose factory is asked for', factoryOfIt, (diagram) => ['factory', diagram]],
+  ['a diagram whose factory is asked for', (diagram) => factoryOfIt(diagram), (diagram) => ['factory', diagram]],
   ['a folder to serve beside another server', (folder) => pasted(serveBesideWith(folder), 'prints: ', ' (then add'), (folder) => ['serve', '--dir', folder, '--port', '0', '--background']],
   ['a diagram to open in the app', (id) => pasted(openItWith(id), 'Open it with: '), (id) => ['open', id]],
   ['a drawing made from a file, by its name', (name) => newFromOps(draftName(name), 'x'), (name) => ['new', draftName(name), '--id', 'x', '--from-ops', '-']],

@@ -166,7 +166,7 @@ describe.each([
     const { arch3d } = await installation(release)
     const ran = await arch3d(['status'])
     expect(ran.code).toBe(EXIT.unavailable)
-    expect(ran.out.split('\n')[1]).toBe(`Start one with: ${name} serve --background   (it returns at once; plain "${name} serve" runs until interrupted)`)
+    expect(ran.out.split('\n')[1]).toBe(`Start one with: ${name} serve --background   (it returns at once; without --background it runs until interrupted)`)
   })
 
   it(`name the command "${name}" where a command needs a server and none answers, and where a command is not known`, async () => {

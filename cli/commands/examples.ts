@@ -8,6 +8,7 @@ import type { Command, Context, Outcome } from '../command'
 import { CliError, EXIT, UsageError } from '../errors'
 import { plural } from '../format'
 import { commandName } from '../host/installed'
+import { placeTyped } from '../many'
 import { keepNew } from '../newDiagram'
 
 /**
@@ -46,12 +47,12 @@ async function exampleTyped(verb: string, name: string | undefined): Promise<Exa
   return example
 }
 
-async function showExample(name: string | undefined): Promise<Outcome> {
+async function showExample(ctx: Context, name: string | undefined): Promise<Outcome> {
   const example = await exampleTyped('show', name)
   const holds = (await theList()).exampleHolds(example)
   return {
     json: { ...example, ...holds },
-    text: [headOf(example), `  ${example.description}`, `  It holds ${holdsSaid(holds)}.`, `  To start from it: ${commandName()} ${NAME} copy ${example.id}`].join('\n'),
+    text: [headOf(example), `  ${example.description}`, `  It holds ${holdsSaid(holds)}.`, `  To start from it: ${commandName()} ${NAME} copy ${example.id}${placeTyped(ctx.globals)}`].join('\n'),
   }
 }
 
@@ -65,7 +66,7 @@ async function copyExample(ctx: Context, name: string | undefined): Promise<Outc
 /** What the command does, by the word after its name. */
 const DOES: Record<string, (ctx: Context, name: string | undefined) => Promise<Outcome>> = {
   list: (_ctx, name) => listExamples(name),
-  show: (_ctx, name) => showExample(name),
+  show: (ctx, name) => showExample(ctx, name),
   copy: copyExample,
 }
 

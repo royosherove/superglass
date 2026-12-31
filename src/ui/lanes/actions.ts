@@ -10,6 +10,7 @@ import type { ArchDocument } from '../../model/types'
 import { arrangedSays, BACK_GONE, BACK_NOT_HERE, BACK_NOTHING, IN_LANES_ALREADY, mixedSays, NOTHING_MOVES, oneLane, putBackSays } from '../../lanes/words'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import { sayOfStep } from '../connectors/arrange/saidOfStep'
 import { arrangedFacts } from '../connectors/arrange/sentences'
 import { legendTitle } from '../factory/legendContent'
 import { fitBesideLegend } from './fit'
@@ -85,15 +86,14 @@ export function arrangeInLanes(): void {
   if (after === doc) return
   const fresh = placesOf(doc, after)
   const kept = remember(memoryNow(), held ? keepFirst(held, fresh, after) : fresh)
-  toast(arrangedSays({ shapes: plan.shapes, lanes: plan.lanes.length, handOffs: handOffsBetween(), shows: showTeams(), undo: undoKey(), kept, views: looksByPose(after) }), 'success')
+  const arranged = arrangedSays({ shapes: plan.shapes, lanes: plan.lanes.length, handOffs: handOffsBetween(), shows: showTeams(), undo: undoKey(), kept, views: looksByPose(after) })
   const mixed = plan.mixed.filter((zone) => zone.keys.filter((key) => key !== NO_TEAM_LANE).length > 1).length
-  if (mixed > 0) toast(mixedSays(mixed))
   const before = connectorsThrough(doc)
   const through = [...connectorsThrough(after)].filter((id) => !before.has(id)).length
   // Arrange's sentence counts shapes, as the first message does: a zone that stayed is none.
   const stayed = plan.stayed.filter((id) => doc.nodes[id].kind !== 'zone').length
   const facts = arrangedFacts({ handMade: plan.gaveUp.length, through, stayed })
-  if (facts) toast(facts)
+  sayOfStep([arranged, 'success'], [mixed > 0 ? mixedSays(mixed) : ''], [facts])
   fitBesideLegend()
 }
 
@@ -127,6 +127,6 @@ export function putShapesBack(): void {
   }, { placesOfFile: true })
   // The store kept none of it and said why.
   if (currentDoc() === doc) return
-  toast(putBackSays(shapes, undoKey()), 'success')
+  sayOfStep([putBackSays(shapes, undoKey()), 'success'])
   runCommand('view.fit')
 }

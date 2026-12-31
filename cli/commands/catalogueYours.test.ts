@@ -23,7 +23,7 @@ import { appPackAsked, findPack, listPacks } from './catalogue'
 const HELLO = path.resolve(__dirname, '../../examples/packs/hello')
 const SMALL = 'superglass-pack.json'
 const HELLO_LINE = '- "hello": "Hello pack", release "1.0.0", 2 shapes and 3 pictures. "Three pictures and two shapes to try a pack with."'
-const READ_ONE = `The page of one: ${commandName()} catalogue --pack <id>`
+const readOne = (workspace: string): string => `The page of one: ${commandName()} catalogue --pack <id> --dir "${workspace}"`
 const [ESCAPE, BELL, TURN, CURLED, ANGLED] = [0x1b, 0x07, 0x202e, 0x201d, 0xbb].map((code) => String.fromCharCode(code))
 /** A control that is no line break, or a mark that turns the direction of a line. */
 // oxlint-disable-next-line no-control-regex -- checking that no control character is printed
@@ -164,7 +164,7 @@ describe('superglass catalogue over the packs that a person installed', () => {
     const [ofTheApp, listed] = [await catalogue('--packs', '--dir', workspaceWith([])), await catalogue('--packs', '--dir', workspace)]
     expect(listed.code).toBe(EXIT.ok)
     expect(listed.err).toBe('')
-    expect(listed.out).toBe(`${ofTheApp.out}\n\n${[YOUR_PACKS, PACK_WORDS_ARE_DATA, HELLO_LINE, READ_ONE].join('\n')}`)
+    expect(listed.out).toBe(`${ofTheApp.out}\n\n${[YOUR_PACKS, PACK_WORDS_ARE_DATA, HELLO_LINE, readOne(workspace)].join('\n')}`)
     const json = JSON.parse((await catalogue('--packs', '--json', '--dir', workspace)).out) as { packs: unknown[]; yours: Record<string, unknown> }
     expect(json.packs).toHaveLength(packFacts().length)
     const list = fs.mkdtempSync(path.join(root, 'list-'))
@@ -386,7 +386,7 @@ describe('superglass catalogue over the packs that a person installed', () => {
     const { out } = await catalogue('--packs', '--dir', workspace)
     const block = out.slice(out.indexOf(YOUR_PACKS))
     const { yours } = await listPacks(workspace)
-    expect(block).toBe(yourPacksSaid(yours?.packs ?? [], READ_ONE, appPackAsked))
+    expect(block).toBe(yourPacksSaid(yours?.packs ?? [], readOne(workspace), appPackAsked))
     expect(block.length).toBeLessThanOrEqual(PACK_LIST_MOST)
     const rows = block.split('\n').slice(2, -1)
     expect(rows.map((line) => /^- "([^"]*)"/.exec(line)?.[1])).toEqual(ids)

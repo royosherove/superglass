@@ -27,5 +27,5 @@ export function toCopy(text: string, place: string, longest = LONGEST_SHOWN): st
   return whole && !text.startsWith('-') && Array.from(text).every((character) => PLAIN.test(character)) ? between : place
 }
 
-/** A command over a diagram, for a person to copy: it names the diagram as it was typed, only where a shell hands it on as it is. */
-export const commandOver = (command: string, diagram: string): string => `${commandName()} ${command} ${toCopy(diagram, '<the diagram>', LONGEST_PATH)}`
+/** A command over a diagram, for a person to copy: it names the diagram as it was typed, only where a shell hands it on as it is. `place`: the place that was typed (`placeTyped` in ./many.ts), behind it. */
+export const commandOver = (command: string, diagram: string, place = ''): string => `${commandName()} ${command} ${toCopy(diagram, '<the diagram>', LONGEST_PATH)}${place}`

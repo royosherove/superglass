@@ -1,0 +1,11 @@
+{
+  "name": "HubSpot",
+  "hint": "A CRM with tools for marketing, sales and customer service",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "like": "service",
+  "glyph": "atom",
+  "style": { "fill": "#c2410c" },
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 5751
+}

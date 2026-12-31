@@ -14,7 +14,7 @@ import type { LoopLogic } from '../../src/model/loopLogic'
 import { builtWordsTyped } from '../../src/solid/words'
 import { counts, resultLine, sentence, wrapped } from '../format'
 import { commandName } from '../host/installed'
-import { folderTyped, MOST_NAMED, placeTyped } from '../many'
+import { folderTyped, MOST_NAMED, placeOf, placeTyped } from '../many'
 import { nextTyped } from '../nextTyped'
 import { LONGEST_PATH } from '../pathSaid'
 import { commandOver, toCopy } from '../toCopy'
@@ -48,7 +48,7 @@ export async function change(ctx: Context, diagram: string, ops: readonly unknow
     throw own && about ? new CliError(sentence(about[1]), failure.exit, failure.details) : failure
   })
   const where = handle.describe()
-  const picture = `${commandOver('screenshot', diagram)} --view 3d`
+  const picture = `${commandOver('screenshot', diagram, placeOf(handle, ctx.globals))} --view 3d`
   const results = applied.results.map((result) => (result.say === undefined ? result : { ...result, say: builtWordsTyped(result.say, picture) }))
   const lines = results.map((result) => sentence(resultLine(result)))
   if (lines.length === 0) lines.push('Nothing to do: the list of operations is empty.')
@@ -61,7 +61,7 @@ export async function change(ctx: Context, diagram: string, ops: readonly unknow
     text: lines.join('\n'),
     warnings: applied.warnings,
     kept: applied.kept,
-    next: applied.next && nextTyped(applied.next, isPlainId(diagram) ? diagram : toCopy(diagram, '<the diagram>', LONGEST_PATH), handle.id() === null ? '' : placeTyped(ctx.globals)),
+    next: applied.next && nextTyped(applied.next, isPlainId(diagram) ? diagram : toCopy(diagram, '<the diagram>', LONGEST_PATH), placeOf(handle, ctx.globals)),
   }
 }
 
