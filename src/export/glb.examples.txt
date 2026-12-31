@@ -21,6 +21,7 @@ bike-share-at-night/model 244232 9218d404b31f7d76
 event-pipeline/model 454500 63948a050a44488b
 when-an-event-fails/model 992164 afe743fe66fe5095
 recordings-to-tables/model 741344 0b92e023a8d048c4
+apps-to-warehouse/model 408664 e97ea9298ed90599
 release-in-steps/model 643496 ea36c8791a1f8b9d
 watched-service-in-layers/model 868144 6bf7c0583c83df45
 threats-and-fixes/model 1004132 2f661c3bca0638d1

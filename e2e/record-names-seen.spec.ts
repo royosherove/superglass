@@ -171,6 +171,11 @@ for (const [at, way] of WAYS.entries())
     await corner(page).getByRole('button', { name: new RegExp(`^${STOP}`) }).focus()
     await page.keyboard.press('Enter')
     await takeIsHeld(page)
+    // The bar over the selected shape is back by now, and is read twice a second: a name that stands under it moves aside.
+    await namesNow(page)
+    await page.waitForTimeout(600)
+    await namesNow(page)
+    await page.waitForTimeout(300)
     const end = await namesNow(page)
 
     await corner(page).getByRole('button', { name: PLAY }).click()

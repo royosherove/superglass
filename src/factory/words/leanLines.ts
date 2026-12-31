@@ -2,9 +2,10 @@
  * The words of the simple UI's (UI-v2's) two lines: the top line, which says where a person can go, and the
  * place line, which says where they are. Every word that is the two lines' own is written here and nowhere
  * else; every other word on them is the classic UI's, read from where it stands. This file imports the names of
- * the two interfaces and nothing else: a place is its view's id, a plain string.
+ * the two interfaces and the rule for a name between the app's marks, and nothing else: a place is its view's id, a plain string.
  */
 
+import { insideCurlyMarks } from '../../model/line.ts'
 import { MORE, MORE_ICON_SET, SHAPE } from './leanNamed.ts'
 import { FULL, FULL_UI, leading } from './uiNames.ts'
 
@@ -423,7 +424,7 @@ export const landsInTheMiddle = (enter: string): string => `${enter} or a press 
 export const landsWhereThePointerIs = (enter: string): string => `${enter} lands it where the pointer is. ${A_ROW_CAN_BE_DRAGGED}`
 export const landsConnected = (name: string, chord: string, enter: string): string => `${enter} connects it at the right of ${name}. ${chord} lands it on its own.`
 /** That line where the layer in hand takes no shape: `layer` is its name, and the foot's button of the layers is named as it reads. */
-export const layerTakesNone = (layer: string, why: 'hidden' | 'locked'): string => `${layer} is ${why}: nothing can land on it. ${why === 'hidden' ? SHOW : UNLOCK} it under “${LAYER} ${layer}”, at the foot.`
+export const layerTakesNone = (layer: string, why: 'hidden' | 'locked'): string => `${layer} is ${why}: nothing can land on it. ${why === 'hidden' ? SHOW : UNLOCK} it under “${LAYER} ${insideCurlyMarks(layer)}”, at the foot.`
 /** Where no kind fits what was typed; `door`: the name of AWS's door, the list's last name, as the registry says it, and nothing where the list has no such door. */
 export const noShapeFound = (typed: string, door: string | undefined): string => `No shape is found by “${typed}”. Try “database”, “queue” or “agent”${door === undefined ? '' : `, or look in “${door}”`}.`
 /** Said after it where a typed letter starts the name of a shape, and the word may have been meant for the list of commands; `key`: the key of the foot's button of that list, left out with its brackets where it has none. */
@@ -435,4 +436,4 @@ export const FAMILIES = 'Families'
 /** The list's keys, which the foot line says while the keyboard is in the list, with the word of the Enter key as it is handed. */
 export const shapeListKeys = (enter: string): string => `Arrows move. ${enter} puts the shape on the drawing, its name open. Esc closes the list.`
 /** The foot line once a second Enter was passed over in the open name of a shape that a list's Enter has just put on the drawing: `enter` is the word of the Enter key as it is handed, `name` the name the shape came with. */
-export const typeItsName = (enter: string, name: string): string => `Type its name. ${enter} again keeps “${name}”.`
+export const typeItsName = (enter: string, name: string): string => `Type its name. ${enter} again keeps “${insideCurlyMarks(name)}”.`

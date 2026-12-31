@@ -852,6 +852,12 @@ describe('the pure parts of the commands', () => {
     expect(() => exportOptions({ values: { theme: 'sepia' }, positionals: [] }, 'export')).toThrow(/--theme must be one of dark, light/)
   })
 
+  it.each(['export', 'screenshot'])('exportOptions of %s: --option camera= is --camera, and one that differs from it is refused', (command) => {
+    expect(exportOptions({ values: { option: ['camera=clearest'] }, positionals: [] }, command)).toEqual({ view: 'clearest' })
+    expect(exportOptions({ values: { camera: 'top', option: ['camera=top'] }, positionals: [] }, command)).toEqual({ view: 'top' })
+    expect(() => exportOptions({ values: { camera: 'front', option: ['camera=clearest'] }, positionals: [] }, command)).toThrow('--option camera is another name for --camera, and the two differ: "clearest" and "front". Send one of them.')
+  })
+
   it.each(['export', 'screenshot'])('exportOptions of %s: --option projection=orthographic arrives as that word', (command) => {
     expect(exportOptions({ values: { option: ['projection=orthographic'] }, positionals: [] }, command)).toMatchObject({ projection: 'orthographic' })
   })

@@ -1,3 +1,4 @@
+import { nameInMarksWhole } from '../../api/labelSaid'
 import { formatCount } from '../words'
 import { TEAM_NAME_MOST } from './team'
 import type { TeamFrom } from './team'
@@ -51,7 +52,7 @@ export function severalTeams(n: number): string {
 
 /** "New team “Platform”": the menu's one row for a name the drawing has not. */
 export function newTeam(name: string): string {
-  return `New team “${name}”`
+  return `New team ${nameInMarksWhole(name)}`
 }
 
 /** "Rename Platfrom": the pencil at a team's row. */

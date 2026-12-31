@@ -10,6 +10,7 @@ import { useDoc } from '../../store/docStore'
 import { leanInUse } from '../../store/shellChoice'
 import { stands } from '../../store/stands'
 import { useUI } from '../../store/uiStore'
+import { NAME_ROOM_ALONE, shortName } from '../../ui/phases/words'
 import { applyBurst } from '../burst'
 import { currentDoc, pruneSelection, toast } from '../context'
 import { activate, announce, named, plural, sendShapes } from '../layerSend'
@@ -321,6 +322,12 @@ function recolour(direction: 1 | -1): void {
   announce(`Layer ${named(layer)} has a new colour.`)
 }
 
+/** What was copied and where the copy lies. A copy whose name has no room is not named: cut, it would read as the layer it was made from. */
+function duplicatedSays(source: Pick<Layer, 'name'>, copy: Pick<Layer, 'name'>): string {
+  const fits = shortName(copy.name, NAME_ROOM_ALONE) === copy.name
+  return `Duplicated ${named(source)}${fits ? ` as ${named(copy)}, right above it.` : '. The copy is right above it.'}`
+}
+
 function duplicate(): void {
   const source = activeLayer()
   if (!source) return
@@ -330,7 +337,7 @@ function duplicate(): void {
   activate(id, soloed)
   const copy = layerById(currentDoc(), id)
   // In the 2D view the copy lies exactly over its original, so say that something happened.
-  if (copy) toast(`Duplicated ${named(source)} as ${named(copy)}, right above it.`)
+  if (copy) toast(duplicatedSays(source, copy))
 }
 
 function remove(): void {

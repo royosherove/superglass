@@ -1,3 +1,4 @@
+import { nameInMarksWhole } from '../api/labelSaid'
 import { officialArtVersion, shapeThemesVersion } from '../art/registry'
 import { become, isAlready } from './become'
 import { conceptById, KINDS } from './defaults'
@@ -634,13 +635,13 @@ export function phaseNamed(doc: Pick<ArchDocument, 'phases'>, word: string): Pha
   return phases.find((phase) => phase.id === word) ?? phases.find((phase) => sameName(phase.name, word)) ?? phases.find((phase) => nameKey(phase.name) === said)
 }
 
-/** A phase's name as a sentence says it: between curly marks that it cannot close. */
+/** A phase's name, or a word that was to be one, as a sentence says it: between curly marks that it cannot close, each blank as it stands, so that whoever reads it can hand it back. */
 const nameSaid = (name: string): string => `“${insideCurlyMarks(name)}”`
 
 /** THE ONE SENTENCE for a word that names no phase: it says the phases that are there, each name between curly marks that it cannot close. */
 export function noSuchPhase(doc: Pick<ArchDocument, 'phases'>, word: string): string {
   const names = phasesOf(doc).map((phase) => nameSaid(phase.name))
-  return `No phase “${word}”. ${names.length === 0 ? 'This drawing has no phases.' : `The phases are ${names.join(', ')}.`}`
+  return `No phase ${nameSaid(word)}. ${names.length === 0 ? 'This drawing has no phases.' : `The phases are ${names.join(', ')}.`}`
 }
 
 /** "3 shapes", "1 connector", "3 shapes and 1 connector". */
@@ -1416,7 +1417,7 @@ function mergedInto(doc: ArchDocument, phases: readonly Phase[], at: number, int
   const deleted = leftInNoPhase(doc, before ? at - 1 : at)
   const wayIn = new Set((doc.trail ?? []).map((frame) => placeKey({ diagram: frame.diagramId, id: frame.viaNodeId })))
   const open = deleted.shapes.find((shape) => wayIn.has(placeKey(shape)))
-  if (open) return refused(`“${open.name}” is in no other phase and would be deleted, and its diagram is open. Go back out of it first.`)
+  if (open) return refused(`${nameInMarksWhole(open.name)} is in no other phase and would be deleted, and its diagram is open. Go back out of it first.`)
   const goes = { shape: new Set(deleted.shapes.map(placeKey)), connector: new Set(deleted.connectors.map(placeKey)) }
   const marks: MarkWrite[] = []
   const follows: LaterFollows = { removed: removed.id, heir: heir.id, removedStands: before }

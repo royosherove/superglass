@@ -1,0 +1,12 @@
+{
+  "name": "HR system",
+  "hint": "Keeps who works at a company: their job, pay, time off, first and last day",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "like": "service",
+  "glyph": "hand-helping",
+  "style": { "fill": "#8a3f5c" },
+  "words": "hr payroll hiring personnel",
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 5704
+}

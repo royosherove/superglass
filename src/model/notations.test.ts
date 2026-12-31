@@ -52,7 +52,7 @@ describe('the table', () => {
       const role = notationRole(id) ?? 'none'
       counts[role] = (counts[role] ?? 0) + 1
     }
-    expect({ all: own.length, ...counts }).toEqual({ all: 796, app: 437, store: 99, outside: 88, queue: 23, boundary: 22, person: 10, none: 117 })
+    expect({ all: own.length, ...counts }).toEqual({ all: 805, app: 446, store: 99, outside: 88, queue: 23, boundary: 22, person: 10, none: 117 })
   })
 
   it('knows the role of a plain outline that has one, and guesses at no other', () => {

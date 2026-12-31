@@ -23,6 +23,7 @@ import { rideRequest } from './bikeShare/rideRequest'
 import { threatsAndFixes, threatsInLayers } from './bikeShare/threats'
 import { threatsByTrust } from './bikeShare/threatsByTrust'
 import { watchedServiceInLayers } from './bikeShare/watchedServiceInLayers'
+import { APPS_TO_WAREHOUSE_CARD_NAME, appsToWarehouse } from './businessApps/appsToWarehouse'
 import { RECORDINGS_TO_TABLES_CARD_NAME, recordingsToTables } from './dataPlatforms/recordingsToTables'
 import { eventPipeline, whenAnEventFails } from './eventPipeline'
 import { agentPlatform } from './factory/agentPlatform'
@@ -329,6 +330,14 @@ const REGISTRY: Sample[] = [
     category: 'data',
     // Kept as a diagram file, so it has no shapes of the builder to re-skin.
     build: inTheme(recordingsToTables),
+  },
+  {
+    id: 'apps-to-warehouse',
+    name: APPS_TO_WAREHOUSE_CARD_NAME,
+    description: 'A CRM, a help desk and an online shop feed one data warehouse through a data connector; a dashboard and an agent read it.',
+    category: 'data',
+    // Kept as a diagram file, so it has no shapes of the builder to re-skin.
+    build: inTheme(appsToWarehouse),
   },
   {
     id: 'release-in-steps',

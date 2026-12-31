@@ -2,9 +2,11 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { AskedError, insideAsked, insideNamed, MAIN_DIAGRAM } from '../src/api/asked'
 import { isRecord, show, showBare, showSome } from '../src/api/fields'
 import { withoutUnseen } from '../src/api/unseen'
-import { flattenToRoot } from '../src/model/diagrams'
+import { diagramAsDocument, flattenToRoot } from '../src/model/diagrams'
 import type { ArchDocument } from '../src/model/types'
+import { cameraRead } from './cameraRead'
 import { PAGES_AT_MOST, PageLine } from './pagesAtOnce'
+import { optionsUnused } from './optionsUnused'
 import { isFlatView, isLabelsAsked, LABELS_ASKED } from './pictureNames'
 import { STAGE_SIZE } from './render'
 import type { ExportedFile, Exporter, ExportRequestOptions } from './render'
@@ -61,6 +63,8 @@ export interface CellFound {
   /** The diagram inside a shape, by its id; null for the main one. */
   diagram: string | null
   name: string
+  /** The diagram that the cell shows, with the settings of its drawing. */
+  document: ArchDocument
   /** Makes its picture, a PNG, by these options of an export. */
   picture: (options: ExportRequestOptions) => Promise<Pick<ExportedFile, 'bytes' | 'seenFrom'>>
 }
@@ -82,9 +86,10 @@ export interface CellFailure {
 
 /**
  * What became of one cell. `name` is absent where the drawing could not be read. `seenFrom`: from where the camera
- * "clearest" looks at this one, in a few words.
+ * "clearest" looks at this one, in a few words. `said`: the options that changed nothing in its picture, a sentence
+ * for each (`optionsUnused`); absent where every option did something.
  */
-export type SheetCell = { id: string; diagram: string | null; name?: string } & ({ ok: true; seenFrom?: string } | ({ ok: false } & CellFailure))
+export type SheetCell = { id: string; diagram: string | null; name?: string } & ({ ok: true; seenFrom?: string; said?: string[] } | ({ ok: false } & CellFailure))
 
 export interface Sheet {
   /** The PNG. */
@@ -224,8 +229,11 @@ async function paintInPage({ layout, cells, dark, letters }: PaintJob): Promise<
  * The options of a sheet, read.
  * @throws SheetRefused for an option that a sheet does not take, or a value that it cannot be
  */
-export function readSheetOptions(asked: unknown): SheetOptions {
-  if (!isRecord(asked)) throw new SheetRefused('"options" of a sheet must be an object, like { "mode": "3d" }.')
+export function readSheetOptions(sent: unknown): SheetOptions {
+  if (!isRecord(sent)) throw new SheetRefused('"options" of a sheet must be an object, like { "mode": "3d" }.')
+  const read = cameraRead(sent)
+  if ('refused' in read) throw new SheetRefused(read.refused)
+  const asked = read.options
   const other = Object.keys(asked).find((key) => !SHEET_OPTIONS.some((option) => option === key))
   if (other !== undefined) throw new SheetRefused(`A sheet shows whole diagrams, each at one size: it takes ${SHEET_OPTIONS.map((option) => `"${option}"`).join(', ')} in "options" and nothing else; got ${show(other)}.`)
   const { mode, view, theme, background, labelMode } = asked
@@ -250,6 +258,12 @@ export function readSheetOptions(asked: unknown): SheetOptions {
 function optionsOfCells(asked: SheetOptions, { width, height }: SheetLayout['cell']): ExportRequestOptions {
   const labels = asked.labelMode ?? (isFlatView({ mode: asked.mode, camera: asked.view, views: [] }) ? undefined : 'billboard')
   return { ...asked, ...(labels === undefined ? {} : { labelMode: labels }), viewport: { width, height }, width, height }
+}
+
+/** The options of a sheet that changed nothing in the picture of this diagram, as they were asked. The theme is none of them: the paper of the sheet wears it. */
+function unusedIn(document: ArchDocument, { mode, view, labelMode }: SheetOptions): { said?: string[] } {
+  const said = optionsUnused({ mode, view, labelMode }, 'diagram', 'png', document)
+  return said.length > 0 ? { said } : {}
 }
 
 /** Who a sheet is made for. */
@@ -288,7 +302,7 @@ export async function makeSheet(painter: SheetPainter, asked: readonly CellAsked
       const { bytes, seenFrom } = await found.picture(ofCells)
       pictures[at] = bytes
       drawn = true
-      cells[at] = { id, diagram: found.diagram, name: found.name, ok: true, ...(seenFrom === undefined ? {} : { seenFrom }) }
+      cells[at] = { id, diagram: found.diagram, name: found.name, ok: true, ...(seenFrom === undefined ? {} : { seenFrom }), ...unusedIn(found.document, options) }
     } catch (error) {
       const failure = error instanceof SheetRefused ? { error: error.message, status: error.status } : said(error)
       if (gone?.() || (failure.status === 503 && !drawn)) over ??= { error }
@@ -321,11 +335,12 @@ export async function makeSheet(painter: SheetPainter, asked: readonly CellAsked
   return { bytes: new Uint8Array(Buffer.from(png, 'base64')), width: layout.width, height: layout.height, cells }
 }
 
-/** From where each cell is seen, where they are not all seen from one view: said under a sheet by the command and by the tool. `label`: a cell as its other lines name it. */
+/** From where each cell is seen, where they are not all seen from one view: said under a sheet by the command and by the tool, and under several files. As many are named as a sheet has. `label`: a cell as its other lines name it. */
 export function viewsSaid(cells: ReadonlyArray<{ label: string; seenFrom?: string }>): string[] {
   const seen = cells.filter((cell) => cell.seenFrom !== undefined)
   if (new Set(seen.map(({ seenFrom }) => seenFrom)).size < 2) return []
-  return [`Each is seen from its own clearest view: ${seen.map(({ label, seenFrom = '' }) => `${label} from ${showBare(seenFrom)}`).join('; ')}.`]
+  const more = seen.length - SHEET_CELLS_AT_MOST
+  return [`Each is seen from its own clearest view: ${seen.slice(0, SHEET_CELLS_AT_MOST).map(({ label, seenFrom = '' }) => `${label} from ${showBare(seenFrom)}`).join('; ')}${more > 0 ? `; and ${more} more` : ''}.`]
 }
 
 /** What `POST /api/sheet` was sent, read. @throws SheetRefused */
@@ -346,12 +361,13 @@ function sheetAsked(body: unknown): { of: Array<{ id: string; diagram?: string }
 }
 
 /** The level of a drawing that a cell names: null for the main diagram. @throws AskedError for one that is not there */
-function levelNamed(document: ArchDocument, written: string | undefined): { diagram: string | null; name: string } {
+function levelNamed(document: ArchDocument, written: string | undefined): Omit<CellFound, 'picture'> {
   const root = flattenToRoot(document)
-  if (written === undefined) return { diagram: null, name: root.name }
+  const main = { diagram: null, name: root.name, document: root }
+  if (written === undefined) return main
   const inside = insideAsked(root, written, '"diagram"')
-  if (inside !== undefined) return { diagram: inside, name: root.diagrams?.[inside]?.name ?? inside }
-  if (written === MAIN_DIAGRAM) return { diagram: null, name: root.name }
+  if (inside !== undefined) return { diagram: inside, name: root.diagrams?.[inside]?.name ?? inside, document: diagramAsDocument(root, inside) ?? root }
+  if (written === MAIN_DIAGRAM) return main
   const known = Object.values(root.diagrams ?? {})
   throw new AskedError(`"diagram" ${show(written)} is not a diagram inside a shape of it${known.length > 0 ? ` (it has ${showSome(known, insideNamed)})` : ' (it has none)'}.`)
 }

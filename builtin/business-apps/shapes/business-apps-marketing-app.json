@@ -1,0 +1,12 @@
+{
+  "name": "Marketing app",
+  "hint": "Sends mailings to lists of people and records who opened, clicked and signed up",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "like": "service",
+  "glyph": "mic",
+  "style": { "fill": "#a34a28" },
+  "words": "newsletter mailchimp",
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 5705
+}

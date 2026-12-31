@@ -2,7 +2,7 @@ import { flushSync } from '@react-three/fiber'
 import { produce } from 'immer'
 import * as THREE from 'three'
 import { hideRun, restorePlayback, snapshotPlayback, useRun } from '../factory'
-import { FIT_MARGIN } from '../geometry/fitMargin'
+import { FIT_MARGIN, WIDEST_LENS_ZOOM } from '../geometry/fitMargin'
 import { exactRoutes } from '../geometry/routing'
 import { backgroundOf, hasOtherBackgrounds, onePage } from '../model/backgroundOf'
 import { isDark, isHexColor, parseHex, toHex } from '../model/colors'
@@ -361,12 +361,6 @@ export function containScale(stageAspect: number, frameAspect: number): { x: num
 
 /** Part of the frame left free around a diagram that is fitted to it, on each side: the one number of src/geometry/fitMargin.ts. */
 export { FIT_MARGIN }
-/**
- * A fitted frame is made by zooming the picture, which for a lens means a longer or a wider one from the same
- * spot. Longer is harmless; much wider than this, from a camera that is close in, bends the diagram like a
- * fish-eye. Below this zoom the camera is moved back to frame the diagram first.
- */
-const WIDEST_LENS_ZOOM = 0.7
 
 export interface FrameBox {
   minX: number

@@ -4,6 +4,9 @@ import type { RunWanted, UiAction, UiFactoryLens, UiFactoryView, UiFollow } from
 import { withUnreached } from '../src/api/factoryText'
 import { CLEAREST } from '../src/api/clearestView'
 import { placeInLine, REQUEST_SECONDS } from '../src/api/inTurn'
+import type { FittedPicture } from '../src/api/fittedScale'
+import { PICTURE_MOST } from '../src/api/pictureNames'
+import { smallNamesSaid } from '../src/api/smallNames'
 import { smallWordsSaid } from '../src/api/smallWords'
 import { definitionFileOf, saidWithFile } from '../src/api/definitionFile'
 import { AskedError, insideAsked, insideNamed, MAIN_DIAGRAM } from '../src/api/asked'
@@ -56,6 +59,8 @@ import { isTakeName, listTakes } from './recordings'
 import { folderListed, recordingsListed, recordingToFilm } from './recordingsOfDrawing'
 import type { KeptBy } from './recordingsOfDrawing'
 import { cameraTaken } from './clearestCamera'
+import { cameraRead } from './cameraRead'
+import type { CameraTaken } from './clearestCamera'
 import { optionsUnused } from './optionsUnused'
 import { cameraDrawsFile, drawnFlat, isFlatView, isLabelsAsked, isProjection, layerNamesForPage, LAYERS_APART_IS_FLAT, namesForPage, PROJECTION_NEEDS_A_CAMERA, projectionForPage, withLabelsAsked, withLayersApart } from './pictureNames'
 import type { LabelsAsked } from './pictureNames'
@@ -213,6 +218,8 @@ export interface ExportRequestOptions {
   mode?: '2d' | '3d'
   /** Browser exports: a camera preset (`iso`, `top`, `front`, `side`) or the name or id of a saved view. */
   view?: string
+  /** Another name for `view` (`cameraRead`). An export reads it as that: past the reading no options hold it. */
+  camera?: string
   /** Browser exports: the size of the stage in CSS pixels (`STAGE_SIZE` says the size where none is asked, and what a side is held to). */
   viewport?: { width?: number; height?: number }
   /** Browser exports: UI theme of the app, which only shows in transparent pictures' label inks. */
@@ -719,13 +726,15 @@ function entryName(what: Exclude<ExportWhat, 'diagram' | 'document' | 'recording
   return what === 'story' ? named : `${named} - ${what}`
 }
 
-/** The format that an export asks, read with its options before anything else. @throws ExportError for a format or options that are none */
-function formatAsked(format: unknown, options: unknown): ExportFormat {
+/** The format and the options that an export asks, read before anything else. @throws ExportError for a format or options that are none */
+function requestRead(format: unknown, options: ExportRequestOptions): { format: ExportFormat; options: ExportRequestOptions } {
   if (!isExportFormat(format)) {
     throw new ExportError(`"format" must be one of ${Object.keys(EXPORT_FORMATS).join(', ')}; got ${show(format)}.`)
   }
   if (typeof options !== 'object' || options === null || Array.isArray(options)) throw new ExportError('"options" must be an object.')
-  return format
+  const read = cameraRead(options)
+  if ('refused' in read) throw new ExportError(read.refused)
+  return { format, options: read.options }
 }
 
 /** The drawing of an export made ready, with what its options ask of it. */
@@ -1343,7 +1352,7 @@ function documentText(doc: ArchDocument, beside: string | null): string {
  * The size of the page that draws an export of a browser, in CSS pixels: its sides where none is asked, and the
  * least and the most that a side asked for is held to.
  */
-export const STAGE_SIZE = { width: 1600, height: 1000, least: 200, most: 4096 } as const
+export const STAGE_SIZE = { width: 1600, height: 1000, least: 200, most: PICTURE_MOST } as const
 
 /**
  * The size that `options.viewport` asks, for a picture and for a film of a script alike: a side that is a number
@@ -1403,19 +1412,31 @@ function viewAsked(root: ArchDocument, options: ExportRequestOptions): Parameter
   return { mode: options.mode, camera: options.view, views }
 }
 
+/** The size of a picture that is fitted to what it shows, and the stage that it is taken of; null for any other file. */
+function sizeOfFitted(format: ExportFormat, options: ExportRequestOptions, bytes: Uint8Array): FittedPicture & { most: number } | null {
+  const size = PICTURES.includes(format) && (options.framing ?? 'fit') === 'fit' ? pictureSize(bytes) : null
+  return size && { ...size, most: STAGE_SIZE.most, stage: stageSize(options.viewport), layerNames: options.layerNames !== false }
+}
+
 /**
  * What is said of the words of connectors that a picture of a diagram draws too small to read, or null. A camera
  * that was asked for and a picture that closes in on some shapes are not reckoned: only the page knows how near
  * those look. `only`: the shapes that the picture shows alone.
  */
 function smallWordsIn(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, bytes: Uint8Array, only: readonly string[] | undefined): string | null {
-  if (!PICTURES.includes(format) || options.view !== undefined || options.projection !== undefined || (options.framing ?? 'fit') !== 'fit' || options.shapes !== undefined) return null
-  const size = pictureSize(bytes)
+  if (options.view !== undefined || options.projection !== undefined || options.shapes !== undefined) return null
+  const size = sizeOfFitted(format, options, bytes)
   if (!size) return null
   const flat = drawnFlat('diagram', format, viewAsked(doc, options))
   const shown = new Set(only)
   const view = only ? { ...doc, edges: Object.fromEntries(Object.entries(doc.edges).filter(([, { source, target }]) => shown.has(source.nodeId) && shown.has(target.nodeId))) } : doc
-  return smallWordsSaid(view, { ...size, flat, most: STAGE_SIZE.most, stage: stageSize(options.viewport), layerNames: options.layerNames !== false })
+  return smallWordsSaid(view, { ...size, flat })
+}
+
+/** What is said of the names of shapes that a 3D picture of the whole diagram draws too small to read, or null: those that were found from where its camera stands. */
+function smallNamesOf(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, bytes: Uint8Array, names: CameraTaken['names']): string | null {
+  const size = names && sizeOfFitted(format, options, bytes)
+  return names && size ? (smallNamesSaid(doc, names, size)?.message ?? null) : null
 }
 
 /** The drawing with its layers apart in this file, or not, as `options.layersApart` asks; as it says itself where nothing is asked. @throws ExportError where that is no word of the two, or the file is not flat */
@@ -1893,8 +1914,8 @@ export class Exporter {
    * the place that the asker holds in the line of runs for an export that works a run out (`worksRun`); one is
    * taken here when not given.
    */
-  async export(source: ArchDocument, format: unknown, options: ExportRequestOptions = {}, gone?: () => boolean, place?: Place): Promise<ExportedFile> {
-    const asked = formatAsked(format, options)
+  async export(source: ArchDocument, format: unknown, sent: ExportRequestOptions = {}, gone?: () => boolean, place?: Place): Promise<ExportedFile> {
+    const { format: asked, options } = requestRead(format, sent)
     const made = textOrDrawing(await this.readied(source, asked, options), asked, options, this.kept)
     if (typeof made === 'function') return workedOutFor(gone, place, made)
     return 'bytes' in made ? made : this.drawn(made, asked, options, gone, place)
@@ -1905,8 +1926,8 @@ export class Exporter {
    * in the turn of the request, and a text of a run is written in that same turn, as the answer of a run is.
    * Until that turn nothing of the diagram is read: what waits holds its request alone.
    */
-  async exportInTurn(read: () => Promise<ArchDocument>, format: unknown, options: ExportRequestOptions, place: Place): Promise<ExportedFile> {
-    const asked = formatAsked(format, options)
+  async exportInTurn(read: () => Promise<ArchDocument>, format: unknown, sent: ExportRequestOptions, place: Place): Promise<ExportedFile> {
+    const { format: asked, options } = requestRead(format, sent)
     const made = await workedOutFor(undefined, place, async () => afterRuns(textOrDrawing(await this.readied(await read(), asked, options), asked, options, this.kept)))
     return 'bytes' in made ? made : this.drawn(made, asked, options, place.gone, place)
   }
@@ -2011,8 +2032,8 @@ export class Exporter {
     const rendered = await this.inBrowser(doc, format, options, focus.size > 0 ? [...focus] : null, run, only?.ids ?? null, recording ?? null, gone)
     // What the film does not show of what was asked is known only once the page has read the recording: its sentence stands last.
     const notShown = recording && 'take' in recording ? notInVideo(recording.notRecorded) : []
-    const small = what === 'diagram' && given === undefined ? smallWordsIn(doc, format, options, rendered, only?.ids) : null
-    return { bytes: rendered, mime, filename, renderer: 'browser', ...saying([...toldWith, ...notShown, ...(small === null ? [] : [small])]), ...(only ? { only: only.shown } : {}), ...(camera.said === undefined ? {} : { camera: camera.said }), ...(camera.seenFrom === undefined ? {} : { seenFrom: camera.seenFrom }) }
+    const small = what === 'diagram' && given === undefined ? [smallNamesOf(doc, format, options, rendered, camera.names), smallWordsIn(doc, format, options, rendered, only?.ids)].filter((one) => one !== null) : []
+    return { bytes: rendered, mime, filename, renderer: 'browser', ...saying([...toldWith, ...notShown, ...small]), ...(only ? { only: only.shown } : {}), ...(camera.said === undefined ? {} : { camera: camera.said }), ...(camera.seenFrom === undefined ? {} : { seenFrom: camera.seenFrom }) }
   }
 
   /** @param worked the work that the laying out of the file has done already, in milliseconds */

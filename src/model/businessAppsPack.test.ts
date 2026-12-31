@@ -23,7 +23,19 @@ const CRMS: readonly (readonly [id: string, name: string, fill: string])[] = [
   ['business-apps-zoho-crm', 'Zoho CRM', '#b71c1c'],
   ['business-apps-pipedrive', 'Pipedrive', '#017737'],
 ]
-const SHAPES = CRMS
+/** The general shapes of the pack besides the CRM: they stand after it and before the products by name. */
+const GENERAL: typeof CRMS = [
+  ['business-apps-erp', 'ERP system', '#5a5f9e'],
+  ['business-apps-help-desk', 'Help desk', '#2f6f73'],
+  ['business-apps-accounting-app', 'Accounting system', '#4f6d3a'],
+  ['business-apps-hr-system', 'HR system', '#8a3f5c'],
+  ['business-apps-marketing-app', 'Marketing app', '#a34a28'],
+  ['business-apps-web-shop', 'Online shop', '#6b4e9b'],
+  ['business-apps-web-analytics', 'Web analytics', '#7a5230'],
+  ['business-apps-spreadsheet', 'Spreadsheet', '#1f6e5a'],
+  ['business-apps-data-connector', 'Data connector', '#5c5f66'],
+]
+const SHAPES = [...CRMS.slice(0, 1), ...GENERAL, ...CRMS.slice(1)]
 const IDS = SHAPES.map(([id]) => id)
 const pack = () => SHIPPED_PACKS.find((taken) => taken.id === PACK)
 

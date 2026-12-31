@@ -50,10 +50,16 @@ import type { Count } from './layoutShapes'
  * have nothing to do with each other and run along one line read as one connector, which is worse than a few
  * crossings (`mended`).
  *
+ * A STRAIGHT STEP is a right-angled connector between two shapes that face each other with nothing in between: by
+ * itself it is one straight line. A reader follows those lines first, so where the drawing ends with one of them
+ * bent, the others that come against it make way (`straightened`). For all its steps together a drawing takes one
+ * crossing more at the most, and nothing more for the check to find; with nothing selected no crossing more than
+ * before the press, and a step that is straight is bent only for two crossings less.
+ *
  * The same drawing always gives the same plan, and the plan of a planned drawing changes nothing.
  */
 
-/** What each thing costs. `chooseSides` has the first six; a crossing and a loop are this pass's own. */
+/** What each thing costs. `chooseSides` has the first six; a crossing, a loop and a bent step are this pass's own. */
 export interface TidyWeights {
   /** A shape the connector runs through. */
   through: number
@@ -71,9 +77,28 @@ export interface TidyWeights {
   crossing: number
   /** It loops over itself: it goes round its own end, doubles back or crosses itself. */
   round: number
+  /** A straight step that is bent: more than one crossing and less than two. No part of the cost of a measure, nor of the choice of two sides. */
+  bent: number
 }
 
-export const TIDY_WEIGHTS: TidyWeights = { through: 1000, shared: 100, label: 60, opposed: 40, caption: 10, chosen: 4, crossing: 30, round: 100 }
+export const TIDY_WEIGHTS: TidyWeights = { through: 1000, shared: 100, label: 60, opposed: 40, caption: 10, chosen: 4, crossing: 30, round: 100, bent: 45 }
+
+/** How many crossings more a tidy may leave for the straight steps of a drawing, all of them together. */
+const CROSSINGS_FOR_STEPS = 1
+
+/**
+ * The most work that the tidy of one arrangement tells where two are held beside each other, and at the end of a
+ * layout: about a second. The dearest example that comes with the app tells 16 million.
+ */
+export const TIDY_WORK_AT_MOST = 20_000_000
+
+/**
+ * The least work that a plan of so many drawn connectors tells: each reading of the drawing holds each pair of
+ * them against each other (`read`), before any connector is asked. A plan that gives connectors up reads it twice.
+ */
+export function leastWorkOf(connectors: number, readings: 1 | 2): number {
+  return (readings * connectors * (connectors - 1)) / 2
+}
 
 /** How many rounds a press takes at most. */
 export const TIDY_ROUNDS = 8
@@ -110,6 +135,8 @@ export interface TidyPlan {
   curvedThrough: number
   /** Connectors of the set that loop over themselves afterwards. */
   round: number
+  /** Straight steps of the whole drawing that are bent afterwards. */
+  bent: number
   /** The whole drawing before the press and after it. */
   before: TidyMeasure
   after: TidyMeasure
@@ -185,12 +212,16 @@ interface Line {
   through: boolean
   label: boolean
   round: boolean
+  /** A straight step that is bent: false where that has no price. */
+  bent: boolean
 }
 
 interface Reading extends TidyMeasure {
   lines: Line[]
   /** The pairs of connectors on one line, each by its two connectors in the document's order. */
   pairs: Array<[ID, ID]>
+  /** The straight steps that are bent. */
+  bent: ID[]
 }
 
 /** What one press holds: the shapes, what was worked out for a route, and the count of its work. */
@@ -203,6 +234,8 @@ interface Ground {
    * hold because a press moves no shape, and they go with the press: the next one may find the shapes elsewhere.
    */
   ways: Map<ID, KeptWays>
+  /** Which connectors are straight steps (`isStraightStep`), of those that were asked. */
+  straight: Map<ID, boolean>
   /** The pairs of sides rated so far. */
   rated: number
   /** The steps of the router's searches when work was last told: what a route took is their count before and after. */
@@ -220,7 +253,7 @@ function groundOf(doc: ArchDocument, weights: TidyWeights, told?: Count, workAtM
     if (node.kind === 'zone' || node.kind === 'text' || hidden.has(node.layerId)) continue
     bodies.push({ id: node.id, body: shrink(bodyOf(node), SLACK + 2), face: shrink(footprintBounds(node), SLACK) })
   }
-  return { bodies, weights, lines: new WeakMap(), ways: new Map(), rated: 0, steps: searchSteps(), work: 0, told, workAtMost }
+  return { bodies, weights, lines: new WeakMap(), ways: new Map(), straight: new Map(), rated: 0, steps: searchSteps(), work: 0, told, workAtMost }
 }
 
 /**
@@ -291,6 +324,24 @@ function runsThrough(edge: EdgeItem, route: RoutedEdge, bodies: readonly Body[])
   return crossedBodies(path, boundsOf(path), edge, bodies) > 0
 }
 
+const isStraight = (route: RoutedEdge): boolean => route.points.length === 2
+
+/**
+ * Whether a right-angled connector, given up and routed alone, is one straight line with no shape on it. A press
+ * moves no shape, so the answer holds for all of it.
+ */
+function isStraightStep(doc: ArchDocument, edge: EdgeItem, ground: Ground): boolean {
+  if (edge.routing !== 'orthogonal' || isLoop(edge)) return false
+  let straight = ground.straight.get(edge.id)
+  if (straight === undefined) {
+    // An object of its own: the document's own connector is answered with its lane among the others.
+    const route = routeEdge(doc, { ...givenUp(edge) }, waysOf(ground, edge.id))
+    straight = !!route && isStraight(route) && !runsThrough(edge, route, ground.bodies)
+    ground.straight.set(edge.id, straight)
+  }
+  return straight
+}
+
 function lineOf(doc: ArchDocument, edge: EdgeItem, route: RoutedEdge, ground: Ground): Line {
   const box = labelBox(edge.label, route.labelAt, connectorTextSize(edge, doc.settings))
   return {
@@ -301,6 +352,7 @@ function lineOf(doc: ArchDocument, edge: EdgeItem, route: RoutedEdge, ground: Gr
     through: runsThrough(edge, route, ground.bodies),
     label: !!box && ground.bodies.some(({ face }) => overlap(box, face)),
     round: false,
+    bent: ground.weights.bent > 0 && !isStraight(route) && isStraightStep(doc, edge, ground),
   }
 }
 
@@ -355,6 +407,7 @@ function read(doc: ArchDocument, ground: Ground): Reading {
     for (const line of turning) line.round = loops.has(line.edge.id)
   }
   const round = lines.filter((line) => line.round).length
+  const bent = lines.filter((line) => line.bent).map((line) => line.edge.id)
   const pairs: Array<[ID, ID]> = []
   let crossings = 0
   for (let i = 0; i < lines.length; i++) {
@@ -370,7 +423,7 @@ function read(doc: ArchDocument, ground: Ground): Reading {
   tell(ground, measured * ground.bodies.length + (lines.length * (lines.length - 1)) / 2)
   const { weights } = ground
   const shared = pairs.length
-  return { lines, pairs, through, shared, label, round, crossings, cost: through * weights.through + shared * weights.shared + label * weights.label + round * weights.round + crossings * weights.crossing }
+  return { lines, pairs, bent, through, shared, label, round, crossings, cost: through * weights.through + shared * weights.shared + label * weights.label + round * weights.round + crossings * weights.crossing }
 }
 
 function measureOf({ through, shared, label, round, crossings, cost }: Reading): TidyMeasure {
@@ -379,7 +432,7 @@ function measureOf({ through, shared, label, round, crossings, cost }: Reading):
 
 /** The whole drawing as a tidy judges it: the check's four counts about connectors, the crossings, and the cost. With a loop weighted 0 the loops are not looked for. */
 export function measureDrawing(doc: ArchDocument, weights: TidyWeights = TIDY_WEIGHTS): TidyMeasure {
-  return measureOf(read(doc, groundOf(doc, weights)))
+  return measureOf(read(doc, groundOf(doc, withoutSteps(weights))))
 }
 
 /**
@@ -484,18 +537,21 @@ function candidate(doc: ArchDocument, edge: EdgeItem, reading: Reading, ground: 
 /**
  * The candidate of one connector of a document: the connector given up, a right-angled one with the best of
  * the 25 pairs of sides in the flat view, the other connectors as they stand. With a crossing weighted 0 it chooses as
- * `chooseSides` does; a loop has no price here, for whoever asks judges the drawing. `told` hears the work as `planTidy` tells it: what it throws ends the asking.
+ * `chooseSides` does; neither a loop nor a bent step has a price here, for whoever asks judges the drawing. `told` hears the work as `planTidy` tells it: what it throws ends the asking.
  */
 export function candidateOf(doc: ArchDocument, id: ID, weights: TidyWeights = TIDY_WEIGHTS, told?: Count): EdgeItem | null {
   const drawn = openLaidApart(doc)
   const edge = drawn.edges[id]
   if (!edge) return null
-  const ground = groundOf(drawn, withoutLoops(weights), told)
+  const ground = groundOf(drawn, withoutSteps(withoutLoops(weights)), told)
   return candidate(drawn, edge, read(drawn, ground), ground, ground.weights)
 }
 
 /** The weights with no price for a loop: most ways that turn back twice are none, and only a reading knows. */
 const withoutLoops = (weights: TidyWeights): TidyWeights => ({ ...weights, round: 0 })
+
+/** The weights with no price for a bent step: for whoever asks for no plan, and then none is looked for. */
+const withoutSteps = (weights: TidyWeights): TidyWeights => ({ ...weights, bent: 0 })
 
 /* --------------------------------------------------------------------- the plan */
 
@@ -584,6 +640,40 @@ function mended(drawing: Drawing, may: ReadonlySet<ID>, ground: Ground, careful?
   }
 }
 
+/** The cost of a drawing with its bent steps priced. */
+const withSteps = ({ cost, bent }: Reading, weights: TidyWeights): number => cost + bent.length * weights.bent
+
+/** Whether a reading leaves the check no more to find about connectors than another. */
+const noMoreToFix = (then: TidyMeasure, reading: TidyMeasure): boolean => then.through <= reading.through && then.shared <= reading.shared && then.label <= reading.label && then.round <= reading.round
+
+/**
+ * The bent steps of a drawing led straight. Each is given up, and while others still hold it off its line, those
+ * that arrive where it leaves or leave where it arrives choose their sides anew. The drawing is taken so where that
+ * is worth its crossings, the check finds no more, and all the steps together take no more than `CROSSINGS_FOR_STEPS`.
+ * `careful` is as in `mended`. At the bound of the work no further connector is asked.
+ */
+function straightened(drawing: Drawing, may: ReadonlySet<ID>, ground: Ground, careful?: TidyMeasure): Drawing {
+  let { now, reading } = drawing
+  const most = Math.min(reading.crossings + CROSSINGS_FOR_STEPS, careful?.crossings ?? Infinity)
+  for (const step of drawing.reading.bent) {
+    if (!may.has(step) || !reading.bent.includes(step)) continue
+    if (atBound(ground)) break
+    const { source, target } = now.edges[step]
+    let tried = withEdges(now, [givenUp(now.edges[step])])
+    let then = read(tried, ground)
+    for (const { edge } of reading.lines) {
+      if (atBound(ground) || !then.bent.includes(step)) break
+      if (edge.id === step || !may.has(edge.id) || (edge.target.nodeId !== source.nodeId && edge.source.nodeId !== target.nodeId)) continue
+      const next = candidate(tried, edge, then, ground, withoutLoops(ground.weights))
+      if (sameRoute(next, edge)) continue
+      tried = withEdges(tried, [next])
+      then = read(tried, ground)
+    }
+    if (noMoreToFix(then, reading) && then.crossings <= most && withSteps(then, ground.weights) < withSteps(reading, ground.weights)) ({ now, reading } = { now: tried, reading: then })
+  }
+  return { now, reading }
+}
+
 /**
  * The plan of one press for the connectors `ids` of the open diagram (the ones a person can reach).
  * `whole`: they were pointed at, and are given up whatever comes of it; otherwise the careful way.
@@ -649,10 +739,10 @@ export function planTidy(
         const turned = turnedTo(now, now.edges[id], reading, ground, ground.weights)
         if (!turned) continue
         const { now: tried, reading: then } = turned
-        // The careful way takes nothing that leaves more for the check, more crossings or a higher cost.
+        // The careful way takes nothing that leaves more for the check, more crossings or a higher cost, the bent steps priced.
         const better = whole
           ? then.cost < reading.cost
-          : then.through <= reading.through && then.shared <= reading.shared && then.label <= reading.label && then.round <= reading.round && then.crossings <= reading.crossings && then.cost <= reading.cost
+          : noMoreToFix(then, reading) && then.crossings <= reading.crossings && withSteps(then, weights) <= withSteps(reading, weights)
         if (!better) continue
         now = tried
         reading = then
@@ -675,14 +765,14 @@ export function planTidy(
   // A pair on one line that the drawing still holds is mended: the reference, where both tries end on a pair,
   // is left with 60 crossings and nothing for the check.
   const may = new Set(order)
-  /** The careful way settles once more after a mend, until there is nothing to mend: a second press finds nothing to do. */
+  /** The careful way settles once more after a mend or a step led straight, until there is neither: a second press finds nothing to do. */
   const mendedWithCare = (from: Drawing & { rounds: number }): Drawing & { rounds: number } => {
-    const next = mended(from, may, ground, before)
+    const next = straightened(mended(from, may, ground, before), may, ground, before)
     if (next.now === from.now || atBound(ground)) return { ...next, rounds: from.rounds }
     const again = settle(order, next)
     return mendedWithCare({ ...again, rounds: Math.max(from.rounds, again.rounds) })
   }
-  const { now, reading, rounds } = whole ? { ...mended(settled, may, ground), rounds: settled.rounds } : mendedWithCare(settled)
+  const { now, reading, rounds } = whole ? { ...straightened(mended(settled, may, ground), may, ground), rounds: settled.rounds } : mendedWithCare(settled)
 
   const edges: Record<ID, EdgeItem> = {}
   let handMadeGone = 0
@@ -713,6 +803,7 @@ export function planTidy(
     straightThrough: through.filter(({ edge }) => edge.routing === 'straight').length,
     curvedThrough: through.filter(({ edge }) => edge.routing === 'curved').length,
     round: left.filter((line) => line.round).length,
+    bent: reading.bent.length,
     before: measureOf(before),
     after: measureOf(reading),
     rounds,

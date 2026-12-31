@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { NAME_ON_BODY, shareInside } from '../../geometry/onOtherBody'
 import type { Box } from '../factory/plateLayout'
-import { boxesMeet, layOutNames, NAME_FAR, NAME_FAR_STEP, namePlaces, nameTie } from './nameRules'
+import { boxesMeet, layOutNames, NAME_FAR, NAME_FAR_STEP, namePlaces, nameTie, tieOutOf } from './nameRules'
 import type { NameAsk, NameStage, Pt } from './nameRules'
 
 /** Names of a bakery in the 3D view: the bench, and what stands round it. */
@@ -41,7 +41,7 @@ describe('a name and the body of another shape', () => {
     expect([...at([ask()], flat).names.values()].map((put) => put.place)).toEqual(['under'])
   })
 
-  it('looks for a place on no other shape first, and stands where less than half of it is on one before it goes further out', () => {
+  it('looks for a place on no other shape first, further out too, and then stands where less than half of it is on one', () => {
     const under = place('under')
     const low = solid('oven', { ...oven.box, y: under.y + under.height * (1 - NAME_ON_BODY) + 1 })
     expect(at([ask()], among([low])).names.get('bench')).toMatchObject({ place: 'over' })
@@ -52,6 +52,43 @@ describe('a name and the body of another shape', () => {
   it('begins at the edge of its shape on no other, also with the middle of another shape nearer', () => {
     const near = solid('near', box(540, 380, 60, 60))
     expect(at([ask({ width: 170 })], among([oven, shelf, door, near])).names.get('bench')).toMatchObject({ place: 'right', near: false })
+  })
+
+  it('takes a place that touches no other body before one that touches some, also where the middle of another shape is nearer', () => {
+    // The next shape of a row that steps down to the left: its upper right corner is under the name.
+    const under = place('under')
+    const next = solid('next', box(under.x - 60, under.y + 6, 60 + under.width * 0.4, 80))
+    const near = solid('near', box(522, 230, 60, 60))
+    const over = { before: [place('over')] }
+    for (const more of [{}, { behind: true }, { hand: true }]) {
+      expect(at([ask(more)], among([next])).names.get('bench')).toMatchObject({ place: 'over' })
+      expect(at([ask(more)], among([next, near], over)).names.get('bench')).toMatchObject({ place: 'right' })
+    }
+    // One that touches it with no more than its very edge gives way to one that touches nothing.
+    const edge = solid('edge', box(under.x - 60, under.y + 6, 62, 80))
+    expect(at([ask()], among([edge])).names.get('bench')).toMatchObject({ place: 'over' })
+    // On the face of its own shape a name is that shape's.
+    const face = ask({ lies: 'face', width: 116 })
+    const beside = solid('beside', box(518 - 1, 300, 90, 90))
+    expect(at([face], among([beside])).names.get('bench')).toMatchObject({ place: 'face' })
+  })
+
+  it('has its small line up to its shape where it stands under it and touches another, and none where it touches none', () => {
+    const under = place('under')
+    const next = solid('next', box(under.x - 60, under.y + 6, 60 + under.width * 0.4, 160))
+    const full = among([next], { before: [box(0, 0, 1000, 298), box(521, 298, 400, 200), box(0, 298, 399, 200)] })
+    for (const top of [undefined, under.y + 9]) {
+      const put = at([ask({ top })], full).names.get('bench')!
+      expect(put).toMatchObject({ place: 'under' })
+      expect(nameTie(put)).toBe('up')
+      // It runs all the way: from the top of the name to where the clear of its shape ends.
+      expect(tieOutOf(put)).toBe(top === undefined ? 0 : 9)
+      expect(nameTie(put, true)).toBeNull()
+    }
+    expect(nameTie(at([ask()], among([])).names.get('bench')!)).toBeNull()
+    // The flat view hands in no bodies, and has no such line.
+    const flat = { ...full, shapes: full.shapes.map(({ id, box }) => ({ id, box })) }
+    expect(nameTie(at([ask()], flat).names.get('bench')!)).toBeNull()
   })
 
   it('stands further out, on no shape, with its hairline all the way, before it is left out', () => {
@@ -117,5 +154,33 @@ describe('a name and the body of another shape', () => {
     const again = layOutNames(asks.map((one) => ({ ...one, was: first.names.get(one.id)?.place ?? null, wasOut: first.names.get(one.id)?.out ?? 0 })), on)
     expect(first.names.size).toBeGreaterThan(20)
     expect(places(again.names)).toEqual(places(first.names))
+  })
+
+  it('goes from the words it stands on to a free place, and never to one that another name stands at', () => {
+    const [mine, other] = [solid('mine', box(300, 200, 40, 40)), solid('other', box(300, 266, 40, 40))]
+    const on: NameStage = { ...among([]), frame: { width: 1000, height: 500 }, shapes: [mine, other], before: [box(280, 170, 80, 28), box(200, 200, 98, 40)], words: [box(345, 205, 60, 30)] }
+    const asks = [mine, other].map(({ id, box: shape }): NameAsk => ({ id, width: 50, height: 16, lies: 'under', shape }))
+    const places = (was: Array<NameAsk['was']>, home?: typeof was, still = false) => [...layOutNames(asks.map((one, i) => ({ ...one, was: was[i], home: home?.[i] })), on, { goHome: home !== undefined, still }).names.values()].map(({ id, place }) => [id, place]).sort()
+    expect(places(['right', 'over'])).toEqual([['mine', 'right'], ['other', 'over']])
+    expect(places(['right', 'under'])).toEqual([['mine', 'under'], ['other', 'under']])
+    // With the camera as it stood it goes nowhere: what is free for a moment, as a bar goes, moves no name.
+    expect(places(['right', 'under'], ['right', 'under'])).toEqual([['mine', 'right'], ['other', 'under']])
+    expect(places(['right', 'under'], undefined, true)).toEqual([['mine', 'right'], ['other', 'under']])
+  })
+
+  it('comes to rest in crowds of every kind, among words of connectors too', () => {
+    let seed = 7
+    const next = (most: number): number => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648) * most
+    const said = (names: ReadonlyMap<string, { id: string; place: string; out?: number }>) => [...names.values()].map(({ id, place, out }) => `${id} ${place} ${out ?? 0}`).sort()
+    for (let crowd = 0; crowd < 40; crowd++) {
+      const shapes = Array.from({ length: 50 }, (_, i) => solid(`s${i}`, box(next(900), next(440), 30 + next(50), 25 + next(40))))
+      const words = Array.from({ length: crowd % 2 ? 12 : 0 }, () => box(next(900), next(450), 40 + next(80), 18))
+      const on: NameStage = { ...among([]), frame: { width: 1000, height: 500 }, shapes, words }
+      const asks = shapes.map(({ id, box: shape }, i): NameAsk => ({ id, width: 60 + (i % 5) * 9, height: 16, lies: 'under', shape, behind: i % 4 === 0 }))
+      const first = layOutNames(asks, on).names
+      const stood = asks.map((one) => ({ ...one, was: first.get(one.id)?.place ?? null, wasOut: first.get(one.id)?.out ?? 0, home: first.get(one.id)?.place ?? null }))
+      expect(said(layOutNames(stood, on).names)).toEqual(said(first))
+      expect(said(layOutNames(stood, on, { goHome: true }).names)).toEqual(said(first))
+    }
   })
 })

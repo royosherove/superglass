@@ -310,10 +310,11 @@ test('in a picture of some shapes in the frame of the whole diagram a readable n
   await page.setViewportSize({ width: 1280, height: 720 })
   // The Basic interface: a picture of a plain diagram is drawn in it.
   await openApp(page, 'sample=agent-platform-2027&mode=3d&app=basic')
+  // The names of the layers keep off those of the shapes in a picture: with the readable names off they stand elsewhere, and their px are no name of a shape.
+  // Off before the names have opened: a name keeps its place from then on, and takes no room that is let go later.
+  await page.evaluate(() => window.__app.chooseLayerNames('never'))
   await viewAtRest(page)
   await namesHaveOpened(page)
-  // The names of the layers keep off those of the shapes in a picture: with the readable names off they stand elsewhere, and their px are no name of a shape.
-  await page.evaluate(() => window.__app.chooseLayerNames('never'))
 
   // Eight shapes from all over the drawing, and four of those: a name is held with and without its neighbours.
   const { document, eight } = await page.evaluate(() => {

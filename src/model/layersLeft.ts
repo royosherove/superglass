@@ -1,4 +1,5 @@
 import { createFirstLayer } from './defaults'
+import { layerCalled } from './layerCalled'
 import { takeLayerAt } from './layerList'
 import type { ID, Layer, NodeItem } from './types'
 
@@ -91,7 +92,7 @@ export function lowestLayerInUse(diagram: Readonly<Stack>): Layer | undefined {
 }
 
 function named(layers: readonly Layer[]): string {
-  const names = layers.map((layer) => `“${layer.name.trim() || 'Unnamed layer'}”`)
+  const names = layers.map(layerCalled)
   return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 }
 

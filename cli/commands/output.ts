@@ -1,6 +1,6 @@
 import { realpathSync } from 'node:fs'
 import path from 'node:path'
-import { EXPORT_FORMATS, EXPORT_WHATS, isExportFormat, notExportedAs, refuseSecondFile, SHEET_CELLS_AT_MOST } from '../../server'
+import { cameraRead, EXPORT_FORMATS, EXPORT_WHATS, isExportFormat, NAMES_OF_THE_FLAT_VIEW, notExportedAs, refuseSecondFile, SHEET_CELLS_AT_MOST } from '../../server'
 import type { ExportFormat, ExportRequestOptions, ExportWhat } from '../../server'
 import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LAYERS_APART_WAY, ONLY_WAY, PHASE_WAY, isFlatView } from '../../server/pictureNames'
 import { FACTORY_LENS_IDS, PICTURE_SIZE } from '../../src/api'
@@ -149,12 +149,16 @@ async function withItsHeight(handle: DiagramHandle, format: ExportFormat, option
   return height === null ? options : { ...options, width, height }
 }
 
-/** The options of an export, from the command line. Flags first; `--option key=value` wins over them. */
+/**
+ * The options of an export, from the command line. Flags first; `--option key=value` wins over them. The camera has
+ * two names there, `view` and `camera`: it is read here too, because the command asks where it stands before it sends.
+ * @throws UsageError where the two differ
+ */
 export function exportOptions(args: Parsed, command: string): ExportRequestOptions {
   const pixels = { min: 16, max: 16384, integer: true }
   const pairs = list(args, 'option')
   const byKey = keyValues(pairs)
-  return {
+  const read = cameraRead<ExportRequestOptions>({
     ...runOptions(args, command),
     ...compact({
       mode: viewMode(args, command),
@@ -179,7 +183,9 @@ export function exportOptions(args: Parsed, command: string): ExportRequestOptio
     }),
     // Only `export` has a recording to name: `screenshot` hands on what was read.
     ...(command === 'export' ? takeAsTyped(pairs, byKey) : byKey),
-  }
+  })
+  if ('refused' in read) throw new UsageError(optionsInFlags(read.refused, command), command)
+  return read.options
 }
 
 /**
@@ -224,10 +230,10 @@ const ONLY_BY_KEY = ['quality', 'padding', 'pageSize', 'embedFont', 'fontFace', 
 
 /** Whether `command` takes an option of an export by its key alone, with no flag of its own. */
 const byKeyAlone = (field: string, command: string): boolean =>
-  field === 'slideTitles' || field === 'take' || field === 'layerNames' || field === 'sheets' || field === 'base' || ONLY_BY_KEY.includes(field) || Object.hasOwn(CHANGE_THE_FILM, field) || ((field === 'shapes' || field === 'labelMode') && command !== 'screenshot') || (FLAGS_OF_EXPORT_ALONE.includes(field) && command !== 'export')
+  field === 'slideTitles' || field === 'take' || field === 'layerNames' || field === 'sheets' || field === 'base' || field === 'camera' || ONLY_BY_KEY.includes(field) || Object.hasOwn(CHANGE_THE_FILM, field) || ((field === 'shapes' || field === 'labelMode') && command !== 'screenshot') || (FLAGS_OF_EXPORT_ALONE.includes(field) && command !== 'export')
 
 /** The keys of an export that a refusal names and the command line has a way to type: a flag, or --option. */
-const KEYS_SAID = `scenario|part|whatIf|lens|work|beat|time|what|movie|second|layersApart|layer|shapes|only|phase|slideTitles|includeView|take|script|hover|pointer|canvasTools|labels|labelMode|layerNames|sheets|base|view|mode|width|height|scale|background|theme|diagram|includeSubDiagrams|perLayer|duration|fps|${ONLY_BY_KEY.join('|')}`
+const KEYS_SAID = `scenario|part|whatIf|lens|work|beat|time|what|movie|second|layersApart|layer|shapes|only|phase|slideTitles|includeView|take|script|hover|pointer|canvasTools|labels|labelMode|layerNames|sheets|base|view|camera|mode|width|height|scale|background|theme|diagram|includeSubDiagrams|perLayer|duration|fps|${ONLY_BY_KEY.join('|')}`
 const SAID_BY_KEY = new RegExp(`"options\\.(${KEYS_SAID})"`, 'g')
 
 /** The flag of a key where the two are not one word. Two cross: the key view is --camera and the key mode is --view. */
@@ -235,6 +241,12 @@ const FLAG_OF_KEY: Readonly<Record<string, string>> = { whatIf: 'what-if', inclu
 
 export function optionsInFlags(message: string, command: string): string {
   return message.replace(SAID_BY_KEY, (_all, field: string) => (byKeyAlone(field, command) ? `--option ${field}` : `--${FLAG_OF_KEY[field] ?? field}`))
+}
+
+/** What the exporter says of a file, for whoever typed the command: by its flags, and with no word on labels that `screenshot` turned by itself. */
+function saidOfFile(said: string, args: Parsed, command: string): string {
+  const asked = command !== 'screenshot' || text(args, 'labels') !== undefined || keyValues(list(args, 'option')).labelMode !== undefined
+  return optionsInFlags(asked ? said : said.split(NAMES_OF_THE_FLAT_VIEW).map((part) => part.trim()).filter((part) => part !== '').join(' '), command)
 }
 
 /** The endings of a file of a kind of export, each with its dot: the ones that the MCP server holds a file to. */
@@ -291,7 +303,8 @@ async function exportOf(handle: DiagramHandle, ctx: Context, args: Parsed, forma
   const sized = asked === options ? undefined : (pictureSize(file.bytes) ?? { width: asked.width, height: asked.height })
   const how = `${size(file.bytes.byteLength)}, ${sized === undefined ? '' : `${sized.width} x ${sized.height}, `}rendered ${file.renderer === 'browser' ? 'by the app in headless Chromium' : 'in Node'}`
   // Said under "Wrote ...", each on a line of its own: which phase the file is of, what it leaves out, and last where its camera stands.
-  const under = [...(file.phase === undefined ? [] : [fileOfPhaseSaid(file.phase)]), ...(file.said === undefined ? [] : [optionsInFlags(file.said, command)])]
+  const said = file.said === undefined ? '' : saidOfFile(file.said, args, command)
+  const under = [...(file.phase === undefined ? [] : [fileOfPhaseSaid(file.phase)]), ...(said === '' ? [] : [said])]
   if (file.camera !== undefined) under.push(file.camera)
   if (out === '-') {
     ctx.io.outBytes(file.bytes)
@@ -308,7 +321,7 @@ async function exportOf(handle: DiagramHandle, ctx: Context, args: Parsed, forma
   // drawing's file in a run of several never replaces a drawing.
   const { target, left } = run !== undefined && format === 'json' ? await writeDrawingAnew(where, file.bytes) : { target: await writeOutput(where, file.bytes, { replace: out !== undefined }), left: false }
   return {
-    json: { ...identity(handle), format, out: target, bytes: file.bytes.byteLength, ...sized, mime: file.mime, renderer: file.renderer, ...(file.phase === undefined ? {} : { phase: file.phase }), ...(file.said === undefined ? {} : { said: file.said }), ...(file.camera === undefined ? {} : { camera: file.camera }), ...(left ? { unchanged: true } : replaced ? { replaced } : {}) },
+    json: { ...identity(handle), format, out: target, bytes: file.bytes.byteLength, ...sized, mime: file.mime, renderer: file.renderer, ...(file.phase === undefined ? {} : { phase: file.phase }), ...(said === '' ? {} : { said }), ...(file.camera === undefined ? {} : { camera: file.camera }), ...(left ? { unchanged: true } : replaced ? { replaced } : {}) },
     text: [left ? `Left ${pathSaid(target)} as it is: it holds this drawing already.` : `Wrote ${pathSaid(target)} (${how})`, ...under].join('\n'),
   }
 }
@@ -744,7 +757,7 @@ function sheetAsked(ctx: Context, args: Parsed): Promise<Outcome> {
     const flagged = optionsInFlags(`"options.${key}"`, 'screenshot')
     return flagged.startsWith('--') ? flagged : `--option ${showBare(key)}`
   }
-  return sheetOfMany(ctx, args, { ...options, ...(shapes === undefined ? {} : { shapes }), ...(labels === undefined ? {} : { labelMode: labels }) }, flagOf)
+  return sheetOfMany(ctx, args, { ...options, ...(shapes === undefined ? {} : { shapes }), ...(labels === undefined ? {} : { labelMode: labels }) }, flagOf, (sentence) => optionsInFlags(sentence, 'screenshot'))
 }
 
 const screenshotCommand: Command = {
@@ -848,8 +861,9 @@ Examples
     const shapes = names(args, 'shapes')
     if (shapes !== undefined) options.shapes = shapes
     // A picture to read: in 3D the labels face the camera unless asked otherwise. The drawing has not been read: the server answers for a saved view.
-    const labels = oneOf(text(args, 'labels'), '--labels', LABELS_ASKED) ?? 'billboard'
-    if (!isFlatView({ mode: options.mode, camera: options.view, views: [] }) && options.labelMode === undefined) options.labelMode = labels
+    const flat = isFlatView({ mode: options.mode, camera: options.view, views: [] })
+    const labels = options.labelMode ?? oneOf(text(args, 'labels'), '--labels', LABELS_ASKED) ?? (flat ? undefined : 'billboard')
+    if (labels !== undefined) options.labelMode = labels
     // A size of its own, unless the caller chose one (or a scale, which is a size).
     const sized = options.width === undefined && options.height === undefined && options.scale === undefined ? { ...SCREENSHOT_SIZE, ...options } : options
     return filesOrFile(ctx, args, format, out, sized, 'screenshot')

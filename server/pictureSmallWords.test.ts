@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createFromOps, type Op } from '../src/api/ops'
+import { createDocument, createEdge, createNode } from '../src/model/defaults'
 import type { ArchDocument } from '../src/model/types'
 import { Exporter } from './render'
 import type { ExportRequestOptions } from './render'
@@ -63,5 +64,34 @@ describe('a picture whose connectors have words', () => {
     expect(await said(doc, { mode: '2d', layer: low })).toBeUndefined()
     expect(await said(doc, { mode: '2d', only: ['s0', 's1'] })).toMatch(/^The words of 1 connector are/)
     for (const part of [{ shapes: ['s0', 's1'] }, { framing: 'view' }, { view: 'top' }]) expect(await said(doc, part), JSON.stringify(part)).toBeUndefined()
+  })
+})
+
+/** Shelves in rows, more than have a plate for each of their names from the usual view. */
+function rows(row: number, deep: number): ArchDocument {
+  const doc = createDocument('Bakery')
+  for (let at = 0; at < row * row; at++) doc.nodes[`s${at}`] = createNode({ id: `s${at}`, kind: 'art', label: `Rye bread shelf ${at}`, layerId: doc.layers[0].id, x: (at % row) * 200, z: Math.floor(at / row) * deep, size: { width: 60, depth: 40, height: 10 } })
+  return doc
+}
+
+describe('a picture whose shapes have names', () => {
+  it('says the names that are too small to read in 3D, before the words of connectors, and nothing in the flat view', async () => {
+    const doc = rows(9, 70)
+    expect(await said(doc)).toMatch(/^The names of 6 shapes are too small to read in this picture \(about 6 px high\): "Rye bread shelf 18", "Rye bread shelf 19", "Rye bread shelf 20" and 3 more\. A picture of 3200 x 2000 px makes them 11 px\.$/)
+    expect(await said(doc, { mode: '2d' })).toBeUndefined()
+    doc.edges.e1 = createEdge({ id: 'e1', source: 's0', target: 's1', label: 'fills' })
+    expect(await said(doc)).toMatch(/^The names? of \d+ shapes? (is|are) too small .* px\. The words of 1 connector are too small /)
+  })
+
+  it('reckons with the size of the file that was made, and with the camera that was asked', async () => {
+    const doc = rows(9, 70)
+    expect(await said(doc, { view: 'clearest' })).toBeUndefined()
+    Object.assign(page, { width: 3200, height: 2000 })
+    expect(await said(doc)).toBeUndefined()
+  })
+
+  it('says nothing of a part of the drawing, of a frame that is not fitted and where every name was asked to lie', async () => {
+    const doc = rows(9, 70)
+    for (const part of [{ shapes: ['s9', 's10'] }, { only: ['s9', 's10'] }, { framing: 'view' }, { labelMode: 'flat' }] satisfies ExportRequestOptions[]) expect(await said(doc, part), JSON.stringify(part)).toBeUndefined()
   })
 })

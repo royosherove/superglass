@@ -546,6 +546,15 @@ everyday-receipt
 everyday-home
 everyday-door-key
 business-apps-crm
+business-apps-erp
+business-apps-help-desk
+business-apps-accounting-app
+business-apps-hr-system
+business-apps-marketing-app
+business-apps-web-shop
+business-apps-web-analytics
+business-apps-spreadsheet
+business-apps-data-connector
 business-apps-salesforce
 business-apps-hubspot
 business-apps-dynamics-365

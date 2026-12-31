@@ -4,14 +4,15 @@ import { measuredAs, typeFor } from '../look/brandType'
 import type { BrandType } from '../look/brandType'
 import { nodeLabelPlacement } from '../model/defaults'
 import { contentOf, diagramAsDocument, flattenToRoot } from '../model/diagrams'
-import { footprintBounds, leastAndMost, nodeBaseY } from '../model/geometry'
+import { footprintBounds, leastAndMost, nodeBaseY, rotateLocal } from '../model/geometry'
 import { captionFloats, labelFloats } from '../model/labelFloats'
 import { visibleEdges, visibleNodes } from '../model/layers'
 import { documentAsDrawn } from '../model/linkedDiagram'
+import { radiusDrawn } from '../model/radiusWord'
 import type { ArchDocument, ID, NodeItem, Vec2, Vec3 } from '../model/types'
 import { wordsAreAll } from '../model/wordsAreAll'
-import { cornersOnFace, isSmall, layOutNames, lineWidth, nameBlock, NAME_FLOOR, nameOrder, readableSize, seenAcross, sizeBehind, wordsOnTwoLines } from '../scene/names/nameRules'
-import { captionWidth, faceLabelBox, floatingLabelWidth, nameOnStage, standingSize } from '../scene/nodes/labelLayout'
+import { arcShare, cornersOnFace, isSmall, layOutNames, lineWidth, nameBlock, NAME_FLOOR, nameOrder, readableSize, seenAcross, sizeBehind, wordsOnTwoLines } from '../scene/names/nameRules'
+import { captionWidth, cornerTitle, faceLabelBox, floatingLabelWidth, nameOnStage, standingSize } from '../scene/nodes/labelLayout'
 import { displayText, wrapLines } from '../scene/nodes/labelText'
 import { fitScale, fontVariant } from '../scene/nodes/textFit'
 import { show } from './fields'
@@ -36,8 +37,15 @@ export function opened(doc: ArchDocument, diagramId: ID | null): ArchDocument | 
 /** How wide a line of a connector's label is drawn at a size of text. */
 export const labelLineWidth = (line: string, size: number): number => lineWidth(line, size, fontVariant(false, false))
 
+/** One name as the rules of the plates are asked for it, and as they rank it. */
+type NameAsk = Parameters<typeof layOutNames>[0][number]
+type NameRank = Parameters<typeof nameOrder>[0][number]
+type Asked = NameRank & { ask: NameAsk }
+
 /** The size of the picture `screenshot_diagram` and `superglass screenshot` take unless one is given. */
 export const PICTURE_SIZE = { width: 1600, height: 1000 }
+/** The largest side of the page that draws a picture, and of a picture that a sentence names. */
+export const PICTURE_MOST = 4096
 /** The least height of letters that can be read, in pixels. */
 export { NAME_FLOOR }
 
@@ -267,6 +275,35 @@ function lyingHere(view: ArchDocument, baseOf: (node: NodeItem) => number): Lyin
   })
 }
 
+/** The title of a zone, as it lies in the zone's own corner. The app writes one that is too small on a plate as well, before the names of most shapes. */
+export interface ZoneTitle {
+  node: NodeItem
+  /** Where its first row begins, on the ground, and the zone's corners: north-west, north-east, south-east, south-west. */
+  begins: Vec2
+  corners: Vec2[]
+  lines: string[]
+  /** True where it stands up and faces the camera. */
+  floats: boolean
+}
+
+/** The titles of the zones of the open diagram. Not of a zone that opens a diagram: its title makes way for a mark, and whether it finds a place is the page's to say. */
+export const zoneTitles = (view: ArchDocument): ZoneTitle[] =>
+  measuredAs(view, () =>
+    visibleNodes(view).flatMap((node): ZoneTitle[] => {
+      if (node.kind !== 'zone' || node.label.trim() === '' || node.explodesTo) return []
+      const { size, position, style } = node
+      const stands = standingSize(node)
+      const title = cornerTitle(stands, style.fontSize, 0, radiusDrawn(node.kind, stands, style))
+      const [wide, deep] = [size.width / 2, size.depth / 2]
+      const corners = [[-wide, -deep], [wide, -deep], [wide, deep], [-wide, deep]].map(([x, z]) => {
+        const turned = rotateLocal(node, x, z)
+        return { x: position.x + turned.x, z: position.z + turned.z }
+      })
+      const lines = wrapLines(displayText(node.label, style.font), title.width, (text) => lineWidth(text, style.fontSize, fontVariant(style.bold, style.italic), typeFor(style)))
+      return [{ node, begins: { x: position.x + title.x, z: position.z + title.z }, corners, lines, floats: labelFloats(view, node) }]
+    }),
+  )
+
 /** A place in a picture, y down. */
 interface InPicture {
   x: number
@@ -285,20 +322,51 @@ export interface SeenName {
   degree: number
 }
 
-/** What the plates of a picture are laid out among: the shapes as they are seen, each with the corners of its body, the frame, the names that a shape in front hides, and the words of connectors by their corners. */
+/** The title of a zone as a picture shows it: where it begins, with how many pixels a unit of the drawing takes there, one unit further along it and one unit up from it, and the corners of its zone. */
+export interface SeenTitle extends Omit<SeenName, 'lying' | 'here'> {
+  title: ZoneTitle
+  here: InPicture & { scale: number }
+}
+
+/** What the plates of a picture are laid out among: the shapes as they are seen, each with the corners of its body, the frame, the names that a shape in front hides, and the words of connectors, asked for only where a name looks for a place. */
 export interface AmongPlates {
   shapes: ReadonlyArray<{ id: ID; box: InPicture & { width: number; height: number }; body: readonly InPicture[] }>
   /** Whether the first of two shapes stands on or in the other. */
   standsIn: (id: ID, other: ID) => boolean
   frame: { width: number; height: number }
   behind: ReadonlySet<ID>
-  words: ReadonlyArray<readonly InPicture[]>
+  words: () => ReadonlyArray<InPicture & { width: number; height: number }>
+  titles: readonly SeenTitle[]
+  /** False in a picture that draws no plates, as every name of it was asked to lie. */
+  plates: boolean
 }
+
+/** How tall one unit of letters that lie is seen, from where a place of theirs, one unit along their line and one unit up from it are seen. */
+const acrossSeen = (here: InPicture, along: InPicture, up: InPicture): number => seenAcross({ x: along.x - here.x, y: along.y - here.y }, { x: up.x - here.x, y: up.y - here.y })
+
+/** A name that is too small to read as it lies, with no plate that shows it, and how high its letters are, in pixels. */
+export interface SmallName {
+  node: NodeItem
+  high: number
+}
+
+/** Letters from this height on, in pixels, can still be read; smaller ones are said, with what draws them as high as a name is drawn again. */
+export const READ_FROM = 8
+
+/** How far the size of a plate, in pixels, may differ on the page from what is reckoned here, with the place it stands at. */
+const PLATE_NEAR = 3
+
+/** Those of the names that cannot be read in a picture which is so many times as large as the stage that they were looked at on. */
+export const tooSmall = (names: readonly SmallName[], times = 1): SmallName[] => names.filter(({ high }) => high * times < READ_FROM)
 
 /** The names that no plate shows, and those of them that only the body of another shape keeps from one, each with that shape. */
 export interface WithoutPlate {
   names: ReadonlySet<ID>
   keptOff: ReadonlyMap<ID, ID>
+  /** Those that are drawn too small, but for the ones that a shape hides. */
+  small: SmallName[]
+  /** Those of them that find no plate either where the page frames the drawing by itself, and has a pixel or two more. Reckoned when it is asked. */
+  surelySmall: () => SmallName[]
 }
 
 /**
@@ -307,11 +375,12 @@ export interface WithoutPlate {
  * plate that the app draws them on. Each step is the scene's own rule. What else stands on a stage (texts, titles,
  * signs, numbers) is not told here, so a plate may have less room than this says and never more.
  */
-export function namesWithoutPlate(seen: readonly SeenName[], { shapes, standsIn, frame, behind, words }: AmongPlates, type?: BrandType): WithoutPlate {
+export function namesWithoutPlate(seen: readonly SeenName[], { shapes, standsIn, frame, behind, words, titles, plates }: AmongPlates, type?: BrandType): WithoutPlate {
   const boxes = new Map(shapes.map((shape) => [shape.id, shape.box]))
-  const asDrawn: Array<readonly InPicture[]> = [...words]
+  const asDrawn: Array<readonly InPicture[]> = []
+  const small: SmallName[] = []
   const asked = seen.flatMap(({ lying: { node, lies, drawnAt, lines }, here, along, up, corners, degree }, index) => {
-    const own = drawnAt * seenAcross({ x: along.x - here.x, y: along.y - here.y }, { x: up.x - here.x, y: up.y - here.y })
+    const own = drawnAt * acrossSeen(here, along, up)
     const shape = boxes.get(node.id)
     if (!shape) return []
     const hidden = behind.has(node.id)
@@ -319,6 +388,7 @@ export function namesWithoutPlate(seen: readonly SeenName[], { shapes, standsIn,
       asDrawn.push(corners)
       return []
     }
+    if (!hidden) small.push({ node, high: own })
     const size = hidden ? sizeBehind(own, drawnAt) : readableSize(drawnAt)
     const variant = fontVariant(node.style.bold, node.style.italic)
     const widthOf = (line: string): number => lineWidth(line, size, variant, node.style.font === undefined ? type : undefined)
@@ -327,12 +397,34 @@ export function namesWithoutPlate(seen: readonly SeenName[], { shapes, standsIn,
     const said = rows.length > 2 ? [rows[0]] : lines
     const onTwoLines = wordsOnTwoLines(said, lies, size, widthOf)
     const { width, height } = nameBlock(said.map(widthOf), size)
-    return [{
-      ...{ id: node.id, width, height, lies, shape, labelStays: rows.length > 2, ...(lies === 'under' && { top: here.y }), ...(hidden && { behind: true }), ...(onTwoLines && { onTwoLines }) },
-      ...{ pointed: false, selected: false, lit: false, sign: null, ends: false, zone: false, degree, area: node.size.width * node.size.depth, index },
-    }]
+    const ask: NameAsk = { id: node.id, width, height, lies, shape, labelStays: rows.length > 2, ...(lies === 'under' && { top: here.y }), ...(hidden && { behind: true }), ...(onTwoLines && { onTwoLines }) }
+    return [{ ...atRest(node, degree, index), ask }]
   })
-  const asks = nameOrder(asked).map(({ id, width, height, lies, shape, labelStays, top, behind: hidden, onTwoLines }) => ({ id, width, height, lies, shape, labelStays, top, behind: hidden, onTwoLines }))
-  const { names, keptOff } = layOutNames(asks, { frame, before: [], signs: [], tabs: [], lines: [], shapes, standsIn, asDrawn })
-  return { names: new Set(seen.map(({ lying }) => lying.node.id).filter((id) => !names.has(id))), keptOff }
+  if (!plates) return { names: new Set(seen.map(({ lying }) => lying.node.id)), keptOff: new Map(), small, surelySmall: () => small }
+  const asks = nameOrder<Asked>([...asked, ...titlesAsked(titles, asked.length, type)]).map(({ ask }) => ask)
+  const stage = { frame, before: [], signs: [], tabs: [], lines: [], shapes, standsIn, asDrawn, words: asks.length > 0 ? words() : undefined }
+  const { names, keptOff } = layOutNames(asks, stage)
+  const without = small.filter(({ node }) => !names.has(node.id))
+  const surelySmall = (): SmallName[] => {
+    if (without.length === 0) return []
+    const closer = layOutNames(asks.map((ask) => ({ ...ask, width: ask.width - PLATE_NEAR, height: ask.height - PLATE_NEAR / 2 })), stage).names
+    return without.filter(({ node }) => !closer.has(node.id))
+  }
+  return { names: new Set(seen.map(({ lying }) => lying.node.id).filter((id) => !names.has(id))), keptOff, small: without, surelySmall }
 }
+
+/** The place in the order of a shape that nobody has in hand. */
+const atRest = ({ id, kind, size }: NodeItem, degree: number, index: number): NameRank => ({ id, pointed: false, selected: false, lit: false, sign: null, ends: false, zone: kind === 'zone', degree, area: size.width * size.depth, index })
+
+/** The titles that are too small to read, as the app asks for their plates. */
+const titlesAsked = (titles: readonly SeenTitle[], from: number, type?: BrandType): Asked[] =>
+  titles.flatMap(({ title: { node, lines, floats }, here, along, up, corners, degree }, at) => {
+    const { fontSize, bold, italic, font } = node.style
+    const across = acrossSeen(here, along, up)
+    if (!isSmall(fontSize * (floats ? here.scale : across), fontSize)) return []
+    const size = readableSize(fontSize)
+    const { width, height } = nameBlock(lines.map((line) => lineWidth(line, size, fontVariant(bold, italic), font === undefined ? type : undefined)), size)
+    const [xs, ys] = [leastAndMost(corners.map(({ x }) => x)), leastAndMost(corners.map(({ y }) => y))]
+    const shape = { x: xs.least, y: ys.least, width: xs.most - xs.least, height: ys.most - ys.least }
+    return [{ ...atRest(node, degree, from + at), ask: { id: node.id, width, height, lies: 'corner', shape, corners, arc: arcShare(radiusDrawn(node.kind, node.size, node.style), node.size.width, across) } }]
+  })

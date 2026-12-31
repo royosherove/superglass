@@ -1111,7 +1111,7 @@ Exports in the AI factory interface (§4.20):
   `agentcore-on-aws` and `ticket-in-three-phases` (and, on one grid, `built-the-old-way` and
   `built-the-fast-lane`: `docs/how-superglass-is-built.md`);
   `workflow-3d`, `dev-workflow`, `factory-pack`, `ai-software-factory`, `abstract-one-station`,
-  `abstract-factory`, `open-factory-ticket-line` and `open-factory-page-line` (the four examples of the tab "Factory specs"), `whiteboard-workflow`, `layered-system`, `bike-share-at-night`, `event-pipeline`, `when-an-event-fails`, `recordings-to-tables`,
+  `abstract-factory`, `open-factory-ticket-line` and `open-factory-page-line` (the four examples of the tab "Factory specs"), `whiteboard-workflow`, `layered-system`, `bike-share-at-night`, `event-pipeline`, `when-an-event-fails`, `recordings-to-tables`, `apps-to-warehouse`,
   `release-in-steps`, `threats-and-fixes`, `threats-in-layers`, `c4-three-levels`, `c4-deployment`,
   `c4-in-layers`, `one-server-to-two-regions`, `moving-to-the-cloud` and `stations-on-the-network`; `five-loops`, `inner-loop`, `failed-run`, `review-by-risk` and `from-production`, the five examples of the tab "Loop engineering";
   `line-to-finish` ("A line to finish", a drawing with three things left to fix on purpose, which ships with no
@@ -3799,7 +3799,7 @@ and connectors' labels are not names.
   show (`layOutNames`), and at most `NAMES_MOST` (240) show at once. A name is held against the shapes
   near it alone, which the layout sorts into cells once (`shapeCells`).
 - **A name that a shape hides.** In 3D a name that lies flat shows as well where the body of another shape stands
-  before a quarter of its letters or more, or from the far side its own shape (`nameBehind` of
+  before a quarter of the letters of one of its lines or more, or from the far side its own shape (`nameBehind` of
   `src/geometry/behindBodies.ts`; `behindOnStage.ts` holds
   the bodies as the stage draws them). It takes a place over its shape, right, left or under it, first one that lies
   on no other shape and keeps clear of the words that stay as they are drawn, and never one on the face. Its letters
@@ -3808,6 +3808,17 @@ and connectors' labels are not names.
   is mostly behind another itself gets no such name. The bodies lie in cells of the ground, so a name asks those near
   it alone, and one layout takes `LOOKS_AT_MOST` looks at the most. The check, the count of a picture and the camera
   `clearest` ask the same rules (`src/api/hiddenIn3d.ts`), so a name that a plate shows is not told as hidden.
+  A name under 8 px high with no plate is told as too small to read and not as hidden (`namesWithoutPlate` of
+  `src/api/pictureNames.ts`; the sentence is made in `src/api/smallNames.ts`).
+  A picture whose names were all asked to lie draws no plates: `hiddenIn3d` is then asked with `plates` false, and a
+  name that its own shape hides is hidden.
+- **A name stands at its own shape.** In 3D a plate first takes a place that touches no other shape and none of the
+  words of a connector, at its shape or further out with its hairline. With no such place it may touch one, but no
+  name takes a place by itself with more than half of its block on the
+  body of another shape (`NAME_ON_BODY` of `src/geometry/onOtherBody.ts`, by the outline of the body as it is seen);
+  a shape that its own one stands on is no other (`standsIn`). At rest a name stays where it stands. Where bodies leave it no place it stands up to
+  `NAME_FAR` (28 px) further out with its hairline (`besideWithLine`), else it is left out, and the layout says which
+  shape keeps it away (`NameLayout.keptOff`), which the check counts as a hidden name. A name in hand always shows.
 - **What gives way** (the stage's texts know of each other through the book of `src/scene/factory/stageText.ts`).
   A line under a shape that is not kept gives way to a name in hand; the tags of a connector give way to the
   names; a name keeps off the words beside a sign and off the work that rests at a shape, and off every text and

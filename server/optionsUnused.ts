@@ -71,7 +71,7 @@ function noView(key: (typeof OF_THE_VIEW)[number], options: ExportRequestOptions
 /** The options that an export has, by their keys: a key that is none of them and is near one was meant as that one. */
 const OPTION_KEYS: readonly string[] = [
   ...Object.keys(TAKEN_BY),
-  ...['mode', 'view', 'theme', 'settle', 'timeout'],
+  ...['mode', 'view', 'camera', 'theme', 'settle', 'timeout'],
   ...['what', 'diagram', 'layer', 'shapes', 'only', 'phase', 'labelMode', 'layerNames', 'layersApart', 'projection', 'runNumbers'],
   ...['scenario', 'beat', 'time', 'part', 'whatIf', 'lens', 'work', 'movie', 'second', 'steps', 'run', 'scenarioName'],
   ...['sheetsOfOneSize', 'layerIds', 'take', 'script', 'hover', 'pointer', 'canvasTools'],
@@ -90,6 +90,9 @@ function notTaken(key: string, options: ExportRequestOptions, format: ExportForm
   if (key === 'scale' && PICTURES.includes(format) && (options.width !== undefined || options.height !== undefined)) return `the size is taken from ${SIZE_FROM[format]}.`
   return null
 }
+
+/** What `optionsUnused` says of names asked for a picture of the flat view: a caller that asked for none, and turns them by itself, takes it out of what was said. */
+export const NAMES_OF_THE_FLAT_VIEW = `"options.labelMode" changed nothing: ${FLAT_NAMES}`
 
 /** The sentences for this export of `doc`, the diagram that the file is of with the settings of its drawing; none where every option did something. */
 export function optionsUnused(options: ExportRequestOptions, what: ExportWhat, format: ExportFormat, doc: ArchDocument): string[] {
@@ -117,6 +120,8 @@ export function optionsUnused(options: ExportRequestOptions, what: ExportWhat, f
     for (const reason of reasons) said.push(`${listWords(named.filter((key) => noView(key, options, format) === reason).map((key) => `"options.${key}"`))} changed nothing: ${reason}`)
     if (options.labelMode !== undefined && format !== 'glb') unused('labelMode', FLAT_NAMES)
   } else {
+    // The picture that a PDF opens with is turned by a camera on purpose: its pages are flat all the same.
+    if (options.mode === '2d' && !isFlatView(picture) && format !== 'pdf') unused('mode', 'a camera is of the 3D view, so this is not the flat picture. Leave "options.view" out for the flat view from above.')
     if (options.labelMode !== undefined && isFlatView(picture)) unused('labelMode', FLAT_NAMES)
     if (options.labelMode === 'flat' && !isFlatView(picture) && cameraStandsNamesUp(options.view, doc.views)) {
       said.push('The names stand up all the same: a camera that looks down by less than 20 degrees stands every name up, whatever "options.labelMode" says.')

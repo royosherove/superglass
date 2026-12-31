@@ -2,7 +2,7 @@ import { isLoop } from '../model/loopLogic'
 import { readSankeys } from '../model/sankey'
 import type { ArchDocument, ID } from '../model/types'
 import { drawnConnectors } from './connectorCrossings'
-import { givenUp, planTidy, TIDY_WEIGHTS } from './connectorTidy'
+import { givenUp, leastWorkOf, planTidy, TIDY_WEIGHTS } from './connectorTidy'
 import type { TidyPlan } from './connectorTidy'
 import type { Count } from './layoutShapes'
 
@@ -95,14 +95,6 @@ export function tidiedAloneSays(counts: TidyCounts): string {
 }
 
 /**
- * The least work that a plan of so many connectors tells: its first reading of the drawing holds each pair of
- * them against each other (`read` of ./connectorTidy.ts), before any connector is asked.
- */
-function leastWorkOf(connectors: number): number {
-  return (connectors * (connectors - 1)) / 2
-}
-
-/**
  * Plans the tidy of every drawn connector of `doc`, the careful way, and ends at `workAtMost` (in the unit of a
  * layout's budget). `told` hears the work as it is done. The bound ended the plan where the work heard reached it.
  *
@@ -124,7 +116,7 @@ export function tidyConnectorsAlone(doc: ArchDocument, workAtMost: number, told?
   const { isBand } = readSankeys(doc)
   const choosable = asked.filter((edge) => !isLoop(edge) && !isBand(edge))
   const readings = among && choosable.some((edge) => givenUp(edge) !== edge) ? 2 : 1
-  const least = leastWorkOf(drawn.length) * readings
+  const least = leastWorkOf(drawn.length, readings)
   let heard = 0
   let due = 0
   const hears: Count = (units) => {

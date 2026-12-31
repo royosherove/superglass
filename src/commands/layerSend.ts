@@ -10,9 +10,10 @@ import { sheetsFitOwnShapes } from '../scene/stage/sheets/sheetFit'
 import { useDoc } from '../store/docStore'
 import { stands } from '../store/stands'
 import { useUI } from '../store/uiStore'
-import { NAME_ROOM, NAME_ROOM_ALONE, shortName } from '../ui/phases/words'
+import { NAME_ROOM, NAME_ROOM_ALONE } from '../ui/phases/words'
 import { currentDoc, goToLayer, keyHint, pruneSelection, toast, transact } from './context'
 import { shortcutLabel } from './registry'
+import { shortNameInMarks } from './shortNameInMarks'
 import { isSoloed, showOnlyLayer } from './solo'
 
 /**
@@ -41,7 +42,7 @@ import { isSoloed, showOnlyLayer } from './solo'
 
 /** A layer by its name in a sentence; `room`: the letters it has there, fewer where the sentence holds two names. */
 export function named(layer: Pick<Layer, 'name'>, room = NAME_ROOM_ALONE): string {
-  return `“${shortName(layer.name.trim(), room) || 'Unnamed layer'}”`
+  return shortNameInMarks(layer.name.trim() || 'Unnamed layer', room)
 }
 
 export function plural(count: number, one: string): string {

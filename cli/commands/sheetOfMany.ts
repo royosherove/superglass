@@ -14,8 +14,10 @@ import { commandName } from '../host/installed'
 import { diagramsAsked, labelsSaid, oneByOne, placeTyped, setIn } from '../many'
 import type { Item, Ran } from '../many'
 import { LONGEST_PATH, pathInMarks, pathSaid } from '../pathSaid'
+import { flattenToRoot, diagramAsDocument } from '../../src/model/diagrams'
 import { localExports } from '../render'
 import type { LocalExports } from '../render'
+import { saidOfSeveral } from '../saidOfSeveral'
 import { toCopy } from '../toCopy'
 import { expandHome, listsThem } from '../where'
 import { diagramsOfRun, heardStop } from './outputOfMany'
@@ -78,9 +80,11 @@ async function drawnSheet({ globals }: Context, cells: readonly DiagramOfRun[], 
     find: async () => {
       if (of instanceof CliError) throw of
       const { handle, inside } = of
+      const root = flattenToRoot((await handle.read()).document)
       return {
         diagram: inside?.id ?? null,
-        name: inside?.name ?? (await handle.read()).document.name,
+        name: inside?.name ?? root.name,
+        document: (inside === null ? null : diagramAsDocument(root, inside.id)) ?? root,
         picture: (ofCell) => handle.export('png', inside === null ? ofCell : { ...ofCell, diagram: inside.id }, by),
       }
     },
@@ -100,7 +104,7 @@ function oneWhole({ globals }: Context, { named }: DiagramOfRun, { mode, view }:
   return `${commandName()} screenshot ${drawing}${inside}${mode === '2d' ? ' --view 2d' : ''}${view === undefined ? '' : ` --camera ${toCopy(view, '<the camera>')}`}${placeTyped(globals)} --out one.png`
 }
 
-export async function sheetOfMany(ctx: Context, args: Parsed, typed: ExportRequestOptions, flagOf: (key: string) => string): Promise<Outcome> {
+export async function sheetOfMany(ctx: Context, args: Parsed, typed: ExportRequestOptions, flagOf: (key: string) => string, inFlags: (sentence: string) => string): Promise<Outcome> {
   refuseOtherOptions(args, typed, flagOf)
   // A value that no picture takes is refused before a diagram is read.
   const options = readSheetOptions(typed)
@@ -134,7 +138,7 @@ export async function sheetOfMany(ctx: Context, args: Parsed, typed: ExportReque
           const { label, named } = cells[place]
           if (cell.ok) {
             first ??= cells[place]
-            return { ...named, ...(cell.name === undefined ? {} : { name: cell.name }), ok: true, ...(cell.seenFrom === undefined ? {} : { seenFrom: cell.seenFrom }) }
+            return { ...named, ...(cell.name === undefined ? {} : { name: cell.name }), ok: true, ...(cell.seenFrom === undefined ? {} : { seenFrom: cell.seenFrom }), ...(cell.said === undefined ? {} : { said: cell.said.map(inFlags) }) }
           }
           const its = exitOf(cell.status)
           if (exit === EXIT.ok) exit = its
@@ -143,6 +147,7 @@ export async function sheetOfMany(ctx: Context, args: Parsed, typed: ExportReque
           return { ...named, ok: false, error: cell.error, exit: its }
         })
         lines.push(...viewsSaid(sheet.cells.map((cell, place) => ({ label: cells[place].label, ...(cell.ok ? { seenFrom: cell.seenFrom } : {}) }))))
+        lines.push(...saidOfSeveral(sheet.cells.flatMap((cell, place) => (cell.ok ? [{ label: cells[place].label, said: (cell.said ?? []).map(inFlags) }] : []))))
         const [from, to] = [cells[0].label, cells[cells.length - 1].label]
         return {
           json: { out: target, bytes: sheet.bytes.byteLength, width: sheet.width, height: sheet.height, ...(replaced ? { replaced } : {}), cells: json },

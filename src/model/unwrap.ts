@@ -1,3 +1,4 @@
+import { nameInMarksWhole } from '../api/labelSaid'
 import { conceptById, KINDS } from './defaults'
 import { countLinks, subDiagramsOf, trailOf } from './diagrams'
 import { isBadOutcome, resolveEdgeFactory, resolveNodeFactory, withoutRefs } from './factory'
@@ -149,7 +150,7 @@ export function unwrapRefusal(doc: ArchDocument, content: DiagramContent, shapeI
   if (!shape || !inner || Object.keys(inner.nodes).length === 0) return null
   if (holds(doc, inner.id, content)) return `${nameOf(shape)} opens the diagram it stands in.`
   const others = countLinks(doc, inner.id) - 1
-  if (others > 0) return `${others} other ${others === 1 ? 'shape opens' : 'shapes open'} “${inner.name}” too, so it cannot come out of this one.`
+  if (others > 0) return `${others} other ${others === 1 ? 'shape opens' : 'shapes open'} ${nameInMarksWhole(inner.name)} too, so it cannot come out of this one.`
   if (shape.locked) return `${nameOf(shape)} is locked: unlock it to unwrap it.`
   const own = content.layers.find((layer) => layer.id === shape.layerId)
   if (own?.locked) return `${own.name} is locked: unlock it to unwrap onto it.`

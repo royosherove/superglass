@@ -76,7 +76,7 @@ import type { MeasuredLine } from './nameLink'
 import { brandFontFor, loadNameFonts, measureName, monoFontsFor, pageHasMonoFace, paintName, plateOffset, plateOver, tabKey, tabReach } from './namePaint'
 import type { NameTab, NameWords } from './namePaint'
 import { roomBeforeMark, roomInZone, titleLines } from './titleMark'
-import { arcShare, atRest, awaitsSize, breakMeasure, cameraTaken, captureIsClip, choiceSeen, cornersOnFace, forcedNames, isSmall, layOutNames, lineWidth, lingers, looksForTabs, NAME_GONE, namesArriving, NO_CHOICE, NAME_ORDER, NAME_REFRESH, NAME_REST, NAME_STILL_HIDDEN, NO_STAGE, nameBlock, nameDrawOrder, nameFades, nameGround, nameInMono, nameOrder, namesAlone, namesInHand, nameStageKey, nameTie, ownSize, readableSize, readAgainst, restsAsOpened, seenAcross, sizeBehind, sizeWaited, stageRemembered, stepClock, stepName, tabInZone, tabSeen, titleInCorner, titleOnTabAt, whoseLine } from './nameRules'
+import { arcShare, atRest, awaitsSize, breakMeasure, cameraTaken, captureIsClip, choiceSeen, cornersOnFace, forcedNames, isSmall, layOutNames, lineWidth, lingers, looksForTabs, NAME_GONE, namesArriving, NO_CHOICE, NAME_ORDER, NAME_REFRESH, NAME_REST, NAME_STILL_HIDDEN, NO_STAGE, nameBlock, nameDrawOrder, nameFades, nameGround, nameInMono, nameOrder, namesAlone, namesInHand, nameStageKey, nameTie, ownSize, readableSize, readAgainst, restsAsOpened, seenAcross, sizeBehind, sizeWaited, stageRemembered, stepClock, stepName, tabInZone, tabSeen, tieOutOf, titleInCorner, titleOnTabAt, whoseLine } from './nameRules'
 import type { ChoiceKept, NameAsk, NameClock, NameLayout, NamePlace, NameRank, NameShown, NameSign, NameSpot, NameStage, NameTie, Pt, ZoneOfTab } from './nameRules'
 import { titleAgainst } from './standsOn'
 import { notesStoodOn, tagsOverTags, tagsOverWords, tagStanding, textAndNoteBoxes, wordsSeen, wordsStanding } from './textsAndNotes'
@@ -1441,9 +1441,11 @@ function Names() {
       if (tag) onTags.push({ id, shape: ask.shape, tag, rank })
       else ranks.push(rank)
     }
-    // The words of the connectors stay as they are drawn too. Both are asked only where a name that a shape hides looks for a place.
+    // Asked only where a name that a shape hides looks for a place.
     const anyBehind = ranks.some((rank) => rank.ask.behind)
-    if (anyBehind) asDrawn.push(...connectorWords(doc, (at) => seenAt(point.set(at.x, at.y, at.z), root, camera, width, height), unitSeen))
+    // In 3D a name keeps clear of the words of the connectors, at rest and where one comes: one that stands keeps its place while the view turns.
+    const looking = ranks.length > 0 && (!seen.moving || seen.refresh)
+    const words = in3d && looking ? connectorWords(doc, (at) => seenAt(point.set(at.x, at.y, at.z), root, camera, width, height), unitSeen) : undefined
     // Every text and note that this drawing shows: a name laid over one would hide its words. The name of a shape that stands on one may lie on it.
     const notes = textAndNoteBoxes(shapes, doc.nodes, wordsStand)
     // And so would a tag: the names whose tag meets such words are asked with the small ones, and where one finds
@@ -1572,7 +1574,7 @@ function Names() {
     // The bar over a selection, as `stageBars` read it in this very reading (never the page's box of this moment held against a reading a
     // quarter second old): the names of the selected shapes are laid out without it. The bar keeps off them, never they off the bar.
     const bar = selectionBarRead()
-    const stage: NameStage = { frame: { width, height }, before, rooms, signs, piles, tabs: quads, lines, shapes, standsIn: (id, other) => standsIn(doc.nodes[id], bases.get(id)!, doc.nodes[other], bases.get(other)!), covered, asDrawn: anyBehind ? asDrawn : undefined, ownBar: bar && { box: bar, over: new Set(ui.selection.nodeIds) }, tagsStand, ownNotes: notesStoodOn(asks, notes, state.gave) }
+    const stage: NameStage = { frame: { width, height }, before, rooms, signs, piles, tabs: quads, lines, shapes, standsIn: (id, other) => standsIn(doc.nodes[id], bases.get(id)!, doc.nodes[other], bases.get(other)!), covered, asDrawn: anyBehind ? asDrawn : undefined, words, ownBar: bar && { box: bar, over: new Set(ui.selection.nodeIds) }, tagsStand, ownNotes: notesStoodOn(asks, notes, state.gave) }
     // The places each name does not try in this drawing (`nameBars.ts`). No ground while the camera moves or
     // has only just stopped, nor while a diagram arrives: there the names are laid out by another rule, and
     // what a name leaves then it has not left for anything of its own doing.
@@ -1613,7 +1615,7 @@ function Names() {
     }
     state.asks = asks
     state.stage = stage
-    const first = layOutNames(asks, stage, { phase: 'first', stack, moving: seen.moving, refresh: seen.refresh, goHome: seen.atHome })
+    const first = layOutNames(asks, stage, { phase: 'first', stack, moving: seen.moving, refresh: seen.refresh, goHome: seen.atHome, still: seen.barsWait > performance.now() })
     state.layout = first
     if (choiceOn) {
       // The names first, the lines after. No line as drawn can take a name while a choice
@@ -1621,7 +1623,7 @@ function Names() {
       // where they hang. Then every other line is told whether it has room among the names as they stand, and
       // where the names stand under their shapes, before the lines of this very drawing are laid out.
       const own = after.filter((line) => line.own).map((line) => lineHangs(line.box, first.names.get(line.id)))
-      state.layout = layOutNames(asks, { ...stage, lines: own.map((box) => ({ id: whoseLine(box, lines), box })) }, { phase: 'second', from: first, stack, moving: seen.moving, refresh: seen.refresh, goHome: seen.atHome })
+      state.layout = layOutNames(asks, { ...stage, lines: own.map((box) => ({ id: whoseLine(box, lines), box })) }, { phase: 'second', from: first, stack, moving: seen.moving, refresh: seen.refresh, goHome: seen.atHome, still: seen.barsWait > performance.now() })
       state.both = true
       // With Numbers chosen the signs' words stand as with nothing chosen too: they keep off the names' own lines
       // alone, and a line of numbers keeps off a sign and its words.
@@ -1659,7 +1661,7 @@ function Names() {
     // a name stacked over its own line is not taken for a name that a line lies on.
     const today = state.stage.lines
     const lines = textBoxesOf('badges').map((box) => ({ id: whoseLine(box, today), box }))
-    const layout = state.both ? state.layout : layOutNames(state.asks, { ...state.stage, lines }, { phase: 'second', from: state.layout, stack: stackAsked(), moving: motion.current.moving, refresh: motion.current.refresh, goHome: motion.current.atHome })
+    const layout = state.both ? state.layout : layOutNames(state.asks, { ...state.stage, lines }, { phase: 'second', from: state.layout, stack: stackAsked(), moving: motion.current.moving, refresh: motion.current.refresh, still: motion.current.barsWait > performance.now(), goHome: motion.current.atHome })
     // Where the names in hand stand now (for an ordinary name they are part of what the stage stands like), and
     // how many lines are drawn.
     const stood = (standing.current.drawings = drawingLaidOut(standing.current.drawings, layout.names.values(), lines.length))
@@ -1737,7 +1739,7 @@ function Names() {
       // The hairline to its shape, where it stands over or beside it: painted in this very drawing, so that a
       // picture, which has no next drawing, has it too.
       const tie = nameTie(next.put, next.put.hand && state.outlined.has(named.id))
-      const tieOut = tie ? (next.put.out ?? 0) : 0
+      const tieOut = tie ? tieOutOf(next.put) : 0
       // And its words as this drawing has them, on one line or on two.
       const lines = linesOf(named, next.put.twoLines === true)
       // The tab under a title in its own corner, as this drawing sees it. A name that is going keeps the one it has.

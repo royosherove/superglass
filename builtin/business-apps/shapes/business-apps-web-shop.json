@@ -1,0 +1,12 @@
+{
+  "name": "Online shop",
+  "hint": "A shop on the web: its products, baskets and orders",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "like": "service",
+  "glyph": "presentation",
+  "style": { "fill": "#6b4e9b" },
+  "words": "ecommerce webshop storefront",
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 5706
+}

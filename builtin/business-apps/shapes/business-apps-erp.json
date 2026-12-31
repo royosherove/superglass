@@ -1,0 +1,12 @@
+{
+  "name": "ERP system",
+  "hint": "Runs a company's orders, buying, making and finance from one shared set of records",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "like": "service",
+  "glyph": "settings",
+  "style": { "fill": "#5a5f9e" },
+  "words": "purchasing",
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 5701
+}

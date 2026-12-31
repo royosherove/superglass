@@ -114,7 +114,7 @@ describe('the tabs of the examples, as they are today', () => {
       ['C4', ['c4-three-levels', 'c4-deployment', 'c4-in-layers']],
       ['Cloud', ['one-server-to-two-regions', 'moving-to-the-cloud', 'booking-site-in-layers']],
       ['Network', ['stations-on-the-network', 'office-network-in-layers']],
-      ['Data', ['event-pipeline', 'when-an-event-fails', 'recordings-to-tables']],
+      ['Data', ['event-pipeline', 'when-an-event-fails', 'recordings-to-tables', 'apps-to-warehouse']],
       ['Security', ['threats-and-fixes', 'threats-in-layers', 'threats-by-trust', 'attack-tree', 'data-flows', 'ride-request', 'stolen-access-key', 'ransomware-in-a-cloud-account', 'data-leaves-through-a-staff-account', 'six-threats-and-responses']],
       ['Process', ['workflow-3d', 'dev-workflow', 'whiteboard-workflow']],
       ['Operations', ['release-in-steps', 'watched-service-in-layers']],

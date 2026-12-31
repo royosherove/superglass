@@ -17,6 +17,11 @@ import { SOLID_FROM } from './standingBody'
 export const HIDDEN = 0.5
 /** The part of the letters of one line of a name that has to be behind them: a name of six letters that lacks two is not read, nor one of three lines that lacks a word. */
 export const NAME_HIDDEN = 0.25
+/**
+ * The part of a line of a name that its own shape has to be before. A shape lies along its name and takes the foot of
+ * every letter first, which leaves none of them read: the foot of four letters in seven is enough.
+ */
+export const NAME_CUT = 0.15
 /** Each line of a name is looked at in this many places along it and across it; one of several lines at each step along it once, at two heights in turn. */
 const ALONG = 7
 const ACROSS = 3
@@ -53,7 +58,15 @@ function filledOf(node: NodeItem): number {
 export function bodyOnStage(node: NodeItem, base: number): Body | null {
   const { height } = node.size
   if (node.kind === 'zone' || node.kind === 'text' || node.parts || !(height > 2) || node.style.opacity < SOLID_FROM) return null
-  return { node, height, ...standing(standingOutline(node).map((p) => ({ x: p.x + node.position.x, z: p.z + node.position.z })), base, base + height * filledOf(node)) }
+  return { node, height, ...standing(outlineOn(node).map((p) => ({ x: p.x + node.position.x, z: p.z + node.position.z })), base, base + height * filledOf(node)) }
+}
+
+/** The outline that each shape stands on, about its own middle: worked out once for a shape as it is, and asked about from every side. */
+const outlines = new WeakMap<NodeItem, readonly Vec2[]>()
+function outlineOn(node: NodeItem): readonly Vec2[] {
+  let outline = outlines.get(node)
+  if (!outline) outlines.set(node, (outline = standingOutline(node)))
+  return outline
 }
 
 /** So far over the top of another shape a shape stands on it still, in units. */
@@ -61,7 +74,7 @@ const RESTS = 2
 
 /** Whether a shape stands on or in another one, each at the height of its base: what is under its name is then the ground that it stands on. */
 export function standsIn(own: NodeItem, base: number, other: NodeItem, under: number): boolean {
-  return base >= under && base <= under + other.size.height + RESTS && pointInOutline(standingOutline(other), { x: own.position.x - other.position.x, z: own.position.z - other.position.z })
+  return base >= under && base <= under + other.size.height + RESTS && pointInOutline(outlineOn(other), { x: own.position.x - other.position.x, z: own.position.z - other.position.z })
 }
 
 /** The corners of a name that lies level at the height `y`: north-west, north-east, south-east, south-west; and its lines. */
@@ -120,6 +133,18 @@ export function hiderOfName(lines: readonly (readonly Vec3[])[], least: number, 
     if (hider) return lines.length === 1 ? hider : hiderOf(lines.flat(), 0, before)
   }
   return null
+}
+
+/** `hiderOfName` where the shape of the name itself is asked about too: that one hides it from `NAME_CUT` on. */
+export function hiderWithOwn(own: NodeItem, lines: readonly (readonly Vec3[])[], least: number, before: (at: Vec3) => readonly NodeItem[]): Hider | null {
+  const asked = new Map<Vec3, readonly NodeItem[]>()
+  const once = (at: Vec3): readonly NodeItem[] => {
+    let hiders = asked.get(at)
+    if (!hiders) asked.set(at, (hiders = before(at)))
+    return hiders
+  }
+  const hider = hiderOfName(lines, Math.min(least, NAME_CUT), once)
+  return hider && (hider.by.id === own.id || hiderOfName(lines, least, once)) ? hider : null
 }
 
 /** Whether two bodies stand in one another: they are drawn so, or it is a finding of the flat view. */
@@ -269,7 +294,7 @@ export function nameBehind(own: NodeItem, name: NameLies, { near, of, look }: Bo
     return among.filter((body) => standsBefore(body, at, way))
   }
   const before = standBefore(around)
-  const hider = hiderOfName(placesOnName(name), least, (at) => before(at).map(({ node }) => node))
+  const hider = hiderWithOwn(own, placesOnName(name), least, (at) => before(at).map(({ node }) => node))
   const body = hider && of.get(own.id)
   if (!body) return hider
   const [west, north, east, south] = body.around

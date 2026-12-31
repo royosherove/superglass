@@ -2,6 +2,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createDocument } from '../src/model/defaults'
 import type { ArchDocument } from '../src/model/types'
 import { startServer } from './app'
 import type { RunningServer } from './app'
@@ -47,7 +48,7 @@ const PICTURE = { bytes: new Uint8Array([1, 2, 3]) }
 const said = (error: unknown): { error: string; status: number } => ({ error: (error as Error).message, status: (error as ExportError).status ?? 500 })
 const cell = (id: string, more: Partial<{ diagram: string; name: string; picture: (options: ExportRequestOptions) => Promise<Awaited<ReturnType<CellFound['picture']>>> }> = {}): CellAsked => ({
   id,
-  find: async () => ({ diagram: null, name: `The ${id}`, picture: async () => PICTURE, ...more }),
+  find: async () => ({ diagram: null, name: `The ${id}`, document: createDocument(id), picture: async () => PICTURE, ...more }),
 })
 const texts = (): string[] => painted.texts.map(({ text }) => text)
 
@@ -176,7 +177,24 @@ describe('from where the cells of one sheet are seen', () => {
     // The words of another server are said short, on one line and in letters alone.
     const [other] = viewsSaid([oven, { label: 'mill', seenFrom: `above${String.fromCodePoint(10)}${'far '.repeat(90)}` }])
     expect([other.includes(String.fromCodePoint(10)), other.length < 200]).toEqual([false, true])
+    // Of many files as many are named as a sheet has.
+    expect(viewsSaid([oven, ...Array.from({ length: 24 }, () => shop)])[0]).toMatch(/; and 5 more\.$/)
     for (const alike of [[], [oven], [oven, { ...shop, seenFrom: oven.seenFrom }], [{ label: 'oven' }, { label: 'mill' }]]) expect(viewsSaid(alike)).toEqual([])
+  })
+})
+
+describe('what the options of a sheet change nothing of', () => {
+  const FLAT_NAMES = '"options.labelMode" changed nothing: the flat view draws every name as the drawing has it. It is for the 3D view.'
+  const cellsOf = async (options: SheetOptions): Promise<unknown[]> => (await makeSheet(painter, [cell('oven')], options, { said })).cells.map((made) => ('said' in made ? made.said : undefined))
+
+  it('is said with each cell, and of a cell where every option did something nothing is', async () => {
+    expect(await cellsOf({ mode: '2d', labelMode: 'flat' })).toEqual([[FLAT_NAMES]])
+    expect(await cellsOf({ mode: '3d', labelMode: 'flat' })).toEqual([undefined])
+  })
+
+  it('is not said of the names that nobody asked for, nor of the theme, which the paper of the sheet wears', async () => {
+    expect(await cellsOf({ mode: '2d' })).toEqual([undefined])
+    expect(await cellsOf({ theme: 'dark' })).toEqual([undefined])
   })
 })
 

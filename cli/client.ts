@@ -444,7 +444,7 @@ function numberTooLarge(ops: readonly unknown[]): ServerError | undefined {
 
 /** Whether a part of an answer says of one cell of a sheet that it was drawn, or why it was not. */
 const isSheetCell = (cell: unknown): cell is SheetCell =>
-  isRecord(cell) && (cell.name === undefined || typeof cell.name === 'string') && ((cell.ok === true && (cell.seenFrom === undefined || typeof cell.seenFrom === 'string')) || (cell.ok === false && typeof cell.error === 'string' && typeof cell.status === 'number'))
+  isRecord(cell) && (cell.name === undefined || typeof cell.name === 'string') && ((cell.ok === true && (cell.seenFrom === undefined || typeof cell.seenFrom === 'string') && (cell.said === undefined || (Array.isArray(cell.said) && cell.said.every((sentence) => typeof sentence === 'string')))) || (cell.ok === false && typeof cell.error === 'string' && typeof cell.status === 'number'))
 
 export class ArchClient {
   /** `http://127.0.0.1:4317` */
@@ -834,6 +834,7 @@ export class ArchClient {
     const shown = typeof alone === 'string' && /^[1-9]\d*$/.test(alone) ? Number(alone) : undefined
     const phase = decoded(sentHeader(answer.headers, 'phase')) || undefined
     const camera = decoded(sentHeader(answer.headers, 'camera')) || undefined
+    const seenFrom = decoded(sentHeader(answer.headers, 'seen-from')) || undefined
     const taken = { only: shown, phase }
     const untaken = (['only', 'phase'] as const).find((option) => options[option] !== undefined && taken[option] === undefined)
     if (untaken) throw new ServerOlder(this.url, named(untaken))
@@ -846,6 +847,7 @@ export class ArchClient {
       ...(shown === undefined ? {} : { only: shown }),
       ...(phase === undefined ? {} : { phase }),
       ...(camera === undefined ? {} : { camera }),
+      ...(seenFrom === undefined ? {} : { seenFrom }),
     }
   }
 

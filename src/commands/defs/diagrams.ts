@@ -24,10 +24,10 @@ import { pressIsFor } from '../../ui/linked/rowPress'
 import { switchYes, yesStands } from '../../ui/linked/standingYes'
 import type { MetCopy } from '../../ui/linked/opened'
 import { COPY_COMMANDS, previousHint } from '../../ui/linked/words'
-import { NAME_ROOM_ALONE, shortName } from '../../ui/phases/words'
 import { currentDoc, keyHint, onlySelectedNode, toast } from '../context'
 import type { CommandDef } from '../meta'
 import { shortcutLabel } from '../registry'
+import { shortNameInMarks } from '../shortNameInMarks'
 import { collapseDiagram } from './tools'
 
 /**
@@ -51,7 +51,7 @@ function plural(count: number, one: string): string {
 }
 
 function named(diagram: Pick<SubDiagram, 'name'>): string {
-  return `“${shortName(diagram.name.trim(), NAME_ROOM_ALONE) || 'Diagram'}”`
+  return shortNameInMarks(diagram.name.trim() || 'Diagram')
 }
 
 /** The diagram a shape explodes into, when it has one that exists. */

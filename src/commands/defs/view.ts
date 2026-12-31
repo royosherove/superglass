@@ -1,4 +1,5 @@
 import { NOT_BUNDLED } from '../../api/bundlesSaid'
+import { nameInMarksWhole } from '../../api/labelSaid'
 import { whyNoCable } from '../../geometry/routing'
 import { backgroundOf } from '../../model/backgroundOf'
 import { BACKGROUNDS } from '../../model/defaults'
@@ -170,7 +171,7 @@ function saveView(): void {
   // The place the view has after the save: while a drawing is presented it is laid after the slide in hand (../slides.ts).
   const slot = currentDoc().views.findIndex((view) => view.id === id) + 1
   const recall = slot <= SAVED_VIEW_SLOTS ? shortcutLabel(`view.saved.${slot}`) : undefined
-  toast(`Saved this view as “${name}”.${recall ? ` Press ${recall} to come back to it.` : ''}`, 'success')
+  toast(`Saved this view as ${nameInMarksWhole(name)}.${recall ? ` Press ${recall} to come back to it.` : ''}`, 'success')
 }
 
 /** The same trip the saved view's button in the panel makes: into the view it was saved in, then to its camera. */

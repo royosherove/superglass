@@ -941,12 +941,15 @@ operation in the sentence; `crossings`, how many pairs of connectors of a diagra
 `shape-behind`, a shape that is more than half behind another in the 3D view: `shapes` holds it and the one before
 it. One that shows more of itself all the same than the whole of the shape before it is left out, and so are two
 shapes that stand in one another; `hidden-in-3d`, a name of which another shape
-hides a quarter of the letters or more in the 3D view, where the plate that shows such a name has no room beside its shape: `shapes` holds the shape whose name it is and the one before it; `words-behind`, words of a
+hides a quarter of the letters of one line or more in the 3D view, where the plate that shows such a name has no
+room at its shape, and a name too small to read whose plate has room only on another shape: `shapes` holds the
+shape whose name it is and the other one; `words-behind`, words of a
 connector that a shape hides in 3D, with the shape in `shapes` and the connector in `connectors`; `words-on-head`,
 words of a connector that lie on an arrowhead in 3D that no shape hides, with the connector in `connectors`;
 `name-crossed`, a name under its shape with the line of a connector through its letters in 3D: `shapes` holds the
 shape and `connectors` the line; `names-meet`, two names under shapes of two layers that run into each other in 3D,
-with both shapes in `shapes`; `copy-original`, a
+with both shapes in `shapes`; `small-in-3d`, the names under 8 px high in a 3D picture of 1600 x 1000 px that
+no plate shows, in one note, with the shapes in `shapes`; it says what makes them large enough; `copy-original`, a
 copy whose original is no longer in the workspace or cannot be read, or that follows it and has not all of it;
 `copy-not-following`, a copy that the drawing says to follow its original, where nobody asked for that in this
 workspace; `part-unseen`, parts of figures whose `opacity` is
@@ -982,7 +985,7 @@ room on its shape at the size the document draws it. Judged flat, and in 3D from
 words on empty layers are left out where a note names one, and where a diagram that was checked has no shape. A
 diagram with a start view is judged from that in 3D (`from the start view only`), and what another view hides is not
 looked for. Each row of `checked` says it as `in3d`, `usual` or `start`. Where a diagram was not judged in 3D, seen from
-nearly level or from right above or left out for its size (`reading-left-out`), the row has no `in3d` and a text with no finding says `Judged in the flat view. In 3D: look at a picture.`
+nearly level or from right above or left out for its size (`reading-left-out`), the row has no `in3d` and a text with no finding says `Judged in the flat view. In 3D: look at a picture.` Of a start view under 26 degrees over the ground with two names or more the row says `low`, and that text `Names are not judged from so low a view. A picture with the camera "clearest" looks from where the least is hidden.`
 
 The check is of the drawing as the document draws it. Whether a name has room is not judged for a name on
 artwork's own face, a caption under a shape and a zone's title. **What a picture does to names is said, and is no finding.** In a flat picture
@@ -993,8 +996,10 @@ picture of the whole of it, at the usual 1600 x 1000, draws so (the row's `small
 ("At least": the picture's scale is reckoned as a bound, from its size and the export's margin.) The MCP tool
 `screenshot_diagram` says the same under a flat picture of a whole diagram, at that picture's size and with the
 first six names, and under a 3D picture whose names face the camera that they stand on plates above their
-shapes, with the ones of more than one line. In 3D a name that the shape before it hides is drawn on a plate beside its own
-shape too, up to 16 px high, and is then not counted as hidden.
+shapes, with the ones of more than one line. In 3D a name that the shape before it hides is drawn on a plate at its own
+shape too, up to 16 px high: beside it, or up to 28 px further out with a line to it. It is then not counted as
+hidden. No plate lies mostly on another shape: a name with no other place is left out, and counted. So is a name that
+its own shape stands before, as seen from behind, where no plate shows it.
 
 ### GET /api/diagrams/:id/threat-model
 
@@ -1149,7 +1154,8 @@ of them in a sheet of twenty. A diagram that could not be drawn keeps its cell, 
 be answered with. The answer is `503` only where nothing can be drawn at all. `options` takes `mode`, `view`,
 `theme`, `background` and `labelMode` of [an export](#exports), for every cell alike: a sheet shows whole
 diagrams, each at one size. With `"view": "clearest"` a cell that was drawn has `seenFrom`, from where it is seen
-(`"20 degrees round, 35 up"`, or `"the usual view"`): each diagram has a clearest view of its own. One sheet is made at a time, up to four of its cells side by side. A request that is
+(`"20 degrees round, 35 up"`, or `"the usual view"`): each diagram has a clearest view of its own.
+A cell in whose picture an option changed nothing, such as `labelMode` in the flat view, has `said`, a list with a sentence for each. One sheet is made at a time, up to four of its cells side by side. A request that is
 closed ends its sheet.
 
 ---
@@ -3143,9 +3149,13 @@ of the drawing, for shapes that no connector orders. Another name is refused.
 - Where connectors still cross after that, or something is left to fix, the connectors of the shapes that moved are
   tidied as Arrange the shapes tidies them in the app, and then cured. The drawing gets them so where fewer
   connectors cross or less is left to fix, and no more of the other; else they stay as they were. The tidy counts with
-  the other orders that the layouts of a batch try: past a fixed amount of work the connectors keep the sides that
-  were chosen for them. A connector whose two shapes stayed keeps its sides, its bend points and the place of its
+  the other orders that the layouts of a batch try: past a fixed amount of work, and in a drawing so crowded that it
+  would take more than that, the connectors keep the sides that were chosen for them. A connector whose two shapes stayed keeps its sides, its bend points and the place of its
   label.
+- A tidy keeps the main line straight. A right-angled connector whose two shapes face each other with nothing in
+  between runs straight, and an answer or a side line that comes against it goes round. All of these together may
+  cost the drawing one crossing more; with `"connectorsOnly": true` and no connectors named, none more than it had.
+  One stays bent where straight it would leave more to fix, such as words with no room on the line.
 - What is left is in `warnings`, a line that counts it and says what it needs, then one sentence each, and is counted in
   `findings`: `the arrangement leaves 1 thing that needs a shape moved (1 connector runs through a shape):`. A
   head-to-tail meeting that is left is not reported (the check lets connectors of one shape share a line).
@@ -4894,7 +4904,7 @@ How it went: done in 1.2 h, $1.80, one person, once.
 | Option | Default | |
 | --- | --- | --- |
 | `mode` | `"3d"` | `"2d"` for the flat view from above |
-| `view` | the iso view | `iso`, `top`, `front`, `side`, `clearest`, or the name or id of a saved view. `clearest` tries the usual view and nine others, always the same, by reckoning alone, and takes the first from which the fewest shapes, names and labels are hidden, crossed or run into each other, and then the fewest shapes partly behind others. The header `X-Superglass-Camera` then says which view it took and the `saveView` that keeps it; nothing of the diagram changes. The work of this has a bound: in a very large drawing fewer views are tried, and where the usual one alone passes the bound the picture is taken from there and the header says so. A saved view named `clearest` is that saved view. Under a picture of the whole diagram from the usual or a saved view, that header says how many are hidden there, the first three by name, where `clearest` has fewer. Both are reckoned for the page that draws the picture (`viewport`), so they are the same for every `width` and `height`. With the flat view asked too, a camera still gives a picture of the 3D view; only a saved view that looks straight down without perspective keeps it flat. |
+| `view` | the iso view | `iso`, `top`, `front`, `side`, `clearest`, or the name or id of a saved view. `camera` is another name for this option; two that differ are refused (`400`). `clearest` tries the usual view and nine others, always the same, by reckoning alone, and takes the first from which the fewest shapes, names and labels are hidden, crossed or run into each other, and then the fewest shapes partly behind others. In a drawing of 200 shapes and connectors at the most the fewest names too small to read then choose between views that are otherwise equal. The header `X-Superglass-Camera` then says which view it took and the `saveView` that keeps it; nothing of the diagram changes. The work of this has a bound: in a very large drawing fewer views are tried, and where the usual one alone passes the bound the picture is taken from there and the header says so. A saved view named `clearest` is that saved view. Under a picture of the whole diagram from the usual or a saved view, that header says how many are hidden there, the first three by name, where `clearest` has fewer. Where every name was asked to lie (`labelMode` `flat`, or `document` in a drawing whose names lie) no plate shows a hidden name, so one that its own shape hides is counted too, `clearest` judges by the same, and the header names `"labels": "billboard"`, which draws those names again where they have room. Both are reckoned for the page that draws the picture (`viewport`), so they are the same for every `width` and `height`. With the flat view asked too, a camera still gives a picture of the 3D view; only a saved view that looks straight down without perspective keeps it flat. |
 | `viewport` | `{ "width": 1600, "height": 1000 }` | size of the stage in CSS pixels |
 | `theme` | `"dark"` | `"light"`: the app's own theme. The file keeps the colours of the drawing, so it is the same |
 | `settle` | until the page has come to rest | By default the picture is taken once everything on the stage has arrived: the label font is read, every text is laid out, the shapes have their pictures and the readable names stand. That is waited for up to 8 seconds, longer on a busy computer. A number: wait that many milliseconds instead, 10,000 at the most. |
@@ -4908,7 +4918,7 @@ How it went: done in 1.2 h, $1.80, one person, once.
 An option that changes nothing in the file that was asked, such as `padding` beside a picture
 or `view` beside a deck without `includeView`, and a name that is no
 option but near one, are said in the header `X-Superglass-Said`, a sentence for each. The command line says them under `Wrote …`, and the MCP tools under the
-picture or the file.
+picture or the file. Of several diagrams a sentence that is the same for all stands once, and any other behind the name of its diagram.
 
 **Pictures** (`png`, `jpeg`, `webp`): `width`, `height` in pixels, or `scale` (a multiple of the viewport,
 default 2, so 3200 × 2000); `quality` 0 to 1 (JPEG, WebP); `framing`: `"fit"` (default over the API: the whole
@@ -4922,7 +4932,11 @@ Where the words of connectors come out under 8 px high in a picture of the whole
 says how high they are and what makes them 11 px: `The words of 9 connectors are too small to read in this
 picture (about 5 px high): { "op": "setSettings", "connectorFontSize": 31 } makes them 11 px.` Where the text
 would have to grow to more than three times its size it names a larger picture instead, and past 4096 px a
-picture in parts.
+picture in parts. The names of shapes are said in the same way, before those words: `The names of 4 shapes are too small
+to read in this picture (about 5 px high): "Stock", "Till", "Oven" and 1 more. A picture of 3600 x 2300 px makes
+them 11 px.` A name that a plate shows can be read and is not among them, and a hidden name is counted with the hidden ones.
+Names that stand up and face the camera are not looked at for this. A picture of the whole diagram from under 26
+degrees over the ground (`front`, `side` or a saved view) says instead that names are not judged from so low a view, and names `clearest`.
 
 **Video** (`mp4`, `webm`, `gif`): `width`, `height` (default 1920 × 1080), `fps`, `duration` (seconds),
 `quality` (`medium`, `high`, `very-high`), `motion` (what moves: see `VideoMotion` in `src/export/video.ts`).

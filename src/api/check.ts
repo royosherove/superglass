@@ -31,7 +31,7 @@ import type { CheckAsked } from './asked'
 import { bandSteps, checkSteps, CheckStopped, findingSteps, labelSteps, layingSteps, PICTURE_OF_A_PART, READING_STEPS_AT_MOST, ROUTES_OF_A_LOOP, routeSteps, STEPS_OF_A_BEND_POINT, STEPS_OF_A_LEG_AT_A_SHAPE, STEPS_OF_A_SEARCH_STEP, STEPS_OF_A_LOOP, STEPS_OF_A_SANKEY_AT_A_SHAPE, STEPS_OF_A_ZONE, STEPS_OF_A_ZONE_EDGE, STEPS_OF_TWO_BEND_POINTS, STEPS_OF_TWO_CONNECTORS, STEPS_OF_TWO_LEGS, tooLargeSaid } from './checkBound'
 import type { CheckSteps } from './checkBound'
 import { bodyOf, firstOf, inDiagram, name, nameConnector, shrink, SLACK } from './checkShared'
-import { CLEAREST, clearestView, faultsFrom } from './clearestView'
+import { CLEAREST, clearestView, faultsFrom, LOW_VIEW } from './clearestView'
 import { cutsBetween, drawnConnectors, planLegs } from './connectorCrossings'
 import { emptyDiagramSaid, emptyLayersOf, namedLayersSaid, unusedLayerSaid } from './emptySaid'
 import { LONGEST_SHOWN, show, showSome } from './fields'
@@ -132,6 +132,8 @@ const NOTE_KINDS = {
   'name-crossed': { oneSide: true },
   /** In 3D two names run into each other. */
   'names-meet': { oneSide: true },
+  /** In 3D names are too small to read, and nothing shows them larger. */
+  'small-in-3d': { oneSide: false },
   /** The labels of two connectors read as one, in the flat view or in 3D. */
   'labels-crowded': { oneSide: false },
   /** A label nearly touches something in the flat view. */
@@ -946,9 +948,9 @@ export function summarizeFindings(findings: readonly Finding[]): string {
   return [...counts].map(([kind, count]) => `${count} ${TITLES[kind][count === 1 ? 0 : 1]}`).join(', ')
 }
 
-/** The clean answer: it lists what was looked for, and says what was not looked at. `filled`: whether each layer that is shown holds something. `in3d`: from which view 3D was judged, null where it was not. */
-const nothingToFix = (filled: boolean, in3d: string | null): string =>
-  `Nothing to fix: no shapes overlap, no connector runs through a shape, along another or round on itself, ${filled ? 'no shown layer is left empty, ' : ''}every label has room on its shape at the size the document draws it. ${in3d === null ? 'Judged in the flat view. In 3D: look at a picture.' : `Judged flat, and in 3D from ${in3d} only.`}`
+/** The clean answer: it lists what was looked for, and says what was not looked at. `filled`: whether each layer that is shown holds something. `in3d`: from which view 3D was judged, null where it was not; `low`: because those views are too low for it. */
+const nothingToFix = (filled: boolean, in3d: string | null, low: boolean): string =>
+  `Nothing to fix: no shapes overlap, no connector runs through a shape, along another or round on itself, ${filled ? 'no shown layer is left empty, ' : ''}every label has room on its shape at the size the document draws it. ${in3d === null ? `Judged in the flat view. ${low ? LOW_VIEW : 'In 3D: look at a picture.'}` : `Judged flat, and in 3D from ${in3d} only.`}`
 
 /** The line above the notes of a check. */
 const NOTED = 'Noted, nothing to fix:'
@@ -962,8 +964,8 @@ const ANOTHER_CAMERA: Record<NonNullable<CheckReport['clearest']> | 'untried', s
 }
 
 /** The findings as text: a line that counts them, where it is known (`over`) a line on those that come from layers over one another, then one line each; with none the clean answer (`nothingToFix`). */
-export function describeFindings(findings: readonly Finding[], limit = 40, filled = true, over?: LayersOver, in3d: string | null = null): string {
-  if (findings.length === 0) return `${nothingToFix(filled, in3d)}\n`
+export function describeFindings(findings: readonly Finding[], limit = 40, filled = true, over?: LayersOver, in3d: string | null = null, low = false): string {
+  if (findings.length === 0) return `${nothingToFix(filled, in3d, low)}\n`
   const lines = [`${findings.length} ${findings.length === 1 ? 'thing' : 'things'} to look at: ${summarizeFindings(findings)}.`, ...(over ? [layersOverSaid(over, findings.length)] : [])]
   for (const finding of findings.slice(0, limit)) lines.push(`- ${finding.diagram ? `[${finding.diagram}] ` : ''}${finding.message}`)
   if (findings.length > limit) lines.push(`- and ${findings.length - limit} more.`)
@@ -978,6 +980,8 @@ export interface DiagramChecked extends Level {
   smallNames?: number
   /** From which view its 3D was judged: the one that it opens with (`start`), or the usual one; absent where 3D was not judged. */
   in3d?: 'start' | 'usual'
+  /** True where it opens with a view that is too low for its names to be judged in 3D. */
+  low?: true
 }
 
 /** What the check found, and what it looked at. */
@@ -1040,7 +1044,7 @@ export function checkReport(doc: ArchDocument, asked: CheckAsked = {}, steps: Ch
     if (read) notes.push(...read.notes)
     else notRead.push(row)
     const small = view && withNotes ? smallNamesIn(view, PICTURE_SIZE).length : 0
-    checked.push({ ...row, findings: found.length, ...(small > 0 ? { smallNames: small } : {}), ...(read?.in3d ? { in3d: read.in3d } : {}) })
+    checked.push({ ...row, findings: found.length, ...(small > 0 ? { smallNames: small } : {}), ...(read?.in3d ? { in3d: read.in3d } : {}), ...(read?.low ? { low: true } : {}) })
   }
   if (notRead.length > 0) notes.push(readingLeftOut(notRead))
   return { findings, ...(notes.length > 0 ? { notes } : {}), checked, notChecked }
@@ -1095,6 +1099,9 @@ function judgedFrom(rows: readonly DiagramChecked[]): string | null {
   return from.size > 1 ? 'opening views' : from.has('start') ? 'the start view' : 'the usual view'
 }
 
+/** Whether every diagram that was not judged in 3D opens with a view that is too low for it. */
+const allLow = (rows: readonly DiagramChecked[]): boolean => rows.some((row) => row.low) && rows.every((row) => row.shapes === 0 || row.in3d !== undefined || row.low === true)
+
 /** The check as text: the findings, then every diagram that was looked at with what was found in it, and with `diagram` asked the ones that were not. */
 export function describeCheck(report: CheckReport, limit?: number): string {
   const all = report.checked.length + report.notChecked.length
@@ -1102,7 +1109,7 @@ export function describeCheck(report: CheckReport, limit?: number): string {
   if (report.notes?.some((note) => SEEN_FROM_ONE_SIDE.includes(note.kind))) noted.push(ANOTHER_CAMERA[report.clearest ?? 'untried'])
   // A layer that a note names is empty, and so is every layer of a diagram with no shape.
   const filled = !(report.notes ?? []).some((note) => note.kind === 'empty-layer') && report.checked.every((row) => row.shapes > 0)
-  const lines = [describeFindings(report.findings, limit, filled, report.layersOver, judgedFrom(report.checked)).trimEnd(), ...(noted.length > 0 ? [NOTED, ...noted] : []), `Checked ${counted(report.checked.length, 'diagram')}${report.notChecked.length > 0 ? ` of ${all}` : ''}:`]
+  const lines = [describeFindings(report.findings, limit, filled, report.layersOver, judgedFrom(report.checked), allLow(report.checked)).trimEnd(), ...(noted.length > 0 ? [NOTED, ...noted] : []), `Checked ${counted(report.checked.length, 'diagram')}${report.notChecked.length > 0 ? ` of ${all}` : ''}:`]
   for (const row of report.checked) {
     const inside = row.inside ? ` (inside ${show(row.inside)})` : ''
     // What a picture does to names is said with the diagram and is no finding: the check is of the drawing as the document draws it.

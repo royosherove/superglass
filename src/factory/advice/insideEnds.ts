@@ -1,3 +1,4 @@
+import { nameInMarksWhole } from '../../api/labelSaid'
 import { scenariosOf } from '../../model/factory'
 import type { ArchDocument, StationId } from '../../model/types'
 import { onlyAnswer } from '../engine/graph'
@@ -54,7 +55,7 @@ export function startsInsideHoldsNothing(doc: ArchDocument, g: FactoryGraph): Si
       const holds = uses.length > 0 ? `holds no ${lenders.join(' or ')} for it` : ''
       const makes = calls.length > 0 ? (uses.length > 0 ? 'makes none of its calls' : 'makes none of its calls for it') : ''
       const where = links.length === 1 ? 'say on that connector which shape inside it comes out of' : 'say on those connectors which shape inside they come out of'
-      out.push(seen('startsInsideHoldsNothing', door, `“${scenario.name}” starts its work inside ${name}, so ${name} ${[holds, makes].filter((part) => part !== '').join(' and ')}: ${where}.`, links, `startsInsideHoldsNothing:${door.id}:${scenario.id}`))
+      out.push(seen('startsInsideHoldsNothing', door, `${nameInMarksWhole(scenario.name)} starts its work inside ${name}, so ${name} ${[holds, makes].filter((part) => part !== '').join(' and ')}: ${where}.`, links, `startsInsideHoldsNothing:${door.id}:${scenario.id}`))
     }
   }
   return out

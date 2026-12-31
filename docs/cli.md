@@ -597,7 +597,7 @@ says which file is there and exits with 4.
 | Flag | [Export option](api.md#exports) | |
 | --- | --- | --- |
 | `--view 2d\|3d` | `mode` | the flat view from above, or the 3D view (default) |
-| `--camera <name>` | `view` | `iso` (default), `top`, `front`, `side`, `clearest`, or a saved view's name or id. `clearest` looks from where the fewest shapes, names and labels are hidden, and the answer says from where, with the `saveView` that keeps it. With the flat view asked too, a camera still gives a picture of the 3D view; only a saved view that looks straight down without perspective keeps it flat. |
+| `--camera <name>` | `view`, or `camera` | `iso` (default), `top`, `front`, `side`, `clearest`, or a saved view's name or id. `clearest` looks from where the fewest shapes, names and labels are hidden, and the answer says from where, with the `saveView` that keeps it. With the flat view asked too, a camera still gives a picture of the 3D view; only a saved view that looks straight down without perspective keeps it flat. |
 | `--width <px>`, `--height <px>` | `width`, `height` | pictures and video |
 | `--height auto` | `height` | png, jpeg and webp: the height that fits the drawing at this width, flat and in 3D, so that a wide drawing gets no empty bands above and below it. It is reckoned by the command from the drawing, for each picture by itself, from a fifth of the width to twice the width; the answer says the size (`1600 x 412`). For a picture of the whole diagram: not with `--layer`, `--shapes`, `--phase`, `--scale`, a scenario or a movie |
 | `--scale <n>` | `scale` | pictures: a multiple of the 1600 x 1000 stage |

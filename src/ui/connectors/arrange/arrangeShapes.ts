@@ -1,5 +1,5 @@
 import { leftToFixIn, ordersIn } from '../../../api/arrangedLeaves'
-import { connectorsThrough, planTidy, TIDY_WEIGHTS, tidied } from '../../../api/connectorTidy'
+import { connectorsThrough, planTidy, TIDY_WEIGHTS, TIDY_WORK_AT_MOST, tidied } from '../../../api/connectorTidy'
 import type { TidyPlan } from '../../../api/connectorTidy'
 import { layoutDiagram, pastAFile, ZonesTooDeep } from '../../../api/layout'
 import type { LayoutDirection, LeftToFix, PastAFile } from '../../../api/layout'
@@ -150,21 +150,15 @@ const placesOf = (nodes: Record<ID, NodeItem>): string => JSON.stringify(Object.
 
 const shapesOf = (content: DiagramContent, ids: readonly ID[]): Record<ID, NodeItem> => Object.fromEntries(ids.map((id) => [id, content.nodes[id]]))
 
-/**
- * How much work the tidy of one arrangement may tell while two are held beside each other: about a second. The
- * dearest example that comes with the app tells 6 million. Past it the order that the tries found stands.
- */
-const FINISH_WORK_AT_MOST = 20_000_000
-
-/** What an arrangement leaves once its connectors are tidied. It is counted among the shapes that the layout is handed. */
+/** What an arrangement leaves once its connectors are tidied. It is counted among the shapes that the layout is handed. Past `TIDY_WORK_AT_MOST` the order that the tries found stands. */
 function finishedIn(doc: ArchDocument, reach: ReadonlySet<ID>, tidies?: Tidies): OrdersAsked['finished'] {
   return (content, moved) => {
     const among = <Item>(items: Record<ID, Item>, kept: Record<ID, unknown>): Record<ID, Item> => Object.fromEntries(Object.entries(items).filter(([id]) => Object.hasOwn(kept, id)))
     const nodes = shapesOf(content, moved)
     let work = 0
-    const done = tidiedWith({ ...doc, nodes: among(doc.nodes, content.nodes), edges: among(doc.edges, content.edges) }, nodes, reach, (units) => (work += units), FINISH_WORK_AT_MOST)
+    const done = tidiedWith({ ...doc, nodes: among(doc.nodes, content.nodes), edges: among(doc.edges, content.edges) }, nodes, reach, (units) => (work += units), TIDY_WORK_AT_MOST)
     // A tidy that its bound ended is not the one that the press would make.
-    if (work >= FINISH_WORK_AT_MOST) return null
+    if (work >= TIDY_WORK_AT_MOST) return null
     tidies?.set(placesOf(nodes), done)
     const { crossings, through, shared, label, round } = done.tidy.after
     return { crossings, toFix: through + shared + label + round }

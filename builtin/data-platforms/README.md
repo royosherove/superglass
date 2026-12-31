@@ -33,7 +33,7 @@ a Query engine reads them in place, using a Data catalog. A Dashboard or a Noteb
 
 - **Data catalog** (`data-catalog`): Says where each table is and what its columns are: a metastore.
   - Outline: rounded box. Also found by: hive unity.
-- **Ingestion job** (`ingestion-job`): A job that loads or transforms data on a schedule.
+- **Ingestion job** (`ingestion-job`): A job of your own that loads or transforms data on a schedule.
   - Outline: rounded box. Also found by: airflow dbt etl.
 - **Topic** (`topic`): A named stream that producers append to and consumers read in order.
   - Outline: pipe. Also found by: kafka.

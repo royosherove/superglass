@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument, createNode } from '../src/model/defaults'
+import { LOW_VIEW } from '../src/api/clearestView'
 import type { ArchDocument, SavedView } from '../src/model/types'
 import { cameraTaken } from './clearestCamera'
 import type { ExportRequestOptions } from './render'
@@ -43,7 +44,8 @@ describe('a picture with the camera "clearest"', () => {
   it('is the saved view of that name where there is one', () => {
     const doc = bakery()
     doc.views = [{ id: 'v1', name: 'Clearest', pose: { position: [0, 900, 900], target: [0, 0, 0], projection: 'perspective', zoom: 1 } }]
-    expect(taken({ view: 'clearest' }, doc)).toEqual({ doc, options: { view: 'clearest' } })
+    const { doc: drawn, options, said } = taken({ view: 'clearest' }, doc)
+    expect([drawn, options, said]).toEqual([doc, { view: 'clearest' }, undefined])
   })
 
   it('is not looked for where a deck or a PDF has no picture of the view', () => {
@@ -104,7 +106,51 @@ describe('a picture that did not ask for it', () => {
     expect(taken({}, bakery(40)).said).toBeUndefined()
     expect(taken({ mode: '2d' }).said).toBeUndefined()
     expect(taken({}, bakery(), true).said).toBeUndefined()
-    expect(taken({ view: 'front' }).said).toBeUndefined()
+    expect(taken({ view: 'top' }).said).toBeUndefined()
     for (const format of ['svg', 'glb', 'json']) expect(taken({}, bakery(), false, format).said).toBeUndefined()
+  })
+})
+
+describe('a picture from a view too low for its names to be judged', () => {
+  /** The bakery with a view saved from so many degrees over the ground. */
+  const savedAt = (up: number, doc = bakery()): ArchDocument => {
+    const rad = (up * Math.PI) / 180
+    return { ...doc, views: [{ id: 'v1', name: 'Shop window', pose: { position: [56, 2000 * Math.sin(rad), 80 + 2000 * Math.cos(rad)], target: [56, 0, 80], projection: 'perspective', zoom: 1 } }] }
+  }
+
+  it('says so, and names the camera "clearest"', () => {
+    for (const view of ['front', 'Side']) expect(taken({ view }).said).toBe(LOW_VIEW)
+    for (const up of [3, 25]) expect(taken({ view: 'Shop window' }, savedAt(up)).said).toBe(LOW_VIEW)
+  })
+
+  it('says nothing of it from higher up, from straight above, of one name alone, of a close-up or of a file that is no picture', () => {
+    const alone = bakery()
+    delete alone.nodes.oven
+    const others = [taken({ view: 'Shop window' }, savedAt(27)), taken({ view: 'Shop window' }, savedAt(90)), taken({ view: 'top' }), taken({ view: 'front' }, alone), taken({ view: 'front' }, bakery(), true), taken({ view: 'front' }, bakery(), false, 'mp4'), taken({ view: 'front', mode: '2d' }, bakery())]
+    // The flat view asked with a camera is a picture of the 3D view all the same.
+    expect(others.map(({ said }) => said === LOW_VIEW)).toEqual([false, false, false, false, false, false, true])
+  })
+})
+
+describe('a picture whose names were asked to lie, so that none stands on a plate', () => {
+  /** Three shelves in a row with a view saved from behind them: each hides its own name. */
+  const shelves = (labelMode: 'flat' | 'billboard' = 'flat'): ArchDocument => {
+    const doc = createDocument('Bakery')
+    doc.settings.labelMode = labelMode
+    ;['Rye', 'Wheat', 'Spelt'].forEach((label, at) => {
+      doc.nodes[`s${at}`] = createNode({ id: `s${at}`, kind: 'art', label, layerId: doc.layers[0].id, x: at * 400, z: 0, size: { width: 120, depth: 120, height: 220 } })
+    })
+    return { ...doc, views: [{ id: 'v1', name: 'Behind', pose: { position: [400, 1300, -1700], target: [400, 0, 0], projection: 'perspective', zoom: 1 } }] }
+  }
+  const BILLBOARD = '"labels": "billboard" draws the hidden names again where they have room, facing the camera.'
+
+  it('counts the names that their own shapes hide, and names what shows them', () => {
+    for (const labelMode of ['flat', 'document'] as const) {
+      expect(taken({ view: 'Behind', labelMode }, shelves()).said).toBe(`Shapes, names and labels hidden or crossed in this picture: 3 (the name "Rye", the name "Wheat", the name "Spelt"). With the camera "clearest" no shape, name or label was found badly hidden. ${BILLBOARD}`)
+    }
+  })
+
+  it('counts none of them where plates show them', () => {
+    for (const labelMode of ['billboard', undefined] as const) expect(taken({ view: 'Behind', labelMode }, shelves()).said).toBeUndefined()
   })
 })

@@ -88,7 +88,7 @@ describe('the example "From recordings to tables"', () => {
   })
 
   it('stands third on the tab Data, so that the tab "Start here" does not show it, and opens in the view the stage is in', () => {
-    expect(SAMPLES.filter((sample) => sample.category === 'data').map((sample) => sample.id)).toEqual(['event-pipeline', 'when-an-event-fails', 'recordings-to-tables'])
+    expect(SAMPLES.filter((sample) => sample.category === 'data').map((sample) => sample.id)).toEqual(['event-pipeline', 'when-an-event-fails', 'recordings-to-tables', 'apps-to-warehouse'])
     const row = SAMPLES.find((sample) => sample.id === 'recordings-to-tables')
     expect([row?.name, row?.factory, row?.opens]).toEqual([RECORDINGS_TO_TABLES_NAME, undefined, undefined])
   })

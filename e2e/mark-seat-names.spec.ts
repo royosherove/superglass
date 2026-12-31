@@ -73,8 +73,7 @@ const meet = (a: Box, b: Box): boolean => a.x < b.x + b.width && a.x + a.width >
 
 /**
  * A name stands on whole pixels and a sign does not: a name is clear of its sign while less than half a pixel of it
- * lies under the sign. (Under the row of the diagrams' tabs the drawing opens a little smaller, and the name of
- * “CI pipeline” begins 0.07 px before its sign ends, where it began 3 px after it.)
+ * lies under the sign.
  */
 const CLEAR_TO = 0.5
 
@@ -116,8 +115,9 @@ async function theNameStandsBesideItsSign(page: Page, label: string, how: 'whole
 test.describe('the names beside a breakpoint’s sign, at a Mac’s size (1440 x 820 at a screen factor of 2)', () => {
   test.use({ viewport: { width: 1440, height: 820 }, deviceScaleFactor: 2 })
 
-  test('before Play, the name of “CI pipeline” stands beside its own sign, whole and clear of it, no other name on it; with the breakpoint cleared it stands beside no sign, and is shown where it was shown before', async ({ page }) => {
-    await theNameStandsBesideItsSign(page, 'CI pipeline', 'whole')
+  // “Evals” has no other place that is free. “CI pipeline” stands at the right of its shape, with a breakpoint and without.
+  test('before Play, the name of “Evals” stands beside its own sign, whole and clear of it, no other name on it; with the breakpoint cleared it stands beside no sign, and is shown where it was shown before', async ({ page }) => {
+    await theNameStandsBesideItsSign(page, 'Evals', 'whole')
   })
 
   // Under the row of diagram tabs the stage of a window of 1440 x 820 is 30 px lower and the drawing opens smaller.

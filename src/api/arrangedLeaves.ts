@@ -6,7 +6,7 @@ import { arrangingCures, checkContent, checkWork, ROUTE_WORK, SIDE_STEP_WORK } f
 import { STEPS_OF_A_SEARCH_STEP } from './checkBound'
 import type { CheckSteps } from './checkBound'
 import { countCrossings, drawnConnectors } from './connectorCrossings'
-import { planTidy, TIDY_WEIGHTS, writeRoute } from './connectorTidy'
+import { leastWorkOf, planTidy, TIDY_WEIGHTS, TIDY_WORK_AT_MOST, writeRoute } from './connectorTidy'
 import type { TidyPlan } from './connectorTidy'
 import type { CureOperation } from './cures'
 import { fixingSteps } from './fixOperation'
@@ -180,27 +180,29 @@ export interface TidyAsked {
 }
 
 /**
- * The most work that the tidy of one arrangement tells. The dearest example that comes with the app tells 6 million.
- * Past it the connectors stay with their sides chosen.
+ * From here on a tidy is not begun: the work of choosing the sides, times the connectors to tidy. That work says how
+ * crowded the drawing is, and a tidy asks each connector again and again. Of 256 arrangements, the examples and
+ * made-up drawings of up to 300 shapes, none above 181 million had its tidy end within `TIDY_WORK_AT_MOST`.
  */
-const TIDY_WORK_AT_MOST = 20_000_000
+const TOO_CROWDED_TO_TIDY = 220_000_000
 
-/** The plan of "Tidy the connectors" (./connectorTidy.ts) for the drawn connectors of the shapes that moved, given up whole as after "Arrange the shapes" in the app. Null where it takes more work than it may. */
-function tidyOfMoved(doc: ArchDocument, content: DiagramContent, movedIds: readonly ID[], { workAtMost, told }: TidyAsked): TidyPlan | null {
+/**
+ * The plan of "Tidy the connectors" (./connectorTidy.ts) for the drawn connectors of the shapes that moved, given up
+ * whole as after "Arrange the shapes" in the app. Null where it takes more work than it may: the connectors then
+ * stay with their sides chosen. `sidesWork`: what choosing those told, where that is known.
+ */
+function tidyOfMoved(doc: ArchDocument, content: DiagramContent, movedIds: readonly ID[], { workAtMost, told }: TidyAsked, sidesWork = 0): TidyPlan | null {
   const most = Math.min(workAtMost, TIDY_WORK_AT_MOST)
   const view = viewOf(doc, content)
   const drawn = drawnConnectors(view)
   const moved = new Set(movedIds)
+  const touched = drawn.filter(({ source, target }) => moved.has(source.nodeId) || moved.has(target.nodeId)).map(({ id }) => id)
+  if (leastWorkOf(drawn.length, 2) >= most || sidesWork * touched.length >= TOO_CROWDED_TO_TIDY) return null
   let work = 0
-  let plan: TidyPlan | null = null
-  // A plan reads each pair of connectors before the first one is asked, and once more with those given up.
-  if (drawn.length * (drawn.length - 1) < most) {
-    const touched = drawn.filter(({ source, target }) => moved.has(source.nodeId) || moved.has(target.nodeId)).map(({ id }) => id)
-    plan = planTidy(view, touched, true, TIDY_WEIGHTS, (units) => {
-      work += units
-      told?.(units)
-    }, most)
-  }
+  const plan = planTidy(view, touched, true, TIDY_WEIGHTS, (units) => {
+    work += units
+    told?.(units)
+  }, most)
   // A plan that its bound ended is not the one that the app would make.
   return work >= most ? null : plan
 }
@@ -231,7 +233,7 @@ export function finishConnectors(
   const stands = { ...sided, crossings }
   if (movedIds.length === 0 || crossings + toFixIn(sided.cures) === 0) return stands
 
-  const plan = known?.tidy === undefined ? tidyOfMoved(doc, content, movedIds, tidy) : known.tidy
+  const plan = known?.tidy === undefined ? tidyOfMoved(doc, content, movedIds, tidy, known?.units) : known.tidy
   if (known) known.tidy = plan
   if (!plan || Object.keys(plan.edges).length === 0) return stands
   const turned = { ...content, edges: ownCopy(content.edges) }

@@ -1,6 +1,6 @@
 import { IN_A_SENTENCE } from '../../model/labelCut'
-import { insideCurlyMarks, oneLine } from '../../model/line'
-import { shortName } from '../../ui/phases/words'
+import { oneLine } from '../../model/line'
+import { shortNameInMarks } from '../shortNameInMarks'
 
 /** The words of "Select the flows that cross this boundary": its id, its title and what it says. */
 
@@ -17,8 +17,8 @@ export const ONE_BOUNDARY_FIRST = 'Select one zone or one boundary line first'
  * One without a name is "this boundary".
  */
 function named(name: string): string {
-  const shown = shortName(insideCurlyMarks(oneLine(name)), IN_A_SENTENCE)
-  return shown ? `“${shown}”` : 'this boundary'
+  const line = oneLine(name)
+  return line ? shortNameInMarks(line, IN_A_SENTENCE) : 'this boundary'
 }
 
 const goIn = (count: number): string => `${count} ${count === 1 ? 'goes' : 'go'} in`

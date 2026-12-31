@@ -5,7 +5,9 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { headersSaying } from '../src/api/wire.mjs'
 import { TECH } from '../src/name.mjs'
+import { NAMES_OF_THE_FLAT_VIEW } from '../server/optionsUnused'
 import { EXIT } from './errors'
 import { arch3d as commandLine } from './host/testing'
 
@@ -20,6 +22,8 @@ let address: string
 let place: string
 /** The options of every export that the stand-in server was asked for, in order. */
 const asked: Array<Record<string, unknown>> = []
+/** What the server says of the file; nothing where it is empty. */
+let answers = ''
 
 beforeAll(async () => {
   place = await mkdtemp(path.join(tmpdir(), 'screenshot-labels-'))
@@ -30,7 +34,7 @@ beforeAll(async () => {
     req.on('end', () => {
       if (req.method !== 'POST') return void res.writeHead(200, { 'Content-Type': 'application/json' }).end(health)
       asked.push(JSON.parse(Buffer.concat(sent).toString('utf8')).options)
-      res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Disposition': 'attachment; filename="plan.png"' }).end('a picture')
+      res.writeHead(200, { ...(answers === '' ? {} : headersSaying({ said: encodeURIComponent(answers) })), 'Content-Type': 'image/png', 'Content-Disposition': 'attachment; filename="plan.png"' }).end('a picture')
     })
   })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -51,9 +55,9 @@ async function labelModeSent(...flags: string[]): Promise<unknown> {
 }
 
 describe('the label mode that screenshot asks for', () => {
-  it('is left out for the flat view alone, whatever --labels says', async () => {
+  it('is left out for the flat view, unless --labels says one: the server answers that it changed nothing', async () => {
     expect(await labelModeSent('--view', '2d')).toBeUndefined()
-    expect(await labelModeSent('--view', '2d', '--labels', 'flat')).toBeUndefined()
+    expect(await labelModeSent('--view', '2d', '--labels', 'flat')).toBe('flat')
   })
 
   it('is that of a 3D picture where the flat view is asked with a camera: what --labels says, or names that face the camera', async () => {
@@ -62,5 +66,23 @@ describe('the label mode that screenshot asks for', () => {
     expect(await labelModeSent('--view', '2d', '--camera', 'Plan')).toBe('billboard')
     expect(await labelModeSent('--camera', 'iso')).toBe('billboard')
     expect(await labelModeSent()).toBe('billboard')
+  })
+})
+
+describe('what screenshot prints of labels that changed nothing', () => {
+  const typed = async (...flags: string[]): Promise<{ said: unknown; lines: string[] }> => {
+    const asking = ['screenshot', 'plan', '--server', address, '--out', path.join(place, 'said.png'), '--view', '2d', '--camera', 'Plan', ...flags]
+    return { lines: (await commandLine(place, asking)).out.trim().split('\n').slice(1), said: JSON.parse((await commandLine(place, [...asking, '--json'])).out).said }
+  }
+  const NAMES = '--labels changed nothing: the flat view draws every name as the drawing has it. It is for the 3D view.'
+
+  it('is the sentence of the server where --labels was typed, and nothing where the command turned them by itself', async () => {
+    answers = NAMES_OF_THE_FLAT_VIEW
+    expect(await typed('--labels', 'flat')).toEqual({ lines: [NAMES], said: NAMES })
+    expect(await typed('--option', 'labelMode=flat')).toEqual({ lines: [NAMES], said: NAMES })
+    expect(await typed()).toEqual({ lines: [], said: undefined })
+    answers = `One picture is not here. ${NAMES_OF_THE_FLAT_VIEW} It is late.`
+    expect(await typed()).toEqual({ lines: ['One picture is not here. It is late.'], said: 'One picture is not here. It is late.' })
+    answers = ''
   })
 })

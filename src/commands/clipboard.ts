@@ -1,3 +1,4 @@
+import { nameInMarksWhole } from '../api/labelSaid'
 import { artworkShapeFromFile } from '../art/importSvg'
 import { saidName } from '../drop/words'
 import { copyTurned, joinsLook } from '../look/joins'
@@ -312,7 +313,7 @@ export function pasteFragment(copied: ClipboardFragment, sourceText: string): bo
   selectCreated(created, beside)
 
   const said: string[] = []
-  if (layers.length === 1) said.push(`Added the layer “${layers[0]}” to keep the pasted shapes on the storeys they were copied from.`)
+  if (layers.length === 1) said.push(`Added the layer ${nameInMarksWhole(layers[0])} to keep the pasted shapes on the storeys they were copied from.`)
   else if (layers.length > 1) said.push(`Added ${layers.length} layers to keep the pasted shapes on the storeys they were copied from.`)
   if (plan.withNewDiagram > 0) {
     said.push(`${plural(plan.withNewDiagram, 'shape')} brought the diagram inside ${plan.withNewDiagram === 1 ? 'it' : 'them'} along.`)

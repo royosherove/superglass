@@ -381,9 +381,9 @@ async function shapesDropped(page: Page, shell: 'classic' | 'simple', picks: rea
 /** The readers' steps: three shapes in one row, close together, each readable name under its shape (`shapesDropped`). */
 async function closeRow(page: Page, shell: 'classic' | 'simple', in3d = false): Promise<Seen> {
   const nothing = await shapesDropped(page, shell, SHAPES, in3d, true)
-  // What that moment needs: the names are the readable ones (drawn small), each under its shape, and the shapes stand close.
+  // What that moment needs: the names are the readable ones (drawn small), each under its shape (in 3D over it where the next shape stands there), and the shapes stand close.
   expect(Object.keys(nothing.names).sort()).toEqual(['Agent', 'Person', 'Step in code'])
-  for (const at of Object.values(nothing.names)) expect(at).toMatch(/^under@/)
+  for (const at of Object.values(nothing.names)) expect(at).toMatch(in3d ? /^(under|over)@/ : /^under@/)
   const gaps = await page.evaluate(() => {
     const shapes = (window.__app.bridge.root!.scene.getObjectByName('shape-names')!.userData.shapes as Array<{ box: { x: number; width: number } }>).map(({ box }) => box).sort((a, b) => a.x - b.x)
     return shapes.slice(1).map((box, index) => Math.round(box.x - (shapes[index].x + shapes[index].width)))

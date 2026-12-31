@@ -38,7 +38,7 @@ describe('the place of a name that a shape hides', () => {
     expect(placed([ask({ ...long, behind: undefined })], on)).toEqual([['bench', 'under']])
   })
 
-  it('keeps clear of the words that stay as they are drawn; a small name is not asked that', () => {
+  it('keeps clear of the names that stay as they are drawn; a small name is not asked that', () => {
     const [over] = namePlaces(ask())
     const asDrawn = [quad(over.box)]
     expect(placed([ask()], stage({ asDrawn }))).toEqual([['bench', 'right']])
@@ -50,7 +50,7 @@ describe('the place of a name that a shape hides', () => {
     const all = namePlaces(ask()).map(({ box }) => quad({ x: box.x - NAME_FAR, y: box.y - NAME_FAR, width: box.width + 2 * NAME_FAR, height: box.height + 2 * NAME_FAR }))
     const { names, why } = layOutNames([ask()], stage({ asDrawn: all }))
     expect(names.size).toBe(0)
-    expect(why.get('bench')).toContain('words')
+    expect(why.get('bench')).toContain('a name that stays')
   })
 })
 

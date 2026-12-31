@@ -1,3 +1,4 @@
+import { nameInMarksWhole } from '../../api/labelSaid'
 import { GRID_STYLES } from '../../model/choices'
 import { isInsideSubDiagram } from '../../model/diagrams'
 import { gridStyleOf } from '../../model/gridLook'
@@ -12,10 +13,10 @@ import { chooseCanvasPicture } from '../../ui/canvas/canvasPicture'
 import { openCanvasColour, openGridColour } from '../../ui/canvas/colourPanel'
 import { GRID_COLOUR, GRID_COLOUR_COMMAND, GRID_COLOUR_OFFERS, GRID_STYLE_DRAWS, GRID_STYLE_NAMES, gridStyleCommand } from '../../ui/canvas/gridStyleSaid'
 import { MENU_WHILE_PRESENTING } from '../../ui/modes/words'
-import { NAME_ROOM_ALONE, shortName } from '../../ui/phases/words'
 import { hasOwnCanvas, ONLY_THIS_DIAGRAM, turnOnlyThisDiagram, whyNoCanvasOfTheDrawing, whyNotOnlyThis } from '../canvasColour'
 import { currentDoc, toast } from '../context'
 import type { CommandDef } from '../meta'
+import { shortNameInMarks } from '../shortNameInMarks'
 import { canvasGradientCommand } from './canvasGradientCommand'
 import { ICON_SET, OLD_WORDS } from './themeWords'
 
@@ -47,7 +48,7 @@ function setStartView(): void {
   if (!camera) return
   const before = startViewOf(currentDoc().views)
   const marked = useDoc.getState().setStartView(camera.getPose())
-  const left = before && before.id !== marked ? `, no longer with “${before.name}”` : ''
+  const left = before && before.id !== marked ? `, no longer with ${nameInMarksWhole(before.name)}` : ''
   toast(`${opening()} now opens with this view${left}. It is “${START_VIEW_NAME}” under Saved views.`, 'success')
 }
 
@@ -56,7 +57,7 @@ function removeStartView(): void {
   const before = startViewOf(currentDoc().views)
   if (!before) return
   useDoc.getState().setStartView(null)
-  toast(`${opening()} no longer opens with “${shortName(before.name, NAME_ROOM_ALONE)}”. That saved view is still there.`, 'success')
+  toast(`${opening()} no longer opens with ${shortNameInMarks(before.name)}. That saved view is still there.`, 'success')
 }
 
 /**

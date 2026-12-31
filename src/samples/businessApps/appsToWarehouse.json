@@ -1,0 +1,292 @@
+{
+  "format": "superglass",
+  "version": 1,
+  "id": "d_apps_to_warehouse",
+  "name": "From business apps to a warehouse",
+  "settings": {
+    "background": "#0f2440",
+    "layerSpacing": 240,
+    "showLayerPlanes": true,
+    "showGrid": true,
+    "showShadows": false,
+    "gridSize": 20,
+    "snapToGrid": true,
+    "labelMode": "flat",
+    "shapeTheme": "tiles",
+    "sim": { "speed": 1, "maxPackets": 400, "seed": 1, "showCounters": false }
+  },
+  "layers": [
+    { "id": "l_apps", "name": "From apps to answers", "visible": true, "locked": false, "color": "#2fc5a0" }
+  ],
+  "groundLayerId": "l_apps",
+  "views": [],
+  "nodes": {
+    "n_crm": {
+      "id": "n_crm",
+      "layerId": "l_apps",
+      "kind": "art",
+      "label": "CRM",
+      "position": { "x": -560, "z": -200 },
+      "lift": 0,
+      "size": { "width": 96, "depth": 96, "height": 18 },
+      "rotation": 0,
+      "style": {
+        "fill": "#4b6584",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 17,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "business-apps-crm",
+      "art": "tiles/business-apps-crm"
+    },
+    "n_help_desk": {
+      "id": "n_help_desk",
+      "layerId": "l_apps",
+      "kind": "art",
+      "label": "Help desk",
+      "position": { "x": -560, "z": 0 },
+      "lift": 0,
+      "size": { "width": 96, "depth": 96, "height": 18 },
+      "rotation": 0,
+      "style": {
+        "fill": "#2f6f73",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 17,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "business-apps-help-desk",
+      "art": "tiles/business-apps-help-desk"
+    },
+    "n_shop": {
+      "id": "n_shop",
+      "layerId": "l_apps",
+      "kind": "art",
+      "label": "Online shop",
+      "position": { "x": -560, "z": 200 },
+      "lift": 0,
+      "size": { "width": 96, "depth": 96, "height": 18 },
+      "rotation": 0,
+      "style": {
+        "fill": "#6b4e9b",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 17,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "business-apps-web-shop",
+      "art": "tiles/business-apps-web-shop"
+    },
+    "n_connector": {
+      "id": "n_connector",
+      "layerId": "l_apps",
+      "kind": "art",
+      "label": "Data connector",
+      "position": { "x": -160, "z": 0 },
+      "lift": 0,
+      "size": { "width": 96, "depth": 96, "height": 18 },
+      "rotation": 0,
+      "style": {
+        "fill": "#5c5f66",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 17,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "business-apps-data-connector",
+      "art": "tiles/business-apps-data-connector"
+    },
+    "n_warehouse": {
+      "id": "n_warehouse",
+      "layerId": "l_apps",
+      "kind": "art",
+      "label": "Data warehouse",
+      "position": { "x": 140, "z": 0 },
+      "lift": 0,
+      "size": { "width": 88, "depth": 104, "height": 24 },
+      "rotation": 0,
+      "style": {
+        "fill": "#8c6444",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 17,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "data-warehouse",
+      "art": "tiles/data-warehouse"
+    },
+    "n_dashboard": {
+      "id": "n_dashboard",
+      "layerId": "l_apps",
+      "kind": "art",
+      "label": "Sales dashboard",
+      "position": { "x": 540, "z": -120 },
+      "lift": 0,
+      "size": { "width": 96, "depth": 96, "height": 18 },
+      "rotation": 0,
+      "style": {
+        "fill": "#45b8ac",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 17,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "dashboard",
+      "art": "tiles/dashboard"
+    },
+    "n_agent": {
+      "id": "n_agent",
+      "layerId": "l_apps",
+      "kind": "art",
+      "label": "AI agent",
+      "position": { "x": 540, "z": 120 },
+      "lift": 0,
+      "size": { "width": 104, "depth": 110, "height": 30 },
+      "rotation": 0,
+      "style": {
+        "fill": "#2fc55e",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 17,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "always-on-agent",
+      "sim": { "delay": 0.5 },
+      "art": "tiles/always-on-agent"
+    }
+  },
+  "edges": {
+    "e_crm_connector": {
+      "id": "e_crm_connector",
+      "source": { "nodeId": "n_crm", "side": "e" },
+      "target": { "nodeId": "n_connector", "side": "w" },
+      "routing": "orthogonal",
+      "label": "customers and deals",
+      "labelAlong": 0.22,
+      "style": {
+        "color": "auto",
+        "width": 2.5,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "waypoints": [
+        { "x": -300, "z": -200 },
+        { "x": -300, "z": 0 }
+      ]
+    },
+    "e_help_desk_connector": {
+      "id": "e_help_desk_connector",
+      "source": { "nodeId": "n_help_desk", "side": "e" },
+      "target": { "nodeId": "n_connector", "side": "w" },
+      "routing": "orthogonal",
+      "label": "questions",
+      "style": {
+        "color": "auto",
+        "width": 2.5,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      }
+    },
+    "e_shop_connector": {
+      "id": "e_shop_connector",
+      "source": { "nodeId": "n_shop", "side": "e" },
+      "target": { "nodeId": "n_connector", "side": "w" },
+      "routing": "orthogonal",
+      "label": "orders",
+      "labelAlong": 0.22,
+      "style": {
+        "color": "auto",
+        "width": 2.5,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "waypoints": [
+        { "x": -300, "z": 200 },
+        { "x": -300, "z": 0 }
+      ]
+    },
+    "e_connector_warehouse": {
+      "id": "e_connector_warehouse",
+      "source": { "nodeId": "n_connector", "side": "e" },
+      "target": { "nodeId": "n_warehouse", "side": "w" },
+      "routing": "orthogonal",
+      "label": "each night",
+      "style": {
+        "color": "auto",
+        "width": 2.5,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      }
+    },
+    "e_warehouse_dashboard": {
+      "id": "e_warehouse_dashboard",
+      "source": { "nodeId": "n_warehouse", "side": "e" },
+      "target": { "nodeId": "n_dashboard", "side": "w" },
+      "routing": "orthogonal",
+      "label": "sales by week",
+      "labelAlong": 0.72,
+      "style": {
+        "color": "auto",
+        "width": 2.5,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "waypoints": [
+        { "x": 260, "z": 0 },
+        { "x": 260, "z": -120 }
+      ]
+    },
+    "e_warehouse_agent": {
+      "id": "e_warehouse_agent",
+      "source": { "nodeId": "n_warehouse", "side": "e" },
+      "target": { "nodeId": "n_agent", "side": "w" },
+      "routing": "orthogonal",
+      "label": "what it looks up",
+      "labelAlong": 0.72,
+      "style": {
+        "color": "auto",
+        "width": 2.5,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "waypoints": [
+        { "x": 260, "z": 0 },
+        { "x": 260, "z": 120 }
+      ]
+    }
+  }
+}

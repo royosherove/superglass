@@ -1,3 +1,4 @@
+import { nameInMarksWhole } from '../../api/labelSaid'
 import { copyImageToClipboard, quickExport } from '../../export'
 import type { ExportFormat } from '../../export'
 import { useEmbedRow } from '../../export/dialog/embed/embedRow'
@@ -315,7 +316,7 @@ export function fileCommands(): CommandDef[] {
         // Inside a shape's diagram "the diagram" could be taken for the one that is open: say which it is.
         hint: () => {
           const doc = useDoc.getState().doc
-          return isInsideSubDiagram(doc) ? `The whole document, “${doc.name}”, not the diagram that is open inside a shape` : undefined
+          return isInsideSubDiagram(doc) ? `The whole document, ${nameInMarksWhole(doc.name)}, not the diagram that is open inside a shape` : undefined
         },
       },
     },

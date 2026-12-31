@@ -47,6 +47,16 @@ describe('a name that the body of another shape stands before', () => {
     expect(nameBehind(bench, { ...name, y: 40, corners: [{ x: -30, z: -8 }, { x: 30, z: -8 }, { x: 30, z: 8 }, { x: -30, z: 8 }] }, bodies(bench), () => ({ x: 0, y: 7002, z: -10000 }))).toBeNull()
   })
 
+  it('is behind its own shape where a low one takes the foot of most of its letters, and not where it takes a few', () => {
+    const wide: NameLies = { ...name, corners: [{ x: -60, z: 58 }, { x: 60, z: 58 }, { x: 60, z: 74 }, { x: -60, z: 74 }] }
+    const low = shape('bench', 0, {}, 10)
+    // The eye is in the north-west: the shape lies along the name and leaves its first letters whole.
+    const from = (x: number) => nameBehind(low, wide, bodies(low), () => ({ x, y: 7002, z: -10000 }))
+    expect(from(-15000)).toMatchObject({ by: { id: 'bench' } })
+    expect(from(-15000)!.share).toBeLessThan(NAME_HIDDEN)
+    expect(from(-40000)).toBeNull()
+  })
+
   it('is not told of what is flat, of parts or seen through', () => {
     const oven = shape('oven', 140)
     expect(behind({ ...oven, kind: 'zone' })).toBeNull()

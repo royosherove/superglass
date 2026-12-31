@@ -1,0 +1,12 @@
+{
+  "name": "Help desk",
+  "hint": "Keeps customers' questions as tickets until each one is answered",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "like": "service",
+  "glyph": "message-circle",
+  "style": { "fill": "#2f6f73" },
+  "words": "helpdesk freshdesk",
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 5702
+}

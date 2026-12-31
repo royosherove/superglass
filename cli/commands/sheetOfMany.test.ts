@@ -128,6 +128,20 @@ describe('one picture of several diagrams', () => {
     expect(code).toBe(EXIT.notFound)
   })
 
+  it('says which flag changed nothing in the pictures, by a server or without one, and under --json with each', async () => {
+    const running = await startServer({ dir, port: 0, appDir: path.join(root, 'no-app'), watch: false, agents: false })
+    try {
+      for (const place of [['--dir', dir], ['--server', running.url]]) {
+        const asked = ['screenshot', 'oven', 'shop', '--sheet', '--view', '2d', '--labels', 'flat', '--out', fileOfRow(), ...place]
+        const names = '--labels changed nothing: the flat view draws every name as the drawing has it. It is for the 3D view.'
+        expect((await typed(asked)).out[1].trim()).toBe(names)
+        expect((await typed([...asked, '--json'])).json().results[0].cells[1]).toEqual({ id: 'shop', name: 'shop', ok: true, said: [names] })
+      }
+    } finally {
+      await running.close()
+    }
+  })
+
   it('goes on in a second picture from the twenty-first diagram on', async () => {
     const town = path.join(root, 'town')
     await mkdir(town)

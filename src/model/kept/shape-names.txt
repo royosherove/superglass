@@ -1018,3 +1018,12 @@ HubSpot	business-apps-hubspot
 Dynamics 365	business-apps-dynamics-365
 Zoho CRM	business-apps-zoho-crm
 Pipedrive	business-apps-pipedrive
+ERP system	business-apps-erp
+Help desk	business-apps-help-desk
+Accounting system	business-apps-accounting-app
+HR system	business-apps-hr-system
+Marketing app	business-apps-marketing-app
+Online shop	business-apps-web-shop
+Web analytics	business-apps-web-analytics
+Spreadsheet	business-apps-spreadsheet
+Data connector	business-apps-data-connector

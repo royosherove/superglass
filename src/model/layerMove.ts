@@ -1,3 +1,4 @@
+import { layerCalled } from './layerCalled'
 import { layerById } from './layers'
 import { keepSheetBox, sheetBoxKept } from './layerSheet'
 import type { SheetBox } from './layerSheet'
@@ -33,11 +34,6 @@ export function layerMoveSet(doc: Pick<DiagramContent, 'nodes'>, layerId: ID): L
   return { goes, stayed: onLayer.length - goes.length }
 }
 
-/** What a layer is called in a sentence: its name, or a stand-in for one that has none. */
-function called(layer: Pick<Layer, 'name'>): string {
-  return `“${layer.name.trim() || 'Unnamed layer'}”`
-}
-
 /** What holds a layer where it is: the layer is locked, it is hidden, or every shape of it is locked. */
 export type LayerHeldBy = 'locked' | 'hidden' | 'shapesLocked'
 
@@ -57,9 +53,9 @@ export function layerMoveRefusal(doc: Pick<DiagramContent, 'layers' | 'nodes'>, 
   const layer = layerById(doc, layerId)
   const held = layerHeldBy(doc, layerId)
   if (!layer || !held) return null
-  if (held === 'locked') return `${called(layer)} is locked: unlock it to move it`
-  if (held === 'hidden') return `${called(layer)} is hidden: show it to move it`
-  return `Every shape of ${called(layer)} is locked: unlock one to move the layer`
+  if (held === 'locked') return `${layerCalled(layer)} is locked: unlock it to move it`
+  if (held === 'hidden') return `${layerCalled(layer)} is hidden: show it to move it`
+  return `Every shape of ${layerCalled(layer)} is locked: unlock one to move the layer`
 }
 
 /**

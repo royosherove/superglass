@@ -138,13 +138,14 @@ export function showsTheView(what: unknown, format: string, includeView: unknown
 
 /** The cameras every picture has that look along the sheets. */
 const LEVEL_CAMERAS = ['front', 'side']
+export const isLevelCamera = (camera: unknown): boolean => typeof camera === 'string' && LEVEL_CAMERAS.includes(camera.trim().toLowerCase())
 /** A camera that looks down on the sheets by less than this many degrees stands every name up: `LOW_VIEW_ENTER` of src/scene/nodes/labelView.ts, which the server may not import. */
 const LOW_CAMERA_DEGREES = 20
 
 /** Whether this camera of a 3D picture stands every name up, whatever is asked of labels: "front", "side", or a saved view of the diagram that looks down by less than 20 degrees. */
 export function cameraStandsNamesUp(camera: string | undefined, views: readonly SavedView[]): boolean {
   if (camera === undefined) return false
-  if (LEVEL_CAMERAS.includes(camera.trim().toLowerCase())) return true
+  if (isLevelCamera(camera)) return true
   const saved = savedViewAsked(camera, views)
   if (!saved) return false
   const [across, up, towards] = saved.pose.position.map((at, axis) => at - saved.pose.target[axis])
@@ -158,9 +159,6 @@ export function namesShownLying(asked: LabelsAsked | undefined, picture: { mode:
 
 /** Said with a picture of a wide diagram whose names are shown lying: nothing draws them a second time. */
 export const LYING_NAMES_ARE_SMALL = 'Names lie as the document has them, and some are too small to read in a picture this wide: "labels": "billboard" turns them to the camera.'
-
-/** Said under a picture that was asked with the flat view and a camera, which is a picture of the 3D view. It says nothing back. */
-export const A_CAMERA_IS_OF_THE_3D_VIEW = 'A camera is of the 3D view, so this is not the flat picture: leave "camera" out for the flat view from above.'
 
 /** What each value of "labels" does to shape names and zone titles in a 3D picture. */
 export const LABELS_WAYS =

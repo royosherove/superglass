@@ -1,0 +1,12 @@
+{
+  "name": "Spreadsheet",
+  "hint": "Rows and columns that people fill in and share, often used as a small database",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "like": "service",
+  "glyph": "list-todo",
+  "style": { "fill": "#1f6e5a" },
+  "words": "excel workbook",
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 5708
+}

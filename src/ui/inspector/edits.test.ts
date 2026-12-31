@@ -289,7 +289,8 @@ describe('shape edits', () => {
   })
 
   it('cuts a name of sixty signs after its thirty-ninth in both messages, as the keys of a move do', () => {
-    const cut = `Depot\u202E${'k'.repeat(33)}…`
+    // The mark that turns the words after it is said by its number, and counts as one sign.
+    const cut = `Depot\\u202e${'k'.repeat(33)}…`
     const said = saidOfUpper(`Depot\u202E${'k'.repeat(54)}`)
     expect(said).toEqual({ moved: `Moved 1 shape to “${cut}”.`, locked: `“${cut}” is locked. Unlock it to move shapes onto it.` })
     useUI.setState({ toasts: [] })

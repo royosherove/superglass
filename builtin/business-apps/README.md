@@ -1,14 +1,14 @@
 # Business apps
 
-The apps where a company keeps its customers and its sales: a CRM of any make, and five CRMs by name.
+The apps where a company keeps its data: a general shape for each kind, and five CRMs by name.
 
-**When to use it.** When a drawing shows where the data of a company comes from: its customers, its deals and its service cases. For the tables they end in, see
-Data platforms.
+**When to use it.** When a drawing shows where the data of a company comes from: its customers, orders, books and people. For the tables they end in, see Data
+platforms.
 
-**How the shapes go together.** A CRM keeps the customers, whichever product it is; Salesforce, HubSpot, Dynamics 365, Zoho CRM and Pipedrive say which one. An
-Ingestion job copies its records into a Data warehouse. An AI agent reads it to answer, or writes to it.
+**How the shapes go together.** A general shape says what kind of app it is; Salesforce, HubSpot, Dynamics 365, Zoho CRM and Pipedrive say which CRM. A Data
+connector copies their records into a Data warehouse; an Ingestion job is one you wrote. An AI agent reads them.
 
-- Pack `business-apps`: 6 shapes, all in the category Architecture (`superglass catalogue --group Architecture`). `--group` lists a whole category, from every
+- Pack `business-apps`: 15 shapes, all in the category Architecture (`superglass catalogue --group Architecture`). `--group` lists a whole category, from every
   pack.
 - In the simple UI: the button "Shape…", under Business apps.
 - In the advanced UI: the Library, under Business apps.
@@ -35,6 +35,24 @@ Every shape here has the same outline: rounded box.
 
 - **CRM** (`business-apps-crm`): Keeps a company's customers and its sales, from the first talk to the signed deal.
   - Also found by: deals.
+- **ERP system** (`business-apps-erp`): Runs a company's orders, buying, making and finance from one shared set of records.
+  - Also found by: purchasing.
+- **Help desk** (`business-apps-help-desk`): Keeps customers' questions as tickets until each one is answered.
+  - Also found by: helpdesk freshdesk.
+- **Accounting system** (`business-apps-accounting-app`): Keeps a company's books: invoices, bills and what is left over.
+  - Also found by: bookkeeping ledger xero.
+- **HR system** (`business-apps-hr-system`): Keeps who works at a company: their job, pay, time off, first and last day.
+  - Also found by: payroll hiring personnel.
+- **Marketing app** (`business-apps-marketing-app`): Sends mailings to lists of people and records who opened, clicked and signed up.
+  - Also found by: newsletter mailchimp.
+- **Online shop** (`business-apps-web-shop`): A shop on the web: its products, baskets and orders.
+  - Also found by: ecommerce webshop storefront.
+- **Web analytics** (`business-apps-web-analytics`): Counts the visits to a website: where people came from and what they did there.
+  - Also found by: pageviews.
+- **Spreadsheet** (`business-apps-spreadsheet`): Rows and columns that people fill in and share, often used as a small database.
+  - Also found by: excel workbook.
+- **Data connector** (`business-apps-data-connector`): A ready product that copies data out of apps on a schedule and loads it into a warehouse.
+  - Also found by: fivetran airbyte.
 - **Salesforce** (`business-apps-salesforce`): A CRM: customers, sales and service cases of a company.
 - **HubSpot** (`business-apps-hubspot`): A CRM with tools for marketing, sales and customer service.
 - **Dynamics 365** (`business-apps-dynamics-365`): Microsoft's business apps: CRM and ERP, sold as separate apps.

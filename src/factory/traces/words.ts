@@ -1,3 +1,4 @@
+import { nameInMarksWhole } from '../../api/labelSaid'
 import { NAME } from '../../name.mjs'
 import { formatCount, formatMoney, formatTokens } from '../words'
 import type { FactoryGraph } from '../engine'
@@ -350,7 +351,7 @@ export function sayOtherRuns(count: number): string {
 
 /** "It took 42.5 s. “A working day”, simulated, takes 2 min 40 s." */
 export function sayBeside(seconds: Seconds, scenario: string, simulated: Seconds): string {
-  return `It took ${sayLength(seconds)}. “${scenario}”, simulated, takes ${sayLength(simulated)}.`
+  return `It took ${sayLength(seconds)}. ${nameInMarksWhole(scenario)}, simulated, takes ${sayLength(simulated)}.`
 }
 
 /**
@@ -359,5 +360,5 @@ export function sayBeside(seconds: Seconds, scenario: string, simulated: Seconds
  */
 export function sayElsewhere(where: { view: string; scenario: string; chord: string }): string {
   const waits = `The recorded run waits in Observe (${where.chord}).`
-  return where.view.trim().toLowerCase() === 'build' ? waits : `${where.view} shows the scenario “${where.scenario}”, simulated. ${waits}`
+  return where.view.trim().toLowerCase() === 'build' ? waits : `${where.view} shows the scenario ${nameInMarksWhole(where.scenario)}, simulated. ${waits}`
 }

@@ -10,11 +10,13 @@ import { fileNameOf, namesTaken, refuseTooMany } from '../cli/filesOfMany'
 import { bytes as sizeOf, plural } from '../cli/format'
 import { failsForAll, linesToLookAt, MOST_LINES, MOST_NAMED, oneByOne } from '../cli/many'
 import type { Item, Pace, ToLookAt } from '../cli/many'
+import { LINES_AT_MOST, saidOfSeveral } from '../cli/saidOfSeveral'
+import type { SaidOfOne } from '../cli/saidOfSeveral'
 import { pathInMarks, pathSaid } from '../cli/pathSaid'
 import { exactId, forgivingId, idFound, inWorkspace } from '../cli/where'
 import type { Where } from '../cli/where'
 import { EXPORT_FORMATS, readSheetOptions, SHEET_CELLS_AT_MOST, SHEET_OPTIONS, viewsSaid } from '../server'
-import type { ExportFormat, ExportRequestOptions, ExportWhat } from '../server'
+import type { ExportedFile, ExportFormat, ExportRequestOptions, ExportWhat } from '../server'
 import { PAGES_AT_MOST } from '../server/pagesAtOnce'
 import { fixableSaid, operationWritten } from '../src/api'
 import { copiesLeftSaid, readCopies } from '../src/api/copiesCheck'
@@ -207,9 +209,9 @@ export interface Part {
 
 /**
  * `screenshot_diagram` over several: ONE picture, for whoever looks at it pays for each. `options`: how each
- * diagram is looked at.
+ * diagram is looked at. `inFields`: a sentence on them in the words of the tool.
  */
-export async function sheetOfSeveral(over: OverLevels, options: ExportRequestOptions, { from = 1, most = SHEET_CELLS_AT_MOST }: Part): Promise<{ png: Uint8Array; text: string }> {
+export async function sheetOfSeveral(over: OverLevels, options: ExportRequestOptions, { from = 1, most = SHEET_CELLS_AT_MOST }: Part, inFields: (sentence: string) => string): Promise<{ png: Uint8Array; text: string }> {
   const taken = readSheetOptions(Object.fromEntries(Object.entries(options).filter(([key]) => SHEET_OPTIONS.some((option) => option === key))))
   const all = await levelsOfAll(over)
   if (from > all.length) throw new Error(`"from" is ${from}, and there ${all.length === 1 ? 'is 1 diagram' : `are ${all.length} diagrams`}.`)
@@ -223,6 +225,7 @@ export async function sheetOfSeveral(over: OverLevels, options: ExportRequestOpt
   const text = answerOf(`${which} in one picture, row by row: ${inOrder.join(', ')}.`, cells.length - refused.length, [
     ...linesToLookAt(refused),
     ...viewsSaid(sheet.cells.map((cell, at) => ({ label: cells[at].label, ...(cell.ok ? { seenFrom: cell.seenFrom } : {}) }))),
+    ...saidOfSeveral(sheet.cells.flatMap((cell, at) => (cell.ok ? [{ label: cells[at].label, said: (cell.said ?? []).map(inFields) }] : []))),
     ...(last < all.length ? [`${all.length - last} more: the same call with "from": ${last + 1}.`] : []),
     ...(drawn === undefined || cells.length === 1 ? [] : [`One of them, larger: screenshot_diagram ${callOf(drawn, taken.view)}`]),
   ])
@@ -247,13 +250,35 @@ export interface FilesAsked {
   options: ExportRequestOptions & Record<string, unknown>
   /** Writes one file into the folder of the exports by the rules of that folder, and says where it stands. */
   written: (filename: string, make: () => Promise<{ bytes: Uint8Array }>) => Promise<string>
+  /** What the answer says under the file of one, but from where it is seen, a sentence each. `id`: the drawing. */
+  said: (client: ArchClient, id: string, file: ExportedFile, options: ExportRequestOptions) => Promise<readonly string[]>
+}
+
+/** A file of several as it was written. */
+interface Wrote extends SaidOfOne, Pick<ExportedFile, 'camera' | 'seenFrom'> {
+  at: string
+  size: number
+}
+
+/**
+ * What is said under the files of several: from where the camera "clearest" looks at each, as a sheet says it, and what
+ * was said of each file. Of one file its camera is said whole.
+ */
+function saidOfFiles(files: readonly Wrote[]): string[] {
+  if (files.length === 1) return [...(files[0].camera === undefined ? [] : [files[0].camera]), ...files[0].said]
+  const views = viewsSaid(files)
+  const [first] = files
+  const alike = views.length === 0 && first?.seenFrom !== undefined && files.every(({ seenFrom }) => seenFrom === first.seenFrom) ? [`Each is seen from ${showBare(first.seenFrom)}.`] : []
+  // A camera that is not the clearest says what it hides, and that is of one drawing.
+  const said = files.map(({ label, camera, seenFrom, said }) => ({ label, said: [...(camera === undefined || seenFrom !== undefined ? [] : [camera]), ...said] }))
+  return [...views, ...alike, ...saidOfSeveral(said, LINES_AT_MOST - views.length - alike.length)]
 }
 
 /** The options of an export that name something of ONE drawing, or one file. */
 const OF_ONE_DRAWING = ['diagram', 'phase', 'take', 'script'] as const
 
 /** Refuses what an export of several takes no part of. */
-export function refuseOfOneFile({ everyLevel, path: file, format, what = 'diagram', options }: { everyLevel: boolean; path: string | undefined } & Omit<FilesAsked, 'written'>): void {
+export function refuseOfOneFile({ everyLevel, path: file, format, what = 'diagram', options }: { everyLevel: boolean; path: string | undefined } & Omit<FilesAsked, 'written' | 'said'>): void {
   if (file !== undefined) throw new Error('"path" names one file. Leave it out: the files of several go into the exports folder, each named after its diagram.')
   refuseOfOne(Object.fromEntries(OF_ONE_DRAWING.map((key) => [key, options[key]])))
   if (!everyLevel) return
@@ -262,9 +287,9 @@ export function refuseOfOneFile({ everyLevel, path: file, format, what = 'diagra
 }
 
 /** `export_diagram` over several: a file for each in one folder, named as the command names them. */
-export async function exportedSeveral(over: OverLevels, { format, what, options, written }: FilesAsked): Promise<string> {
+export async function exportedSeveral(over: OverLevels, { format, what, options, written, said }: FilesAsked): Promise<string> {
   const names = namesTaken()
-  const wrote: Array<{ at: string; size: number } | undefined> = []
+  const wrote: Array<Wrote | undefined> = []
   const items = (await levelsOfAll(over)).map(({ label, named: { id: asked }, of }, at) => {
     if (of instanceof CliError) return { label, run: () => Promise.reject(of) }
     const id = of.handle.id() ?? asked
@@ -274,13 +299,10 @@ export async function exportedSeveral(over: OverLevels, { format, what, options,
     return {
       label,
       run: async () => {
-        let size = 0
-        const target = await written(filename, async () => {
-          const file = await over.client.export(id, format, of.inside === null ? options : { ...options, diagram: of.inside.id })
-          size = file.bytes.byteLength
-          return file
-        })
-        wrote[at] = { at: target, size }
+        const ofThis = of.inside === null ? options : { ...options, diagram: of.inside.id }
+        let file: ExportedFile | undefined
+        const target = await written(filename, async () => (file = await over.client.export(id, format, ofThis)))
+        if (file !== undefined) wrote[at] = { label, at: target, size: file.bytes.byteLength, camera: file.camera, seenFrom: file.seenFrom, said: await said(over.client, id, file, ofThis) }
       },
     }
   })
@@ -288,5 +310,8 @@ export async function exportedSeveral(over: OverLevels, { format, what, options,
   const files = wrote.flatMap((file) => file ?? [])
   const into = files.length === 0 ? '' : ` into ${pathSaid(path.dirname(files[0].at))} (${sizeOf(files.reduce((sum, { size }) => sum + size, 0))})`
   const listed = files.length === 0 ? '' : `: ${showSome(files.map(({ at }) => path.basename(at)), showBare, MOST_LINES)}`
-  return answerOf(`Wrote ${files.length} of ${plural(items.length, 'file')}${into}${listed}.${notTriedSaid(notTried)}`, files.length, linesToLookAt(refused.map(({ label, said }) => ({ label, said: `not done: ${said}` }))))
+  return answerOf(`Wrote ${files.length} of ${plural(items.length, 'file')}${into}${listed}.${notTriedSaid(notTried)}`, files.length, [
+    ...linesToLookAt(refused.map((one) => ({ label: one.label, said: `not done: ${one.said}` }))),
+    ...saidOfFiles(files),
+  ])
 }

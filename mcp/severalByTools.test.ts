@@ -243,6 +243,21 @@ describe('screenshot_diagram of several', () => {
     expect(asked).toEqual([])
   })
 
+  it('says which word of the call changed nothing, once where it is the same for all that were drawn', async () => {
+    const NAMES = '"labels" changed nothing: the flat view draws every name as the drawing has it. It is for the 3D view.'
+    const saying = (of: readonly string[]) => vi.spyOn(ArchClient.prototype, 'sheet').mockImplementation(async (cells): Promise<Sheet> => ({
+      bytes: new Uint8Array([1, 2, 3]), width: 2400, height: 900,
+      cells: cells.map(({ id }) => ({ id, diagram: null, name: id, ok: true, ...(of.includes(id) && { said: [NAMES.replace('"labels"', '"options.labelMode"')] }) })),
+    }))
+    const sheet = saying(['pond', 'tram'])
+    const all = await town.call('screenshot_diagram', { ids: ['pond', 'tram'], view: '2d', labels: 'flat' })
+    expect(sheet.mock.calls[0][1]).toEqual({ mode: '2d', labelMode: 'flat' })
+    expect(all.text.split('\n')[1]).toBe(NAMES)
+    saying(['tram'])
+    const one = await town.call('screenshot_diagram', { ids: ['pond', 'tram'], view: '2d', camera: 'Deck' })
+    expect(one.text.split('\n')[1]).toBe(`tram: ${NAMES}`)
+  })
+
   it('is an error where none of them could be drawn', async () => {
     drawnBy()
     const { isError, content, text } = await town.call('screenshot_diagram', { ids: [NOT_READ] })
@@ -253,6 +268,19 @@ describe('screenshot_diagram of several', () => {
 
 describe('export_diagram of several', () => {
   const exports = (): string => path.join(town.dir, 'exports')
+
+  it('takes "camera" as another name for "view", of one diagram and of several, and refuses two that differ', async () => {
+    const one = await town.call('export_diagram', { id: 'pond', format: 'svg', options: { camera: 'top' } })
+    expect(one.text).toContain('"options.view" changed nothing: an SVG is flat, seen from above.')
+    const spy = vi.spyOn(ArchClient.prototype, 'export')
+    await town.call('export_diagram', { ids: ['pond'], format: 'svg', options: { camera: 'top' } })
+    expect(spy.mock.calls.map(([, , options]) => options)).toEqual([{ view: 'top' }])
+    spy.mockRestore()
+    for (const of of [{ id: 'pond' }, { ids: ['pond', 'tram'] }]) {
+      const two = await town.call('export_diagram', { ...of, format: 'svg', options: { camera: 'clearest', view: 'front' } })
+      expect([two.isError, two.text]).toEqual([true, '"options.camera" is another name for "options.view", and the two differ: "clearest" and "front". Send one of them.'])
+    }
+  })
 
   it('writes a file for each diagram, says the folder and the names, and hands none of the text back', async () => {
     const { isError, content, text } = await town.call('export_diagram', { ids: ['pond', 'station', NOT_READ], everyLevel: true, format: 'svg' })
@@ -288,6 +316,38 @@ describe('export_diagram of several', () => {
     spy.mockRestore()
     expect(text).toMatch(/: pond-document\.md, tram-document\.md\.$/)
     expect(seen).toEqual([{ what: 'document' }, { what: 'document' }])
+  })
+
+  it('says what each file said: once where it is the same for all, else behind the name of its diagram', async () => {
+    const DECK = '"options.view" changed nothing: the slides are flat, seen from above. With "options.includeView" the deck opens with a picture of the view.'
+    const alike = await town.call('export_diagram', { ids: ['pond', 'tram'], format: 'pptx', options: { view: 'top' } })
+    expect(alike.text.split('\n')).toEqual([expect.stringMatching(/^Wrote 2 of 2 files into /), DECK])
+    expect((await town.call('export_diagram', { id: 'pond', format: 'pptx', options: { view: 'top' } })).text.split('\n').slice(1)).toEqual([DECK])
+    await town.call('apply_ops', { id: 'tram', ops: [{ op: 'setSettings', layersApart: true }] })
+    const apart = await town.call('export_diagram', { ids: ['pond', 'tram'], format: 'svg', options: { layerNames: true } })
+    await town.call('undo_change', { id: 'tram' })
+    expect(apart.text.split('\n').slice(1)).toEqual([expect.stringMatching(/^pond: "options\.layerNames" changed nothing: /)])
+  })
+
+  it('says from where the clearest view sees each, and what another camera hides under the name of its diagram', async () => {
+    const answers: Record<string, { camera?: string; seenFrom?: string }> = {}
+    const spy = vi.spyOn(ArchClient.prototype, 'export').mockImplementation(async (id) => ({ bytes: new Uint8Array(3), mime: 'image/png', filename: `${id}.png`, renderer: 'browser', ...answers[id] }))
+    const under = async (ids: string[]): Promise<string[]> => (await town.call('export_diagram', { ids, format: 'png', options: { camera: 'clearest' } })).text.split('\n').slice(1)
+    Object.assign(answers, { pond: { camera: 'Taken from the usual view: all is seen.', seenFrom: 'the usual view' }, tram: { camera: 'Taken from 35 degrees round, 60 up.', seenFrom: '35 degrees round, 60 up' }, market: { camera: 'Taken from the usual view.', seenFrom: 'the usual view' } })
+    expect(await under(['pond', 'tram'])).toEqual(['Each is seen from its own clearest view: pond from the usual view; tram from 35 degrees round, 60 up.'])
+    expect(await under(['pond', 'market'])).toEqual(['Each is seen from the usual view.'])
+    expect(await under(['pond'])).toEqual(['Taken from the usual view: all is seen.'])
+    Object.assign(answers, { pond: {}, tram: { camera: 'Names hidden in this picture: 2.' } })
+    expect(await under(['pond', 'tram'])).toEqual(['tram: Names hidden in this picture: 2.'])
+    spy.mockRestore()
+  })
+
+  it('has eight lines at the most for what the files said, and then counts the rest', async () => {
+    const spy = vi.spyOn(ArchClient.prototype, 'export').mockImplementation(async (id) => ({ bytes: new Uint8Array(3), mime: 'image/png', filename: `${id}.png`, renderer: 'browser', camera: `Names hidden in ${id}.` }))
+    const lines = (await town.call('export_diagram', { ids: [...CLEAN, 'mill', 'station'], format: 'png' })).text.split('\n')
+    spy.mockRestore()
+    expect(lines).toHaveLength(10)
+    expect(lines.at(-1)).toBe('1 more sentence, of station: ask for one of them alone to read what is said of it.')
   })
 
   it.each([

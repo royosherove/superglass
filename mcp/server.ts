@@ -27,12 +27,12 @@ import { isReadAsInstructions } from '../cli/readAsInstructions'
 import { ACCOUNT_ID_IS, FONT_MONO_IS, FONT_NONE_IS, GLOW_IS, LABEL_AS_IS, MOVEMENT_IS, OPS_RULES, opsAsked, shapeStyleWords, STATE_KEPT_AND_DRAWN } from '../cli/vocabulary'
 import { BAND_TAKES_NO_FONT, LABEL_FONT_MONO_IS } from '../cli/vocabulary'
 import { expandHome, forgivingId } from '../cli/where'
-import { diagramsAmong, EXPORT_FORMATS, EXPORT_WHATS, isExportWhat, isOfARun, refuseSecondFile, SHEET_CELLS_AT_MOST, slugify } from '../server'
+import { cameraRead, diagramsAmong, EXPORT_FORMATS, EXPORT_WHATS, isExportWhat, isOfARun, refuseSecondFile, SHEET_CELLS_AT_MOST, slugify } from '../server'
 import { pathUnder } from '../server/agent/file'
 import { CHAT_ID, CHAT_ID_SAID } from '../server/agent/kept'
 import { isOwnFolder } from '../server/agent/scratch'
 import type { ExportedFile, ExportFormat, ExportRequestOptions, ExportWhat } from '../server'
-import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY, LAYERS_APART_WAY, A_CAMERA_IS_OF_THE_3D_VIEW, LYING_NAMES_ARE_SMALL, ONLY_WAY, PHASE_WAY, PROJECTION_WAY, RUN_NUMBERS_WAY, drawnWithoutPerspective, isFlatView, namesShownLying, withLabelsAsked } from '../server/pictureNames'
+import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY, LAYERS_APART_WAY, LYING_NAMES_ARE_SMALL, ONLY_WAY, PHASE_WAY, PROJECTION_WAY, RUN_NUMBERS_WAY, drawnWithoutPerspective, isFlatView, namesShownLying, withLabelsAsked } from '../server/pictureNames'
 import { optionsUnused } from '../server/optionsUnused'
 import { PROJECTIONS } from '../src/model/choices'
 import { diagramAsDocument } from '../src/model/diagrams'
@@ -166,7 +166,7 @@ const phaseAsked = z.string().min(1).max(200).optional().describe(PHASE_WAY)
 
 /** What the server refuses of a picture, with the fields that it names as the API takes them ("options.shapes") said as screenshot_diagram takes them. */
 const inPictureFields = (message: string): string =>
-  message.replace(/"options\.(layer|shapes|only|phase|theme|layerNames|runNumbers|layersApart|projection|diagram|scenario|beat|time|part|whatIf|lens|work|width|height|movie|second)"/g, '"$1"').replace('"options.mode"', '"view"').replace('"options.labelMode"', '"labels"')
+  message.replace(/"options\.(layer|shapes|only|phase|theme|layerNames|runNumbers|layersApart|projection|diagram|scenario|beat|time|part|whatIf|lens|work|width|height|movie|second)"/g, '"$1"').replaceAll('"options.view"', '"camera"').replaceAll('"options.mode"', '"view"').replaceAll('"options.labelMode"', '"labels"')
 
 /** The longer side of the box these shapes stand in, in the drawing's units. */
 function reach(shapes: readonly NodeItem[]): number {
@@ -282,6 +282,13 @@ export function pictureOptions(asked: PictureAsked, size: PictureSize, staged: b
   return exportOptions
 }
 
+/** What the picture tool asks the server to draw of several diagrams. Where the flat view is asked with a camera the names are left to the sheet: only those that were asked are answered for. */
+const sheetOptions = ({ view = '3d', camera, labels = view === '2d' ? undefined : 'billboard' }: Pick<PictureAsked, 'view' | 'camera' | 'labels'>): ExportRequestOptions => ({
+  mode: view,
+  ...(camera === undefined ? {} : { view: camera }),
+  ...(labels === undefined ? {} : { labelMode: labels }),
+})
+
 /**
  * What the picture tool says under a picture, a line each: which diagram it is of and how it was taken, that a
  * wide diagram has small labels, what the check finds in that diagram, what the picture does to names, and the
@@ -306,7 +313,6 @@ export function pictureLines(name: string, asked: PictureAsked, size: PictureSiz
   // Which phase the picture is of, or that it is of all phases at once. A picture of a run says nothing here: a run has its own word for a phase.
   const ofPhases = staged ? '' : pictureOfPhaseSaid(fetched.document, ofPhase)
   if (ofPhases !== '') lines.push(ofPhases)
-  if (view === '2d' && !flat) lines.push(A_CAMERA_IS_OF_THE_3D_VIEW)
   // What was asked and changed nothing in this picture, by the names of this tool.
   lines.push(...optionsUnused({ mode: view, view: camera, ...(labels === undefined ? {} : { labelMode: labels }), ...(asked.layerNames === undefined ? {} : { layerNames: asked.layerNames }) }, 'diagram', 'png', inside).map(inPictureFields))
   if (staged) lines.push(...partSaid(fetched.document, part))
@@ -339,6 +345,17 @@ async function optionsUnusedOf(client: Pick<ArchClient, 'get'>, name: string, op
   return optionsUnused(options, what, format, (typeof options.diagram === 'string' ? diagramAsDocument(document, options.diagram) : null) ?? document)
 }
 
+/** What the answer says of the options of an export: which part of a run was worked out, and the options that changed nothing. */
+async function saidOfOptions(client: Pick<ArchClient, 'get'>, name: string, { kind, options, format }: { kind: ExportWhat | undefined; options: ExportRequestOptions | undefined; format: ExportFormat }): Promise<Pick<WroteExport, 'part' | 'unused'>> {
+  // An export of a run of a drawing in which nothing says how work runs: the answer says which part was worked out, and on what.
+  // A story is of the lead unless its options say otherwise: its part is said where a scenario was named.
+  const ofRun = (kind !== undefined && kind !== 'story' && isOfARun(kind)) || options?.scenario !== undefined
+  return {
+    part: ofRun ? partSaid((await client.get(name)).document, options?.part) : [],
+    unused: options === undefined ? [] : await optionsUnusedOf(client, name, options, kind ?? 'diagram', format),
+  }
+}
+
 /** What the export tool wrote: its file, and what of it the answer speaks of. */
 export interface WroteExport {
   /** Where the file stands. */
@@ -357,6 +374,9 @@ export interface WroteExport {
   unused: readonly string[]
 }
 
+/** What the server says of a film of a recording and of a definition, as it came. Whoever named no recording reads which one it got. */
+const serversLine = (kind: ExportWhat | undefined, { said }: Pick<ExportedFile, 'said'>): string[] => ((kind === 'recording' || kind === 'definition') && said !== undefined ? [said] : [])
+
 /**
  * What the export tool says of the file it wrote, a line each: where it stands and who made it, which recording
  * a film is of, how much a definition holds and what of the drawing is not in it, the phase, the part of a run,
@@ -365,11 +385,8 @@ export interface WroteExport {
 export function exportLines({ target, format, kind, file, handedBack, ofPhase, part, unused }: WroteExport): string[] {
   const lines = [`Wrote ${pathSaid(target)} (${format}, ${sizeOf(file.bytes.byteLength)}, rendered ${file.renderer === 'browser' ? 'by the app in headless Chromium' : 'in Node'}).`]
   if (file.camera !== undefined) lines.push(file.camera)
-  // Both are the server's own lines, as they came. Whoever named no recording reads which one it got.
-  if ((kind === 'recording' || kind === 'definition') && file.said !== undefined) lines.push(file.said)
   // The phase is said where one was asked, as under a picture.
-  if (ofPhase && file.phase !== undefined) lines.push(fileOfPhaseSaid(file.phase))
-  lines.push(...part, ...unused)
+  lines.push(...serversLine(kind, file), ...(ofPhase && file.phase !== undefined ? [fileOfPhaseSaid(file.phase)] : []), ...part, ...unused)
   // A document's text holds a person's paragraphs, and a definition the drawing's own words.
   if (handedBack && kind === 'document') lines.push(DRAWINGS_OWN_WORDS)
   if (handedBack && kind === 'definition') lines.push(DEFINITIONS_OWN_WORDS)
@@ -1537,7 +1554,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
             lens: z.enum(FACTORY_LENSES).optional().describe('Pictures and video of a run: what the shapes show and what is lit, with its legend.'),
             work: workRef.optional().describe('With "what": "trace": the piece of work to trace ("lead", its number, "slowest", "costliest", "failed"); left out, one line for each piece of work. Pictures and video of a run: the piece of work to follow.'),
             mode: z.enum(['2d', '3d']).optional().describe('Pictures and video: "3d" (default) or "2d", the flat view from above.'),
-            view: z.string().optional().describe('Pictures and video: the camera. "iso" (default), "top", "front", "side", "clearest" (from where the fewest shapes, names and labels are hidden: the answer says from where), or the name or id of a saved view.'),
+            view: z.string().optional().describe('Pictures and video: the camera. "iso" (default), "top", "front", "side", "clearest" (from where the fewest shapes, names and labels are hidden: the answer says from where), or the name or id of a saved view. "camera" is another name for it.'),
             width: z.number().int().positive().optional().describe('Pictures and video: width in pixels.'),
             height: z.number().int().positive().optional().describe('Pictures and video: height in pixels.'),
             background: z.string().optional().describe('"document" (default), "transparent" or a #rrggbb colour.'),
@@ -1562,15 +1579,22 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       // Not the same again: a definition at a path is written once, and the second asking is refused.
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     },
-    async ({ id, ids, everyLevel, format, what, path: wanted, options: exportOptions }, { signal }) => {
+    async ({ id, ids, everyLevel, format, what, path: wanted, options: sent }, { signal }) => {
       const several = severalAsked({ id, ids })
+      const read = sent === undefined ? { options: undefined } : cameraRead(sent)
+      if ('refused' in read) throw new Error(read.refused)
+      const exportOptions = read.options
       if (several !== undefined || everyLevel === true) {
         const inOptions = exportOptions?.what
         const files = { format, what: what ?? (isExportWhat(inOptions) ? inOptions : undefined), options: { ...exportOptions, ...(what === undefined ? {} : { what }) } as ExportRequestOptions & Record<string, unknown> }
         refuseOfOneFile({ ...files, everyLevel: everyLevel === true, path: wanted })
         const keeps = format === 'json' ? JSON_KEEPS_WHAT_STANDS : undefined
+        const said = async (client: ArchClient, name: string, file: ExportedFile, options: ExportRequestOptions): Promise<string[]> => {
+          const { part, unused } = await saidOfOptions(client, name, { kind: files.what, options, format })
+          return [...serversLine(files.what, file), ...part, ...unused]
+        }
         return onSeveral(several ?? [oneOf(id)], signal, async (over, connection) =>
-          say(await exportedSeveral({ ...over, workspace: connection.workspace, everyLevel: everyLevel === true }, { ...files, written: async (filename, make) => (await exportWritten(connection, { filename, keeps }, make)).target })),
+          say(await exportedSeveral({ ...over, workspace: connection.workspace, everyLevel: everyLevel === true }, { ...files, said, written: async (filename, make) => (await exportWritten(connection, { filename, keeps }, make)).target })),
         )
       }
       return onDiagram(oneOf(id), async (client, name, connection) => {
@@ -1589,12 +1613,8 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         const written = isText && file.bytes.byteLength <= INLINE_TEXT_LIMIT ? Buffer.from(file.bytes).toString('utf8') : undefined
         // The file of a drawing that keeps the files of a factory folder holds what they say: the answer names where it was written and hands none of it back.
         const text = format === 'json' && written !== undefined && writtenWithKeptFiles(written) ? undefined : written
-        // An export of a run of a drawing in which nothing says how work runs: the answer says which part was worked out, and on what.
-        // A story is of the lead unless its options say otherwise: its part is said where a scenario was named.
-        const ofRun = (kind !== undefined && kind !== 'story' && isOfARun(kind)) || exportOptions?.scenario !== undefined
-        const part = ofRun ? partSaid((await client.get(name)).document, exportOptions?.part) : []
-        const unused = exportOptions === undefined ? [] : await optionsUnusedOf(client, name, exportOptions as ExportRequestOptions, kind ?? 'diagram', format)
-        const said = exportLines({ target, format, kind, file, handedBack: text !== undefined, ofPhase: word !== undefined, part, unused }).join('\n')
+        const ofOptions = await saidOfOptions(client, name, { kind, options: exportOptions as ExportRequestOptions | undefined, format })
+        const said = exportLines({ target, format, kind, file, handedBack: text !== undefined, ofPhase: word !== undefined, ...ofOptions }).join('\n')
         return text === undefined ? say(said) : say(said, text)
       })
     },
@@ -1650,7 +1670,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         const { view, camera, labels, ...ofOne } = asked
         refuseOfOnePicture({ ...ofOne, width, height, movie, second })
         return onSeveral(several ?? [oneOf(id)], signal, async (over, { workspace }) => {
-          const { png, text } = await sheetOfSeveral({ ...over, workspace, everyLevel: everyLevel === true }, pictureOptions({ view, camera, labels }, SCREENSHOT, false), { from, most })
+          const { png, text } = await sheetOfSeveral({ ...over, workspace, everyLevel: everyLevel === true }, sheetOptions({ view, camera, labels }), { from, most }, inPictureFields)
           return { content: [{ type: 'image', data: Buffer.from(png).toString('base64'), mimeType: 'image/png' }, { type: 'text', text }] }
         })
       }

@@ -1,7 +1,9 @@
 import { checkSteps } from '../src/api/checkBound'
-import { asksClearest, CLEAREST, CLEAREST_STEPS_AT_MOST, clearestSaid, clearestView, faultsFrom, hiddenSaid, lookedFrom, UNASKED_STEPS_AT_MOST, usualStandsSaid } from '../src/api/clearestView'
+import { asksClearest, CLEAREST, CLEAREST_STEPS_AT_MOST, clearestSaid, clearestView, hiddenSaid, LOW_VIEW, lookedFrom, readFrom, UNASKED_STEPS_AT_MOST, usualStandsSaid } from '../src/api/clearestView'
+import { namesStandLow } from '../src/api/hiddenIn3d'
+import type { NamesTaken } from '../src/api/smallNames'
 import type { ArchDocument } from '../src/model/types'
-import { isFlatView, savedViewAsked, showsTheView } from './pictureNames'
+import { isFlatView, isLevelCamera, namesLie, savedViewAsked, showsTheView } from './pictureNames'
 import type { ExportRequestOptions } from './render'
 
 /** The camera "clearest" of a picture: where it stands is reckoned here (src/api/clearestView.ts), so that the page is handed a camera like any other. */
@@ -16,11 +18,17 @@ export interface CameraTaken {
   said?: string
   /** From where it looks, in a few words, where the camera "clearest" was asked. */
   seenFrom?: string
+  /** The names that are too small to read as they lie, of a picture of the whole diagram. */
+  names?: NamesTaken
 }
+
+/** The files that a sentence on what cannot be read is said of. */
+const PICTURES = ['png', 'jpeg', 'webp']
 
 /**
  * The drawing with the camera "clearest" as a saved view, where a picture asks for it. A picture from the usual or a
- * saved view that hides more than that camera would is as it was, and names the camera. `closeUp`: the picture is not
+ * saved view that hides more than that camera would is as it was, and names the camera; so does one from so low that
+ * no name is judged. `closeUp`: the picture is not
  * of the whole diagram, or is of a run. `doc`: the diagram that is drawn, with its names as the picture has them.
  * `stage`: the size of the page that draws it. The page chooses there which names stand on plates, and a file of
  * any other size or shape is that stage fitted into it: so it is the stage that is reckoned with, never the file.
@@ -30,22 +38,31 @@ export function cameraTaken(doc: ArchDocument, what: string, format: string, opt
   const { view, mode, projection, diagram } = options
   const picture = { mode, camera: view, views: doc.views }
   if (!showsTheView(what, format, options.includeView, picture) || isFlatView(picture)) return { doc, options }
+  // Where every name was asked to lie there are no plates, and the small names are not told apart here.
+  const plates = !namesLie(options.labelMode, picture, doc)
   if (asksClearest(view, doc.views)) {
-    const taken = clearestView(doc, stage, projection, checkSteps(most.asked))
+    const taken = clearestView(doc, stage, projection, checkSteps(most.asked), plates)
     if (!taken) return { doc, options: { ...options, view: 'iso' }, said: usualStandsSaid(doc), seenFrom: 'the usual view' }
     return {
       doc: { ...doc, views: [...doc.views, { id: CLEAREST, name: CLEAREST, pose: taken.pose }] },
       options: { ...options, view: CLEAREST },
       said: clearestSaid(taken, typeof diagram === 'string' ? diagram : undefined),
       seenFrom: lookedFrom(taken),
+      ...(closeUp || !plates ? {} : { names: taken }),
     }
   }
   const usual = view === undefined || (typeof view === 'string' && view.trim().toLowerCase() === 'iso')
   const saved = usual ? undefined : savedViewAsked(view, doc.views)
-  if (!(usual || saved) || closeUp || !['png', 'jpeg', 'webp'].includes(format) || Object.keys(doc.nodes).length + Object.keys(doc.edges).length > LOOKED_AT_UNASKED) return { doc, options }
-  const here = faultsFrom(saved, doc, stage, projection, checkSteps(most.unasked))
+  if (closeUp || !PICTURES.includes(format)) return { doc, options }
+  const from = isLevelCamera(view) ? 'level' : saved?.pose
+  if (from && namesStandLow(doc, from)) return { doc, options, said: LOW_VIEW }
+  if (!(usual || saved) || Object.keys(doc.nodes).length + Object.keys(doc.edges).length > LOOKED_AT_UNASKED) return { doc, options }
+  const read = readFrom(saved, doc, stage, projection, checkSteps(most.unasked), plates)
+  if (!read) return { doc, options }
+  const here = read.faults
   // Most pictures hide nothing, and are looked at from one side alone.
-  const better = here.length > 0 ? clearestView(doc, stage, projection, checkSteps(most.unasked)) : null
-  if (!better || better.faults >= here.length) return { doc, options }
-  return { doc, options, said: hiddenSaid(here, better) }
+  const better = here.length > 0 ? clearestView(doc, stage, projection, checkSteps(most.unasked), plates) : null
+  const fewer = better && better.faults < here.length ? better : null
+  const onPlates = !plates && read.hidesNames
+  return { doc, options, ...(plates ? { names: read } : {}), ...(fewer || onPlates ? { said: hiddenSaid(here, fewer, onPlates) } : {}) }
 }

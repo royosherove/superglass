@@ -1,3 +1,4 @@
+import { nameInMarksWhole } from '../../api/labelSaid'
 import type { MoveIntoPlan } from '../../model/moveInto'
 import type { ID, ShapeKind } from '../../model/types'
 import type { FactoryGraph } from '../engine'
@@ -31,7 +32,7 @@ export function worksInside(graph: FactoryGraph, diagram: ID | null, shapeId: ID
 
 /** "“passed”, “failed” or “gave up”": outcomes by their names, each once, of which any one may be meant. */
 function anyOutcome(names: readonly string[]): string {
-  const said = [...new Set(names.map((name) => `“${outcomeName(name)}”`))]
+  const said = [...new Set(names.map((name) => nameInMarksWhole(outcomeName(name))))]
   return said.length <= 1 ? (said[0] ?? '') : `${said.slice(0, -1).join(', ')} or ${said[said.length - 1]}`
 }
 

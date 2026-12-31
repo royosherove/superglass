@@ -9,10 +9,11 @@ import type { CheckSteps } from './checkBound'
 import { bodyOf, firstOf, inDiagram, name, nameConnector, shrink, SLACK } from './checkShared'
 import { crowdedWords } from './crowdedWords'
 import type { Sight } from './crowdedWords'
-import { hiddenIn3d } from './hiddenIn3d'
+import { hiddenIn3d, namesStandLow } from './hiddenIn3d'
 import type { SeenIn3d } from './hiddenIn3d'
 import { labelsNear } from './labelNear'
-import { opened, PICTURE_SIZE } from './pictureNames'
+import { opened, PICTURE_MOST, PICTURE_SIZE } from './pictureNames'
+import { smallNamesSaid } from './smallNames'
 
 /**
  * The notes of a check (./check.ts) on what is hard to read: a shape, a name or words that something hides in 3D,
@@ -36,6 +37,7 @@ const named = (node: NodeItem): string => (node.label.trim() === '' ? node.id : 
 interface ReadIn {
   notes: CheckNote[]
   in3d?: DiagramChecked['in3d']
+  low?: DiagramChecked['low']
 }
 
 /** What a line of sight, or a name beside the shapes near it, is reckoned at in the steps of a check. */
@@ -53,8 +55,11 @@ function hiddenNotes(view: ArchDocument, { behind, wordsBehind, hidden, onHeads,
   )
   const hides = oneOrSeveral(
     hidden,
-    (one) => inDiagram({ kind: 'hidden-in-3d' as const, message: `In 3D ${named(one.by)} hides ${one.inPart ? 'a part of ' : ''}the name of ${name(one.name)}. ${ROOM_IN_3D}`, shapes: [one.name.id, one.by.id] }, of),
-    () => inDiagram({ kind: 'hidden-in-3d' as const, message: `In 3D ${hidden.length} names are hidden by the shapes before them${hidden.some((one) => one.inPart) ? ', whole or in part' : ''}: ${firstOf(hidden.map((one) => `${name(one.name)} behind ${named(one.by)}`))}. ${ROOM_IN_3D}`, shapes: hidden.map((one) => one.name.id) }, of),
+    (one) =>
+      one.by === one.name
+        ? inDiagram({ kind: 'hidden-in-3d' as const, message: `In 3D ${name(one.name)} stands before ${one.inPart ? 'a part of ' : ''}its own name. A steeper saved view, or one from the other side, shows it.`, shapes: [one.name.id] }, of)
+        : inDiagram({ kind: 'hidden-in-3d' as const, message: `In 3D ${named(one.by)} hides ${one.inPart ? 'a part of ' : ''}the name of ${name(one.name)}. ${ROOM_IN_3D}`, shapes: [one.name.id, one.by.id] }, of),
+    () => inDiagram({ kind: 'hidden-in-3d' as const, message: `In 3D ${hidden.length} names are hidden by the shapes before them${hidden.some((one) => one.inPart) ? ', whole or in part' : ''}: ${firstOf(hidden.map((one) => `${name(one.name)} behind ${one.by === one.name ? 'itself' : named(one.by)}`))}. ${ROOM_IN_3D}`, shapes: hidden.map((one) => one.name.id) }, of),
   )
   const through: CheckNote[] = crossed.slice(0, IN_3D_NAMED).map(({ name: node, line }) => inDiagram({ kind: 'name-crossed' as const, message: `In 3D the line of ${nameConnector(view, line)} runs through the name of ${name(node)}. ${sent({ op: 'updateShape', ...within(of), shape: node.id, style: { labelMode: 'billboard' } })} stands the name over its shape.`, shapes: [node.id], connectors: [line.id] }, of))
   const meet: CheckNote[] = met.slice(0, IN_3D_NAMED).map(({ one, other }) => inDiagram({ kind: 'names-meet' as const, message: `In 3D the names of ${name(one)} and ${name(other)} run into each other. ${ROOM_IN_3D}`, shapes: [one.id, other.id] }, of))
@@ -70,6 +75,15 @@ function hiddenNotes(view: ArchDocument, { behind, wordsBehind, hidden, onHeads,
     IN_3D_NAMED,
   )
   return [...stands, ...hides, ...through, ...meet, ...covered, ...words]
+}
+
+/** A picture of the whole diagram that nobody asked a size for. */
+const USUAL_PICTURE = { ...PICTURE_SIZE, stage: PICTURE_SIZE, layerNames: true, most: PICTURE_MOST }
+
+/** The names that a picture from that view draws too small to read, as one note. */
+function smallNotes(view: ArchDocument, { small, pose }: SeenIn3d, of: ID | undefined): CheckNote[] {
+  const said = smallNamesSaid(view, { small: small(!startViewOf(view.views)), pose }, USUAL_PICTURE, `in a picture of ${PICTURE_SIZE.width} x ${PICTURE_SIZE.height} px`, ({ node }) => name(node))
+  return said ? [inDiagram({ kind: 'small-in-3d' as const, message: `In 3D the${said.message.slice('The'.length)}`, shapes: said.names.map(({ node }) => node.id) }, of)] : []
 }
 
 /** The labels of connectors that read as one in either view, and those that nearly touch something in the flat view, as notes. */
@@ -104,8 +118,8 @@ function notesOfReading(flat: ArchDocument, diagram: ID | null, judged: ArchDocu
   if (!view) return { notes: [] }
   const seen = hiddenIn3d(view, exactRoutes(view), PICTURE_SIZE, undefined, reading)
   const of = diagram ?? undefined
-  const notes = [...hiddenNotes(view, seen, of), ...closeLabelNotes(judged, view, seen.eye, of, reading)]
-  return { notes, ...(seen.eye ? { in3d: startViewOf(view.views) ? ('start' as const) : ('usual' as const) } : {}) }
+  const notes = [...hiddenNotes(view, seen, of), ...smallNotes(view, seen, of), ...closeLabelNotes(judged, view, seen.eye, of, reading)]
+  return { notes, ...(seen.eye ? { in3d: startViewOf(view.views) ? ('start' as const) : ('usual' as const) } : seen.pose && namesStandLow(view, seen.pose) ? { low: true as const } : {}) }
 }
 
 /**

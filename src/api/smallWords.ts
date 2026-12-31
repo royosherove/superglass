@@ -7,8 +7,10 @@ import { connectorTextSize, TEXT_SIZE_BOUNDS } from '../model/textSize'
 import type { ArchDocument, EdgeItem, Vec3 } from '../model/types'
 import { rowNameGrowth, rowNames, rowNamesBox } from '../scene/stage/sheets/rowNames'
 import { fittedScale } from './fittedScale'
-import type { FittedPicture, ScaleAt } from './fittedScale'
-import { NAME_FLOOR } from './pictureNames'
+import type { ScaleAt } from './fittedScale'
+import { NAME_FLOOR, READ_FROM } from './pictureNames'
+import { largerOrInParts } from './smallNames'
+import type { NamesPictured } from './smallNames'
 
 /**
  * THE WORDS OF CONNECTORS THAT A PICTURE DRAWS TOO SMALL TO READ, said with the picture. The name of a shape is
@@ -17,15 +19,11 @@ import { NAME_FLOOR } from './pictureNames'
  * connector's words are taken where the middle between its two ends is.
  */
 
-export interface PictureTaken extends FittedPicture {
+export interface PictureTaken extends NamesPictured {
   /** The flat view from above, else the usual 3D view. */
   flat: boolean
-  /** The largest side that a picture may be asked with. */
-  most: number
 }
 
-/** Words from this height on, in pixels, can still be read; smaller ones are said, with what draws them as high as a name is drawn again. */
-const READ_FROM = 8
 /** Words that would have to be so many times as large are asked of a larger picture and not of the drawing. */
 const GROWS_AT_MOST = 3
 
@@ -70,10 +68,8 @@ export function smallWordsSaid(view: ArchDocument, picture: PictureTaken): strin
   const size = Math.ceil(connectorTextSize(least.edge, view.settings) * grow)
   const said = `The words of ${small.length === 1 ? '1 connector' : `${small.length} connectors`} are too small to read in this picture (about ${Math.max(1, Math.round(least.high))} px high)`
   if (!own && grow <= GROWS_AT_MOST && size <= TEXT_SIZE_BOUNDS.most) return `${said}: { "op": "setSettings", "connectorFontSize": ${size} } makes them ${NAME_FLOOR} px.`
-  const [wide, high] = [picture.width, picture.height].map((side) => Math.ceil((side * grow) / 100) * 100)
-  if (Math.max(wide, high) <= picture.most) return `${said}: a picture of ${wide} x ${high} px makes them ${NAME_FLOOR} px.`
-  return `${said}: take the picture in parts ("shapes" or "layer").`
+  return `${said}: ${largerOrInParts(grow, picture)}`
 }
 
-/** That sentence out of all that is said with a picture, where it is the last; null where it is not there. For a tool that says the rest in its own words. */
-export const smallWordsAmong = (said: string | undefined): string | null => /The words of \d+ connectors? are too small to read in this picture \(about \d+ px high\): .*$/.exec(said ?? '')?.[0] ?? null
+/** What is said of small names and small words out of all that is said with a picture, where it stands last; null where it is not there. For a tool that says the rest in its own words. */
+export const smallWordsAmong = (said: string | undefined): string | null => /The (?:names? of \d+ shapes? (?:is|are)|words of \d+ connectors? are) too small to read in this picture \(about \d+ px high\): .*$/.exec(said ?? '')?.[0] ?? null

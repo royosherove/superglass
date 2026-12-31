@@ -370,7 +370,7 @@ test('on the tab “Data” the card “When an event fails” comes after “Ev
   await page.keyboard.press('ControlOrMeta+Alt+o')
   await tabs(page).filter({ hasText: /^Data$/ }).click()
   await expect(tabInFront(page)).toHaveText('Data')
-  expect(await cardNames(page)).toEqual(['Event pipeline', 'When an event fails', 'From recordings to tables'])
+  expect(await cardNames(page)).toEqual(['Event pipeline', 'When an event fails', 'From recordings to tables', 'From business apps to a warehouse'])
 
   await page.locator(`${DIALOG} .ex-card`, { hasText: 'When an event fails' }).click()
   await expect.poll(() => drawingName(page)).toBe('When an event fails')

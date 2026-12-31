@@ -24,8 +24,8 @@ What each format gives, every option, pictures for slides and videos.
 
 | CLI flag | Option | Applies to | |
 | --- | --- | --- | --- |
-| `--view 2d\|3d` | `mode` | pictures, video | the flat view from above, or 3D (default) |
-| `--camera <name>` | `view` | pictures, video | `iso` (default), `top`, `front`, `side`, `clearest` (from where the fewest shapes, names and labels are hidden; the answer says which view, with the `saveView` that keeps it), or a saved view's name or id; the picture is fitted to the whole diagram as that camera sees it |
+| `--view 2d\|3d` | `mode` | pictures, video | the flat view from above, or 3D (default). A camera is of the 3D view: for the flat picture leave it out |
+| `--camera <name>` | `view`, or `camera` | pictures, video | `iso` (default), `top`, `front`, `side`, `clearest` (from where the fewest shapes, names and labels are hidden; the answer says which view, with the `saveView` that keeps it), or a saved view's name or id; the picture is fitted to the whole diagram as that camera sees it |
 | `--width`, `--height` | `width`, `height` | pictures, video | pixels (pictures default 3200 x 2000, video 1920 x 1080, a gif 960 x 540): the frame in which the fitted picture is centred. `--height auto`: the height that fits the drawing (pictures of a whole diagram) |
 | `--scale <n>` | `scale` | pictures | a multiple of the 1600 x 1000 stage (default 2) |
 | `--background <c>` | `background` | all | `document` (default), `transparent`, or a colour; a transparent picture is inked for a light page, so for a dark page give its colour |

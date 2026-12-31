@@ -1,6 +1,6 @@
-import { insideCurlyMarks, oneLine } from '../../model/line'
+import { oneLine } from '../../model/line'
 import type { ReachWay } from '../../threats/reach'
-import { shortName } from '../../ui/phases/words'
+import { nameInRoom } from '../../ui/phases/words'
 import { shortcutLabel } from '../registry'
 
 /** The words of the commands that show the reach of a shape and step through it: their ids, their titles, their keys and what they say. */
@@ -39,8 +39,8 @@ const ROOM = { shape: 22, layer: 16 } as const
 
 /** A name of the drawing inside the sentence: on one line, without marks that are not seen, cut, and in quotes that it cannot close. */
 function named(name: string, room: number, nameless: string): string {
-  const shown = shortName(insideCurlyMarks(oneLine(name)), room)
-  return shown ? `“${shown}”` : nameless
+  const line = oneLine(name)
+  return line ? nameInRoom(line, room) : nameless
 }
 
 const counted = (count: number, one: string): string => `${count} ${one}${count === 1 ? '' : 's'}`

@@ -1,6 +1,7 @@
 import { createLayer } from './defaults'
 import { rectUnion } from './geometry'
 import type { Rect2 } from './geometry'
+import { layerCalled } from './layerCalled'
 import { addLayerBeside } from './layerList'
 import { keepSheetBox, layerCopied, sheetBoxKept, sheetShapeOf } from './layerSheet'
 import type { SheetBox } from './layerSheet'
@@ -49,11 +50,6 @@ export interface LayerSplitRefused {
   refusal: string
 }
 
-/** What a layer is called in a sentence: its name, or a stand-in for one that has none. */
-function called(layer: Pick<Layer, 'name'>): string {
-  return `“${layer.name.trim() || 'Unnamed layer'}”`
-}
-
 /** The head of a text that takes no more room than that, with no letter cut in two. */
 function headOf(text: string, room: number): string {
   let head = ''
@@ -89,16 +85,16 @@ function halfName(layers: readonly Layer[], of: Layer): string {
 export function planLayerSplit(diagram: Pick<Split, 'layers' | 'nodes'>, layerId: ID, selected: readonly ID[]): LayerSplit | LayerSplitRefused {
   const layer = diagram.layers.find((one) => one.id === layerId)
   if (!layer) return { refusal: 'There is no layer to split' }
-  if (layer.locked) return { refusal: `${called(layer)} is locked: unlock it to split it` }
+  if (layer.locked) return { refusal: `${layerCalled(layer)} is locked: unlock it to split it` }
   if (diagram.layers.length >= LIMITS.layers) {
-    return { refusal: `A diagram holds ${LIMITS.layers} layers at the most: remove or merge one to split ${called(layer)}` }
+    return { refusal: `A diagram holds ${LIMITS.layers} layers at the most: remove or merge one to split ${layerCalled(layer)}` }
   }
   const named = [...new Set(selected)].filter((id) => diagram.nodes[id]?.layerId === layerId)
   const goes = named.filter((id) => !diagram.nodes[id].locked)
   let onLayer = 0
   for (const node of Object.values(diagram.nodes)) if (node.layerId === layerId) onLayer += 1
   if (goes.length > 0 && goes.length === onLayer) {
-    return { refusal: `Every shape on ${called(layer)} is selected: leave one out, or drag the layer by its name to move it whole` }
+    return { refusal: `Every shape on ${layerCalled(layer)} is selected: leave one out, or drag the layer by its name to move it whole` }
   }
   return { from: layerId, goes, locked: named.length - goes.length, name: halfName(diagram.layers, layer) }
 }

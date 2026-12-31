@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { exactRoutes } from '../geometry/routing'
 import { createDocument, createEdge, createLayer, createNode } from '../model/defaults'
 import type { ArchDocument, ID, NodeItem } from '../model/types'
+import { loadSample } from '../samples'
 import { checkReport, describeCheck } from './check'
 import { checkSteps } from './checkBound'
 import { hiddenIn3d } from './hiddenIn3d'
 import { applyOps } from './ops'
-import { PICTURE_SIZE } from './pictureNames'
+import { opened, PICTURE_SIZE } from './pictureNames'
 
 /** What the check says of shapes, names and words that nobody sees in 3D. The shop is made up. */
 
@@ -178,6 +179,29 @@ describe('the note of a shape that is behind another in 3D, or its name', () => 
     const { hidden, lying } = hiddenIn3d(doc, exactRoutes(doc), PICTURE_SIZE)
     expect([hidden, [...lying()]]).toEqual([[], []])
     expect([...hiddenIn3d(opensFrom(laidOut(), 0, 35, 1600), exactRoutes(doc), PICTURE_SIZE).lying()]).not.toEqual([])
+  })
+
+  /** The names that are hidden, each with the shape that hides it. */
+  const hiders = (doc: ArchDocument) => hiddenIn3d(doc, exactRoutes(doc), PICTURE_SIZE).hidden.map(({ name, by }) => [name.id, by.id])
+
+  it('tells of a name that its own shape hides where no plate has room, and where the shape is beside the view', () => {
+    expect(hiders(opensFrom(strewn(laidOut(), 'o'), 180, 35, 1600))).toEqual([['o', 'o']])
+    const near = opensFrom(laidOut(), 180, 35, 1600)
+    near.nodes.w = { ...near.nodes.w, position: { x: 1500, z: 0 } }
+    expect(hiders(near)).toEqual([['w', 'w']])
+  })
+
+  it('says of such a name that its own shape stands before it', () => {
+    const [note] = in3d(opensFrom(strewn(laidOut(), 'o'), 180, 35, 1600))
+    expect(note).toMatchObject({ message: expect.stringMatching(/^In 3D "Orders" \(o\) stands before (a part of )?its own name\. A steeper saved view, or one from the other side, shows it\.$/), shapes: ['o'] })
+  })
+
+  it.each([170, 180, 190])('has a plate for every name in the middle of a drawing in layers, turned %s degrees round', (round) => {
+    const view = opened(loadSample('layered-system')!, null)!
+    const { hidden, lying } = hiddenIn3d(view, exactRoutes(view), PICTURE_SIZE, { round, up: 35, projection: 'perspective' })
+    const bare = [...hidden.map(({ name }) => name.id), ...lying()].map((id) => view.nodes[id].label)
+    expect(bare).not.toContain('Mobile app')
+    expect(bare.length).toBeLessThan(2)
   })
 
   it('names a name behind a solid tile where no plate has room', () => {

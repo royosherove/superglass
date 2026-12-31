@@ -5,12 +5,13 @@ import { getRoutes } from '../../geometry/routing'
 import { isLayerVisible, visibleEdges } from '../../model/layers'
 import { connectorTextSize } from '../../model/textSize'
 import type { ArchDocument, NodeItem, Vec3 } from '../../model/types'
+import type { Box } from '../factory/plateLayout'
 import { GHOST_THRESHOLD, layerPresence } from '../layerDive'
 import { nameCounts } from './index'
 import type { Pt } from './nameRules'
 import { drawnBaseY } from './travelling'
 
-/** What a name that a shape may hide is held against in one drawing of the stage: the bodies of the shapes, and the words that stay where they are. */
+/** What a name in the 3D view is held against in one drawing of the stage: the bodies of the shapes, and the words of the connectors. */
 
 /** The body of each shape at the height it was last drawn at: a shape that has not turned is not outlined again. */
 const outlined = new WeakMap<NodeItem, { base: number; body: Body | null }>()
@@ -28,8 +29,8 @@ export function hidingBodies(doc: ArchDocument, wallAt: number): Bodies {
   return bodiesTogether(bodies)
 }
 
-/** Where the words of every connector that is drawn are seen, by their corners: a block that faces the eye. `unit`: the pixels that a unit takes across the screen at a place. */
-export function connectorWords(doc: ArchDocument, seen: (at: Vec3) => Pt | null, unit: (x: number, y: number, z: number, at: Pt) => number): Pt[][] {
+/** Where the words of every connector that is drawn are seen, by the box round them: a block that faces the eye. `unit`: the pixels that a unit takes across the screen at a place. */
+export function connectorWords(doc: ArchDocument, seen: (at: Vec3) => Pt | null, unit: (x: number, y: number, z: number, at: Pt) => number): Box[] {
   const routes = getRoutes(doc)
   return visibleEdges(doc).flatMap((edge) => {
     const at = routes.get(edge.id)?.labelAt
@@ -38,6 +39,6 @@ export function connectorWords(doc: ArchDocument, seen: (at: Vec3) => Pt | null,
     if (!here) return []
     const scale = unit(at.x, at.y, at.z, here)
     const [wide, high] = [((block.maxX - block.minX) / 2) * scale, ((block.maxZ - block.minZ) / 2) * scale]
-    return [[{ x: here.x - wide, y: here.y - high }, { x: here.x + wide, y: here.y - high }, { x: here.x + wide, y: here.y + high }, { x: here.x - wide, y: here.y + high }]]
+    return [{ x: here.x - wide, y: here.y - high, width: wide * 2, height: high * 2 }]
   })
 }

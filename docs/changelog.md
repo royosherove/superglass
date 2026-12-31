@@ -2,8 +2,10 @@
 
 ## Unreleased
 
-- A new pack, Business apps, has a shape for a CRM of any make, and Salesforce, HubSpot, Dynamics 365,
-  Zoho CRM and Pipedrive by name.
+- A new pack, Business apps, has a general shape for each kind of app where a company keeps its data:
+  CRM, ERP system, help desk, accounting, HR, marketing, online shop, web analytics, spreadsheet and data
+  connector. Salesforce, HubSpot, Dynamics 365, Zoho CRM and Pipedrive are there by name. The example
+  "From business apps to a warehouse" shows them at work.
 - Large drawings are made faster: a batch of 3,000 shapes and 3,000 connectors takes about a second.
 - A check that stops because a drawing is too large or too crowded says what it looked for, what it did
   not, and what to do next. A command that an answer suggests carries the `--dir` or `--server` that you
@@ -12,9 +14,10 @@
 - Undo of Tidy the connectors, Arrange the shapes, Fix lines and layers or Arrange in lanes by team also
   takes away what the app said about that step. In 3D, Rename opens its text box where the name is shown.
 - In 3D, a name that the next shape hides now shows on a small plate at its own shape, in the app and in
-  pictures. So does a name that its own shape hides when you look from behind. Where there is no room at
-  its shape the name is left out, and the check says so. In a very large drawing the check leaves out its
-  notes on what is hard to read, and says so.
+  pictures. So does a name that its own shape hides when you look from behind. Such a plate keeps off
+  other shapes and off the words on connectors where it can, and a small line leads to its shape where it
+  stands further out. A name that finds no room is left out, and the check names it. In a very large
+  drawing the check leaves out its notes on what is hard to read, and says so.
 - Arrange the shapes takes about half as long on a drawing of 50 shapes. Tidy the connectors and a
   layout are quicker too, and the drawing comes out the same. When a new drawing takes the place of
   another (`superglass new --replace`, `create_diagram`), the answer says how many stories and
@@ -22,21 +25,24 @@
 - An export says when a camera, a view or a framing changed nothing in the file, such as `--camera`
   beside a PowerPoint deck, and which option puts a picture of the view there. One picture of several
   diagrams with `--camera clearest` says from where each is seen. A flat picture with its layers laid
-  apart says when the words on its connectors are too small to read.
+  apart says when the words on its connectors are too small to read. With several diagrams in one call,
+  the answer says which file an option changed nothing in. `camera` is another name for the option
+  `view`, and beside the flat view the answer says that the picture is in 3D.
 - Arrange the shapes and `layout` try several orders of the shapes, and now compare them once the
-  connectors are done. `layout` also tidies the connectors as Arrange the shapes does: in many drawings far
-  fewer of them cross.
-- A name with quotation marks in it stays between its own marks in the messages of the panels and
-  windows.
+  connectors are done. `layout` also tidies the connectors as Arrange the shapes does: in many drawings
+  far fewer of them cross. All of them, and Tidy the connectors, join two shapes that face each other by
+  one straight line where they can, and lead the other connectors round it.
+- A name with quotation marks in it stays between its own marks in messages, hints and tutorials.
 - `layout` takes wider gaps in a diagram of several layers where shapes or names would hide each other in
   3D, and its answer has them as `spacing`. Arrange the shapes in the app does the same. `layout` and
-  `fix` slide the label of a connector to a free place on its line, and move two labels apart that read as
-  one. A picture says when the words on its connectors are too small to read, and what makes them large
-  enough.
+  `fix` slide the label of a connector to a free place on its line, and move two labels apart that read
+  as one. A picture says when the words on its connectors, and in 3D the names of its shapes, are too
+  small to read, and what makes them large enough.
 - The check looks at the 3D view too: it names a shape that is more than half behind another, and names
-  and words that something hides or crosses. It also names a label that nearly touches something, and says
-  where on its line to move it. `--camera clearest` takes a picture from where the least is hidden, and
-  the answer says how to keep that view.
+  and words that something hides or crosses. It also names a label that nearly touches something, and
+  says where on its line to move it. `--camera clearest` takes a picture from where the least is hidden,
+  and the answer says how to keep that view. A picture from very low says that names are not judged from
+  there.
 - Leave the layer names out of a 3D picture and keep the layer sheets: `--option layerNames=false`. Or
   make the names larger: `"layerFontSize": 28` in `setSettings`, or "Text size on layer names" in
   Settings. In a picture of the whole diagram the names keep off shapes and lines. `superglass embed

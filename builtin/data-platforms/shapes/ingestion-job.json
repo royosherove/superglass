@@ -1,6 +1,6 @@
 {
   "name": "Ingestion job",
-  "hint": "A job that loads or transforms data on a schedule",
+  "hint": "A job of your own that loads or transforms data on a schedule",
   "group": "Architecture",
   "kind": "roundedBox",
   "style": { "fill": "#e889ad" },

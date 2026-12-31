@@ -1,3 +1,4 @@
+import { nameInMarksWhole } from '../api/labelSaid'
 import { MOST_TUTORIAL_LINE, TASK_IN_HAND } from '../api/tutorialMark.mjs'
 import { getCommand, onCommandRan } from '../commands/registry'
 import { openScenario, useRun } from '../factory'
@@ -60,7 +61,7 @@ export function actAsText(act: Act): string {
     return chord ? `press ${chordAsText(chord)} (“${title}”)` : `choose “${title}” from the list of commands`
   }
   if ('select' in act) {
-    const names = (Array.isArray(act.select) ? act.select : [act.select]).map((name) => `“${name}”`)
+    const names = (Array.isArray(act.select) ? act.select : [act.select]).map(nameInMarksWhole)
     return names.length === 1 ? `select the shape named ${names[0]}` : `select the shapes named ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
   }
   if ('type' in act) return `type “${act.type}”`
@@ -125,7 +126,7 @@ function selectedAsText(): string {
   const { nodeIds, edgeIds } = useUI.getState().selection
   if (nodeIds.length === 0 && edgeIds.length === 0) return 'nothing'
   const one = nodeIds.length === 1 && edgeIds.length === 0 ? doc.nodes[nodeIds[0]] : undefined
-  if (one) return `the ${kindOf(one)} “${shapeName(one)}”`
+  if (one) return `the ${kindOf(one)} ${nameInMarksWhole(shapeName(one))}`
   if (nodeIds.length === 0 && edgeIds.length === 1) return 'a connector'
   return selectionTitle(nodeIds.length, edgeIds.length)
 }
@@ -137,7 +138,7 @@ function storyNow(): string {
   const told = steps.length === 0 ? 'which has no steps yet' : `a story of ${counted(steps.length, 'step')}`
   // With no steps the stage steps through what the work does by itself: a stop of that path is no step of a story.
   const at = beat < 0 ? 'the start' : steps.length === 0 ? `stop ${beat + 1} of the work's own path` : `step ${beat + 1}`
-  return `In hand: the scenario “${name}”, ${told}. The stage is at ${at}.`
+  return `In hand: the scenario ${nameInMarksWhole(name)}, ${told}. The stage is at ${at}.`
 }
 
 /** What the app shows now, in six lines at the most. */

@@ -61,6 +61,7 @@ const LISTED_AT_MOST: Readonly<Record<string, number>> = {
   'event-pipeline': 3,
   'when-an-event-fails': 4,
   'recordings-to-tables': 2,
+  'apps-to-warehouse': 3,
   'line-to-finish': 3,
   kitchen: 1,
   'art-test': 1,

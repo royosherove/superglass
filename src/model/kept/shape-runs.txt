@@ -547,6 +547,15 @@ everyday-receipt {"role":"none","takes":0.2,"varies":0.3}
 everyday-home {"by":"person","takes":60,"varies":0.3}
 everyday-door-key {"role":"none","takes":0.2,"varies":0.3}
 business-apps-crm {"takes":0.2,"varies":0.3}
+business-apps-erp {"takes":0.2,"varies":0.3}
+business-apps-help-desk {"takes":0.2,"varies":0.3}
+business-apps-accounting-app {"takes":0.2,"varies":0.3}
+business-apps-hr-system {"takes":0.2,"varies":0.3}
+business-apps-marketing-app {"takes":0.2,"varies":0.3}
+business-apps-web-shop {"takes":0.2,"varies":0.3}
+business-apps-web-analytics {"takes":0.2,"varies":0.3}
+business-apps-spreadsheet {"takes":0.2,"varies":0.3}
+business-apps-data-connector {"takes":0.2,"varies":0.3}
 business-apps-salesforce {"takes":0.2,"varies":0.3}
 business-apps-hubspot {"takes":0.2,"varies":0.3}
 business-apps-dynamics-365 {"takes":0.2,"varies":0.3}

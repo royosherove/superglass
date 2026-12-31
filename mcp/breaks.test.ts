@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { ArchClient } from '../cli/client'
-import { A_CAMERA_IS_OF_THE_3D_VIEW, LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY, LAYERS_APART_WAY, LYING_NAMES_ARE_SMALL, ONLY_WAY, PROJECTION_WAY, RUN_NUMBERS_WAY } from '../server/pictureNames'
+import { LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY, LAYERS_APART_WAY, LYING_NAMES_ARE_SMALL, ONLY_WAY, PROJECTION_WAY, RUN_NUMBERS_WAY } from '../server/pictureNames'
 import type { ArchDocument } from '../src/model/types'
 import { checkReport } from '../src/api/check'
 import { applyOps } from '../src/api/ops'
@@ -488,16 +488,19 @@ describe('the words under a picture and what a picture asks the server for (held
     expect(first({ view: '2d', camera: 'Deck' })).toBe(`"ticket-line" in the 3D view (Deck), without perspective, 1600 x 1000. ${KEEP}`)
   })
 
+  /** Where the flat view was asked with a camera, in the words of the picture tool. */
+  const NOT_THE_FLAT_PICTURE = '"view" changed nothing: a camera is of the 3D view, so this is not the flat picture. Leave "camera" out for the flat view from above.'
+
   it('says under the flat view asked with a camera the lines of a 3D picture, and one line more that says why and what to do', async () => {
     const document = await documentIn(await freshWorkspace([{ op: 'addShape', id: 'B', label: 'Plain box' }, { op: 'saveView', name: 'Deck', look: 'iso', projection: 'orthographic' }]))
     document.nodes.n1.position.x -= 5000
     /** The lines as the tool says them: with what it asks the server for, and no finding. */
     const lines = (asked: Parameters<typeof pictureLines>[1]): string[] => pictureLines(DIAGRAM, asked, SIZE, false, pictureOptions(asked, SIZE, false), { ...checkReport(document), findings: [] }, { document })
-    expect(lines({ view: '2d', camera: 'iso' }).slice(0, 2)).toEqual([`"ticket-line" in the 3D view (iso), 1600 x 1000. ${KEEP}`, A_CAMERA_IS_OF_THE_3D_VIEW])
+    expect(lines({ view: '2d', camera: 'iso' }).slice(0, 2)).toEqual([`"ticket-line" in the 3D view (iso), 1600 x 1000. ${KEEP}`, NOT_THE_FLAT_PICTURE])
     expect(lines({ view: '2d', camera: 'iso', labels: 'flat' })).toContain(LYING_NAMES_ARE_SMALL)
     for (const asked of [{ camera: 'iso' }, { camera: 'iso', labels: 'flat' as const }, { camera: 'Deck' }, { camera: 'top', projection: 'orthographic' as const }]) {
       const [first, ...rest] = lines(asked)
-      expect(lines({ view: '2d', ...asked })).toEqual([first, A_CAMERA_IS_OF_THE_3D_VIEW, ...rest])
+      expect(lines({ view: '2d', ...asked })).toEqual([first, NOT_THE_FLAT_PICTURE, ...rest])
     }
   })
 

@@ -125,19 +125,20 @@ const NEW = 'new: file.new' // New ticket
 const PACK = 'pack: insert.myShapes' // Package
 const SEARCH = 'search: select.byName' // Searchable documents
 const SHARE = 'share: file.export' // Shared filesystem
-const BACKUP_AND_R = 'backup and r: file.export.json' // Backup and restore. The words of the command that saves a file to keep.
 const BACKWARD = 'backward: select.previous' // Backward compatibility check. The lists of Basic step to the shape before.
 const STEP_BACKWARD = 'backward: run.stepBack' // Backward compatibility check. The other two step back in the run.
 // THE WHOLE FIRST WORD OF ITS TITLE.
 const BACK = 'back: visited.back' // Backward compatibility check
 const CHECK = 'check: arrange.checkPicture' // Check point
 const HAND = 'hand: tool.hand' // Handoff, Handoff from an agent
+const HELP = 'help: help.tutorials' // Help desk
 const HOLD = 'hold: run.follow' // Holdout scenarios
 const LINE_COLOUR = 'line: style.line.ink' // Linear. The classic Basic list leads with the colour of a line where the others lead with the tool that draws one.
 const LET = 'let: layer.letDown' // Letter
 const MARK = 'mark: edit.mark' // Market stall
 const OPEN = 'open: file.open' // OpenCode, OpenRouter, OpenAI in AWS Bedrock, Open 3D Engine
 const RUN = 'run: run.toggle' // Run log
+const SPREAD = 'spread: layer.spreadMore' // Spreadsheet
 const STOP = 'stop: agent.stop' // Stop and ask
 const STOP_AND = 'stop and: flow.stop' // Stop and ask. Its first two words: the lists of Basic offer the command.
 const TOP = 'top: view.top' // Topic
@@ -145,10 +146,10 @@ const WHAT = 'what: whatIs.open' // WhatsApp
 
 /** Which of them each list holds, in the order of the letters. */
 const STAYS_A_COMMAND: Record<string, readonly string[]> = {
-  'full B0': [BACK, BACKUP_AND_R, STEP_BACKWARD, CARD, CHANGE, CHAT, CHECK, FACTORY, HAND, HOLD, LEARN, LET, LINE, LIVE, MARK, NEW, OPEN, PACK, RUN, SEARCH, SHARE, STOP, TOP, TRACE, WHAT],
-  'full BASIC': [AGENT, BACK, BACKUP_AND_R, BACKWARD, CARD, CHANGE, CHECK, FACTORY, HAND, LEARN, LET, LINE_COLOUR, LIVE, MARK, OPEN, PACK, STOP_AND, STOP, TOP, TRACE, WHAT],
-  'lean B0': [BACK, BACKUP_AND_R, STEP_BACKWARD, CARD_STAYS, CHANGE, CHAT, CHECK, FACTORY, HAND, HOLD, LEARN, LET, LINE, LIVE, MARK, NEW, OPEN, PACK, RUN, SEARCH, SHARE, STOP, TOP, TRACE, WHAT],
-  'lean BASIC': [BACK, BACKUP_AND_R, BACKWARD, CARD_STAYS, CHANGE, CHAT, CHECK, FACTORY, HAND, LEARN, LET, LINE, LIVE, MARK, NEW, OPEN, PACK, SEARCH, SHARE, STOP_AND, STOP, TOP, TRACE, WHAT],
+  'full B0': [BACK, STEP_BACKWARD, CARD, CHANGE, CHAT, CHECK, FACTORY, HAND, HELP, HOLD, LEARN, LET, LINE, LIVE, MARK, NEW, OPEN, PACK, RUN, SEARCH, SHARE, SPREAD, STOP, TOP, TRACE, WHAT],
+  'full BASIC': [AGENT, BACK, BACKWARD, CARD, CHANGE, CHECK, FACTORY, HAND, LEARN, LET, LINE_COLOUR, LIVE, MARK, OPEN, PACK, SPREAD, STOP_AND, STOP, TOP, TRACE, WHAT],
+  'lean B0': [BACK, STEP_BACKWARD, CARD_STAYS, CHANGE, CHAT, CHECK, FACTORY, HAND, HELP, HOLD, LEARN, LET, LINE, LIVE, MARK, NEW, OPEN, PACK, RUN, SEARCH, SHARE, SPREAD, STOP, TOP, TRACE, WHAT],
+  'lean BASIC': [BACK, BACKWARD, CARD_STAYS, CHANGE, CHAT, CHECK, FACTORY, HAND, HELP, LEARN, LET, LINE, LIVE, MARK, NEW, OPEN, PACK, SEARCH, SHARE, SPREAD, STOP_AND, STOP, TOP, TRACE, WHAT],
 }
 
 describe('the list as “/” opens it, the key that adds a shape by its name', () => {

@@ -1,0 +1,12 @@
+{
+  "name": "Accounting system",
+  "hint": "Keeps a company's books: invoices, bills and what is left over",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "like": "service",
+  "glyph": "clipboard-list",
+  "style": { "fill": "#4f6d3a" },
+  "words": "bookkeeping ledger xero",
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 5703
+}

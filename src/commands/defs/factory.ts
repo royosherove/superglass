@@ -1,3 +1,4 @@
+import { nameInMarksWhole } from '../../api/labelSaid'
 import { editableScenario, engine, factoryGraph, openScenario, outcomeWords, pickScenario, RUN_SPEEDS, runBeats, runReader, stageLeast, stageMoment, stageScope, useRun } from '../../factory'
 import type { RunPart } from '../../factory'
 import { HANDED_REFUSALS } from '../../factory'
@@ -38,7 +39,6 @@ import { whatIfActions } from '../../ui/factory/whatIfActions'
 import { graphAsDrawn } from '../../ui/lineCard/graphAsDrawn'
 import { leanTakes, partAwayBecause, partShown } from '../../ui/modes/parts'
 import { walksPhases } from '../../ui/phases/walk'
-import { NAME_ROOM_ALONE, shortName } from '../../ui/phases/words'
 import { currentDoc, keyHint, toast } from '../context'
 import { FACTORY_ONLY, inFactory, onlyIn } from '../interface'
 import { commandUnavailable, forgetCommandMeta, splitDefs } from '../meta'
@@ -58,6 +58,7 @@ import {
   singleKeysEnabled,
   unregisterCommands,
 } from '../registry'
+import { shortNameInMarks } from '../shortNameInMarks'
 import { onStorySelectionTaken, selectionIsTheStorys } from '../storySelection'
 import { SHOW_INTERFACE } from './reasons'
 
@@ -523,7 +524,7 @@ function compareTitle(): string {
 function compareHint(): string {
   const { comparing } = useRun.getState()
   const other = comparing !== null && comparing.what !== 'asDrawn' && comparing.what !== 'noWhatIf'
-  return other ? `Now beside “${clip(comparing.name, 60)}”. Again: stop comparing` : 'Again: stop comparing'
+  return other ? `Now beside ${shortNameInMarks(comparing.name, 60)}. Again: stop comparing` : 'Again: stop comparing'
 }
 
 function retitleCompare(): void {
@@ -556,7 +557,7 @@ function keepRun(): void {
   useRun.getState().keep()
   const after = factoryOf(currentDoc()).kept
   const kept = after.at(-1)
-  if (kept && after !== before) toast(`Kept as “${shortName(kept.name, NAME_ROOM_ALONE)}”, to compare with later.`, 'success')
+  if (kept && after !== before) toast(`Kept as ${shortNameInMarks(kept.name)}, to compare with later.`, 'success')
 }
 
 /** Saves the run on the stage as a file of its own. The persistence module says how it went. */
@@ -667,7 +668,7 @@ function deleteScenario(): void {
   cameFrom.delete(scenario.id)
   useDoc.getState().removeScenario(scenario.id)
   pickScenario(next ? next.id : null)
-  toast(`Deleted the scenario “${shortName(scenario.name, NAME_ROOM_ALONE)}”. Undo${keyHint('edit.undo')} brings it back.`)
+  toast(`Deleted the scenario ${shortNameInMarks(scenario.name)}. Undo${keyHint('edit.undo')} brings it back.`)
 }
 
 /* ------------------------------------------- a scenario from what is here (2.4) */
@@ -833,12 +834,12 @@ function scenarioFromSelection(): void {
   pickScenario(id)
   const steps = scenario.steps.length
   if (steps === 0) {
-    toast(`Made the scenario “${shortName(name, NAME_ROOM_ALONE)}”. It has no steps: the work finds its own way.`, 'success')
+    toast(`Made the scenario ${shortNameInMarks(name)}. It has no steps: the work finds its own way.`, 'success')
     return
   }
   const cannot = told.cannotHappen
   const cannotHappen = cannot <= 0 ? '' : steps === 1 ? ' It cannot happen as drawn.' : ` ${cannot} of them cannot happen as drawn.`
-  toast(`Made the scenario “${shortName(name, NAME_ROOM_ALONE)}”, told in ${count(steps, 'step')}.${cannotHappen}`, 'success')
+  toast(`Made the scenario ${shortNameInMarks(name)}, told in ${count(steps, 'step')}.${cannotHappen}`, 'success')
 }
 
 /** The piece of work whose path is kept (2.4): the one that is followed, else the lead. Null when the run has neither. */
@@ -1053,13 +1054,13 @@ function tellAsItWent(work: CaseSummary, steps: ScenarioStep[]): void {
   }
   // Work that did not end well says so where the scenario is listed, too: that is written, so by the name of the file.
   const how = endedBadly ? `: ${endingWords(work, factoryGraph())}` : ''
-  const about = clip(`The path ${work.name} took in “${from.name}”${how}.`, 400)
+  const about = clip(`The path ${work.name} took in ${nameInMarksWhole(from.name)}${how}.`, 400)
   const { beat, part } = useRun.getState()
   const id = useDoc.getState().addScenario({ ...told, about }, place >= 0 ? place + 1 : undefined)
   pathTold = null
   tookInHand(id, from.id, beat, part)
   pickScenario(id)
-  toast(`Made the scenario “${shortName(name, NAME_ROOM_ALONE)}”, told in ${count(steps.length, 'step')}.${ending}`, 'success')
+  toast(`Made the scenario ${shortNameInMarks(name)}, told in ${count(steps.length, 'step')}.${ending}`, 'success')
 }
 
 /** Keeps the path of the run on the stage, which is whole; says why when there is none to keep after all. */
@@ -1541,7 +1542,7 @@ function runCommands(): CommandDef[] {
       run: playOrPause,
       checked: playIsLit,
       // "play" typed whole is this command, the key Space's, as before "Play all the work from the start" came with its shorter title.
-      meta: { hint: () => `“${openScenario().name}”`, names: ['Play'] },
+      meta: { hint: () => nameInMarksWhole(openScenario().name), names: ['Play'] },
     },
     {
       id: 'run.restart',
@@ -1702,7 +1703,7 @@ function scenarioCommands(): CommandDef[] {
       keywords: 'pick select open list picker switch situation',
       run: () => void openScenarioPicker(),
       enabled: () => partShown('strip'),
-      meta: { hint: () => `Now “${openScenario().name}”`, unavailable: stripHidden },
+      meta: { hint: () => `Now ${nameInMarksWhole(openScenario().name)}`, unavailable: stripHidden },
     },
     {
       id: 'scenario.next',
@@ -1765,7 +1766,7 @@ function scenarioCommands(): CommandDef[] {
       group: 'Factory',
       keywords: 'copy clone another situation',
       run: duplicateScenario,
-      meta: { hint: () => `A copy of “${openScenario().name}” that is the diagram’s own` },
+      meta: { hint: () => `A copy of ${nameInMarksWhole(openScenario().name)} that is the diagram’s own` },
     },
     {
       id: 'scenario.rename',

@@ -1,3 +1,4 @@
+import { nameInMarksWhole } from '../api/labelSaid'
 import { createEdge, createNode, LINE_COLORS } from './defaults'
 import { edgeLookForRole, resolveEdgeFactory } from './factory'
 import { footprintBounds, footprintUnion, rectCenter, rectUnion } from './geometry'
@@ -138,7 +139,7 @@ export function waysOutOf(content: DiagramContent, shapeId: ID): EdgeItem[] {
 
 /** Why a block with no way in cannot go after a shape or on a connector. */
 export function noWayIn(name: string): string {
-  return `“${name}” only starts work: nothing can lead into it. Insert it with nothing selected.`
+  return `${nameInMarksWhole(name)} only starts work: nothing can lead into it. Insert it with nothing selected.`
 }
 
 /** How a block joins C: wired to nothing, on a hand-off that is cut, or after a shape as a new way out of it. */
@@ -320,11 +321,11 @@ function carried(step: ScenarioStep, diagram: ID): ScenarioStep {
 /** Rule 7: why this block cannot land at this join, in one sentence, or null. `onto` is where its layers go (`layersFor`). */
 function refusalOf(content: DiagramContent, block: Block, join: Join, onto: ReadonlyMap<ID, Layer>): string | null {
   const shapes = Object.keys(block.doc.nodes).length
-  if (shapes === 0) return `“${block.name}” has no shape to insert.`
-  if (Object.keys(block.doc.diagrams ?? {}).length > 0) return `“${block.name}” has diagrams inside its shapes: such a block cannot be inserted yet.`
+  if (shapes === 0) return `${nameInMarksWhole(block.name)} has no shape to insert.`
+  if (Object.keys(block.doc.diagrams ?? {}).length > 0) return `${nameInMarksWhole(block.name)} has diagrams inside its shapes: such a block cannot be inserted yet.`
   if (join.kind !== 'free' && !has(block.doc.nodes, block.ways.in)) return noWayIn(block.name)
   if (join.kind === 'cut' && block.ways.outs.length === 0) {
-    return `Nothing leaves “${block.name}”, so it cannot go between ${nameOf(join.from)} and ${nameOf(join.to)}: put it after a shape that nothing leaves.`
+    return `Nothing leaves ${nameInMarksWhole(block.name)}, so it cannot go between ${nameOf(join.from)} and ${nameOf(join.to)}: put it after a shape that nothing leaves.`
   }
   const wiredTo = join.kind === 'free' ? [] : join.kind === 'cut' ? [join.from, join.to] : [join.from]
   const locked = wiredTo.find((shape) => shape.locked)
@@ -333,7 +334,7 @@ function refusalOf(content: DiagramContent, block: Block, join: Join, onto: Read
   if (lockedLayer) return `${lockedLayer.name} is locked: unlock it to insert onto it.`
   const connectors = Object.keys(block.doc.edges).length + block.ways.outs.length + block.ways.backs.length + 1
   if (Object.keys(content.nodes).length + shapes > LIMITS.nodes || Object.keys(content.edges).length + connectors > LIMITS.edges) {
-    return `“${block.name}” would be more than a diagram holds (${LIMITS.nodes} shapes, ${LIMITS.edges} connectors).`
+    return `${nameInMarksWhole(block.name)} would be more than a diagram holds (${LIMITS.nodes} shapes, ${LIMITS.edges} connectors).`
   }
   return null
 }
@@ -488,7 +489,7 @@ export function planInsert(doc: ArchDocument, content: DiagramContent, block: Bl
     exitFor: (edge) => wires.leaves[edge.id],
     ...(hints.grid !== undefined && hints.grid > 0 ? { grid: hints.grid } : {}),
   })
-  if (!unwrap) return unwrapRefusal(draft.doc, draft.content, holder.id) ?? `“${block.name}” cannot be inserted here.`
+  if (!unwrap) return unwrapRefusal(draft.doc, draft.content, holder.id) ?? `${nameInMarksWhole(block.name)} cannot be inserted here.`
   const whole: InsertPlan = { ...plan, unwrap }
 
   // The guard is the engine's, handed in: a landing that would add a step that cannot happen lays no step there.

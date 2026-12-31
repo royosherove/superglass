@@ -150,6 +150,15 @@ describe('what a server says with a picture', () => {
     expect(text.split('\n').at(-1)).toBe(small)
     expect(text).not.toContain('Two stored pictures')
   })
+
+  it('is handed on where names of shapes are too small to read, before the words of connectors', async () => {
+    const names = 'The name of 1 shape is too small to read in this picture (about 5 px high): "Oven". A picture of 3600 x 2300 px makes them 11 px.'
+    const words = 'The words of 2 connectors are too small to read in this picture (about 3 px high): take the picture in parts ("shapes" or "layer").'
+    for (const small of [names, `${names} ${words}`]) {
+      told = `Two stored pictures are not here. ${small}`
+      expect((await call('screenshot_diagram', {})).text.split('\n').at(-1)).toBe(small)
+    }
+  })
 })
 
 describe('screenshot_diagram with "phase"', () => {

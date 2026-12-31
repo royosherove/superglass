@@ -1,0 +1,12 @@
+{
+  "name": "Web analytics",
+  "hint": "Counts the visits to a website: where people came from and what they did there",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "like": "service",
+  "glyph": "scan-search",
+  "style": { "fill": "#7a5230" },
+  "words": "pageviews",
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 5707
+}
