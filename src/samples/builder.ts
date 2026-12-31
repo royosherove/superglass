@@ -109,7 +109,7 @@ export interface ShapeSpec extends ShapeStyle, PhasedSpec {
   state?: string
 }
 
-export interface LinkSpec extends Pick<NewEdgeInput, 'label' | 'routing' | 'style' | 'flow'>, PhasedSpec {
+export interface LinkSpec extends Pick<NewEdgeInput, 'label' | 'labelAlong' | 'routing' | 'style' | 'flow'>, PhasedSpec {
   /**
    * What the connector is in a run. Its `role` is what the connector is meant to be: it is stored only when the
    * model's own rules would say otherwise. Everything else given here is stored as it is.

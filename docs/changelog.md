@@ -2,17 +2,29 @@
 
 ## Unreleased
 
+- A Mermaid, DOT, PlantUML, D2 or Markdown file opens with its shapes arranged: no shape covers a name,
+  and about half as many connectors cross. A file of 80 shapes and 100 connectors takes about a second.
+  A very large or tangled drawing keeps its first layout, with room for its names.
+- A layout by an agent or on the command line leaves fewer crossings, close to what Arrange the shapes
+  in the app leaves. Tidy the connectors gives arrowheads room, keeps connectors between layers straight
+  and leaves a clean drawing as it is. Arranging some shapes looks for room in both directions, so rows
+  keep their order.
+- In 3D the title of a zone keeps off the shapes outside it. The check tells names that something covers
+  from names that are too small, and the larger size it gives is one at which the small ones can be
+  read. A picture from any camera says when the words on its connectors are too small.
+- In five of the examples, arrows that ended on the line of another arrow now have a place of their own.
 - A new pack, Business apps, has a general shape for each kind of app where a company keeps its data:
   CRM, ERP system, help desk, accounting, HR, marketing, online shop, web analytics, spreadsheet, data
   connector and adverts. Nineteen products are there by name, such as Salesforce, HubSpot, Zendesk,
   ServiceNow, SAP, Stripe, Shopify and Google Sheets. Data platforms has Snowflake. The example "From
   business apps to a warehouse" shows some of them at work.
 - In 3D a shape can be pressed by its name: a click on the name selects the shape, a double click opens
-  its options, the right button opens its menu and a drag moves it. The same holds in the flat view for
-  a name that stands beside its shape.
+  its options, the right button opens its menu and a drag moves it. A connector that you let go on a
+  name ends at its shape. The same holds in the flat view for a name that stands beside its shape.
 - The list of commands finds a shape in Basic by the words that the page of its pack lists, such as
   "excel" for Spreadsheet and "payroll" for HR system. The Library finds a name typed with a space in
-  it, such as "sales force".
+  it, such as "sales force". The list of commands, the Library and Find also find a name of several
+  words that is typed as one, such as "autoscaling" for AWS Auto Scaling.
 - A picture in 3D places the names of its shapes for its own frame, so more of them can be read. What
   the app says about names that are hidden or too small agrees with the picture, and counts names that
   face the camera as well. Arranging some shapes puts none of them over the name of another.

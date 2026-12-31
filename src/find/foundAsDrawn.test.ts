@@ -52,6 +52,12 @@ describe('a shape that is drawn by another name than it starts with', () => {
     expect(found.map((row) => `${row.item.id} ${row.rung}`)).toEqual(['now 1', 'first 1', 'longer 2', 'inside 3'])
   })
 
+  it('is found by words of either name typed as one', () => {
+    expect(rows('secondlook')).toMatchObject([{ item: { id: 'check' }, runs: [[0, 6], [7, 11]] }])
+    const doc = drawingOf([{ id: 'desk', kind: 'text', label: 'Audit room' }])
+    expect(said('auditroom', indexItems(doc, SAID, drawnAs(doc, { desk: 'Desk' })))).toEqual([expect.stringMatching(/^Desk: also: Audit room/)])
+  })
+
   it('is found by a word of each of its names, and by one of them with a word of what it is', () => {
     expect(said('look review')).toEqual(['Second look: also: Review · Reviewer'])
     const store = indexItems(FILE, SAID, drawnAs(FILE, { store: 'Night store' }))

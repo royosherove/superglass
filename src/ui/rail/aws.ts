@@ -4,7 +4,7 @@ import { cfnType } from '../../model/cfn'
 import { cfnTypesByName, cfnTypesByWords, namesCfnType, soughtCfnTypes } from '../../model/cfnFind'
 import { AWS_CATEGORIES, AWS_CONCEPTS, AWS_RESOURCE_CONCEPTS, conceptById, conceptLook } from '../../model/defaults'
 import type { ConceptSpec } from '../../model/defaults'
-import { everydayWords, isPassedOver, searchLibrary } from './library'
+import { everydayWords, isPassedOver, keepsTheLead, searchLibrary } from './library'
 import type { IndexEntry, LibraryEntry, LibrarySearch } from './library'
 import type { PickEntry } from './pick'
 
@@ -197,12 +197,14 @@ export function awsStartCategory(lastUsedId: string | null | undefined): string 
  * AWS's resource icons stand behind the services: a typing finds first, and leads with, what it found before
  * they came, and a resource icon leads only where no service is found. The vendor's words alone list none.
  */
-export function searchAws<T extends LibraryEntry>(entries: readonly T[], query: string): { entries: T[]; best: number } {
+export function searchAws<T extends LibraryEntry>(entries: readonly T[], query: string): LibrarySearch<T> {
   const services = entries.filter((entry) => !resources.has(entry.id))
   const found = searchEntries(services, query)
   if (services.length === entries.length || !saysMore(query)) return found
   const parts = searchEntries(entries.filter((entry) => resources.has(entry.id)), query)
-  return { entries: [...found.entries, ...parts.entries], best: found.entries.length > 0 || parts.best < 0 ? found.best : parts.best }
+  const all = [...found.entries, ...parts.entries]
+  if (parts.best < 0 || (found.entries.length > 0 && (!found.bestAsOne || parts.bestAsOne))) return { ...found, entries: all }
+  return { entries: all, best: found.entries.length + parts.best, bestAsOne: parts.bestAsOne }
 }
 
 /** What an entry is found by as its name: for a service that AWS renamed, the name it had and then its name of today, so the old name finds it as its name did. */
@@ -212,7 +214,7 @@ function withNameBefore(entry: LibraryEntry): string {
 }
 
 /** The search of one list of AWS's entries: the services, or the resource icons. */
-function searchEntries<T extends LibraryEntry>(entries: readonly T[], query: string): { entries: T[]; best: number } {
+function searchEntries<T extends LibraryEntry>(entries: readonly T[], query: string): LibrarySearch<T> {
   // "Amazon S3", "AWS Lambda" and "Claude in Amazon Bedrock" are looked for as "S3", "Lambda" and "Claude in
   // Bedrock": the vendor's word says nothing of its own, at the head, in the middle or at the end.
   const typed = withoutVendor(query.toLowerCase())
@@ -230,7 +232,7 @@ function searchEntries<T extends LibraryEntry>(entries: readonly T[], query: str
   const matches = found.entries.flatMap((entry) => byId.get(entry.id) ?? [])
   // A short word, a label or a name typed whole beats every other match ("amazon q" is AWS Q, not AWS Q Developer).
   const exact = typedWhole(matches, query)
-  return { entries: matches, best: exact >= 0 ? exact : found.best }
+  return exact >= 0 ? { entries: matches, best: exact } : { entries: matches, best: found.best, bestAsOne: found.bestAsOne }
 }
 
 /** Position in `entries` of the AWS entry whose short word, label, name or name before AWS renamed it was typed whole, ignoring case and a leading "Amazon" or "AWS"; −1 when there is none. */
@@ -263,6 +265,9 @@ export function typedWhole(entries: readonly LibraryEntry[], query: string): num
  * "secrets m" is the Secrets Manager of AWS, though Google Cloud Secret Manager is the one shape of the catalogue that fits. Such a shape names
  * nothing for rule 1 either: "kms" is the Key Management Service of AWS, though the name of Google Cloud KMS holds the word.
  *
+ * A name whose words were typed as one, on either side, leads before no match that is found without that: "agentc" is Bedrock AgentCore, though it
+ * begins Agent console typed as one.
+ *
  * With nothing typed it is the catalogue alone.
  */
 export function searchWithAws(catalogue: readonly LibraryEntry[], aws: readonly LibraryEntry[], query: string): LibrarySearch {
@@ -278,13 +283,13 @@ export function searchWithAws(catalogue: readonly LibraryEntry[], aws: readonly 
     const name = words(entry.name)
     return terms.every((term) => name.some((word) => word.startsWith(term)))
   })
-  const waits = own.best >= 0 && more.best >= 0 && isPassedOver(own.entries[own.best], typedAs)
+  const waits = own.best >= 0 && more.best >= 0 && ((!more.bestAsOne && isPassedOver(own.entries[own.best], typedAs)) || !keepsTheLead(own, more))
   if (named && !waits) return { entries, best: own.best }
   // A resource icon typed whole takes no lead: the services stand first among AWS's matches, in the same order.
   const typed = typedWhole(more.entries.filter((entry) => !resources.has(entry.id)), query)
   if (typed >= 0) return { entries, best: after + typed }
-  if (own.best >= 0 && !waits) return { entries, best: own.best }
-  return { entries, best: more.best >= 0 ? after + more.best : -1 }
+  if (own.best >= 0 && !waits) return { entries, best: own.best, bestAsOne: own.bestAsOne }
+  return more.best >= 0 ? { entries, best: after + more.best, bestAsOne: more.bestAsOne } : { entries, best: -1 }
 }
 
 /** How many resource types of AWS CloudFormation one search draws: a typing that finds more is told how many it left out. */
@@ -337,12 +342,12 @@ export function moreTypesLine(more: number): string {
 
 /**
  * A search's matches with the resource types the same typing found, which stand after them, and how many types
- * more it found. Whatever led keeps its lead: the first type leads only where nothing else was found, and where
- * AWS's own name of a type was typed, as in the list of commands.
+ * more it found. Whatever led keeps its lead: the first type leads only where nothing else was found, or nothing but
+ * a name whose words were typed as one, and where AWS's own name of a type was typed, as in the list of commands.
  */
-export function withTypes<T extends LibraryEntry>(found: { entries: T[]; best: number }, types: TypesFound): { entries: Array<T | AwsEntry>; best: number; moreTypes: number } {
+export function withTypes<T extends LibraryEntry>(found: LibrarySearch<T>, types: TypesFound): LibrarySearch<T | AwsEntry> & { moreTypes: number } {
   if (types.entries.length === 0) return { ...found, moreTypes: 0 }
-  const leads = types.named || found.best < 0
+  const leads = types.named || found.best < 0 || found.bestAsOne
   return { entries: [...found.entries, ...types.entries], best: leads ? found.entries.length : found.best, moreTypes: types.more }
 }
 

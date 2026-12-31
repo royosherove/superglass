@@ -455,7 +455,8 @@ describe('a report opens each diagram once', () => {
   })
 
   it('routes a diagram once: the names of its picture are told from the routes of the check', () => {
-    const doc = drawing(40, 200, 80)
+    // One connector for each shape: with more, two meet at a shape, and the check routes other sides to lead them apart.
+    const doc = drawing(40, 200, 40)
     const before = searchSteps()
     exactRoutes(opened(doc, null) as ArchDocument)
     const once = searchSteps() - before

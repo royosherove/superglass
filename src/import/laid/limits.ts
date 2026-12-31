@@ -5,4 +5,9 @@ export const LAID_LIMITS = {
    * shape joined to hundreds is a column of them) is laid in equal cells too, and the shorter of the two is kept.
    */
   longestFlow: 20_000,
+  /**
+   * Characters of the names under shapes that are measured for the room they take, of one drawing together. Wrapping
+   * the million that a file may hold takes about a second, these a tenth of one.
+   */
+  nameCharactersInAll: 100_000,
 } as const

@@ -1,7 +1,7 @@
 import { footprintBounds, pointInFootprint } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import { floorsOf } from '../model/layersApart'
-import type { DiagramContent, ID, NodeItem } from '../model/types'
+import type { DiagramContent, ID, NodeItem, Vec2 } from '../model/types'
 import { shrink, SLACK } from './check'
 import { layoutDiagram } from './layout'
 import type { LayoutDirection, LeftToFix } from './layout'
@@ -18,8 +18,9 @@ import { nameReach, roomsOf } from './pictureNames'
  * connectors between two of them: they follow their own connectors and keep their middle. The block is never
  * set down where a moved shape lies on a shape that stays or either covers the name written under the other, nor
  * where a shape would stand in another zone than it stood in (a run reads which zone a shape stands in from where
- * the shape is): it moves across the flow, a grid step at a time, until neither is so. No zone is moved or resized,
- * and no shape that was not asked for.
+ * the shape is): it moves across the flow, a grid step at a time, until neither is so, and where it would pass a
+ * shape that stays, back across the flow or along it (`placesFor`), to where its connectors to the shapes that stay
+ * are shortest: so the rows of the drawing keep their order. Past another it goes only where no such place is free. No zone is moved or resized, and no shape that was not asked for.
  * The search counts its work and ends at a bound (`ROOM_WORK_AT_MOST`): past it nothing is placed.
  */
 
@@ -61,15 +62,56 @@ export interface ShapesPlaced {
   tooLong?: { shapes: number }
 }
 
-/** How far the block is moved across the flow to find room, in grid steps. */
+/** How far the block is moved to find room, in grid steps. */
 const ROOM_STEPS = 60
+
+type Axis = 'x' | 'z'
+
+/** A place that the block is tried in: so far from where the arrangement laid it, along one axis. */
+interface Aside {
+  axis: Axis
+  by: number
+}
+
+/**
+ * Whether the block, moved, still has before it and behind it the shapes that it had where the arrangement laid it: it
+ * has passed none of `others`. `block` and `others` are places of the middles of shapes along each axis.
+ */
+function orderKept(block: Record<Axis, readonly number[]>, others: Record<Axis, readonly number[]>): (aside: Aside) => boolean {
+  const roomOn = (axis: Axis): { back: number; forth: number } => {
+    const [first, last] = block[axis].reduce(([least, most], at) => [Math.min(least, at), Math.max(most, at)], [Infinity, -Infinity])
+    let [back, forth] = [Infinity, Infinity]
+    for (const at of others[axis]) {
+      if (at > last) forth = Math.min(forth, at - last)
+      if (at < first) back = Math.min(back, first - at)
+    }
+    return { back, forth }
+  }
+  const room = { x: roomOn('x'), z: roomOn('z') }
+  return ({ axis, by }) => (by < 0 ? -by < room[axis].back : by < room[axis].forth)
+}
+
+/**
+ * The places that the block may stand in, in lists, the best list first: across the flow from where it was laid as
+ * long as it passes no shape that stays; then, passing none, back across the flow and either way along it, each a list
+ * to take the nearest place of; then across the flow past others.
+ */
+function placesFor(direction: LayoutDirection | undefined, grid: number, kept: (aside: Aside) => boolean): Aside[][][] {
+  const [across, along]: Axis[] = direction === 'down' ? ['x', 'z'] : ['z', 'x']
+  const steps = Array.from({ length: ROOM_STEPS }, (_, at) => (at + 1) * grid)
+  const ahead = steps.map((by): Aside => ({ axis: across, by }))
+  const near = ahead.filter(kept)
+  const ways: Aside[][] = [steps.map((by) => ({ axis: across, by: -by })), steps.map((by) => ({ axis: along, by })), steps.map((by) => ({ axis: along, by: -by }))]
+  return [[[{ axis: across, by: 0 }, ...near]], ways.map((way) => way.filter(kept)), [ahead.slice(near.length)]]
+}
 
 /**
  * The most work the search for room of one placing does: past it the search ends and nothing is placed. One
  * unit is one thing held against another, or one cell of a net asked: a face, or the room of a name, against one of
  * a shape that stays, a cell of the net of those, a cell of a net of zones, a zone that a place is held against. The
  * dearest search found in a drawing of the most shapes a file holds (20,000 shapes in one zone, all of them
- * arranged, every step tried) counts 5.5 million: the bound stands nine times over it.
+ * arranged, every step tried) counts 5.5 million for each of the four ways that the block is moved: the bound stands
+ * twice over them all.
  */
 export const ROOM_WORK_AT_MOST = 50_000_000
 
@@ -267,21 +309,36 @@ export function placeShapes(content: DiagramContent, asked: ShapesAsked, leftToF
   const taken = moving.flatMap((id) => roomsOf(copy.nodes[id]).map((room) => ({ stay: stays.get(copy.nodes[id].layerId), room })))
   try {
     const zoneWas = new Map(moving.map((id) => [id, zoneOf(content.nodes[id])?.id ?? null]))
-    for (let step = 0; step <= ROOM_STEPS; step++) {
-      // Across the flow: down for left to right, right for top to bottom.
-      const dx = asked.direction === 'down' ? step * grid : 0
-      const dz = asked.direction === 'down' ? 0 : step * grid
-      const placed = moving.map((id): NodeItem => ({ ...copy.nodes[id], position: { x: copy.nodes[id].position.x + dx, z: copy.nodes[id].position.z + dz } }))
-      if (taken.some(({ stay, room }) => stay?.({ minX: room.minX + dx, maxX: room.maxX + dx, minZ: room.minZ + dz, maxZ: room.maxZ + dz }))) continue
-      if (placed.some((node) => (zoneOf(node)?.id ?? null) !== zoneWas.get(node.id))) continue
+    const middles = (nodes: readonly NodeItem[]): Record<Axis, number[]> => ({ x: nodes.map(({ position }) => position.x), z: nodes.map(({ position }) => position.z) })
+    const kept = orderKept(middles(moving.map((id) => copy.nodes[id])), middles(others))
+    const apart = new Set(zoneWas.values()).size > 1
+    // Shapes of several zones have a place as one block only by luck: it is not looked for further than across the flow.
+    const lists = placesFor(asked.direction, grid, apart ? () => false : kept)
+    const at = ({ axis, by }: Aside, { x, z }: Vec2): Vec2 => (axis === 'x' ? { x: x + by, z } : { x, z: z + by })
+    const fits = (aside: Aside): boolean => {
+      const { x: dx, z: dz } = at(aside, { x: 0, z: 0 })
+      if (taken.some(({ stay, room }) => stay?.({ minX: room.minX + dx, maxX: room.maxX + dx, minZ: room.minZ + dz, maxZ: room.maxZ + dz }))) return false
+      return moving.every((id) => (zoneOf({ ...copy.nodes[id], position: at(aside, copy.nodes[id].position) })?.id ?? null) === zoneWas.get(id))
+    }
+    // The connectors from the block to the shapes that stay: how far each reaches, end to end.
+    const out = Object.values(content.edges).flatMap(({ source, target }) => {
+      const [own, other] = among.has(source.nodeId) ? [source.nodeId, target.nodeId] : [target.nodeId, source.nodeId]
+      return among.has(own) && !among.has(other) && content.nodes[other] ? [{ own: copy.nodes[own].position, other: content.nodes[other].position }] : []
+    })
+    const reach = (aside: Aside): number => out.reduce((sum, { own, other }) => sum + Math.hypot(at(aside, own).x - other.x, at(aside, own).z - other.z), 0)
+    for (const ways of lists) {
+      const found = ways.flatMap((way) => way.find(fits) ?? [])
+      if (!found.length) continue
+      const best = found.reduce((least, aside) => (reach(aside) < reach(least) ? aside : least))
       const nodes: Record<ID, NodeItem> = {}
-      for (const node of placed) {
-        const was = content.nodes[node.id]
-        if (was.position.x !== node.position.x || was.position.z !== node.position.z) nodes[node.id] = node
+      for (const id of moving) {
+        const position = at(best, copy.nodes[id].position)
+        const was = content.nodes[id].position
+        if (was.x !== position.x || was.z !== position.z) nodes[id] = { ...copy.nodes[id], position }
       }
       return { nodes, stayed }
     }
-    return { nodes: {}, stayed, noRoom: { shapes: moving.length, apart: new Set(zoneWas.values()).size > 1 } }
+    return { nodes: {}, stayed, noRoom: { shapes: moving.length, apart } }
   } catch (error) {
     if (!(error instanceof PastTheBound)) throw error
     return { nodes: {}, stayed, tooLong: { shapes: moving.length } }

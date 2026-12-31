@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { countCrossings } from '../../../api/connectorCrossings'
+import { connectorsThrough } from '../../../api/connectorTidy'
 import { applyOps, createFromOps } from '../../../api/ops'
 import type { Op } from '../../../api/ops'
 import { footprintBounds } from '../../../model/geometry'
+import { openLaidApart } from '../../../model/layersApart'
 import type { ArchDocument, ID } from '../../../model/types'
 import { SAMPLES, loadSample } from '../../../samples'
 import { planArrangement } from './arrangeShapes'
@@ -126,21 +128,52 @@ describe('a selection of shapes on two layers arranged', () => {
  */
 const IN_ANOTHER_ORDER: Readonly<Record<string, { byLayout: number; inApp: number }>> = {
   'data-flows right': { byLayout: 4, inApp: 6 },
-  'workflow-3d right': { byLayout: 43, inApp: 31 },
+  'review-bottleneck right': { byLayout: 3, inApp: 5 },
 }
+
+/** How many crossings more than the app a layout may leave. */
+const MORE_AT_MOST = 2
+
+/** The drawings in which it leaves more: the app leaves connectors through shapes there, and the layout leads them round for these crossings. */
+const LED_ROUND: Readonly<Record<string, { byLayout: number; inApp: number }>> = {
+  'agent-platform-2027 down': { byLayout: 92, inApp: 84 },
+  'workflow-3d right': { byLayout: 37, inApp: 31 },
+}
+
+describe('the words of a connector whose hand-made route went with the old arrangement', () => {
+  it.each(DIRECTIONS)('%s: stand in a place chosen for the new route, by the app and by layout alike', (direction) => {
+    const doc = loadSample('apps-to-warehouse') as ArchDocument
+    const placed = Object.values(doc.edges).filter((edge) => edge.waypoints?.length && edge.labelAlong !== undefined)
+    expect(placed.length).toBeGreaterThan(0)
+    const inApp = pressed(doc, direction)
+    const { doc: byLayout, results } = applyOps(doc, [{ op: 'layout', force: true, direction }])
+    for (const { id } of placed) {
+      expect(inApp.edges[id].labelAlong, id).toBeUndefined()
+      // The layout slides words that would lie on something once more, and says so.
+      if (!results[0].labelsMoved?.includes(id)) expect(byLayout.edges[id].labelAlong, id).toBeUndefined()
+    }
+  })
+})
 
 describe('the app and the operation layout arrange a whole drawing alike', () => {
   describe.each(SAMPLES.map((sample) => sample.id))('%s', (id) => {
-    it.each(DIRECTIONS)('%s: every shape stands where layout puts it, but in the drawings that are named', (direction) => {
+    it.each(DIRECTIONS)('%s: every shape stands where layout puts it, and layout leaves no more than two crossings more, but in the drawings that are named', (direction) => {
       const doc = loadSample(id) as ArchDocument
       // Where a shape cannot move the two differ by design: the app leaves its layer alone, layout does not.
       expect(request(doc, direction).movable.size, 'every shape of the example can move').toBe(Object.keys(doc.nodes).length)
 
       const [inApp, byLayout] = [pressed(doc, direction), laidOut(doc, { force: true, direction })]
+      const crossings = { byLayout: countCrossings(byLayout), inApp: countCrossings(inApp) }
+      const round = LED_ROUND[`${id} ${direction}`]
+      if (round) {
+        expect(crossings).toEqual(round)
+        expect([connectorsThrough(openLaidApart(byLayout)).size, connectorsThrough(openLaidApart(inApp)).size]).toEqual([0, 2])
+      } else expect(crossings.byLayout).toBeLessThanOrEqual(crossings.inApp + MORE_AT_MOST)
+
       const apart = IN_ANOTHER_ORDER[`${id} ${direction}`]
       if (!apart) return expect(places(inApp)).toEqual(places(byLayout))
       expect(places(inApp)).not.toEqual(places(byLayout))
-      expect({ byLayout: countCrossings(byLayout), inApp: countCrossings(inApp) }).toEqual(apart)
+      expect(crossings).toEqual(apart)
     })
   })
 })

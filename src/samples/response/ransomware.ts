@@ -224,7 +224,8 @@ export function ransomware(theme?: string): ArchDocument {
 
   d.link('cut_off', 'block', linkSpec(handOff, { from: 'e', to: 'n', via: below(X.contain, Z.first) }))
   d.link('block', 'remove', linkSpec(handOff, { from: 'e', to: 'n', via: below(X.contain, Z.second) }))
-  d.link('remove', 'hold', linkSpec(handOff, { from: 'e', to: 'w', via: onward(X.contain, Z.third) }))
+  // In above the middle of that side, where the way to the restore leaves.
+  d.link('remove', 'hold', linkSpec(handOff, { from: 'e', to: 'w', toOffset: -0.4, via: [[X.contain + MIDDLE, Z.third], [X.contain + MIDDLE, Z.second]] }))
 
   // The backups hold: down the west way of its phase, past the search, into the west side of the restore.
   d.link('hold', 'restore', linkSpec(on('yes'), { from: 'w', to: 'w', via: [[X.recover + WEST, Z.first], [X.recover + WEST, Z.third]] }))

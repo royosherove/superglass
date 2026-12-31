@@ -98,8 +98,8 @@ export const ALSO_ASKED: Readonly<Record<string, readonly string[]>> = {
   // scattered letters. In Basic as well (`ASKED_IN_BASIC_TOO`): the command is of both interfaces.
   'file.settings': ['marker', 'map marker', 'you are here'],
   // The hand-offs between teams: three questions a person asks the command by, which no word of it says in that
-  // order; what led for them was found by scattered letters. (“hand-offs”, “between teams” and its title lead with it by its own words; “handoffs” is under
-  // the row that led: a pair of ./stepsAside.ts.)
+  // order; what led for them was found by scattered letters. (“hand-offs”, “between teams” and its title lead with it by its own words, and “handoffs” by
+  // its title typed as one.)
   'observe.look.between': ['teams wait', 'who waits for whom', 'waits for another team'],
   // The lanes: “by lane” is the command that arranges a drawing in lanes by team (the command that gives shapes a team
   // led it greyed, by its keyword).

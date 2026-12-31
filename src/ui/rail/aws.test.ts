@@ -25,6 +25,7 @@ import {
   searchAws,
   searchWithAws,
   typedWhole,
+  withTypes,
 } from './aws'
 import type { AwsEntry } from './aws'
 import { armConcept } from './arm'
@@ -262,10 +263,27 @@ describe('who leads the library’s search with the set in', () => {
   })
 
   it('lets the best AWS match lead where nothing of the catalogue fits, also for a word still being typed', () => {
-    expect(today('agentc')).toBeUndefined()
+    // Nothing but names whose words are typed as one: Agent console.
+    expect(searchLibrary(catalogue, 'agentc').bestAsOne).toBe(true)
     expect(inLibrary('agentc')).toBe('aws-bedrock-agentcore')
     expect(inLibrary('textr')).toBe('aws-textract')
     expect(sections(searchWithAws(catalogue, forLibrary, 'agentcore').entries).map((section) => section.group)).toEqual([AWS_SECTION])
+  })
+
+  it('keeps the lead of what is found without that before a name whose words are typed as one', () => {
+    // “agentc” begins Agent console typed as one, and a word of the AWS service's name as it stands.
+    const found = searchWithAws(catalogue, forLibrary, 'agentc')
+    expect(found.entries.length).toBeGreaterThan(1)
+    expect(found.entries.slice(0, -1).some((entry) => !isAwsEntry(entry))).toBe(true)
+    expect(found.entries[found.best].id).toBe('aws-bedrock-agentcore')
+    // A shape of the catalogue that is found by one of its everyday words keeps the lead before AWS Auto Scaling.
+    expect(inLibrary('autoscaling')).toBe(today('autoscaling'))
+    expect(searchWithAws(catalogue, forLibrary, 'autoscaling').entries.map((entry) => entry.id)).toContain('aws-auto-scaling')
+    // A resource type found by its words leads before such a name too.
+    const own = { entries: catalogue.slice(0, 1), best: 0 }
+    const type = { entries: forLibrary.slice(0, 1), more: 0, named: false }
+    expect(withTypes(own, type).best).toBe(0)
+    expect(withTypes({ ...own, bestAsOne: true }, type).best).toBe(1)
   })
 
   it('is the catalogue alone until something is typed', () => {

@@ -3,7 +3,7 @@ import { leaveOut, leftOutOf, type Tally } from '../leftOut'
 import { IMPORT_LIMITS } from '../limits'
 import { soFar, stepOf, teller } from '../progress'
 import { placedDocument } from '../placed/document'
-import type { Imported, Importer, LeftOut } from '../result'
+import type { Imported, Importer, LaidAs, LeftOut, ReadOptions } from '../result'
 import { readOf, type Read } from './drawn'
 import { LEFT_OUT } from './kinds'
 import { textOf } from './text'
@@ -21,8 +21,8 @@ function together(...lists: ReadonlyArray<readonly LeftOut[]>): LeftOut[] {
  * out here, and what the reading left out on that road. A graph that says every place and cannot stand so is
  * laid out; where it cannot be laid out, it stands where its file puts it.
  */
-function madeOf(fileName: string, graph: Read) {
-  const on = ({ placed, leftOut }: Pick<Read, 'placed' | 'leftOut'>) => ({ placed, leftOut, made: placed ? placedDocument(fileName, placed) : laidOut(fileName, graph.drawn) })
+function madeOf(fileName: string, graph: Read, laidAs: LaidAs) {
+  const on = ({ placed, leftOut }: Pick<Read, 'placed' | 'leftOut'>) => ({ placed, leftOut, made: placed ? placedDocument(fileName, placed) : laidOut(fileName, graph.drawn, laidAs) })
   const first = on(graph)
   return 'refused' in first.made && graph.asWritten ? on(graph.asWritten) : first
 }
@@ -34,7 +34,7 @@ function madeOf(fileName: string, graph: Read) {
  * graph is laid out here, with each cluster as a zone round its nodes. The answer counts the shapes and zones that
  * stand in the diagram. The reader opens no other file, asks no address and runs nothing that the file says.
  */
-async function read(bytes: Uint8Array, fileName: string, options: Parameters<Importer['read']>[2] = {}): Promise<Imported> {
+async function read(bytes: Uint8Array, fileName: string, options: ReadOptions = {}): Promise<Imported> {
   const text = textOf(bytes)
   if (typeof text !== 'string') return { refused: text }
   const tell = teller(options.progress ?? (() => {}), bytes.byteLength)
@@ -53,7 +53,7 @@ async function read(bytes: Uint8Array, fileName: string, options: Parameters<Imp
   const graph = readOf(reading)
   if ('kind' in graph) return { refused: graph }
   const { drawn } = graph
-  const { made, placed, leftOut } = madeOf(fileName, graph)
+  const { made, placed, leftOut } = madeOf(fileName, graph, options)
   if ('refused' in made) return made
   await tell(bytes.byteLength, counted(), true)
   return {

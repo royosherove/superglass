@@ -1,12 +1,12 @@
-agent-platform-2027/model 6247408 fc0434bc7cee94c0
+agent-platform-2027/model 6247408 50be78058fe96f44
 ticket-to-pull-request/model 1078880 790c619e4f2c367a
 review-bottleneck/model 993480 64891b8c8e9305cb
 emails-filtered/model 954020 2e947255cd5d06fb
 alarm-at-night/model 959336 d2b6de67466dc116
 agentcore-on-aws/model 190684 2eaa85ce3bc228ed
 ticket-in-three-phases/model 451872 34b7d5b6d126ae37
-built-the-old-way/model 1372940 1514a4fcd3ebbc9d
-built-the-fast-lane/model 1512048 fd80e99418071cf5
+built-the-old-way/model 1372940 c91973b242f893b6
+built-the-fast-lane/model 1512048 da02e7ec96894bd9
 workflow-3d/model 1555636 93ed4c35bf50298a
 dev-workflow/model 1251504 39fbf6060dc8485b
 factory-pack/model 13519672 9461201f94fa72af
@@ -31,8 +31,8 @@ attack-tree/model 335104 b0a9b4e886270d75
 data-flows/model 407608 65bdfe2fd7c7132e
 ride-request/model 112740 cf76c2abcae0b4be
 stolen-access-key/model 838628 e80b6ce3392ee25f
-ransomware-in-a-cloud-account/model 618432 fc9bc0fd72ed1317
-data-leaves-through-a-staff-account/model 657012 39738cc9a2948b34
+ransomware-in-a-cloud-account/model 618432 0c924cd175619dae
+data-leaves-through-a-staff-account/model 657008 b294ef3ca425cc87
 six-threats-and-responses/model 320332 7687e15dd1d65849
 c4-three-levels/model 83560 6bea351f492c4949
 c4-deployment/model 290448 319d7aedd87921fa

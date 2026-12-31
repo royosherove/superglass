@@ -52,6 +52,8 @@ export type { Eye, Look } from './pictureEye'
 
 /** From this share of it on a shape is partly behind another. */
 const PARTLY = 0.1
+/** From this share of a line of its letters on a name that no plate shows is cut by the shape before it: too little for a plate, and it is not read. */
+const CUT = 0.1
 /** The words of a connector are looked at in this many places along their line, the middle one first of all. */
 const ALONG_WORDS = 7
 /** The side of a square of the picture, for finding what the eye sees around a place. */
@@ -222,9 +224,15 @@ export function hiddenIn3d(view: ArchDocument, routes: ReadonlyMap<ID, RoutedEdg
   const unread = new Set(hidden.map(({ name }) => name.id))
   const small = (): SmallName[] => {
     const { sankeyOfBar } = readSankeys(view)
-    return without().small.filter(({ node }) => !goneWhole.has(node.id) && !unread.has(node.id) && !sankeyOfBar(node.id))
+    return without().small.flatMap((name) => (goneWhole.has(name.node.id) || unread.has(name.node.id) || sankeyOfBar(name.node.id) ? [] : [{ ...name, ...cut.get(name.node.id) }]))
   }
   const tiny = new Set(tooSmall(without().small).map(({ node }) => node.id))
+  const cut = new Map(names.flatMap((lying) => {
+    if (!tiny.has(lying.node.id)) return []
+    const places = placesOnName(lying)
+    const hider = hiderOfName(places, CUT, (at) => before(at, lying.node.id)) ?? hiderWithOwn(lying.node, places, CUT, before)
+    return hider ? [[lying.node.id, { cutBy: hider.by }] as const] : []
+  }))
   const found = { behind: shapesBehind, wordsBehind, onHeads, partly, small, tiny, eye, pose, lying }
   if (through.length === 0 && meeting.length === 0) return { ...found, hidden, crossed: [], met: [] }
 

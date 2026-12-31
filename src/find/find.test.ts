@@ -141,6 +141,20 @@ describe('what is answered', () => {
     expect(rows.map((row) => [row.item.id, row.away])).toEqual([['ledger', false], ['close', true]])
   })
 
+  it('finds words of a name that are typed as one, marks them, and lists them under everything that is found without them', () => {
+    expect(find('paymentserv')).toMatchObject([{ item: { id: 'pay' }, rung: 7, runs: [[0, 7], [8, 12]] }])
+    expect(ids('monthend')).toEqual(['close'])
+    // Beside another word each is found its own way.
+    expect(ids('close monthend')).toEqual(['close'])
+    expect(ids('paymentsrvice')).toEqual([])
+    const index = indexOf([
+      { id: 'as-one', concept: 'queue', label: 'Code review' },
+      { id: 'inside', concept: 'queue', label: 'Oldcodereview' },
+    ])
+    const { rows, total, named } = findItems(index, 'codereview', ALL)
+    expect([rows.map((row) => row.item.id), total, named]).toEqual([['inside', 'as-one'], 2, 1])
+  })
+
   it('lists every item, in the order a person reads them, before anything is typed', () => {
     const { rows, total } = everyItem(SHAPES, { limit: 3, away: (id) => id === 'pay' })
     expect(total).toBe(7)

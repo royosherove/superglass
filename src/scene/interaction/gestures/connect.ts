@@ -17,6 +17,7 @@ import { endCarry, landCarried } from '../carry'
 import { activeGrid, addConnectedCopy, connectShapes, connectToItself, dropPlace, LOOP_SIDE, sayNoSpot, spotBeside, takesLoop } from '../create'
 import { outlineToward } from '../dots'
 import type { DotSide } from '../dots'
+import { namedAt, shapeForEnd } from '../endUnder'
 import type { Gesture } from '../gesture'
 import { pickNode } from '../pick'
 import { dragThreshold, planePoint, rayAt, travelled } from '../pointer'
@@ -84,7 +85,8 @@ function landPulled(make: () => void): void {
  * Between two bars of one Sankey the connector is a band, and a click on a bar's dot adds a bar
  * (commands/sankeyConnect.ts).
  *
- * With the Connect tool: press a shape and drag to another, or click one shape and then another. Between the
+ * With the Connect tool: press a shape and drag to another, or click one shape and then another. A shape is reached
+ * by its name as by its body, and before the zone it stands in (`shapeForEnd`). Between the
  * two clicks the gesture stays alive with the pointer up, so the view can be panned or orbited to reach the
  * second shape. A second click on the shape the first was on makes a loop, the one a pull out of its right dot
  * makes (`connectToItself`), drawn as it will be while the pointer waits there; a zone takes none, and a drag
@@ -117,7 +119,9 @@ export function createConnectGesture(press: PressInfo, source: ConnectSource): G
     // on one that "show only" has taken off the stage.
     // Dropping from a dot inside a zone adds a shape there: only the Connect tool connects a shape to its own zone.
     const takes = side === null ? (n: NodeItem) => nodeReacts(doc, n) : takesEndFrom(doc, src.id)
-    const under = ray ? pickNode(doc, ray, takes) : null
+    const pointer = { x: p.clientX, y: p.clientY }
+    // Of a pull out of a dot the room under a name that lies there is the landing's to say (`findLanding`).
+    const under = !ray ? null : side === null ? shapeForEnd(doc, ray, pointer, takes) : (namedAt(doc, pointer, takes) ?? pickNode(doc, ray, takes))
     overSource = under?.id === src.id
     // Back on the shape it left the shape is the target of a loop: from a dot once the pointer is out of a dot's
     // reach of where it was pressed, with the Connect tool once the first click is done.
@@ -129,7 +133,7 @@ export function createConnectGesture(press: PressInfo, source: ConnectSource): G
     if (side !== null) {
       let found: Landing | null = null
       if (ray && !overSource) {
-        found = landCarried(doc, ray, { x: p.clientX, y: p.clientY }, {
+        found = landCarried(doc, ray, pointer, {
           accept: takes,
           otherId: src.id,
           snap: !p.mods.mod,

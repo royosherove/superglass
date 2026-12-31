@@ -7,7 +7,7 @@ import { nameOf } from '../../model/unwrap'
 import { laidOut } from '../laid'
 import { leaveOut, leftOutOf } from '../leftOut'
 import type { Tally } from '../leftOut'
-import type { Imported } from '../result'
+import type { Imported, LaidAs } from '../result'
 import { dividerSays, headSays, noteSays } from './sequenceCaptions'
 import { leftOutAs, sequenceDrawn } from './sequenceDrawn'
 import type { Sequence, SequenceEvent } from './sequenceRead'
@@ -69,11 +69,11 @@ function* handed(doc: ArchDocument, events: readonly Told[], connectorOf: (from:
  * a note and a divider each as its own kind (a head counts with its block, told or not). `tally` holds what the
  * reader counted on its walk, and the answer says all of it.
  */
-export function sequenceOpened(fileName: string, sequence: Sequence, tally: Tally, tells: StoryTells = 'messages'): Imported {
+export function sequenceOpened(fileName: string, sequence: Sequence, tally: Tally, tells: StoryTells = 'messages', laidAs?: LaidAs): Imported {
   const captions = tells === 'captions' && sequence.events.some((event) => event.kind === 'message')
   const made = sequenceDrawn(sequence, tally, captions ? 'told' : 'leftOut')
   if ('refused' in made) return made
-  const laid = laidOut(fileName, made.drawn)
+  const laid = laidOut(fileName, made.drawn, laidAs)
   if ('refused' in laid) return laid
   for (const { kind, count } of laid.leftOut) leaveOut(tally, kind, count)
   const { doc } = laid

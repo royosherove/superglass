@@ -178,8 +178,8 @@ function saidByItsWords(row: PaletteRow, typed: string): boolean {
   return rung !== null && rung <= BY_A_BEGINNING
 }
 
-/** True for an item of the open drawing that a name or what the shape is found: the others, an explanation alone. */
-const isNamed = (row: DrawingItemRow): boolean => row.found.rung !== BY_EXPLANATION
+/** True for an item of the open drawing that a name or what the shape is found: the others, an explanation or words of a name typed as one. */
+const isNamed = (row: DrawingItemRow): boolean => row.found.rung < BY_EXPLANATION
 
 const heading = (key: string, title: string): PaletteHeading => ({ type: 'heading', key, title })
 

@@ -4,7 +4,7 @@ import { FACTORY_VIEW_INFO } from '../../ui/factory/views'
 import { commandHint, commandMeta, commandUnavailable } from '../meta'
 import { COMMAND_GROUPS, isEnabled, isHeldBack } from '../registry'
 import type { Command } from '../registry'
-import { aDebuggersWordLeads, aNameAfter, aShapeBegunLeads, foundHow, foundByPageWords, inOrder, known, solidOnly, steppedAside, takesAwayOnlyWhereAsked, theSetInUseLeads, theViewsOwnFirst, whatCanRunFirst, whatRowIs, withoutArticle, withoutQuestion } from './order'
+import { aDebuggersWordLeads, aNameAfter, aShapeBegunLeads, asOneOf, foundHow, foundByPageWords, inOrder, known, solidOnly, steppedAside, takesAwayOnlyWhereAsked, theSetInUseLeads, theViewsOwnFirst, theWordBeforeWordsAsOne, whatCanRunFirst, whatRowIs, withoutArticle, withoutQuestion } from './order'
 import type { Known } from './order'
 import { cutButFor, namedAtOnce, shapesNamed } from './named'
 import { isCopiedShapeId } from '../../packs/id'
@@ -41,6 +41,8 @@ export interface PaletteItem {
   name?: string
   /** True where the typed letters stand only scattered through the row's words: a likeness that may be a coincidence, and no reason to stand above what the drawing holds. */
   scattered?: boolean
+  /** Set where words of its title typed as one found it: whether the last of them is only begun, or typed to its end. A row that has the word itself stands above it. */
+  asOne?: 'begun' | 'whole'
   /** Whose the row's shape is where it is not the app's ("Copied pack"): said right after the title, and never the part of a row that gives way. */
   whose?: string
   /** True when rows of several groups are mixed, so the row names its own group. */
@@ -215,7 +217,7 @@ export interface Searched<Row = PaletteItem> {
  * list knows of each command is gathered once. The opening words of a question and its end marks are passed over
  * first, so that every rule after it reads the rest (`withoutQuestion`). What was typed finds a command by its own words, or last by an
  * everyday word of its shape; scattered letters give way to a real match; the rows stand by their shelf, their
- * score and the tie-breaks; a command of the open view keeps the first row from a word that is also said; the
+ * score and the tie-breaks; words of a title typed as one stand under the rows that have the word; a command of the open view keeps the first row from a word that is also said; the
  * first row steps aside where it is said to; a debugger's word typed whole leads with the first command of its row that can run and takes nothing away; in the simple UI a row that cannot run stands after those that can; a command
  * that takes something away gives the first row away unless what was typed asks for it; the icon set in use takes the first row from another set where what was typed names no set, read last
  * of the rules of one search; what follows "go to" is a name where no row is found that those
@@ -235,14 +237,18 @@ function searchRows(commands: readonly Command[], query: string, toAddAShape: bo
   const find = (id: string, typed: string) => all.filter((one) => one.command.id === id).flatMap((one) => foundAs(one, typed)).at(0)
   const search = (typed: string) => {
     const found = all.flatMap((one) => foundAs(one, typed))
-    const led = takesAwayOnlyWhereAsked(whatCanRunFirst(aDebuggersWordLeads(steppedAside(theViewsOwnFirst(inOrder(solidOnly(found), typed), found, typed), typed, find), typed), typed), typed)
+    const led = takesAwayOnlyWhereAsked(whatCanRunFirst(aDebuggersWordLeads(steppedAside(theViewsOwnFirst(theWordBeforeWordsAsOne(solidOnly(found), typed), found, typed), typed, find), typed), typed), typed)
     return theSetInUseLeads(led, all)
   }
   // The opening words of a question are not part of what is sought (`withoutQuestion` of ./order.ts): read here, once, before every other rule.
   const sought = withoutQuestion(query)
   const listed = withoutArticle(sought, all, (typed) => aNameAfter(typed, search, find))
   const kept = cutButFor(toAddAShape ? aShapeBegunLeads(listed, sought) : listed, MAX_RESULTS, (found) => isNamed(found.row.command))
-  const rows = kept.map(({ row, match, also, name }) => ({ ...row, ...(match.loose ? { scattered: true } : {}), ...(also ? { also } : {}), ...(name ? { name } : {}) }))
+  const rows = kept.map((found) => {
+    const { row, match, also, name } = found
+    const asOne = asOneOf(match)
+    return { ...row, ...(match.loose ? { scattered: true } : {}), ...(asOne ? { asOne } : {}), ...(also ? { also } : {}), ...(name ? { name } : {}) }
+  })
   return { rows, more: listed.length - kept.length }
 }
 
@@ -254,14 +260,15 @@ export interface PaletteSearched extends Searched<PaletteRow> {
 
 /**
  * The rows of a list with the shapes of `byWords`: before its rows of scattered letters, which hold no word that was
- * typed, and under every other row. The other rows keep their order, and none goes: a shape that its own scattered
+ * typed, and under every other row, but for a title whose words are typed as one and only begun ("coder" of "Code review").
+ * The other rows keep their order, and none goes: a shape that its own scattered
  * letters found as well stands once, where the word puts it.
  */
 export function withByWords<Row extends { type: string }>(rows: readonly Row[], byWords: readonly PaletteItem[]): Array<Row | PaletteItem> {
   const laid = new Set(byWords.map((row) => row.command))
   const others = rows.filter((row) => !('command' in row && laid.has(row.command as Command)))
-  const scattered = others.findIndex((row) => 'scattered' in row && row.scattered === true)
-  const at = scattered < 0 ? others.length : scattered
+  const under = others.findIndex((row) => ('scattered' in row && row.scattered === true) || ('asOne' in row && row.asOne === 'begun'))
+  const at = under < 0 ? others.length : under
   return [...others.slice(0, at), ...byWords, ...others.slice(at)]
 }
 
@@ -319,11 +326,14 @@ function foundRows(listed: readonly Command[], query: string, toAddAShape: boole
 /** How many shapes an everyday word lays with a list that has `MAX_RESULTS` rows without them; with a shorter one, as many as those leave room for. */
 const BY_WORDS_IN_A_FULL_LIST = 8
 
-/** The shapes that only an everyday word finds, the best first and the app's own before those of copied packs: none that the search found by more than scattered letters. */
+/**
+ * The shapes that only an everyday word finds, the best first and the app's own before those of copied packs: none that the search found by more than scattered
+ * letters, or than words of its title typed as one and only begun.
+ */
 function rowsByWords(listed: readonly Command[], query: string, found: readonly PaletteItem[]): Searched {
   const typed = withoutQuestion(query)
   const shown = new Set(found.map((row) => row.command))
-  const foundWell = new Set(found.filter((row) => !row.scattered).map((row) => row.command))
+  const foundWell = new Set(found.filter((row) => !row.scattered && row.asOne !== 'begun').map((row) => row.command))
   const byWords = listed.flatMap((command) => {
     const how = foundWell.has(command) ? null : foundByPageWords(command, typed)
     return how ? [{ ...how, row: { ...foundRow(command, how.match.positions), ...(how.also ? { also: how.also } : {}) } }] : []

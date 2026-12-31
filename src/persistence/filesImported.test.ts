@@ -2,10 +2,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { applyOps } from '../api/ops'
 import type { Lists } from '../drop/tell'
+import { AS_ARRANGED } from '../import/clearer'
 import { drawio } from '../import/drawio/format'
 import type { ImportFormat } from '../import/format'
 import { FORMATS } from '../import/formats'
-import type { Imported, ImportListener } from '../import/result'
+import type { Imported, ImportListener, ReadOptions } from '../import/result'
 import { formatRow } from '../import/testing/rows'
 import { neverReadSays, openedSays, refusedSays, tookTooLongSays } from '../import/words'
 import { createDocument } from '../model/defaults'
@@ -24,7 +25,7 @@ const old = { word: 'old', endings: ['.old'], name: (lower: string) => lower.end
 
 let open: string
 /** The reader of `chart`: what it answers, and how often its part and its reading were asked for. */
-let read: (bytes: Uint8Array, name: string, options?: { progress?: ImportListener }) => Promise<Imported>
+let read: (bytes: Uint8Array, name: string, options?: ReadOptions) => Promise<Imported>
 const asked = { load: 0 }
 const chart: ImportFormat = formatRow('chart', {
   fileBytes: 64,
@@ -77,6 +78,13 @@ describe('File, Open diagram with a file of another diagram tool', () => {
     expect([useDoc.getState().doc.id === open, useDoc.getState().doc.name]).toEqual([false, 'Seq'])
     expect(said()).toEqual([openedSays(chart, 'seq.chart', { counts: { parts: 3, shapes: 2, connectors: 1 }, part: 2, leftOut: [{ kind: 'links', count: 2 }], laidOut: false })])
     expect(useUI.getState().toasts[0].tone).toBe('info')
+  })
+
+  it('hands the reader what lays a drawing out as "Arrange the shapes" does', async () => {
+    const handed: unknown[] = []
+    read = async (_, __, options) => (handed.push(options), made())
+    await pick(text('plan.chart'))
+    expect(handed).toEqual([expect.objectContaining(AS_ARRANGED)])
   })
 
   it('says the sentence of the format of a file that is none after all, and never hands it to the reader of diagrams', async () => {

@@ -17,7 +17,7 @@ import { archedTrip, loopsStandArched } from '../homeLoops/arched'
 import { drawnHomeLoop, HOME_LOOP_LOOK } from '../homeLoops/drawn'
 import type { DrawnHomeLoop } from '../homeLoops/drawn'
 import { drawLoop } from '../homeLoops/sheaves'
-import { pickNode } from '../interaction/pick'
+import { shapeForEnd } from '../interaction/endUnder'
 import { takesEndFrom } from '../interaction/takesEnd'
 import { useVisuals } from '../interaction/visuals'
 import type { HomeLoopDraftShown } from '../interaction/visuals'
@@ -98,7 +98,7 @@ function readOf(doc: ArchDocument, loopId: ID, kept: Read | null): Read {
  * stay as they lie.
  *
  * What is under the pointer is found as for a loop that is drawn out of a dot: a shape that takes a press, else a
- * zone, and the zones round the shape at the end that stays are looked through (`pickNode` with `takesEndFrom`).
+ * zone, and the zones round the shape at the end that stays are looked through (`shapeForEnd` with `takesEndFrom`).
  * Over a shape that can take the end (`homeLoopEndByHand`, asked as the pointer comes onto the shape and not at
  * every move) the ghost is the loop as it will lie, in the 3D view with its arch, and the shape wears the ring;
  * elsewhere the ghost runs flat from the end that stays to the pointer. Back where the handle was picked up, and
@@ -147,7 +147,7 @@ export function startLoopEndDrag(e: ThreeEvent<PointerEvent>, loopId: ID, end: H
       landsOn = null
       goesBack = null
       const ray = stays && homeLoopsOf(doc).some((one) => one.id === loopId) ? rayAt(x, y) : null
-      const under = ray && !back ? pickNode(doc, ray, takesEndFrom(doc, staysId)) : null
+      const under = ray && !back ? shapeForEnd(doc, ray, { x, y }, takesEndFrom(doc, staysId)) : null
       // The loop or its shape is gone meanwhile, the handle is back where it was picked up, or it is over the shape that its end is on.
       if (!stays || !ray || back || under?.id === ownId) return show(null, null, null)
 

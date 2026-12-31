@@ -1,0 +1,53 @@
+/**
+ * Words of a name that are typed as one: "flourmill" for "Flour mill". The one reader of them, for the list of commands (src/commands/fuzzy.ts), the
+ * Library (src/ui/rail/library.ts) and what is found on a drawing (./find.ts). Pure, no state.
+ */
+
+export function isWordChar(ch: string): boolean {
+  return /[\p{L}\p{N}]/u.test(ch)
+}
+
+/** True when a word starts at `index`: at the very start, after a separator, or at a camelCase hump. */
+export function startsWord(text: string, index: number): boolean {
+  if (index === 0) return true
+  const before = text[index - 1]
+  const at = text[index]
+  if (!isWordChar(before)) return isWordChar(at)
+  return before === before.toLowerCase() && at !== at.toLowerCase() && before !== before.toUpperCase()
+}
+
+/** True when the matched characters sit next to each other. */
+export function isRun(positions: readonly number[]): boolean {
+  return positions.length === 0 || positions[positions.length - 1] - positions[0] === positions.length - 1
+}
+
+/** What a name is written with between two words, and a person who types them as one leaves out. */
+const BETWEEN_WORDS = /[\s\-/.]/
+/** Fewer letters than these begin too many pairs of words to mean one of them. */
+const FEWEST_LETTERS_JOINED = 4
+
+/** Where the letters of `word` stand in `text` from `start` on, when only what stands between two words is passed over; null when any other letter would be. */
+function joinedFrom(word: string, text: string, start: number): number[] | null {
+  const positions: number[] = []
+  let at = start
+  for (let i = 0; i < word.length; i++) {
+    while (at < text.length && text[at] !== word[i] && BETWEEN_WORDS.test(text[at])) at++
+    if (text[at] !== word[i]) return null
+    positions.push(at++)
+  }
+  return positions
+}
+
+/**
+ * Where the letters of `word` stand in `text` when they are two or more words of it typed as one, from the start of the first of them; null when they are not.
+ * @param word what was typed, folded as `text` is
+ * @param written the text as it is written, letter for letter as long as `text`: its capitals say where a word begins inside another ("roundedBox")
+ */
+export function typedAsOne(word: string, text: string, written: string = text): number[] | null {
+  if (word.length < FEWEST_LETTERS_JOINED) return null
+  for (let at = text.indexOf(word[0]); at >= 0; at = text.indexOf(word[0], at + 1)) {
+    const positions = startsWord(written, at) ? joinedFrom(word, text, at) : null
+    if (positions && !isRun(positions)) return positions
+  }
+  return null
+}

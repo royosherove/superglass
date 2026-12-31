@@ -451,7 +451,7 @@ describe('a file', () => {
   })
 
   it('of before opens as it was: no place anywhere, and none is written', () => {
-    for (const id of ['tiny', 'dev-workflow', 'ticket-to-pull-request', 'agent-platform-2027']) {
+    for (const id of ['tiny', 'dev-workflow', 'ticket-to-pull-request', 'review-bottleneck']) {
       const doc = loadSample(id)!
       const text = serializeDocument(doc)
       expect(text, id).not.toContain('labelAlong')

@@ -7,6 +7,7 @@ import type { DotsAsked, Landing, LandingOptions } from '../handles/dropTarget'
 import { DOT_SIDES } from './dots'
 import type { DotSide } from './dots'
 import { nearDots, offersDots, readableNameAway } from './dotsUp'
+import { namedAt } from './endUnder'
 import type { ScreenPoint } from './marquee'
 import { askDot, GRAB_PX, onWayToDot } from './view/dotTake'
 import { useVisuals } from './visuals'
@@ -48,6 +49,18 @@ function dotOf(found: Landing | null): DotSide | null {
   return at && standsOnDot(at) ? at.side : null
 }
 
+/**
+ * The landing at `pointer`: on the plate of a name that shape has the end, whatever `find` meets behind the plate.
+ * Where `find` answers the same shape its answer stands, with its place; else the end attaches automatically, as
+ * over the middle of the shape. The name of the shape at the other end takes none.
+ */
+function landed(doc: ArchDocument, pointer: ScreenPoint, options: Pick<LandingOptions, 'accept' | 'otherId'>, find: () => Landing | null): Landing | null {
+  const named = namedAt(doc, pointer, options.accept)
+  if (named?.id === options.otherId) return null
+  const found = find()
+  return named && found?.node.id !== named.id ? { node: named, attachment: { side: 'auto' } } : found
+}
+
 /** What a drag shows of the end it carries, beyond the dots. */
 export interface CarriedShows {
   /** The places of a tall wall that the end is on. Not for an end that keeps no height: it would light a place where the end does not stay. */
@@ -77,7 +90,7 @@ export function landCarried(
   const upId = dotsUpFor(doc, pointer)
   // `pointer` is where `ray` is seen, and the readable names are measured as they are seen.
   const readableName = (node: NodeItem): number | null => readableNameAway(node, pointer)
-  const found = ahead ?? findLanding(doc, ray, { ...options, dots: dotsAsDrawn(doc, upId), readableName })
+  const found = ahead ?? landed(doc, pointer, options, () => findLanding(doc, ray, { ...options, dots: dotsAsDrawn(doc, upId), readableName }))
   const nodeId = found ? found.node.id : upId
   const wall = found && shows.wallPlaces ? wallOf(found.attachment) : null
   // With the snap off (Mod held) no dot and no place holds: the dots and the places stay drawn, none grows and none is lit.

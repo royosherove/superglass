@@ -247,14 +247,15 @@ export function dataLeavesThroughAStaffAccount(theme?: string): ArchDocument {
 
   d.link('first_copy', 'pause', linkSpec(handOff, { from: 'e', to: 'n', via: below(X.contain, Z.first) }))
   d.link('pause', 'seal', linkSpec(handOff, { from: 'e', to: 'n', via: below(X.contain, Z.second) }))
-  d.link('seal', 'end_all', linkSpec(handOff, { from: 'e', to: 'w', via: onward(X.contain, Z.third) }))
+  // In above the middle of that side, where the way to the sign-in leaves.
+  d.link('seal', 'end_all', linkSpec(handOff, { from: 'e', to: 'w', toOffset: -0.4, via: [[X.contain + MIDDLE, Z.third], [X.contain + MIDDLE, Z.second]] }))
 
   // All access ends: down the west way of its phase, into the west side of the step that switches off.
   d.link('end_all', 'switch_off', linkSpec(on('yes'), { from: 'w', to: 'w', via: [[X.decide + WEST, Z.first], [X.decide + WEST, Z.second]] }))
   // The pause is enough, or nobody is sure: straight on to the next phase, past the switch-off.
   d.link('end_all', 'close', linkSpec(on('no or not sure', 'warn'), { from: 'e', to: 'w' }))
-  // The switch-off hands on to the next phase: its line joins the fork's own way there.
-  d.link('switch_off', 'close', linkSpec(handOff, { from: 'e', to: 'w', via: onward(X.decide, Z.second) }))
+  // The switch-off hands on to the next phase: its line comes in below the fork's own.
+  d.link('switch_off', 'close', linkSpec(handOff, { from: 'e', to: 'w', toOffset: 0.5, via: [[X.decide + MIDDLE, Z.second], [X.decide + MIDDLE, (Z.first + Z.second) / 2]] }))
   d.link('close', 'review', linkSpec(handOff, { from: 'e', to: 'n', via: below(X.close, Z.first) }))
 
   /* ---------------------------------------------------------- scenarios */

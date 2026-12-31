@@ -7,7 +7,7 @@ import { leanInUse } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
 import { everydayWords } from '../../ui/rail/library'
 import { isSetCommand } from '../defs/themes'
-import { fold, matchQuery, matchWord, SCORE_EXACT, typedWords } from '../fuzzy'
+import { fold, matchQuery, matchWord, SCORE_EXACT, typedAsOneAt, typedWords } from '../fuzzy'
 import type { QueryMatch, SearchField } from '../fuzzy'
 import { inFactory } from '../interface'
 import { commandHint, commandMeta } from '../meta'
@@ -241,7 +241,7 @@ function askedWhole({ command, is, by }: Known, typed: string): How | undefined 
   const asked = by.asked.find(isSaid)
   const wording = asked ?? by.debuggers.find(isSaid)
   if (wording === undefined || (asked === undefined && takesAway(command))) return undefined
-  const match: QueryMatch = { score: SCORE_EXACT, positions: [], loose: false, midWord: false, words: typedWords(typed).map(() => ({ field: TITLE, whole: true })) }
+  const match: QueryMatch = { score: SCORE_EXACT, positions: [], loose: false, midWord: false, words: typedWords(typed).map(() => ({ field: TITLE, whole: true, begins: true })) }
   return { match, everyday: false, typedWhole: true, alsoSaid: asked !== undefined, is, also: titleShows(command.title, wording) ? undefined : wording }
 }
 
@@ -281,14 +281,14 @@ function beginsItsWords(by: FoundBy, typed: string): boolean {
 
 /**
  * How what was typed found a command by every word the command is found by, its own words first. The everyday
- * words are asked last, by a second ask, and only for a shape that has some and that its own words did not find:
+ * words are asked last, by a second ask, and only for a shape that has some and that its own words did not find, or as words typed as one:
  * a row found so is a solid one.
  */
 function foundByItsWords(one: Known, typed: string): How | null {
   const { command, is, by } = one
   if (is.resource && !beginsItsWords(by, typed)) return null
   const own = matchQuery(typed, by.own)
-  const byEveryday = !own || own.loose ? foundByEverydayWords(one, typed) : null
+  const byEveryday = !own || own.loose || isAsOne(own) ? foundByEverydayWords(one, typed) : null
   if (byEveryday) return byEveryday
   if (!own) return null
   return { match: own, everyday: false, typedWhole: isTypedWhole(own, command, typed), alsoSaid: countedAlsoSaid(own, by), is, also: alsoFoundBy(own, typed, command, by) }
@@ -317,7 +317,7 @@ export function foundByPageWords(command: Command, typed: string): How | null {
   if (!everyday || !typedWords(typed).some((word) => word.length >= FEWEST_LETTERS_OF_A_PAGE_WORD && hasAWordOf(word, everyday))) return null
   const { by } = known(command)
   const own = matchQuery(typed, by.own)
-  return own && !own.loose ? null : foundByEverydayWords({ command, is, by: { ...by, everyday } }, typed)
+  return own && !own.loose && !isAsOne(own) ? null : foundByEverydayWords({ command, is, by: { ...by, everyday } }, typed)
 }
 
 /** The word of a line of words that the letter at `at` stands in: the everyday words are cut at their spaces. */
@@ -450,7 +450,7 @@ function saidWhole(match: QueryMatch, counts: (field: number) => boolean): boole
   return words.length > 0 && words.every((word) => word.whole && counts(word.field))
 }
 
-/** Named with what was typed: whole words of its title, or another name whole. */
+/** Named with what was typed: whole words of its title, also typed as one, or another name whole. */
 const isNamed = (match: QueryMatch) => saidWhole(match, (field) => field === TITLE || field > GROUP)
 /** Holds what was typed whole in its own words: the title, another name, the keywords, the second line. */
 const holdsWhole = (match: QueryMatch) => saidWhole(match, (field) => field !== GROUP)
@@ -595,6 +595,34 @@ export function inOrder<Row extends Listed>(found: readonly Found<Row>[], typed:
   const placed = shelved.map((place) => (led && place.found.row.enabled && place.shelf !== NAMED_ONLY_SHELF && standsBehind(place.found, said) ? { ...place, shelf: BEHIND_WHAT_LEADS } : place))
   const sorted = placed.sort((a, b) => a.shelf - b.shelf || b.score - a.score || factoryShapeFirst(a.found, b.found) || shapeWhileBuilding(a.found, b.found))
   return inTheirOwnOrder(sorted.map((place) => place.found))
+}
+
+/** True for a match that words of a title typed as one count for (“coder” of “Code review”). */
+const isAsOne = (match: QueryMatch): boolean => match.words?.some((word) => word.asOne) === true
+/** How such a match stands, for the row: the last of those words is only begun, or typed to its end; undefined for every other match. */
+export const asOneOf = (match: QueryMatch): 'begun' | 'whole' | undefined => (!isAsOne(match) ? undefined : match.words?.some((word) => word.asOne && !word.whole) ? 'begun' : 'whole')
+
+/** True for a match that has the word: every word typed is, or begins, a word of the row's own words or an everyday word of its shape. */
+const hasTheWord = (match: QueryMatch): boolean => match.words?.every((word) => word.field < 0 || word.begins) === true
+
+/**
+ * THE ROWS IN THEIR ORDER, THOSE FOUND BY WORDS TYPED AS ONE UNDER THOSE THAT HAVE THE WORD. What was typed may be a word of its own and, by its letters, two
+ * words of another title: “builds” is a search word of CI pipeline and begins “Build station”, “dataflow” names a service of Google and is said by “Play data
+ * flow”. So the rows that lead without such titles keep their places from the first on, as long as each has the word; the titles stand by their score among the
+ * rows after them, which hold the letters only inside a word or as initials, or stand last whatever they say. An everyday word is less than a title: it keeps
+ * its place while the title is only begun (“backl” is on the way to “backlog”, a Work queue) and gives it to one typed to a word's end (“autoscaling” is AWS
+ * Auto Scaling, and no longer the shape that is also called so).
+ */
+export function theWordBeforeWordsAsOne<Row extends Listed>(found: readonly Found<Row>[], typed: string): Found<Row>[] {
+  const asOne = found.filter((f) => isAsOne(f.match))
+  const others = inOrder(found.filter((f) => !isAsOne(f.match)), typed)
+  if (asOne.length === 0) return others
+  const typedToAnEnd = asOne.some((f) => asOneOf(f.match) === 'whole')
+  const said = saidOf(typed)
+  const givesWay = (f: Found<Row>, at: number) => !hasTheWord(f.match) || (f.everyday && typedToAnEnd) || (at > 0 && shelfOf(f, false, said) >= LAST_SHELF)
+  const at = others.findIndex(givesWay)
+  const keep = at < 0 ? others : others.slice(0, at)
+  return [...keep, ...inOrder([...others.slice(keep.length), ...asOne], typed)]
 }
 
 /** A list with the row at `at` moved to its head: no other row moves. */
@@ -817,13 +845,14 @@ function takesAway(command: Command): boolean {
  * whole, the command's title or a title it had (a person who learned an old title still gets the command), or it says “off”, whole, and the command's own
  * title says “off” too (“of” and “o” ask for nothing, and “off” asks for no command whose title does not say it). THE THING'S NAME DOES NOT ASK: “flags”, “start view”
  * and “the breakpoint” name what the command would take, as “breakpoint” names what another press would set.
+ * The first words of such a title typed as one ask for it as well (“deletelayer”).
  */
 function asksToTakeAway(command: Command, typed: string): boolean {
   const words = typedWords(fold(typed))
   if (words.some((word) => TAKING_AWAY.some((verb) => verb.startsWith(word)))) return true
   if (words.includes(OFF) && typedWords(fold(command.title)).includes(OFF)) return true
   const said = asSaid(typed)
-  return [command.title, ...oldTitlesOf(command.id)].some((title) => fold(title) === said)
+  return [command.title, ...oldTitlesOf(command.id)].some((title) => fold(title) === said || words.some((word) => typedAsOneAt(word, title) === 0))
 }
 
 /** A command's title as it is compared with a typing: the "…" of a title that opens a dialog aside. */

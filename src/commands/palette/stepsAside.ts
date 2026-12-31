@@ -604,13 +604,6 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     why: 'The commands of the lanes lead once a word of theirs is typed, and "lane" alone is the other name of a shape, which led with a shape of the library before any command of the teams came: that row leads again, and the commands of the lanes stand under it, after the command that gives shapes a team (it came before them). "by lane" and "lanes" lead with them.',
   },
   {
-    aside: 'observe.look.between',
-    for: THE_ROW_UNDER_IT,
-    when: 'whether or not the other can run',
-    upTo: ['handoffs'],
-    why: 'The command that highlights where work passes from one team to another is found by "handoffs", and so was the command that gives a connector its next role, which led for the word before this one came: that row leads again in every view and this command stands right under it.',
-  },
-  {
     aside: 'insert.file',
     for: THE_ROW_UNDER_IT,
     when: 'whether or not the other can run',

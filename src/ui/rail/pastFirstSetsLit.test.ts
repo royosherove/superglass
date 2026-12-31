@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { metTooFew, namedWhole, packsWithAWord, shapesOfPack, walksPastFirstSets } from '../../testing/pastFirstSetsWalk'
 import { awsForLibrary, searchWithAws } from './aws'
 import { isPassedOver, libraryEntries, searchLibrary } from './library'
+import type { LibraryEntry } from './library'
 
 const catalogue = libraryEntries()
 const aws = awsForLibrary()
@@ -10,6 +11,8 @@ const lit = (typed: string): string | undefined => {
   const found = searchWithAws(catalogue, aws, typed)
   return found.entries[found.best]?.id
 }
+/** Whether what was typed finds the entry by more than the words of its name typed as one: such a match is lit before no other. */
+const isFoundAsItStands = (entry: LibraryEntry, typed: string): boolean => !searchLibrary([entry], typed).bestAsOne
 
 describe('a shape that came to a pack after the first set of that pack, in the Library', () => {
   it('is never lit where another shape that is not passed over matches, for every typing short of its whole name, its whole label and the word of its pack', () => {
@@ -17,7 +20,9 @@ describe('a shape that came to a pack after the first set of that pack, in the L
     const few: string[] = []
     const litBesideAnother: string[] = []
     for (const walked of WALKS) {
-      const besideAnother = walked.typings.filter((typed) => searchWithAws(catalogue, aws, typed).entries.some((other) => other.id !== walked.shape && !isPassedOver(other, typed)))
+      const besideAnother = walked.typings.filter((typed) =>
+        searchWithAws(catalogue, aws, typed).entries.some((other) => other.id !== walked.shape && !isPassedOver(other, typed) && isFoundAsItStands(other, typed)),
+      )
       if (metTooFew(walked, besideAnother.length)) few.push(walked.shape)
       litBesideAnother.push(...besideAnother.filter((typed) => lit(typed) === walked.shape).map((typed) => `${typed}: ${walked.shape}`))
     }

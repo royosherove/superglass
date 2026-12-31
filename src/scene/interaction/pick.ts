@@ -185,6 +185,23 @@ export function rayHitsName(ray: Ray3, node: NodeItem, baseY: number): number | 
 }
 
 /**
+ * The shape whose name, written on the layer, the ray meets first, among those `accept` lets through: a shape that
+ * is no zone. A name behind a layer's solid sheet is not seen, and not met.
+ */
+export function pickName(asked: ArchDocument, ray: Ray3, accept: (node: NodeItem) => boolean): NodeItem | null {
+  const doc = apartOnStage(asked)
+  const floor = floorAlong(doc, ray) ?? Infinity
+  let best: { node: NodeItem; t: number } | null = null
+  for (const node of visibleNodes(doc)) {
+    if (node.kind === 'zone' || !accept(node)) continue
+    const t = rayHitsName(ray, node, nodeBaseY(doc, node))
+    // On a tie the later one: it is drawn on top.
+    if (t !== null && t <= floor && (best === null || t <= best.t)) best = { node, t }
+  }
+  return best?.node ?? null
+}
+
+/**
  * True when the pointer is the shape's and not the connector's, although the scene reports it within reach of
  * the connector. Over a shape a connector is only as big as it looks: the shape under the pointer keeps the
  * pointer when it lies in front of the connector's line there, and also when the line is in front but the

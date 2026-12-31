@@ -245,10 +245,10 @@ describe('the blocks that the reader of Markdown files hands to a reader', () =>
     const { row } = counting('chart')
     const heard: ImportProgress[] = []
     const bytes = bytesOf(page(fenced('chart', 'bad'), fenced('chart', 'good')))
-    await readBlocks(bytes, NAME, [row], (at) => void heard.push(at))
+    await readBlocks(bytes, NAME, [row], { progress: (at) => void heard.push(at) })
     expect(heard).toEqual([{ read: 0, of: bytes.length, shapes: 0, connectors: 0 }, { read: bytes.length, of: bytes.length, shapes: 2, connectors: 1 }])
     heard.length = 0
-    await readBlocks(bytesOf(page(fenced('chart', 'bad'))), NAME, [row], (at) => void heard.push(at))
+    await readBlocks(bytesOf(page(fenced('chart', 'bad'))), NAME, [row], { progress: (at) => void heard.push(at) })
     expect(heard).toHaveLength(1)
   })
 })

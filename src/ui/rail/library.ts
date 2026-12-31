@@ -2,6 +2,7 @@ import { CLASSIC_THEME } from '../../art'
 import { packPictureId } from '../../art/registry'
 import { arrivalOf, cameFirstNamed, leadsOnlyNamed, leadsOnlyTypedWhole, leavesEverydayWords, standsBackFor } from '../../model/arrivals'
 import { CONCEPT_GROUPS, conceptById, CONCEPTS, conceptLook, KINDS } from '../../model/defaults'
+import { typedAsOne } from '../../find/asOneWord'
 import type { ConceptSpec } from '../../model/defaults'
 import { aProductGivesWay, aWholeLabelLeads } from '../../model/productShapes'
 import type { Color, ShapeKind } from '../../model/types'
@@ -133,10 +134,10 @@ export function withLast<Found extends { entries: LibraryEntry[]; best: number }
 /**
  * A search's matches with those among the shapes of installed packs (`theirs`) after them all. The closest match
  * stays the one of the app wherever the app has one, whatever a pack's shape is called: a shape of a pack is the
- * closest only where nothing of the app was found.
+ * closest only where nothing of the app was found, or nothing but a name whose words were typed as one.
  */
-export function withInstalled<Found extends { entries: LibraryEntry[]; best: number }>(found: Found, theirs: LibrarySearch): Found {
-  const best = found.best >= 0 || theirs.best < 0 ? found.best : found.entries.length + theirs.best
+export function withInstalled<Found extends LibrarySearch>(found: Found, theirs: LibrarySearch): Found {
+  const best = keepsTheLead(found, theirs) ? found.best : found.entries.length + theirs.best
   return { ...found, entries: [...found.entries, ...theirs.entries], best }
 }
 
@@ -231,6 +232,21 @@ function termScore(entry: LibraryEntry, term: string, byItsLabel: boolean): numb
  */
 const isNamedApart = (entry: LibraryEntry, terms: readonly string[]): boolean => terms.length > 1 && beginsAWord(entry.name, terms.join(''))
 
+/**
+ * Whether a typed word is found nowhere else and is words of the entry's name, or of the label its shape starts with, typed as one: “flourmill” is Flour mill.
+ * The other typed words are found as ever.
+ */
+function isNamedAsOne(entry: LibraryEntry, terms: readonly string[]): boolean {
+  const names = [entry.name, conceptById(entry.id)?.label ?? ''].map((name) => name.toLowerCase())
+  return terms.every((term) => foundBy(entry, term) !== NO_MATCH || names.some((name) => typedAsOne(term, name) !== null))
+}
+
+/** Whether the entry's whole name is what was typed, its words typed as one. */
+function isWholeNameAsOne(entry: LibraryEntry, typed: string): boolean {
+  const letters = typedAsOne(typed, entry.name.toLowerCase())
+  return letters?.at(0) === 0 && letters.at(-1) === entry.name.length - 1
+}
+
 /** How an entry fits what was typed: whether only by the title it stands under, how well, and where it stands by category. */
 interface Fit {
   byTitle: boolean
@@ -314,12 +330,20 @@ const isTypedOut = (entry: LibraryEntry, typed: string): boolean => entry.name.t
  */
 export const isPassedOver = (entry: LibraryEntry, typed: string): boolean => leadsOnlyNamed(entry.id) && !isTypedOut(entry, typed) && standsBackFor(entry.id, words(typed))
 
-export interface LibrarySearch {
+export interface LibrarySearch<Entry extends LibraryEntry = LibraryEntry> {
   /** Matching entries, still in catalogue order so rows only ever disappear as the query grows. */
-  entries: LibraryEntry[]
+  entries: Entry[]
   /** Index into `entries` of the closest match: the row Enter should pick. −1 when nothing matches. */
   best: number
+  /** Set where the closest match is found by nothing but words typed as one: a row of another list that is found without that leads before it. */
+  bestAsOne?: boolean
 }
+
+type Lead = Pick<LibrarySearch, 'best' | 'bestAsOne'>
+
+/** Whether the closest match of a search stays the closest with the matches of `after` behind it. */
+export const keepsTheLead = (found: Lead, after: Lead): boolean =>
+  after.best < 0 || (found.best >= 0 && (!found.bestAsOne || after.bestAsOne === true))
 
 /**
  * Filters the library by a typed query. Every word of the query has to fit the entry somewhere.
@@ -350,7 +374,8 @@ export interface LibrarySearch {
  * shapes alone match, the one that came first is lit: "google cloud sec" is Google Cloud Secret Manager, as before Google Cloud Security Command
  * Center came.
  *
- * A name of one word that was typed with a space in it (`isNamedApart`) is listed too, and lit where nothing else is found.
+ * A name of one word that was typed with a space in it (`isNamedApart`), and a name of several that was typed as one (`isNamedAsOne`), is listed too, and lit
+ * where nothing else is found.
  *
  * In a list by pack a row found only by its pack's name stands behind every row found without it, and rows
  * that fit alike go by their place by category: so the closest match is the row that the list by category
@@ -363,8 +388,9 @@ export function searchLibrary(entries: readonly LibraryEntry[], query: string): 
   const itsLabelLeads = aWholeLabelLeads(query, (shape) => conceptById(shape)?.label)
   const matches: LibraryEntry[] = []
   const found: Match[] = []
-  /** The matches that are found by nothing but their name typed apart, each by its place. */
+  /** The matches that are found by nothing but their name typed apart, and those found by nothing but its words typed as one, each by its place. */
   const apart = new Set<number>()
+  const asOne = new Set<number>()
   for (const entry of entries) {
     let score = 0
     let named = true
@@ -378,9 +404,10 @@ export function searchLibrary(entries: readonly LibraryEntry[], query: string): 
       score += fit
     }
     if (score === NO_MATCH) {
-      if (!isNamedApart(entry, terms)) continue
-      score = 0
-      apart.add(matches.length)
+      const isApart = isNamedApart(entry, terms)
+      if (!isApart && !isNamedAsOne(entry, terms)) continue
+      score = !isApart && isWholeNameAsOne(entry, typed) ? -1 : 0
+      ;(isApart ? apart : asOne).add(matches.length)
     }
     const typedOut = isTypedOut(entry, typed)
     // The name typed out in full beats every other match, wherever it stands in the list.
@@ -394,8 +421,10 @@ export function searchLibrary(entries: readonly LibraryEntry[], query: string): 
     found.push({ at: matches.length, shape: entry.id, fit: { byTitle, score, place: entry.rank ?? matches.length }, since, halfTyped, inItsName, everyday, passedOver })
     matches.push(entry)
   }
-  const others = found.filter((match) => !apart.has(match.at))
-  return { entries: matches, best: lit(others.length > 0 ? others : found) }
+  const spaced = found.filter((match) => !asOne.has(match.at))
+  const plain = spaced.filter((match) => !apart.has(match.at))
+  const best = lit([plain, spaced, found].find((some) => some.length > 0) ?? [])
+  return asOne.has(best) ? { entries: matches, best, bestAsOne: true } : { entries: matches, best }
 }
 
 /** Heading of the section that repeats what was picked lately. (No group of the catalogue has this name.) */

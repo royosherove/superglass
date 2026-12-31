@@ -9,7 +9,7 @@ import { aiSoftwareFactory } from '../samples/softwareFactory'
 import { tiny } from '../samples/testing'
 import { workflowFlat } from '../samples/workflow'
 import { countCrossings } from './connectorCrossings'
-import { candidateOf, givenUp, isHandMade, measureDrawing, planTidy, sameRoute, tidied, TIDY_ROUNDS, TIDY_WEIGHTS } from './connectorTidy'
+import { candidateOf, givenUp, isHandMade, measureDrawing, planTidy, sameRoute, tidied, TIDY_ROUNDS, TIDY_WEIGHTS, writeRoute } from './connectorTidy'
 import type { TidyPlan } from './connectorTidy'
 
 /**
@@ -39,7 +39,7 @@ import type { TidyPlan } from './connectorTidy'
  *
  * Two connectors of which one is taken for the other (./arrowsJoined.ts) are led apart at the end: with everything
  * selected that takes two crossings more in ticket-to-pull-request and in the reference and four in
- * ai-software-factory, and with nothing selected three more in the reference.
+ * ai-software-factory, and with nothing selected three more in the reference: 63.
  */
 const EXAMPLES: Array<{ id: string; build: () => ArchDocument; drawn: number; all: [number, number, number]; none: [number, number]; sides: [number, number] }> = [
   { id: 'tiny', build: tiny, drawn: 0, all: [0, 0, 0], none: [0, 0], sides: [0, 0] },
@@ -100,7 +100,9 @@ describe.each(EXAMPLES)('the measure of the pass on $id', ({ build, drawn, all, 
       }
       expect(now.waypoints).toBeUndefined()
       for (const end of [now.source, now.target]) expect(end.offset).toBeUndefined()
-      expect({ ...now, source: null, target: null, waypoints: null }).toEqual({ ...edge, source: null, target: null, waypoints: null })
+      // The place of a label along a line of a person's goes with that line.
+      const { labelAlong, ...was } = edge
+      expect({ ...now, source: null, target: null, waypoints: null }).toEqual({ ...was, ...(!isHandMade(edge) && labelAlong !== undefined && { labelAlong }), source: null, target: null, waypoints: null })
     }
     expect(plan.handMadeKept).toBe(kept)
     expect(plan.handMadeGone + plan.handMadeKept).toBe(Object.values(doc.edges).filter(isHandMade).length)
@@ -239,6 +241,20 @@ describe('the small rules of a tidy', () => {
     expect(givenUp(free)).toBe(free)
   })
 
+  it('the place of its words goes with bend points, for which it was chosen, and stays where there are none', () => {
+    const { ab } = fixture().edges
+    const bent = { ...ab, labelAlong: 0.2 }
+    expect('labelAlong' in givenUp(bent)).toBe(false)
+    expect(givenUp({ ...bent, waypoints: undefined }).labelAlong).toBe(0.2)
+    expect(givenUp({ ...bent, waypoints: [] }).labelAlong).toBe(0.2)
+    const written = structuredClone(bent)
+    writeRoute(written, givenUp(bent))
+    expect('labelAlong' in written).toBe(false)
+    const kept = structuredClone(bent)
+    writeRoute(kept, bent)
+    expect(kept).toEqual(bent)
+  })
+
   it("an end's other fields stay, and an end on a top or bottom face stays as it is", () => {
     const { ab } = fixture().edges
     const doored = { ...ab, source: { ...ab.source, inside: 'door-1' }, target: { nodeId: 'b', side: 'up' as const } } as EdgeItem
@@ -306,8 +322,20 @@ describe('the small rules of a tidy', () => {
     expect(whole.after.through).toBe(1)
   })
 
-  it('with nothing selected a hand-made route goes where the app’s own is no worse: a tie goes to the app', () => {
+  it('with nothing selected a clean drawing keeps its hand-made routes, but for one that bends a straight step', () => {
     const doc = fixture()
+    const plan = planTidy(doc, ids(doc), false)
+    expect([plan.before.cost, plan.before.cramped]).toEqual([0, 0])
+    expect(Object.keys(plan.edges).sort()).toEqual(['ab', 'bd'])
+    expect([plan.handMadeGone, plan.handMadeKept]).toEqual([2, 2])
+    expect(planTidy(tidied(doc, plan), ids(doc), false).edges).toEqual({})
+  })
+
+  it('with nothing selected and connectors that cross, a hand-made route goes where the app’s own is no worse: a tie goes to the app', () => {
+    const doc = fixture()
+    const layerId = doc.layers[0].id
+    for (const [id, x, z] of [['n', 3000, 0], ['s', 3000, 600], ['w', 2700, 300], ['e', 3300, 300]] as const) doc.nodes[id] = createNode({ id, layerId, x, z, label: id })
+    for (const [source, target] of [['n', 's'], ['w', 'e']]) doc.edges[source + target] = createEdge({ id: source + target, source, target, routing: 'straight' })
     const plan = planTidy(doc, ids(doc), false)
     expect(Object.keys(plan.edges).sort()).toEqual(['ab', 'ac', 'bd', 'cb'])
     expect(plan.handMadeGone).toBe(4)
@@ -393,7 +421,7 @@ describe('a press passes a loop over', () => {
   })
 
   it.each([
-    ['four connectors of three kinds, nothing selected', fixture, false, { laid: ['ab auto>auto 0', 'ac auto>auto 0', 'bd auto>auto 0', 'cb auto>auto 0'], counts: [4, 0, 2, 0], crossings: [0, 0], rounds: 2, rated: 100 }],
+    ['four connectors of three kinds, nothing selected', fixture, false, { laid: ['ab auto>auto 0', 'bd auto>auto 0'], counts: [2, 2, 0, 0], crossings: [0, 0], rounds: 2, rated: 100 }],
     ['four connectors of three kinds, all pointed at', fixture, true, { laid: ['ab auto>auto 0', 'ac auto>auto 0', 'bd auto>auto 0', 'cb auto>auto 0'], counts: [4, 0, 2, 0], crossings: [0, 0], rounds: 1, rated: 50 }],
     ['a shape and three neighbours, nothing selected', () => hub(0), false, { laid: ['hc auto>n 0', 'hs auto>auto 0', 'wh auto>auto 0'], counts: [2, 0, 0, 0], crossings: [3, 0], rounds: 2, rated: 150 }],
     ['a shape and three neighbours, all pointed at', () => hub(0), true, { laid: ['hc auto>auto 0', 'hs auto>auto 0', 'wh auto>auto 0'], counts: [2, 0, 0, 0], crossings: [3, 0], rounds: 1, rated: 75 }],

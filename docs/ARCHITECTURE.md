@@ -3810,7 +3810,9 @@ and connectors' labels are not names.
   `clearest` ask the same rules (`src/api/hiddenIn3d.ts`), so a name that a plate shows is not told as hidden.
   A name under 8 px high with no plate, lying or on a tag that faces the camera (`namesOnTags`), is told as too small
   to read and not as hidden (`namesWithoutPlate` of
-  `src/api/pictureNames.ts`; the sentence is made in `src/api/smallNames.ts`). They reckon the names in the frame of
+  `src/api/pictureNames.ts`; the sentence is made in `src/api/smallNames.ts`). One that a shape covers a tenth of or
+  more keeps that shape as `cutBy`: a larger picture shows no more of its letters, so no size is named for it. The camera
+  `clearest` is named for it where that was reckoned to show it, and the check does not look for that camera. They reckon the names in the frame of
   the picture and not in the view it is taken from: `cameraIn3d` of `src/api/fittedScale.ts` stands where the stage
   frames the drawing (held against it in `src/export/fittedScaleDrawn.test.ts`), and `pictureSeen` fits what it sees
   as `stillFit` does. The order of the names is one function for both, `rankAtRest` of `nameRules.ts`. What is not
@@ -3828,6 +3830,10 @@ and connectors' labels are not names.
   a shape that its own one stands on is no other (`standsIn`). At rest a name stays where it stands. Where bodies leave it no place it stands up to
   `NAME_FAR` (28 px) further out with its hairline (`besideWithLine`), else it is left out, and the layout says which
   shape keeps it away (`NameLayout.keptOff`), which the check counts as a hidden name. A name in hand always shows.
+- **A title stands at its own zone.** In 3D the title of a zone keeps `TITLE_OFF` (6 px) from the body of every shape
+  that does not stand in the zone, as it would be read as the name of that shape. A title that has to leave its place
+  so waits until every name of a shape has its own. Then it takes another of its four places, or one round the zone as
+  it is seen (`placesRound`), or it is left out.
 - **What gives way** (the stage's texts know of each other through the book of `src/scene/factory/stageText.ts`).
   A line under a shape that is not kept gives way to a name in hand; the tags of a connector give way to the
   names; a name keeps off the words beside a sign and off the work that rests at a shape, and off every text and
@@ -5480,7 +5486,8 @@ bars on the stage, in AI factory the dock while it is open and the open view's o
 the properties,
 the agent chat, the status bar) · `focus.layers` · `focus.properties` · `focus.stage` · `help.menuBar` F10,
 Alt+/ (open the menu bar) · `help.messages` (show recent messages). Chrome registers the last two. The
-palette reads ’ and ' as one character (`src/commands/fuzzy.ts`); in Basic it lists no command that is a
+palette reads ’ and ' as one character and finds a title of several words that is typed as one: "autoscaling" is
+AWS Auto Scaling (`src/commands/fuzzy.ts`); in Basic it lists no command that is a
 view's own, and the commands every view shares are found there greyed, saying whose they are
 (`src/commands/palette/model.ts`). A row that cannot run says on the row what it waits for, in place of what
 it would do; the line under the list says both, what the command does and then what it waits for (`aboutRow`

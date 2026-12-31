@@ -9131,7 +9131,10 @@ function arrangeNamed(c: Context, scope: Scope, written: unknown, options: Omit<
   // Bend points describe the old arrangement, of a connector that leaves the list too: they go, as after every layout.
   const among = new Set(moved)
   for (const edge of Object.values(scope.content.edges)) {
-    if (edge.waypoints && (among.has(edge.source.nodeId) || among.has(edge.target.nodeId))) delete edge.waypoints
+    if (!edge.waypoints || (!among.has(edge.source.nodeId) && !among.has(edge.target.nodeId))) continue
+    // The place of the words was chosen along those bends.
+    if (edge.waypoints.length > 0) delete edge.labelAlong
+    delete edge.waypoints
   }
   return { outcome: { moved, ...stays }, layers, say: why ? left : `Arranged ${shapes.length} shapes.`, tooLong: !!placed.tooLong }
 }

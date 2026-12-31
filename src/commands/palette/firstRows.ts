@@ -1484,7 +1484,7 @@ const ONE_LAYER_ARRANGED: FirstRows[] = [
 /**
  * The hand-offs between teams (one command, of Observe). “hand-offs”, “between teams” and its title lead with it by
  * its own words; “teams wait”, “who waits for whom” and “waits for another team” are wordings of ./alsoSaid.ts and lead with it (letters led before, and
- * are not listed once the question is found whole). “handoffs” keeps the row that led, the command that gives a connector its next role, this one second.
+ * are not listed once the question is found whole). “handoffs” is its title typed as one, and leads with it: the command that gives a connector its next role, which led, has only its letters.
  */
 /**
  * The one command of a gradient on the fill stands behind (./stepsAside.ts) until "gradient" is typed whole. There it leads by its title, before the command that
@@ -1522,10 +1522,10 @@ const A_PICTURE_ON_SHAPES: FirstRows[] = [
 ]
 
 const THE_HANDOFFS_PHRASES = 'the words and the questions of the hand-offs between teams lead with their command'
-const UNDER_THE_CONNECTORS_ROLE = 'steps aside for the row under it: what led before the command of the hand-offs came leads'
+const THE_TITLE_TYPED_AS_ONE = 'words of a title typed as one find it, and no row of scattered letters stands beside it'
 const THE_HANDOFFS: FirstRows[] = [
-  { typed: 'handoffs', state: 'B0', first: ['build.role.next', 'observe.look.between'], greyed: ['build.role.next', 'observe.look.between'], rule: UNDER_THE_CONNECTORS_ROLE },
-  { typed: 'handoffs', state: 'OBSERVE', first: ['build.role.next', 'observe.look.between'], greyed: ['build.role.next'], rule: UNDER_THE_CONNECTORS_ROLE },
+  { typed: 'handoffs', state: 'B0', first: ['observe.look.between'], greyed: ['observe.look.between'], whole: true, rule: THE_TITLE_TYPED_AS_ONE },
+  { typed: 'handoffs', state: 'OBSERVE', first: ['observe.look.between'], whole: true, rule: THE_TITLE_TYPED_AS_ONE },
   { typed: 'teams wait', state: 'B0', first: ['observe.look.between'], greyed: ['observe.look.between'], rule: THE_HANDOFFS_PHRASES },
   { typed: 'teams wait', state: 'SIM', first: ['observe.look.between'], greyed: ['observe.look.between'], rule: THE_HANDOFFS_PHRASES },
   { typed: 'teams wait', state: 'STORY', first: ['observe.look.between'], greyed: ['observe.look.between'], rule: THE_HANDOFFS_PHRASES },

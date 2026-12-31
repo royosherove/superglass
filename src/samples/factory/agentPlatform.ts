@@ -209,12 +209,13 @@ export function agentPlatform(theme?: string): ArchDocument {
   d.link('filter', 'batch', linkSpec(on('kept'), { from: 'e', to: 'w' }))
   const toMail = [[east(C5), below(Z.workflows)], [C6, below(Z.workflows)]] as const
   d.link('batch', 'mail', linkSpec(handOff, { from: 'e', to: 'n', via: [[east(C5), Z.signals], ...toMail] }))
-  // A monitor is urgent: it skips the batch.
-  d.link('monitor', 'mail', linkSpec(handOff, { label: 'wakes', from: 'w', to: 'n', via: [[east(C5), Z.signals], ...toMail] }))
+  // A monitor is urgent: it skips the batch. Its word stands beside it, before the line of the batch joins.
+  d.link('monitor', 'mail', linkSpec(handOff, { label: 'wakes', labelAlong: 0.03, from: 'w', to: 'n', via: [[east(C5), Z.signals], ...toMail] }))
 
   /* ------------------------------------- connectors 10 to 28: the month-end close */
 
-  d.link('schedule', 'fetch', linkSpec(handOff, { from: 'e', to: 'w', via: [[east(C0), Z.signals], [east(C0), Z.workflows]], factory: { carries: 'task' } }))
+  // It arrives north of the middle, where the line to the ledger leaves.
+  d.link('schedule', 'fetch', linkSpec(handOff, { from: 'e', to: 'w', toOffset: -0.4, via: [[east(C0), Z.signals], [east(C0), below(Z.signals)]], factory: { carries: 'task' } }))
   // Down the west side to the tenant's own systems, at the bottom.
   d.link('fetch', 'ledger', linkSpec(call, { label: 'fetches', from: 'w', to: 'n', via: [[WEST, Z.workflows], [WEST, below(Z.computers)], [C6, below(Z.computers)]] }))
   d.link('fetch', 'wait', linkSpec(handOff, { from: 'e', to: 'w' }))

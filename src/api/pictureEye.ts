@@ -36,9 +36,12 @@ export interface Frame {
   height: number
 }
 
+/** Whether that is straight down or up, where no side is ahead: the picture stands then as from the front. */
+export const straight = ({ x, z }: Vec3): boolean => Math.hypot(x, z) < 1e-6
+
 /** The frame of an eye that looks along `ahead`: what is right of it and what is up. */
 export function turned(ahead: Vec3): { right: Vec3; up: Vec3 } {
-  const right = unit({ x: -ahead.z, y: 0, z: ahead.x })
+  const right = straight(ahead) ? { x: 1, y: 0, z: 0 } : unit({ x: -ahead.z, y: 0, z: ahead.x })
   return { right, up: { x: right.y * ahead.z - right.z * ahead.y, y: right.z * ahead.x - right.x * ahead.z, z: right.x * ahead.y - right.y * ahead.x } }
 }
 
@@ -92,10 +95,15 @@ export const awayFrom = ({ position, target }: Pick<CameraPose, 'position' | 'ta
 export const isLow = (away: Vec3): boolean => !(away.y > Math.sin(degrees(LOWEST)))
 
 /** The eye of a camera. Null where it looks from so low, or so straight down, that no lying name is hidden. */
-export function eyeFrom({ position: from, target: to, projection, zoom }: CameraPose, frame: Frame): Eye | null {
+export function eyeFrom(pose: CameraPose, frame: Frame): Eye | null {
+  const away = awayFrom(pose)
+  return isLow(away) || away.y > 0.999 ? null : eyeAnywhere(pose, frame)
+}
+
+/** The eye of a camera wherever it stands: level and straight above as well. */
+export function eyeAnywhere({ position: from, target: to, projection, zoom }: CameraPose, frame: Frame): Eye {
   const [position, target] = [from, to].map(([x, y, z]) => ({ x, y, z }))
   const away = unit(less(position, target))
-  if (isLow(away) || away.y > 0.999) return null
   const ahead = { x: -away.x, y: -away.y, z: -away.z }
   const { right, up } = turned(ahead)
   if (projection === 'orthographic') {

@@ -210,6 +210,8 @@ describe('a tidy at a small bound of work', () => {
 
   it('says that it ended early, how many connectors were still due as the plan heard it, and the way for one connector; never to send the same again', () => {
     let left = -1
+    // The router goes on from the drawing that it routed last, and `bounded` followed a tidy without a bound.
+    tidyConnectorsAlone(drawing, Infinity)
     planTidy(drawing, drawnConnectors(drawing).map((edge) => edge.id), false, undefined, undefined, bound, (connectors) => (left = connectors))
     expect(left).toBeGreaterThan(0)
     expect(bounded.counts.due).toBe(left)

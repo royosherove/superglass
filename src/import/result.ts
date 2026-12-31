@@ -1,4 +1,5 @@
-import type { ArchDocument, ID } from '../model/types'
+import type { LayoutOptions } from '../api/layout'
+import type { ArchDocument, ID, NodeItem } from '../model/types'
 
 /** How many things of one kind a diagram does not carry of a file. */
 export type LeftOut = { kind: string; count: number }
@@ -34,9 +35,28 @@ export type ImportProgress = { read: number; of: number; shapes: number; connect
 /** What is told how far the reading is. The reading waits for its answer before it walks on. */
 export type ImportListener = (at: ImportProgress) => void | Promise<void>
 
+/** What a reader is handed besides the file. */
+export interface ReadOptions {
+  progress?: ImportListener
+  /**
+   * How far the name written under a shape reaches past it (`nameReach`, ../api/pictureNames.ts), for a drawing that is
+   * laid out here. It is handed in by whoever opens the file, so that no reader loads the scene. Without it a name has the usual gap alone.
+   */
+  nameReach?: (node: NodeItem) => number
+  /**
+   * Makes a drawing that was laid out here as clear as "Arrange the shapes" makes it (`clearer`, ./clearer.ts): `laid` as it
+   * stands, `seated` as it stood before, and the connectors that may take other sides. Null where the drawing stays as it
+   * is. Handed in as `nameReach` is; without it the first layout stands.
+   */
+  clearer?: (laid: ArchDocument, seated: ArchDocument, options: LayoutOptions, tidy: readonly ID[]) => ArchDocument | null
+}
+
+/** What of it the layout of a drawing takes. */
+export type LaidAs = Pick<ReadOptions, 'nameReach' | 'clearer'>
+
 /** The reader of one format: bytes and a name in, the result out. */
 export interface Importer {
-  read(bytes: Uint8Array, fileName: string, options?: { progress?: ImportListener }): Promise<Imported>
+  read(bytes: Uint8Array, fileName: string, options?: ReadOptions): Promise<Imported>
   /** The words of its own kinds of what was left out, and of a shared kind that it says in other words. */
   leftOut?: Readonly<Record<string, { one: string; several: (n: string) => string }>>
   /** For each `own` key: the middle of its sentence, and what to do instead where there is something. */

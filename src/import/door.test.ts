@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { carrier, carrying, FILE_VALUE, pictureOf, SIZE } from '../drawio/testing/carrier'
 import { LISTS, type Lists } from '../drop/tell'
 import { NAME } from '../name.mjs'
+import { AS_ARRANGED } from './clearer'
 import { endsAsListed, endsSaid, largestOf, namesSaid, notMadeSays, readByRow, readsSaid, roadOf, tooLargeSays } from './door'
 import { drawio } from './drawio/format'
 import { sample } from './drawio/testing/sample'
@@ -88,6 +89,12 @@ describe('what is said of a file of which nothing is made', () => {
 })
 
 describe('the answer about a file that a reader of the list read', () => {
+  it('hands the reader what lays a drawing out as "Arrange the shapes" does', async () => {
+    const handed: unknown[] = []
+    await readByRow(chart, async () => ({ importer: { ...chartImporter, read: async (bytes, name, options) => (handed.push(options), chartImporter.read(bytes, name)) } }), bytesOf(chartOf('box Alpha')), 'plan.chart', 'plan.chart')
+    expect(handed).toEqual([AS_ARRANGED])
+  })
+
   it('says what was read, each kind that was left out in the reader\'s words, and that the file was not changed; the keys say the same', async () => {
     const read = await readByRow(chart, async () => ({ importer: chartImporter }), bytesOf(chartOf('box Alpha', 'box Beta', 'three pages', 'leaves out')), 'plan.chart', 'plan.chart')
     expect(read).toMatchObject({

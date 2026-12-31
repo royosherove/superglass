@@ -4,6 +4,7 @@ import { convertingBegins } from '../drawio/firstWords'
 import { LISTS, tell, TELL_BYTES } from '../drop/tell'
 import type { Lists, Told } from '../drop/tell'
 import { saidAlone, whileConverting } from '../drop/words'
+import { AS_ARRANGED } from '../import/clearer'
 import { convertingBegins as convertingBeginsOf } from '../import/firstWords'
 import type { ImportFormat } from '../import/format'
 import { FORMATS } from '../import/formats'
@@ -482,7 +483,7 @@ const share = (read: number, of: number): number => Math.min(1, Math.max(0, read
 async function readBy(importer: Importer, format: ImportFormat, bytes: Uint8Array, fileName: string, progress: ImportListener): Promise<Read> {
   if (bytes.length > format.fileBytes) return { refused: { kind: 'tooLarge' } }
   try {
-    const read = await importer.read(bytes, fileName, { progress })
+    const read = await importer.read(bytes, fileName, { progress, ...AS_ARRANGED })
     if ('refused' in read) {
       if (typeof read.refused.kind !== 'string') throw new TypeError('A refusal names no kind.')
       return read

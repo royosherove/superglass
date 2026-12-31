@@ -18,8 +18,8 @@ import { drawLoop } from '../../homeLoops/sheaves'
 import { tintOn } from '../../edges/tint'
 import { activeGrid, addConnectedCopy, addCopyWithLoop, copyADropAdds, sayNoSpot, spotBeside } from '../create'
 import type { DotSide } from '../dots'
+import { shapeForEnd } from '../endUnder'
 import type { Gesture } from '../gesture'
-import { pickNode } from '../pick'
 import { dragThreshold, planePoint, rayAt, travelled } from '../pointer'
 import type { PointerSample, PressInfo } from '../pointer'
 import { afterRest, roomAsked, stepAside, withMoves } from '../roomGlide'
@@ -210,7 +210,7 @@ export function createHomeLoopGesture(press: PressInfo, source: { nodeId: ID; si
       return show(null, null)
     }
     const ray = rayAt(p.clientX, p.clientY)
-    const under = ray ? pickNode(doc, ray, takesEndFrom(doc, home.id)) : null
+    const under = ray ? shapeForEnd(doc, ray, { x: p.clientX, y: p.clientY }, takesEndFrom(doc, home.id)) : null
     onHome = under?.id === home.id
     // Off the shape that the pointer rested on, every shape is back before the next one is asked.
     const restsOn = rest?.endId ?? room?.endId

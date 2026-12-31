@@ -10,8 +10,8 @@ import { sheetOutline, sheetPlaces } from '../model/sheetPlace'
 import { storeyPlaces, storeyRuns } from '../model/storey'
 import { startViewOf } from '../model/startView'
 import { LAYER_TEXT_SIZE, layerTextSize } from '../model/textSize'
-import type { ArchDocument, CameraPose, Vec3 } from '../model/types'
-import { awayFrom, eyeFrom, LENS, poseOf, USUAL } from './pictureEye'
+import type { ArchDocument, CameraPose, Projection, Vec3 } from '../model/types'
+import { awayFrom, eyeAnywhere, eyeFrom, LENS, poseOf, straight, USUAL } from './pictureEye'
 import type { Eye, Look } from './pictureEye'
 import { lyingNames } from './pictureNames'
 import type { LyingName } from './pictureNames'
@@ -48,7 +48,7 @@ const axesOf = (round: number, up: number): ScreenAxes => ({
 /** From where a camera looks: so many degrees round, and over the ground. */
 function lookOf(pose: CameraPose): { round: number; up: number } {
   const { x, y, z } = awayFrom(pose)
-  return { round: Math.atan2(x, z) / RADIANS, up: Math.atan2(y, Math.hypot(x, z)) / RADIANS }
+  return { round: straight({ x, y, z }) ? 0 : Math.atan2(x, z) / RADIANS, up: Math.atan2(y, Math.hypot(x, z)) / RADIANS }
 }
 
 function axesFrom(pose: CameraPose): ScreenAxes {
@@ -95,7 +95,7 @@ function fitted(view: ArchDocument, { width, height, stage, layerNames }: Fitted
   const sheets = layerNames || view.settings.showLayerPlanes ? sheetsShown(view) : []
   for (const { rect, y } of sheets) held.push(...[rect.minX, rect.maxX].flatMap((x) => [rect.minZ, rect.maxZ].map((z) => ({ x, y, z }))))
   const from = (camera: CameraPose | null): Fit | null => {
-    const eye = camera ? eyeFrom(camera, stage) : null
+    const eye = camera ? eyeAnywhere(camera, stage) : null
     if (!eye) return null
     const plates = layerNames ? namesBeside(sheets, view.settings.layerFontSize, eye, axesFrom(camera!)) : []
     const points = [...held, ...plates.flat()]
@@ -231,9 +231,25 @@ export function pictureSeen(view: ArchDocument, pose: CameraPose, stage: FittedP
   return { eye: { seen, toward: eye.toward }, layerNames: fit.layerNames.map((plate) => plate.flatMap((at) => seen(at) ?? [])) }
 }
 
-/** How large a picture of the whole diagram in 3D from the usual view draws it. Null where nothing is shown. */
-export function fittedScale(view: ArchDocument, picture: FittedPicture): ScaleAt | null {
-  const fit = fitted(view, picture)
+/** From where the cameras look that every diagram has (`PRESETS` of src/scene/stage/Rig.ts). */
+const LOOKS = { iso: USUAL, top: { round: 0, up: 90 }, front: { round: 0, up: 0 }, side: { round: 90, up: 0 } }
+
+/**
+ * The camera that a picture of the whole diagram is asked with, as the page has it: a saved view by its name or id, or
+ * one that every diagram has, with the projection that was asked. Null where no camera has that name and where nothing
+ * is shown.
+ */
+export function poseOfCamera(view: ArchDocument, camera: string, projection: Projection | undefined, stage: FittedPicture['stage']): CameraPose | null {
+  const wanted = camera.trim().toLowerCase()
+  const saved = view.views.find(({ id, name }) => id === camera || name.trim().toLowerCase() === wanted)?.pose
+  if (saved) return { ...saved, projection: projection ?? saved.projection }
+  const look = Object.hasOwn(LOOKS, wanted) ? LOOKS[wanted as keyof typeof LOOKS] : null
+  return look && cameraIn3d({ ...view, views: [] }, onStage(view), stage, { ...look, projection: projection ?? USUAL.projection })
+}
+
+/** How large a picture of the whole diagram in 3D draws it from `pose`, or from the usual view where none is given. Null where nothing is shown. */
+export function fittedScale(view: ArchDocument, picture: FittedPicture, pose?: CameraPose): ScaleAt | null {
+  const fit = fitted(view, picture, pose)
   return fit && ((at) => (fit.eye.seen(at)?.scale ?? Infinity) * fit.times)
 }
 

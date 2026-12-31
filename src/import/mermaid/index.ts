@@ -29,13 +29,13 @@ export const importer: Importer = {
     const read = drawnOf(bytes)
     if ('refused' in read) return read
     if ('sankey' in read || 'sequence' in read) {
-      const opened = 'sankey' in read ? sankeyOfFile(fileName, read.sankey) : sequenceOpened(fileName, read.sequence, read.tally, 'captions')
+      const opened = 'sankey' in read ? sankeyOfFile(fileName, read.sankey) : sequenceOpened(fileName, read.sequence, read.tally, 'captions', options)
       if (!('refused' in opened)) await tell?.(bytes.length, told(opened.counts.shapes, opened.counts.connectors), true)
       return opened
     }
     const counts = { shapes: read.drawn.shapes.length + read.drawn.zones.length, connectors: read.drawn.connectors.length }
     await tell?.(bytes.length, told(counts.shapes, counts.connectors))
-    const laid = laidOut(fileName, read.drawn)
+    const laid = laidOut(fileName, read.drawn, options)
     if ('refused' in laid) return laid
     for (const { kind, count } of laid.leftOut) leaveOut(read.tally, kind, count)
     await tell?.(bytes.length, told(counts.shapes, counts.connectors), true)

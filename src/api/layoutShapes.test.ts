@@ -24,9 +24,9 @@ function frozen<T>(value: T): T {
 }
 
 describe('some shapes arranged among themselves (placeShapes)', () => {
-  // The places a person's "Arrange the shapes" gave this selection before the placing stood here.
+  // The row stands where it was laid; the column has no room there, and moves up until it lies on nothing.
   const RIGHT = { a: '-240, 120', b: '40, 120', c: '320, 120' }
-  const DOWN = { a: '460, -140', b: '460, 60', c: '460, 260' }
+  const DOWN = { a: '40, -280', b: '40, -80', c: '40, 120' }
 
   it('a, b and c stand in a row along their connectors, or in a column top to bottom, where a selection of a person stood', () => {
     const doc = yard()
@@ -89,6 +89,38 @@ describe('some shapes arranged among themselves (placeShapes)', () => {
       expect(Object.keys(nodes)).not.toEqual([])
       for (const node of all) for (const other of all) if (other !== node) expect(rectsOverlap(nameBox(nameOnStage(node)!), footprintBounds(other)), `${other.id} over the name of ${node.id}`).toBe(false)
     }
+  })
+
+  it.each([
+    ['left to right', 'right', (across: number, along: number) => ({ x: along, z: across })],
+    ['top to bottom', 'down', (across: number, along: number) => ({ x: across, z: along })],
+  ] as const)('%s, the block moves along the flow where across it there is no room before the next row: the rows keep their order', (_, direction, at) => {
+    // The mill and the store leave less than the block and its names take between them.
+    const tile = (id: ID, across: number, along: number): unknown => ({ op: 'addShape', id, concept: 'service', label: id, position: at(across, along), size: { width: 96, depth: 96, height: 14 } })
+    const doc = applyOps(createDocument('Bakery'), [{ op: 'setSettings', shapeTheme: 'tiles' }, tile('mill', 0, 0), tile('store', 200, 0), tile('flour', 100, 0), tile('dough', 100, 160), { op: 'connect', from: 'flour', to: 'dough' }]).doc
+    const { nodes } = placeShapes(doc, asked(doc, ['flour', 'dough'], { direction }))
+    expect(Object.keys(nodes)).not.toEqual([])
+    const [across, along] = direction === 'right' ? (['z', 'x'] as const) : (['x', 'z'] as const)
+    for (const { position } of Object.values(nodes)) {
+      expect(position[across]).toBeGreaterThan(doc.nodes.mill.position[across])
+      expect(position[across]).toBeLessThan(doc.nodes.store.position[across])
+    }
+    expect({ ...doc.nodes, ...nodes }.dough.position[along]).toBeGreaterThan({ ...doc.nodes, ...nodes }.flour.position[along])
+  })
+
+  it('where every place without passing a shape is taken the block goes across the flow past others, as far as it must', () => {
+    const doc = createDocument('Yard')
+    const layerId = doc.layers[0].id
+    // Four wide shapes with their middles close round the block: any step out of them passes one.
+    const stays = [['north west', -60, 90], ['north east', 260, 90], ['south west', -60, 110], ['south east', 260, 110]] as const
+    for (const [id, x, z] of stays) doc.nodes[id] = createNode({ id, layerId, x, z, label: id, size: { width: 300, depth: 300 } })
+    doc.nodes.a = createNode({ id: 'a', layerId, x: 40, z: 100, label: 'a' })
+    doc.nodes.b = createNode({ id: 'b', layerId, x: 160, z: 100, label: 'b' })
+    doc.edges.ab = createEdge({ id: 'ab', source: 'a', target: 'b' })
+    const { nodes, noRoom: none } = placeShapes(doc, asked(doc, ['a', 'b']))
+    expect(none).toBeUndefined()
+    for (const node of Object.values(nodes)) expect(node.position.z).toBeGreaterThan(110)
+    expect(liesOn(Object.values(nodes), stays.map(([id]) => doc.nodes[id]))).toEqual([])
   })
 
   it('a shape of a hidden layer does not stand in the way: the block stands round the middle of where its shapes stood', () => {

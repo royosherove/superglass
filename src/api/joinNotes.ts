@@ -92,7 +92,9 @@ export function joinNotes(view: ArchDocument, diagram: ID | undefined, steps: Ch
     const fact =
       way === 'in-words'
         ? `Connector ${one} comes onto the line of ${two} under the words of that one, so it seems to end at them.`
-        : `Connector ${one} arrives at ${name(view.nodes[shape])} where ${two} leaves it, so its arrowhead lies on the start of that line.`
+        : way === 'at-one-point'
+          ? `Connector ${one} arrives at ${name(view.nodes[shape])} where ${two} leaves it, so its arrowhead lies on the start of that line.`
+          : `Connector ${one} arrives at ${name(view.nodes[shape])} on the side where ${two} leaves it, and further on the two run along one line, so they read as one that passes the shape by.`
     const operation = cure && { op: 'updateConnector', ...(diagram !== undefined && { diagram }), ...cure }
     const then = operation
       ? `Send ${JSON.stringify(operation)}: it leads the two apart.`

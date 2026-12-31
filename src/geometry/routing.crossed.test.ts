@@ -95,7 +95,7 @@ describe('every route of every example', () => {
     const lines = (await Promise.all(WALKED.map(linesOf))).flat()
     expect(`\n${lines.join('\n')}\n`).toMatchInlineSnapshot(`
       "
-      agent-platform-2027 56 7eae81ac2b6894b9
+      agent-platform-2027 56 b7500fc908c76313
       ticket-to-pull-request 16 cf0274e7b633b171
       review-bottleneck 19 289e1cf2ab46683a
       emails-filtered 11 c1672f12c83ebdf9
@@ -103,10 +103,10 @@ describe('every route of every example', () => {
       agentcore-on-aws 4 b27c69d34e9e1447
       ticket-in-three-phases 8 57ddad007a5d92bf
       ticket-in-three-phases/inside/g_reviewer_agent 2 c370d7c1d09025b1
-      built-the-old-way 15 637559ee2015873f
+      built-the-old-way 15 d7eccdd354838c97
       built-the-old-way/inside/g_seat_pipeline 9 3c074068cb0969ff
       built-the-old-way/inside/g_long_check_inside 6 fe3f5544fb9c6d5b
-      built-the-fast-lane 17 f05abeea76a46aac
+      built-the-fast-lane 17 c034ad71bdc1b52a
       built-the-fast-lane/inside/g_workflow_script 8 508b994790aa25b2
       built-the-fast-lane/inside/g_short_check_inside 11 25215064a9238cc5
       workflow-3d 28 9fa8a6be7e6ee55f

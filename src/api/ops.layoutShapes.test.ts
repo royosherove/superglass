@@ -10,7 +10,7 @@ import { placesOf, wideOverSmall, yard } from './testing/yard'
 const EXAMPLE = '{ "op": "layout", "shapes": ["Lint", "Unit tests"] }'
 // Where a person's "Arrange the shapes" sets a selection of a, b and c of the yard.
 const RIGHT = { a: '-240, 120', b: '40, 120', c: '320, 120' }
-const DOWN = { a: '460, -140', b: '460, 60', c: '460, 260' }
+const DOWN = { a: '40, -280', b: '40, -80', c: '40, 120' }
 
 function arranged(doc: ArchDocument, fields: Record<string, unknown>): { doc: ArchDocument; result: OpResult; warnings: string[] } {
   const { doc: after, results, warnings } = applyOps(doc, [{ op: 'layout', ...fields }])
@@ -251,6 +251,13 @@ describe('layout with shapes: zones, layers, the diagram inside and the connecto
     expect(doc.edges.ce.source.side).toBe('n')
     expect(after.edges.ce.source.side).toBe('auto')
     expect(result).toMatchObject({ sidesReset: ['ce'], sidesResetCount: 1 })
+  })
+
+  it('the place of a connector’s words goes with its bend points, and stays where there were none', () => {
+    const doc = yard()
+    for (const id of ['ab', 'bc']) Object.assign(doc.edges[id], { label: 'reads', labelAlong: 0.25 })
+    const { doc: after } = arranged(doc, { shapes: ['a', 'b', 'c'] })
+    expect([after.edges.ab.labelAlong, after.edges.bc.labelAlong]).toEqual([undefined, 0.25])
   })
 
   it('a connector between two shapes that stayed keeps its side and its bend points', () => {

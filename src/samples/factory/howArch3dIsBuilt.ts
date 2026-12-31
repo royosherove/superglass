@@ -24,7 +24,8 @@ import { call, DAY, handOff, MINUTE, on, relation } from './kit'
  *
  * STREETS AND LANES. Every bend is on a street (north to south: x = -600, -360, -120, 120, 360, 600) or on a
  * lane (east to west: z = -400 north of everything; -210, -170, -130 and -90 between the owner and the agents;
- * 140, 180 and 210 between the agents and the checks), or on the middle of a shape it joins. So no two lines
+ * 140, 180 and 210 between the agents and the checks), or on the middle of a shape it joins; where one line
+ * arrives at the side that another leaves by, one of the two stands beside the middle. So no two lines
  * that share no shape run along one line, and none touches the south side of a shape, where its name hangs.
  * The fast lane's one loop has no bend point: it stands at the west side of its shape, which no line uses.
  *
@@ -94,7 +95,7 @@ const OLD_WAY: Drawing = {
     ['lead', 'at_rest', linkSpec(handOff, { label: 'rests', from: 'n', to: 'w', via: [[-480, -130], [-360, -130], [-360, -300]], factory: { share: 0.42 } })],
     ['scouts', 'builders', linkSpec(handOff, { from: 'e', to: 'w' })],
     ['builders', 'look', linkSpec(handOff, { from: 'e', to: 'w' })],
-    ['look', 'builders', linkSpec(on('failed', 'warn', 'not through'), { from: 'n', to: 'n', via: [[240, -130], [0, -130]] })],
+    ['look', 'builders', linkSpec(on('failed', 'warn', 'not through'), { from: 'n', to: 'n', toOffset: 0.3, via: [[240, -130]] })],
     ['look', 'batch', linkSpec(on('passed', 'plain', 'through'), { from: 'e', to: 'n', via: [[360, 0], [360, 180], [-480, 180]] })],
     ['batch', 'pre_check', linkSpec(handOff, { from: 'e', to: 'w' })],
     ['pre_check', 'long_check', linkSpec(handOff, { from: 'e', to: 'w' })],
@@ -141,9 +142,9 @@ const FAST_LANE: Drawing = {
     ['main', 'whats_new', linkSpec(handOff, { label: 'tells', from: 'e', to: 'e', via: [[600, 300], [600, -300]], factory: { carries: 'message' } })],
     ['main', 'readers', linkSpec(handOff, { label: 'read after', from: 'n', to: 'e', via: [[480, 0]] })],
     ['readers', 'whats_new', linkSpec(on('approved', 'plain', 'yes, owed'), { from: 'n', to: 'w', via: [[240, -130], [360, -130], [360, -300]] })],
-    ['readers', 'lead', linkSpec(on('changed', 'warn', 'no'), { from: 'n', to: 'n', via: [[240, -170], [-480, -170]] })],
+    ['readers', 'lead', linkSpec(on('changed', 'warn', 'no'), { from: 'n', to: 'n', toOffset: -0.4, via: [[240, -170]] })],
     // The drawing's own bound, so that a run ends: by the records a builder's bound is time.
-    ['builders', 'whats_new', linkSpec(on('gaveUp', 'bad', 'known'), { from: 'n', to: 'w', via: [[0, -210], [360, -210], [360, -300]] })],
+    ['builders', 'whats_new', linkSpec(on('gaveUp', 'bad', 'known'), { from: 'n', to: 'w', fromOffset: 0.4, via: [[360, -210], [360, -300]] })],
     ['landing', 'sweep', linkSpec(relation, { label: 'after', from: 'w', to: 'e' })],
     ['whats_new', 'owner', linkSpec(relation, { label: 'tries main', from: 'n', to: 'n', via: [[480, -400], [-480, -400]] })],
     // A loop that says its logic: a second reader takes each grave finding of the first. Nothing travels round it in a run.

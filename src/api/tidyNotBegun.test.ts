@@ -37,9 +37,10 @@ describe('the tidy at the end of a layout', () => {
     expect(crossings).toBeGreaterThan(0)
   })
 
-  it('is made in one of 22 shapes and 39 connectors', () => {
+  it('is made in one of 22 shapes and 39 connectors, and once or twice more from where it came to rest', () => {
     finished(depot(3, { placed: 'roomy', times: 2 }))
-    expect(plans).toHaveBeenCalledTimes(1)
+    // The first gives every connector up; the others keep what they do not make better.
+    expect(plans.mock.calls.map(([, , whole]) => whole)).toEqual([true, false, ...(plans.mock.calls.length > 2 ? [false] : [])])
   })
 
   it('is not begun where its first two readings alone reach the bound, and is with one unit of work more', () => {

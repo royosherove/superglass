@@ -1,0 +1,150 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { checkContent } from '../api/check'
+import { countCrossings } from '../api/connectorCrossings'
+import { zoneOfNode } from '../model/factory'
+import { footprintBounds } from '../model/geometry'
+import type { ArchDocument, NodeItem } from '../model/types'
+import { AS_ARRANGED } from './clearer'
+import { byEnding } from './formats'
+import { laidOut } from './laid'
+import type { Drawn } from './laid'
+import { box, chain, fan, joins } from './laid/testing/drawn'
+
+// Every plan of a tidy is counted, with how many connectors it was asked for; the plan is the real one.
+const asked = vi.hoisted(() => ({ tidies: [] as number[] }))
+vi.mock('../api/connectorTidy', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../api/connectorTidy')>()
+  const planTidy: typeof real.planTidy = (...given) => {
+    asked.tidies.push(given[1].length)
+    return real.planTidy(...given)
+  }
+  return { ...real, planTidy }
+})
+
+const docOf = (out: ReturnType<typeof laidOut>): ArchDocument => {
+  if ('refused' in out) throw new Error(`refused: ${out.refused.kind}`)
+  return out.doc
+}
+const plain = (drawn: Drawn): ArchDocument => docOf(laidOut('plan.mmd', drawn))
+const clear = (drawn: Drawn): ArchDocument => docOf(laidOut('plan.mmd', drawn, AS_ARRANGED))
+/** What of a diagram a layout decides. */
+const drawnAs = ({ nodes, edges }: ArchDocument): unknown => ({ nodes: Object.values(nodes).map(({ id, position, size }) => ({ id, position, size })), edges })
+const findings = (doc: ArchDocument): number => checkContent(doc, doc, null).length
+
+/** So many boxes with these connectors, each written as the places of its two ends. */
+const joined = (shapes: number, pairs: ReadonlyArray<readonly [number, number]>, direction: Drawn['direction'] = 'right'): Drawn => ({
+  shapes: Array.from({ length: shapes }, (_, at) => box(`Berth ${at + 1}`)),
+  zones: [],
+  connectors: pairs.map(([from, to]) => joins(from, to)),
+  direction,
+})
+
+/** Five lists that lead to a plan, to one another and to a letter: their connectors cross as they are first laid out. */
+const HARBOUR: ReadonlyArray<readonly [number, number]> = [[0, 7], [1, 7], [2, 7], [4, 7], [5, 7], [1, 3], [3, 6], [7, 6], [1, 4], [2, 4]]
+
+/** A drawing with these words on each of its shapes, or on each of its connectors. */
+const named = (drawn: Drawn, label: string): Drawn => ({ ...drawn, shapes: drawn.shapes.map((shape) => ({ ...shape, label })) })
+const said = (drawn: Drawn, label: string): Drawn => ({ ...drawn, connectors: drawn.connectors.map((connector) => ({ ...connector, label })) })
+
+/** Pairs of so many places that a fixed sequence of numbers names, the same at every run. */
+const scattered = (shapes: number, count: number): Array<readonly [number, number]> => {
+  let at = 7
+  const next = (): number => (at = (at * 16_807) % 2_147_483_647) % shapes
+  return Array.from({ length: count }, () => [next(), next()] as const)
+}
+
+/** What a reader of the list makes of a text, opened as the doors open it, or without what they hand it. */
+async function read(name: string, text: string, options = {}): Promise<ArchDocument> {
+  const { importer } = await byEnding(name)!.load!()
+  const made = await importer.read(new TextEncoder().encode(text), name, options)
+  if ('refused' in made) throw new Error(`refused: ${made.refused.kind}`)
+  return made.doc
+}
+const arrows = (arrow: string, end = ''): string[] => HARBOUR.map(([from, to]) => `b${from} ${arrow} b${to}${end}`)
+
+describe('the drawing of a file, made as clear as "Arrange the shapes" makes it', () => {
+  beforeEach(() => {
+    asked.tidies = []
+  })
+
+  it.each(['right', 'down'] as const)('leaves fewer crossings and nothing more to fix, running %s', (direction) => {
+    const drawn = joined(8, HARBOUR, direction)
+    const [first, made] = [plain(drawn), clear(drawn)]
+    expect(countCrossings(first)).toBeGreaterThan(1)
+    expect(countCrossings(made)).toBe(0)
+    expect(findings(made)).toBeLessThanOrEqual(findings(first))
+  })
+
+  it('keeps the direction: what a shape leads to stands after it', () => {
+    for (const direction of ['right', 'down'] as const) {
+      const { nodes, edges } = clear(joined(8, HARBOUR, direction))
+      for (const { source, target } of Object.values(edges)) {
+        const [from, to] = [footprintBounds(nodes[source.nodeId]), footprintBounds(nodes[target.nodeId])]
+        if (direction === 'right') expect(to.minX).toBeGreaterThan(from.maxX)
+        else expect(to.minZ).toBeGreaterThan(from.maxZ)
+      }
+    }
+  })
+
+  it('keeps every shape in its zone', () => {
+    const drawn = joined(8, HARBOUR)
+    const zoned: Drawn = { ...drawn, zones: [{ label: 'Quay' }, { label: 'Office' }], shapes: drawn.shapes.map((shape, at) => ({ ...shape, zone: at % 2 })) }
+    const made = clear(zoned)
+    expect(Object.values(made.nodes).flatMap((node: NodeItem, at) => (node.kind === 'zone' ? [] : [zoneOfNode(made, node)?.id === `z${(at % 2) + 1}`]))).toEqual(Array(8).fill(true))
+  })
+
+  it('makes the same diagram of the same drawing twice', () => {
+    const drawn = joined(8, HARBOUR)
+    expect(drawnAs(clear(drawn))).toEqual(drawnAs(clear(drawn)))
+  })
+
+  it('leaves a drawing with nothing to better as it is first laid out', () => {
+    expect(drawnAs(clear(chain(6)))).toEqual(drawnAs(plain(chain(6))))
+  })
+
+  it('turns no connector that keeps a side that the file names, and moves no shape for the others then', () => {
+    const drawn = joined(8, HARBOUR)
+    const sided: Drawn = { ...drawn, connectors: drawn.connectors.map((connector, at) => (at === 0 ? { ...connector, fromSide: 'e', toSide: 'w' } : connector)) }
+    const [first, made] = [plain(sided), clear(sided)]
+    expect([first.edges.e1.source.side, first.edges.e1.target.side]).toEqual(['e', 'w'])
+    expect(made.edges.e1).toEqual(first.edges.e1)
+    expect(asked.tidies).toEqual([HARBOUR.length - 1])
+    expect(countCrossings(made)).toBeLessThan(countCrossings(first))
+    expect(Object.values(made.nodes)).toEqual(Object.values(first.nodes))
+  })
+
+  it.each([
+    ['a drawing larger than the bound', joined(200, scattered(200, 100))],
+    ['a drawing that crosses more than the bound', joined(40, scattered(40, 120))],
+    ['a drawing whose names hold more letters than the bound', named(joined(8, HARBOUR), 'quay '.repeat(800))],
+    ['a drawing whose connectors hold more letters than the bound', said(joined(8, HARBOUR), 'crates '.repeat(500))],
+  ])('lets the first layout of %s stand, and begins nothing', (_, drawn) => {
+    expect(drawnAs(clear(drawn))).toEqual(drawnAs(plain(drawn)))
+    expect(asked.tidies).toEqual([])
+  })
+
+  it('lets the first layout stand where the work comes to its bound on the way', () => {
+    // Each shape leads to one or two of the twelve after it.
+    const pairs = Array.from({ length: 120 }, (_, at) => [at % 90, (at + 1 + ((at * 7) % 12)) % 90] as const)
+    const drawn = joined(90, pairs.filter(([from, to]) => from < to), 'down')
+    expect(drawnAs(clear(drawn))).toEqual(drawnAs(plain(drawn)))
+    expect(asked.tidies).toHaveLength(1)
+  }, 20_000)
+
+  it('is not asked of a drawing that stands in equal cells', () => {
+    expect(drawnAs(clear(fan(300)))).toEqual(drawnAs(plain(fan(300))))
+    expect(asked.tidies).toEqual([])
+  })
+
+  it.each([
+    ['a Mermaid file', 'plan.mmd', ['flowchart LR', ...arrows('-->')].join('\n')],
+    ['a DOT file', 'plan.gv', ['digraph { rankdir=LR;', ...arrows('->', ';'), '}'].join('\n')],
+    ['a PlantUML file', 'plan.puml', ['@startuml', 'left to right direction', ...[0, 1, 2, 3, 4, 5, 6, 7].map((at) => `component b${at}`), ...arrows('-->'), '@enduml'].join('\n')],
+    ['a Markdown file', 'plan.md', ['# The harbour', '', '```mermaid', 'flowchart LR', ...arrows('-->'), '```', ''].join('\n')],
+    ['a D2 file', 'plan.d2', ['direction: right', ...arrows('->')].join('\n')],
+  ])('is handed on by the reader of %s', async (_, name, text) => {
+    const [first, made] = [await read(name, text), await read(name, text, AS_ARRANGED)]
+    expect(countCrossings(first)).toBeGreaterThan(1)
+    expect(countCrossings(made)).toBe(0)
+  })
+})

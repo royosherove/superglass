@@ -48,7 +48,7 @@ export function cameraTaken(doc: ArchDocument, what: string, format: string, opt
       options: { ...options, view: CLEAREST },
       said: clearestSaid(taken, typeof diagram === 'string' ? diagram : undefined),
       seenFrom: lookedFrom(taken),
-      ...(closeUp || !plates ? {} : { names: taken }),
+      ...(closeUp || !plates ? {} : { names: { ...taken, clearest: () => taken } }),
     }
   }
   const usual = view === undefined || (typeof view === 'string' && view.trim().toLowerCase() === 'iso')
@@ -61,8 +61,10 @@ export function cameraTaken(doc: ArchDocument, what: string, format: string, opt
   if (!read) return { doc, options }
   const here = read.faults
   // Most pictures hide nothing, and are looked at from one side alone.
-  const better = here.length > 0 ? clearestView(doc, stage, projection, checkSteps(most.unasked), plates) : null
+  let looked: ReturnType<typeof clearestView> | undefined
+  const clearest = () => (looked === undefined ? (looked = clearestView(doc, stage, projection, checkSteps(most.unasked), plates)) : looked)
+  const better = here.length > 0 ? clearest() : null
   const fewer = better && better.faults < here.length ? better : null
   const onPlates = !plates && read.hidesNames
-  return { doc, options, ...(plates ? { names: read } : {}), ...(fewer || onPlates ? { said: hiddenSaid(here, fewer, onPlates) } : {}) }
+  return { doc, options, ...(plates ? { names: { ...read, clearest } } : {}), ...(fewer || onPlates ? { said: hiddenSaid(here, fewer, onPlates) } : {}) }
 }

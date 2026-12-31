@@ -51,9 +51,6 @@ const ALLOWED: Record<string, Record<string, Allowed>> = {
   C4: {
     'A bike share in layers': { names: 6, signs: 0 },
   },
-  Security: {
-    "Threats to a rider's app, in layers": { names: 1, signs: 0 },
-  },
 }
 
 /**

@@ -56,6 +56,35 @@ describe('a connector that comes onto the line of another', () => {
   })
 })
 
+describe('a connector that arrives beside one that leaves by the same side', () => {
+  /** Down to the oven and in by its right side. */
+  const flour = line('flour', 'mill', 'oven', [[50, -300], [50, -7], [0, -7]])
+  /** Out of that side so far below, and on from there. */
+  const out = (below: number, to: At): DrawnArrow => line('bread', 'oven', 'counter', [[0, below - 7], [50, below - 7], to])
+
+  it.each([14, 28])('is found where the two run on along one line, %s apart at the shape', (below) => {
+    expect(found(flour, out(below, [50, 300]))).toEqual(['one-behind-the-other flour bread oven'])
+    expect(found(out(below, [50, 300]), flour)).toEqual(['one-behind-the-other flour bread oven'])
+  })
+
+  it('is none where they stand further apart, turn on lines of their own, or both turn up', () => {
+    expect(found(flour, out(60, [50, 300]))).toEqual([])
+    expect(found(flour, line('bread', 'oven', 'counter', [[0, 7], [80, 7], [80, 300]]))).toEqual([])
+    expect(found(flour, line('bread', 'oven', 'counter', [[0, 7], [80, 7], [80, -300]]))).toEqual([])
+  })
+
+  it('is none where both arrive, or where both leave', () => {
+    expect(found(flour, line('salt', 'cellar', 'oven', [[50, 300], [50, 7], [0, 7]]))).toEqual([])
+    expect(found(line('ash', 'oven', 'bin', [[0, -7], [50, -7], [50, -300]]), out(14, [50, 300]))).toEqual([])
+  })
+
+  it('is found with a riser between two layers on the way: it has no length on the plan', () => {
+    const risen = arrowOf(flour.edge, [{ x: 50, y: 240, z: -300 }, { x: 50, y: 240, z: -150 }, { x: 50, y: 0, z: -150 }, { x: 50, y: 0, z: -7 }, { x: 0, y: 0, z: -7 }], null)
+    expect(risen.ends[0].corners).toHaveLength(3)
+    expect(found(risen, out(14, [50, 300]))).toEqual(['one-behind-the-other flour bread oven'])
+  })
+})
+
 describe('a connector that arrives at a shape where another leaves it', () => {
   it('is found at the one point, and not where the two ends stand apart', () => {
     expect(found(straight, line('out', 'counter', 'van', [[200, 0], [150, 0], [150, 300]]))).toEqual(['at-one-point bread out counter'])

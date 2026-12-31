@@ -4,7 +4,7 @@ import type { Rect2 } from '../model/geometry'
 import { visibleEdges, visibleNodes } from '../model/layers'
 import { liesApart, openLaidApart } from '../model/layersApart'
 import { connectorTextSize, TEXT_SIZE_BOUNDS } from '../model/textSize'
-import type { ArchDocument, EdgeItem, Vec3 } from '../model/types'
+import type { ArchDocument, CameraPose, EdgeItem, Vec3 } from '../model/types'
 import { rowNameGrowth, rowNames, rowNamesBox } from '../scene/stage/sheets/rowNames'
 import { fittedScale } from './fittedScale'
 import type { ScaleAt } from './fittedScale'
@@ -20,8 +20,10 @@ import type { NamesPictured } from './smallNames'
  */
 
 export interface PictureTaken extends NamesPictured {
-  /** The flat view from above, else the usual 3D view. */
+  /** The flat view from above, else the 3D view. */
   flat: boolean
+  /** The camera of a 3D picture that was asked with one; the usual view where it has none. */
+  pose?: CameraPose
 }
 
 /** Words that would have to be so many times as large are asked of a larger picture and not of the drawing. */
@@ -53,7 +55,7 @@ export function smallWordsSaid(view: ArchDocument, picture: PictureTaken): strin
   const edges = visibleEdges(view).filter(({ label }) => label.trim() !== '')
   if (edges.length === 0) return null
   const baseOf = basesOf(view)
-  const scaleAt = picture.flat ? flatScale(view, picture) : fittedScale(view, picture)
+  const scaleAt = picture.flat ? flatScale(view, picture) : fittedScale(view, picture, picture.pose)
   if (!scaleAt) return null
   const middle = ({ source, target }: EdgeItem): Vec3 => {
     const [a, b] = [view.nodes[source.nodeId], view.nodes[target.nodeId]]
@@ -72,4 +74,4 @@ export function smallWordsSaid(view: ArchDocument, picture: PictureTaken): strin
 }
 
 /** What is said of small names and small words out of all that is said with a picture, where it stands last; null where it is not there. For a tool that says the rest in its own words. */
-export const smallWordsAmong = (said: string | undefined): string | null => /The (?:names? of \d+ shapes? (?:is|are)|words of \d+ connectors? are) too small to read in this picture \(about \d+ px high\): .*$/.exec(said ?? '')?.[0] ?? null
+export const smallWordsAmong = (said: string | undefined): string | null => /The (?:(?:names? of \d+ shapes? (?:is|are)|words of \d+ connectors? are) too small to read in this picture \(about \d+ px high\)|names? of \d+ shapes? (?:is|are) partly hidden in this picture by the shapes before them): .*$/.exec(said ?? '')?.[0] ?? null

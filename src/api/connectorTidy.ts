@@ -1,5 +1,5 @@
-import { arrowOf, joinsBetween } from './arrowsJoined'
-import type { DrawnArrow, Join } from './arrowsJoined'
+import { arrowOf, cornersOf, countJoins, joinsBetween } from './arrowsJoined'
+import type { DrawnArrow, Join, Spot } from './arrowsJoined'
 import { bodyOf, checkContent, checkWork, hasCaption, labelBox, legsOf, SHARED_MIN, sharedLength, shrink, SIDE_STEP_WORK, SLACK } from './check'
 import { segmentHits } from './segmentHits'
 import type { Leg } from './check'
@@ -12,12 +12,13 @@ import { selfCrossings, turnsBack } from '../geometry/selfCross'
 import { isCompassSide } from '../geometry/outline'
 import { footprintBounds } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
+import { ownWidth } from '../model/lineAtRest'
 import { isLoop } from '../model/loopLogic'
 import { openLaidApart } from '../model/layersApart'
 import { readSankeys } from '../model/sankey'
 import { connectorTextSize } from '../model/textSize'
-import type { AnchorSide, ArchDocument, EdgeEnd, EdgeItem, ID, Vec3 } from '../model/types'
-import { cutsBetween, drawnConnectors, planLegs } from './connectorCrossings'
+import type { AnchorSide, ArchDocument, ArrowHead, EdgeEnd, EdgeItem, ID, Vec3 } from '../model/types'
+import { countCrossings, cutsBetween, drawnConnectors, planLegs } from './connectorCrossings'
 import type { PlanLeg } from './connectorCrossings'
 import type { Count } from './layoutShapes'
 
@@ -56,12 +57,20 @@ import type { Count } from './layoutShapes'
  * itself it is one straight line. A reader follows those lines first, so where the drawing ends with one of them
  * bent, the others that come against it make way (`straightened`). For all its steps together a drawing takes one
  * crossing more at the most, and nothing more for the check to find; with nothing selected no crossing more than
- * before the press, and a step that is straight is bent only for two crossings less.
+ * before the press, and a step that is straight is bent only for two crossings less. Straight is what the flat view
+ * draws straight: between two layers too.
+ *
+ * AN ARROWHEAD NEEDS A STRAIGHT STRETCH of its own length before the shape: one that lies round a corner is drawn
+ * aslant. At the end a connector whose arrowhead has no such room takes other sides, where that costs the drawing
+ * nothing (`givenRoom`); and nothing that stands well is changed for a way without it.
  *
  * At the end two connectors that meet at a shape so that one is taken for the other (./arrowsJoined.ts) are led
  * apart (`parted`): one of them takes other sides, where the check then finds no more and the drawing gains by it, a
  * meeting priced above one crossing and below two. With nothing selected that leaves no more crossings than before
  * the press.
+ *
+ * A drawing in which the check finds nothing and no connector crosses is clean: with nothing selected a connector of
+ * it then stays as it is, its bend points too, unless the drawing gains by the prices above. A tie leaves it alone.
  *
  * The same drawing always gives the same plan, and the plan of a planned drawing changes nothing.
  */
@@ -88,9 +97,11 @@ export interface TidyWeights {
   bent: number
   /** Two connectors that meet at a shape so that one is taken for the other (./arrowsJoined.ts): priced as a bent step is, and in the same places. */
   joined: number
+  /** An end whose arrowhead has less than its own length of straight line before the shape. It is worth two sides given and the way past a name, and no crossing. */
+  cramped: number
 }
 
-export const TIDY_WEIGHTS: TidyWeights = { through: 1000, shared: 100, label: 60, opposed: 40, caption: 10, chosen: 4, crossing: 30, round: 100, bent: 45, joined: 45 }
+export const TIDY_WEIGHTS: TidyWeights = { through: 1000, shared: 100, label: 60, opposed: 40, caption: 10, chosen: 4, crossing: 30, round: 100, bent: 45, joined: 45, cramped: 20 }
 
 /** How many crossings more a tidy may leave for the straight steps of a drawing, all of them together. */
 const CROSSINGS_FOR_STEPS = 1
@@ -126,6 +137,8 @@ export interface TidyMeasure {
   round: number
   /** Crossings on the plan (./connectorCrossings.ts). */
   crossings: number
+  /** Arrowheads with less than their own length of straight line before the shape. */
+  cramped: number
   cost: number
 }
 
@@ -175,8 +188,9 @@ function freeEnd(end: EdgeEnd): EdgeEnd {
 }
 
 /**
- * A connector given up: no bend points, no side but a top or bottom face, no place along a side. The kind of
- * line, the look, the label and the role are what they were. The connector itself when it has nothing to give up.
+ * A connector given up: no bend points, no side but a top or bottom face, no place along a side. Where it had bend
+ * points the place of its words was chosen for them, and goes with them. The kind of line, the look, the words and
+ * the role are what they were. The connector itself when it has nothing to give up.
  */
 export function givenUp(edge: EdgeItem): EdgeItem {
   const source = freeEnd(edge.source)
@@ -185,6 +199,7 @@ export function givenUp(edge: EdgeItem): EdgeItem {
   const next: EdgeItem = { ...edge, source, target }
   delete next.waypoints
   delete next.waypointsApart
+  if (isHandMade(edge)) delete next.labelAlong
   return next
 }
 
@@ -226,6 +241,8 @@ interface Line {
   round: boolean
   /** A straight step that is bent: false where that has no price. */
   bent: boolean
+  /** How many of its arrowheads have no straight stretch of their length. */
+  cramped: number
 }
 
 interface Reading extends TidyMeasure {
@@ -338,7 +355,21 @@ function runsThrough(edge: EdgeItem, route: RoutedEdge, bodies: readonly Body[])
   return crossedBodies(path, boundsOf(path), edge, bodies) > 0
 }
 
-const isStraight = (route: RoutedEdge): boolean => route.points.length === 2
+/** Whether the flat view draws a route as one straight line: a riser between two layers has no length there. */
+const isStraight = (route: RoutedEdge): boolean => cornersOf(route.points).length === 2
+
+/** The length of an arrowhead on a line of this width, as the stage draws it (`arrowSize`, src/scene/edges/look.ts). */
+export const headLength = (width: number): number => Math.max(11, 7 + 3.2 * width)
+
+/** How many arrowheads of a right-angled connector have a corner nearer to the shape than their own length. */
+function crampedHeads(edge: EdgeItem, { points }: RoutedEdge): number {
+  if (edge.routing !== 'orthogonal' || isLoop(edge)) return 0
+  const corners = cornersOf(points)
+  if (corners.length < 3) return 0
+  const length = headLength(ownWidth(edge))
+  const cramped = (head: ArrowHead, tip: Spot, corner: Spot): number => (head === 'arrow' && Math.hypot(tip.x - corner.x, tip.z - corner.z) < length ? 1 : 0)
+  return cramped(edge.style.arrowStart, corners[0], corners[1]) + cramped(edge.style.arrowEnd, corners[corners.length - 1], corners[corners.length - 2])
+}
 
 /**
  * Whether a right-angled connector, given up and routed alone, is one straight line with no shape on it. A press
@@ -368,6 +399,7 @@ function lineOf(doc: ArchDocument, edge: EdgeItem, route: RoutedEdge, ground: Gr
     label: !!box && ground.bodies.some(({ face }) => overlap(box, face)),
     round: false,
     bent: ground.weights.bent > 0 && !isStraight(route) && isStraightStep(doc, edge, ground),
+    cramped: ground.weights.cramped > 0 ? crampedHeads(edge, route) : 0,
   }
 }
 
@@ -399,6 +431,7 @@ function read(doc: ArchDocument, ground: Ground): Reading {
   const lines: Line[] = []
   let through = 0
   let label = 0
+  let cramped = 0
   /** The lines measured anew that may loop over themselves. */
   const turning: Line[] = []
   let measured = 0
@@ -415,6 +448,7 @@ function read(doc: ArchDocument, ground: Ground): Reading {
     lines.push(line)
     if (line.through) through++
     if (line.label) label++
+    cramped += line.cramped
   }
   // Without a price nobody asks for them, and a check of the whole drawing is dear.
   if (turning.length > 0 && ground.weights.round > 0) {
@@ -441,16 +475,16 @@ function read(doc: ArchDocument, ground: Ground): Reading {
   tell(ground, measured * ground.bodies.length + (lines.length * (lines.length - 1)) / 2)
   const { weights } = ground
   const shared = pairs.length
-  return { lines, pairs, bent, joins, through, shared, label, round, crossings, cost: through * weights.through + shared * weights.shared + label * weights.label + round * weights.round + crossings * weights.crossing }
+  return { lines, pairs, bent, joins, through, shared, label, round, crossings, cramped, cost: through * weights.through + shared * weights.shared + label * weights.label + round * weights.round + crossings * weights.crossing }
 }
 
-function measureOf({ through, shared, label, round, crossings, cost }: Reading): TidyMeasure {
-  return { through, shared, label, round, crossings, cost }
+function measureOf({ through, shared, label, round, crossings, cramped, cost }: Reading): TidyMeasure {
+  return { through, shared, label, round, crossings, cramped, cost }
 }
 
 /** The whole drawing as a tidy judges it: the check's four counts about connectors, the crossings, and the cost. With a loop weighted 0 the loops are not looked for. */
 export function measureDrawing(doc: ArchDocument, weights: TidyWeights = TIDY_WEIGHTS): TidyMeasure {
-  return measureOf(read(doc, groundOf(doc, withoutSteps(weights))))
+  return measureOf(read(doc, groundOf(doc, { ...withoutSteps(weights), cramped: weights.cramped })))
 }
 
 /**
@@ -468,6 +502,31 @@ export function connectorsThrough(doc: ArchDocument): Set<ID> {
   }
   return through
 }
+
+/** What a reader meets in a drawing besides what the check finds to fix. */
+export interface Met {
+  /** How often its connectors cross. */
+  crossings: number
+  /** How often two meet so that one is taken for the other (./arrowsJoined.ts). */
+  joins: number
+  /** Arrowheads with less than their own length of straight line before the shape. */
+  cramped: number
+}
+
+/** What a reader meets in the open diagram, as the flat view draws it. */
+export function metIn(doc: ArchDocument): Met {
+  const routes = getRoutes(doc)
+  let cramped = 0
+  for (const edge of drawnConnectors(doc)) {
+    const route = routes.get(edge.id)
+    if (route) cramped += crampedHeads(edge, route)
+  }
+  return { crossings: countCrossings(doc), joins: countJoins(doc), cramped }
+}
+
+/** What that costs, by the prices of a tidy: two ways to lead the connectors of one arrangement are held against each other by it. */
+export const costOfMet = ({ crossings, joins, cramped }: Met, weights: TidyWeights = TIDY_WEIGHTS): number =>
+  crossings * weights.crossing + joins * weights.joined + cramped * weights.cramped
 
 /* ---------------------------------------------------------------- the candidate */
 
@@ -524,6 +583,7 @@ function rate(doc: ArchDocument, base: EdgeItem, source: AnchorSide, target: Anc
     chosen * weights.chosen +
     crossings * weights.crossing +
     joined * weights.joined +
+    (weights.cramped > 0 ? crampedHeads(turned, route) * weights.cramped : 0) +
     (weights.round > 0 && mayGoRound(turned, route.points) ? weights.round : 0) +
     route.points.length +
     route.length / 1000
@@ -581,11 +641,11 @@ export function candidateOf(doc: ArchDocument, id: ID, weights: TidyWeights = TI
 /** The weights with no price for a loop: most ways that turn back twice are none, and only a reading knows. */
 const withoutLoops = (weights: TidyWeights): TidyWeights => ({ ...weights, round: 0 })
 
-/** The weights with no price for a join: only `parted` asks for one, of a drawing that is settled. */
-const withoutJoins = (weights: TidyWeights): TidyWeights => ({ ...weights, joined: 0 })
+/** The weights with no price for a join nor for a cramped arrowhead: only `parted` and `givenRoom` ask for one, of a drawing that is settled. */
+const settling = (weights: TidyWeights): TidyWeights => ({ ...weights, joined: 0, cramped: 0 })
 
 /** The weights with no price for a bent step: for whoever asks for no plan, and then none is looked for. */
-const withoutSteps = (weights: TidyWeights): TidyWeights => ({ ...weights, bent: 0, joined: 0 })
+const withoutSteps = (weights: TidyWeights): TidyWeights => ({ ...weights, bent: 0, joined: 0, cramped: 0 })
 
 /* --------------------------------------------------------------------- the plan */
 
@@ -625,12 +685,12 @@ interface Drawing {
  * connector would then loop over itself, the connector is asked once more with a price on ways that may.
  */
 function turnedTo(now: ArchDocument, edge: EdgeItem, reading: Reading, ground: Ground, weights: TidyWeights): Drawing | null {
-  const next = candidate(now, edge, reading, ground, withoutLoops(withoutJoins(weights)))
+  const next = candidate(now, edge, reading, ground, withoutLoops(settling(weights)))
   if (sameRoute(next, edge)) return null
   const tried = withEdges(now, [next])
   const then = read(tried, ground)
   if (then.round <= reading.round) return { now: tried, reading: then }
-  const other = candidate(now, edge, reading, ground, withoutJoins(weights))
+  const other = candidate(now, edge, reading, ground, settling(weights))
   if (sameRoute(other, edge)) return null
   const again = withEdges(now, [other])
   return { now: again, reading: read(again, ground) }
@@ -674,8 +734,8 @@ function mended(drawing: Drawing, may: ReadonlySet<ID>, ground: Ground, careful?
   }
 }
 
-/** The cost of a drawing with its bent steps priced. */
-const withSteps = ({ cost, bent, joins }: Reading, weights: TidyWeights): number => cost + bent.length * weights.bent + joins.length * weights.joined
+/** The cost of a drawing with its bent steps, its joins and its cramped arrowheads priced. */
+const withSteps = ({ cost, bent, joins, cramped }: Reading, weights: TidyWeights): number => cost + bent.length * weights.bent + joins.length * weights.joined + cramped * weights.cramped
 
 /** Whether a reading leaves the check no more to find about connectors than another. */
 const noMoreToFix = (then: TidyMeasure, reading: TidyMeasure): boolean => then.through <= reading.through && then.shared <= reading.shared && then.label <= reading.label && then.round <= reading.round
@@ -698,7 +758,7 @@ function straightened(drawing: Drawing, may: ReadonlySet<ID>, ground: Ground, we
     for (const { edge } of reading.lines) {
       if (atBound(ground) || !then.bent.includes(step)) break
       if (edge.id === step || !may.has(edge.id) || (edge.target.nodeId !== source.nodeId && edge.source.nodeId !== target.nodeId)) continue
-      const next = candidate(tried, edge, then, ground, withoutLoops(withoutJoins(ground.weights)))
+      const next = candidate(tried, edge, then, ground, withoutLoops(settling(ground.weights)))
       if (sameRoute(next, edge)) continue
       tried = withEdges(tried, [next])
       then = read(tried, ground)
@@ -708,28 +768,20 @@ function straightened(drawing: Drawing, may: ReadonlySet<ID>, ground: Ground, we
   return { now, reading }
 }
 
-/** So many of the cheapest ways of a connector are tried on the drawing to lead it apart from another: a way is rated alone, and among the others it may lie elsewhere. */
+/** So many of the cheapest ways of a connector are tried on the drawing to lead it apart from another, or to give its arrowhead room: a way is rated alone, and among the others it may lie elsewhere. */
 const WAYS_APART = 8
-
-/** How far `parted` goes. */
-interface PartedTo {
-  /** No more crossings than this. */
-  crossings?: number
-  /** It ends where no more joins than this are left. */
-  joins?: number
-  weights?: TidyWeights
-}
 
 /**
  * The connectors of a drawing that meet so that one is taken for the other (./arrowsJoined.ts), led apart. Of each two
  * the one that arrives and then the other is given the cheapest sides, a join priced, that leave fewer joins and no
- * more for the check to find, and the cheaper of the two drawings is taken. At the bound of the work no further connector is asked.
+ * more for the check to find, and the cheaper of the two drawings is taken, with no more crossings than `most`. At the bound of the work no further connector is asked.
  */
-function parted(drawing: Drawing, may: ReadonlySet<ID>, ground: Ground, { crossings = Infinity, joins = 0, weights = ground.weights }: PartedTo = {}): Drawing {
+function parted(drawing: Drawing, may: ReadonlySet<ID>, ground: Ground, most = Infinity): Drawing {
+  const { weights } = ground
   const named = ({ arrives, other, shape }: Join): string => [arrives.id, other.id, shape].join(' ')
   const stays = new Set<string>()
   let { now, reading } = drawing
-  while (reading.joins.length > joins) {
+  while (reading.joins.length > 0) {
     const join = reading.joins.find((one) => !stays.has(named(one)))
     if (!join) break
     let best: Drawing | null = null
@@ -741,7 +793,7 @@ function parted(drawing: Drawing, may: ReadonlySet<ID>, ground: Ground, { crossi
         if (sameRoute(edge, now.edges[id])) continue
         const tried = withEdges(now, [edge])
         const then = read(tried, ground)
-        if (then.joins.length >= reading.joins.length || then.crossings > crossings || !noMoreToFix(then, reading)) continue
+        if (then.joins.length >= reading.joins.length || then.crossings > most || !noMoreToFix(then, reading)) continue
         if (withSteps(then, weights) < withSteps(best?.reading ?? reading, weights)) best = { now: tried, reading: then }
         break
       }
@@ -752,35 +804,29 @@ function parted(drawing: Drawing, may: ReadonlySet<ID>, ground: Ground, { crossi
   return { now, reading }
 }
 
-/** A join weighed above any number of crossings, and what the check finds above any number of joins. */
-const joinsFirst = (weights: TidyWeights): TidyWeights => ({ ...weights, through: weights.through * 1e4, shared: weights.shared * 1e4, label: weights.label * 1e4, joined: weights.joined * 1e3 })
-
 /**
- * The connectors `ids` of a drawing that a plan has tidied, led apart until no more than `joins` meetings are left in
- * which one is taken for the other, whatever crossings that takes up to `crossings`: those that change, as they will
- * be. For whoever holds the plan beside another way, which has so few. `told` and `workAtMost` are as in `planTidy`.
+ * The arrowheads of a drawing that are cramped, given a straight stretch before their shape: each connector that has
+ * one takes the cheapest sides that leave fewer of them and nothing more of what the drawing is judged by. At the
+ * bound of the work no further connector is asked.
  */
-export function ledApart(doc: ArchDocument, ids: readonly ID[], { crossings, joins }: { crossings: number; joins: number }, told?: Count, workAtMost = Infinity): Record<ID, EdgeItem> {
-  const drawn = openLaidApart(doc)
-  const { isBand } = readSankeys(doc)
-  const may = new Set(ids.filter((id) => doc.edges[id]?.routing === 'orthogonal' && !isLoop(doc.edges[id]) && !isBand(doc.edges[id])))
-  const ground = groundOf(drawn, TIDY_WEIGHTS, told, workAtMost)
-  const weights = joinsFirst(TIDY_WEIGHTS)
-  let { now, reading } = parted({ now: drawn, reading: read(drawn, ground) }, may, ground, { crossings, joins, weights })
-  // What was led round others for that may find a better way among them as they stand now.
-  for (let round = 0, turned = now !== drawn; turned && round < TIDY_ROUNDS; round++) {
-    turned = false
-    for (const id of may) {
-      if (atBound(ground)) break
-      const next = candidate(now, now.edges[id], reading, ground, withoutLoops(weights))
-      if (sameRoute(next, now.edges[id])) continue
-      const tried = withEdges(now, [next])
+function givenRoom(drawing: Drawing, may: ReadonlySet<ID>, ground: Ground): Drawing {
+  let { now, reading } = drawing
+  for (const line of drawing.reading.lines) {
+    const { id } = line.edge
+    if (line.cramped === 0 || !may.has(id)) continue
+    if (atBound(ground)) break
+    const ways = waysFor(now, now.edges[id], reading, ground, withoutLoops(ground.weights)).sort((a, b) => a.cost - b.cost)
+    for (const { edge } of ways.slice(0, WAYS_APART)) {
+      if (sameRoute(edge, now.edges[id])) continue
+      const tried = withEdges(now, [edge])
       const then = read(tried, ground)
-      if (then.joins.length > reading.joins.length || then.crossings > crossings || !noMoreToFix(then, reading) || withSteps(then, weights) >= withSteps(reading, weights)) continue
-      ;({ now, reading, turned } = { now: tried, reading: then, turned: true })
+      const more = then.crossings > reading.crossings || then.joins.length > reading.joins.length || then.bent.length > reading.bent.length || !noMoreToFix(then, reading)
+      if (more || then.cramped >= reading.cramped) continue
+      ;({ now, reading } = { now: tried, reading: then })
+      break
     }
   }
-  return Object.fromEntries([...may].flatMap((id) => (now.edges[id] === drawn.edges[id] ? [] : [[id, now.edges[id]]])))
+  return { now, reading }
 }
 
 /**
@@ -827,6 +873,9 @@ export function planTidy(
   // connector, of whatever kind, whether the drawing is no worse without what was made by hand.
   const order = whole ? set.filter((id) => start.edges[id].routing === 'orthogonal') : nearestFirst(drawn, set)
 
+  /** A drawing with nothing to cure: what stands in it was drawn so, and a tie leaves it. */
+  const clean = !whole && before.through + before.shared + before.label + before.round + before.crossings === 0
+
   /** The connectors that were due an asking in the round that the bound cut. */
   let notAsked = 0
   /** One try: in rounds, each connector of `asking` takes its candidate where the drawing gains by it. */
@@ -851,7 +900,7 @@ export function planTidy(
         // The careful way takes nothing that leaves more for the check, more crossings or a higher cost, the bent steps priced.
         const better = whole
           ? then.cost < reading.cost
-          : noMoreToFix(then, reading) && then.crossings <= reading.crossings && withSteps(then, weights) <= withSteps(reading, weights)
+          : noMoreToFix(then, reading) && then.crossings <= reading.crossings && (withSteps(then, weights) < withSteps(reading, weights) || (!clean && withSteps(then, weights) === withSteps(reading, weights)))
         if (!better) continue
         now = tried
         reading = then
@@ -881,15 +930,15 @@ export function planTidy(
     const again = settle(order, next)
     return mendedWithCare({ ...again, rounds: Math.max(from.rounds, again.rounds) })
   }
-  /** It then leads apart those that meet so that one is taken for the other, and settles once more: taken where the drawing as it comes to rest is cheaper, so that a second press finds nothing to do here either. */
+  /** It then leads apart those that meet so that one is taken for the other, gives the arrowheads room, and settles once more: taken where the drawing as it comes to rest is cheaper, so that a second press finds nothing to do here either. */
   const partedWithCare = (from: Drawing & { rounds: number }): Drawing & { rounds: number } => {
-    const next = parted(from, may, ground, { crossings: before.crossings })
+    const next = givenRoom(parted(from, may, ground, before.crossings), may, ground)
     if (next.now === from.now || atBound(ground)) return { ...next, rounds: from.rounds }
     const again = settle(order, next)
     const rest = mendedWithCare({ ...again, rounds: Math.max(from.rounds, again.rounds) })
     return withSteps(rest.reading, weights) < withSteps(from.reading, weights) ? partedWithCare(rest) : from
   }
-  const { now, reading, rounds } = whole ? { ...parted(straightened(mended(settled, may, ground), may, ground, withoutJoins(weights)), may, ground), rounds: settled.rounds } : partedWithCare(mendedWithCare(settled))
+  const { now, reading, rounds } = whole ? { ...givenRoom(parted(straightened(mended(settled, may, ground), may, ground, settling(weights)), may, ground), may, ground), rounds: settled.rounds } : partedWithCare(mendedWithCare(settled))
 
   const edges: Record<ID, EdgeItem> = {}
   let handMadeGone = 0
@@ -934,10 +983,12 @@ export function tidied(doc: ArchDocument, plan: TidyPlan): ArchDocument {
   return withEdges(doc, Object.values(plan.edges))
 }
 
-/** Writes the route a plan gives a connector: its bend points, its two sides and their places. Nothing else of it. */
+/** Writes the route a plan gives a connector: its bend points, its two sides and their places, and the place of its words along it. Nothing else of it. */
 export function writeRoute(edge: EdgeItem, planned: EdgeItem): void {
   if (planned.waypoints === undefined) delete edge.waypoints
   else edge.waypoints = planned.waypoints.map((point) => ({ ...point }))
+  if (planned.labelAlong === undefined) delete edge.labelAlong
+  else edge.labelAlong = planned.labelAlong
   for (const end of ['source', 'target'] as const) {
     edge[end].side = planned[end].side
     if (planned[end].offset === undefined) delete edge[end].offset

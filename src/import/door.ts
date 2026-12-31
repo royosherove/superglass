@@ -10,6 +10,7 @@ import type { Lists } from '../drop/tell'
 import { listWords } from '../model/listWords'
 import type { ArchDocument } from '../model/types'
 import { NAME } from '../name.mjs'
+import { AS_ARRANGED } from './clearer'
 import { endsIn } from './endsIn'
 import type { ImportFormat } from './format'
 import { endsNeverRead } from './neverRead'
@@ -128,7 +129,7 @@ export interface ReadByARow {
  */
 export async function readByRow(format: ImportFormat, load: NonNullable<ImportFormat['load']>, bytes: Uint8Array, name: string, said: string): Promise<ReadByARow | { refused: string }> {
   const { importer } = await load()
-  const read = await importer.read(bytes, name)
+  const read = await importer.read(bytes, name, AS_ARRANGED)
   if ('refused' in read) return { refused: refusedSays(format, { name: said, bytes: bytes.length }, read.refused, 'made', importer) }
   const { counts, part = 1, leftOut, doc } = read
   const steps = storyStepsOf(read)

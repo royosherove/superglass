@@ -3,6 +3,7 @@ import type { ID } from '../model/types'
 import { runRound } from './explained'
 import type { RunOfWords } from './explained'
 import type { DocumentIndex, Index, Item } from './items'
+import { typedAsOne } from './asOneWord'
 
 /**
  * What a typing finds among the items of ./items.ts, at a key: ONE pass over them, each asked by `indexOf` alone.
@@ -13,7 +14,7 @@ import type { DocumentIndex, Index, Item } from './items'
  * and "an" inside nearly every word, so letters inside a word of it find nothing). Where a phase draws a shape
  * by another name than it starts with, a word that the drawn name does not hold is looked for in the name it
  * starts with, as in the drawn one, before what the shape is. An item is found where every word is, one way or another ("s3 logs" is the S3 bucket called "Logs"). Letters scattered through a name find
- * nothing: "tile" is not "Client files".
+ * nothing: "tile" is not "Client files". A typed word that is found none of these ways may be words of the name typed as one ("paymentservice").
  *
  * THE LADDER says how well: the lower the rung, the better. It is read the same for an item's name and for a
  * command's title (src/commands/palette/onDrawing.ts), which is how the list of commands knows who leads.
@@ -22,12 +23,16 @@ import type { DocumentIndex, Index, Item } from './items'
 /**
  * 1: the name IS the typing. 2: it begins with the typing. Else word by word, the rung of the weakest word:
  * 3: the word begins a word of the name; 4: it stands inside a word of it; 5 (items alone): it is found only by
- * what the shape is; 6 (items alone): it is found only in the explanation the shape shows.
+ * what the shape is; 6 (items alone): it is found only in the explanation the shape shows; 7 (items alone): it is
+ * words of the name typed as one.
  */
-export type Rung = 1 | 2 | 3 | 4 | 5 | 6
+export type Rung = 1 | 2 | 3 | 4 | 5 | 6 | 7
 
 /** The rung of an item that a typed word finds by its explanation alone: under every hit by a name or by what a shape is. */
 export const BY_EXPLANATION = 6
+
+/** The rung of an item that words of its name typed as one find: under everything that is found without them. */
+const BY_WORDS_AS_ONE = 7
 
 /** The last rung on which every typed word begins a word of the name: on the next a word stands inside one. */
 export const BY_A_BEGINNING = 3
@@ -59,7 +64,7 @@ export interface Listed {
   rows: Found[]
   /** How many were found in all. */
   total: number
-  /** How many of them a name or what the shape is found: the others were found by an explanation alone. */
+  /** How many of them a name or what the shape is found: the others were found by an explanation, or by words of a name typed as one. */
   named: number
 }
 
@@ -98,6 +103,9 @@ export function nameRung(key: string, typed: string): 1 | 2 | 3 | 4 | null {
   }
   return weakest
 }
+
+/** The parts of a name that a typed word is, where it is words of the name typed as one; null where it is not. */
+const partsAsOne = (word: string, key: string): Run[] | null => typedAsOne(word, key)?.map((at): Run => [at, at + 1]) ?? null
 
 /** The typed parts of a name, joined where they touch. */
 function joined(runs: Run[]): Run[] {
@@ -139,7 +147,7 @@ function foundBy(item: Item, typed: string, words: readonly string[]): Standing 
   const byHead = foundByHead(item, typed)
   if (byHead) return byHead
   const { startsAs } = item
-  let rung: 3 | 4 | 5 | typeof BY_EXPLANATION = 3
+  let rung: 3 | 4 | 5 | typeof BY_EXPLANATION | typeof BY_WORDS_AS_ONE = 3
   let kind = -1
   let byStart = false
   let explained: RunOfWords | undefined
@@ -165,9 +173,16 @@ function foundBy(item: Item, typed: string, words: readonly string[]): Standing 
     }
     const explanation = item.explained
     const there = explanation ? placeIn(explanation.key, word) : null
-    if (!explanation || !there?.begins) return null
-    rung = BY_EXPLANATION
-    explained ??= runRound(explanation, there.at, word.length)
+    if (explanation && there?.begins) {
+      if (rung < BY_EXPLANATION) rung = BY_EXPLANATION
+      explained ??= runRound(explanation, there.at, word.length)
+      continue
+    }
+    const parts = partsAsOne(word, item.key)
+    if (!parts && !(startsAs && partsAsOne(word, startsAs.key))) return null
+    rung = BY_WORDS_AS_ONE
+    if (parts) runs.push(...parts)
+    else byStart = true
   }
   // Found by what it is alone: the nearer the word a person means by it (./items.ts lists them so), the higher.
   const also = [byStart ? startsAs?.name : undefined, item.kinds[kind]?.said].filter((said) => said !== undefined).join(', ')
@@ -177,7 +192,7 @@ function foundBy(item: Item, typed: string, words: readonly string[]): Standing 
 /** The rows that are answered: those that cannot be gone to last, then the cut. */
 function listed(found: ReadonlyArray<Omit<Found, 'away'>>, { limit, away }: FindOptions): Listed {
   const rows = found.map((one) => ({ ...one, away: away(one.item.id) }))
-  const named = rows.filter((row) => row.rung !== BY_EXPLANATION).length
+  const named = rows.filter((row) => row.rung < BY_EXPLANATION).length
   return { rows: [...rows.filter((row) => !row.away), ...rows.filter((row) => row.away)].slice(0, limit), total: rows.length, named }
 }
 

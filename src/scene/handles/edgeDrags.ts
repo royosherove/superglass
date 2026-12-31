@@ -3,13 +3,14 @@ import { isCompassSide } from '../../geometry/outline'
 import { getRoutes, ROUTE_METRICS } from '../../geometry/routing'
 import { endAttachY, snap } from '../../model/geometry'
 import { isOnePage } from '../../model/layersApart'
-import type { ArchDocument, EdgeEnd, ID, Vec2, Vec3 } from '../../model/types'
+import type { ArchDocument, EdgeEnd, ID, NodeItem, Vec2, Vec3 } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { routeWith } from '../../ui/connectors/handling/loops'
 import { bridge } from '../bridge'
 import { endCarry, landCarried } from '../interaction/carry'
 import { rayToPolyline } from '../interaction/pick'
+import { namedAt } from '../interaction/endUnder'
 import { takesEndFrom } from '../interaction/takesEnd'
 import { nameOnStage } from '../nodes/labelLayout'
 import { hiddenOnStage } from '../stage/sheets/floorView'
@@ -84,6 +85,11 @@ function nearSpot(landing: Landing, point: Vec2, scale: number): boolean {
   if (landing.attachment.side === 'auto') return false
   const p = attachmentPoint(landing.node, landing.attachment.side, landing.attachment.offset)
   return Math.hypot(p.x - point.x, p.z - point.z) <= 1.5 * scale
+}
+
+/** The shape that an end at `at` (client pixels, where `ray` is seen) is aimed at: by the plate of its name, else by its body. */
+function aimedAt(doc: ArchDocument, ray: Ray3, at: { x: number; y: number }, accept: (node: NodeItem) => boolean): NodeItem | null {
+  return namedAt(doc, at, accept) ?? pickAimedHit(doc, ray, accept)?.node ?? null
 }
 
 /**
@@ -205,14 +211,14 @@ export function startEndDrag(e: ThreeEvent<PointerEvent>, edgeId: ID, end: 'sour
         // Its own wall at the back, unless another shape stands in front of it where the pointer is: that one
         // is what is pointed at.
         let slid: Landing | null = null
-        if (mine && wall && (pickAimedHit(now, ray, accept)?.node.id ?? mine.id) === mine.id) {
+        if (mine && wall && (aimedAt(now, ray, { x, y }, accept)?.id ?? mine.id) === mine.id) {
           const along = findSlide(now, ray, mine, pickedUpAt.y, { ...how, current: { nodeId: mine.id, side: wall } })
           if (along?.attachment.side === wall) slid = along
         }
         found = landCarried(now, ray, { x, y }, { accept, otherId, current: landing ?? original, ...how }, slid)
       }
       landing = found && !sameSpot(found) ? endFor(found.node, found.attachment, original) : null
-      goesBack = back || found ? null : pickAimedHit(now, ray, accept)?.node.id === otherId ? 'otherEnd' : 'noShape'
+      goesBack = back || found ? null : aimedAt(now, ray, { x, y }, accept)?.id === otherId ? 'otherEnd' : 'noShape'
       const attach = landing ?? original
       // The connector as it will be if the end is let go now: its end there, without the bend points beside it
       // that would make the line loop back on itself (rule D).

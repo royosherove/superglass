@@ -15,11 +15,11 @@ import { PAST_READING, PAST_SETTING } from './walk'
  * imports and asks no address that the text names.
  */
 export const importer: Importer = {
-  async read(bytes, fileName, { progress } = {}) {
+  async read(bytes, fileName, { progress, ...laidAs } = {}) {
     const tell = progress ? teller(progress, bytes.length) : undefined
     const read = await drawnFrom(bytes, tell)
     if ('refused' in read) return read
-    const laid = laidOut(fileName, read.drawn)
+    const laid = laidOut(fileName, read.drawn, laidAs)
     if ('refused' in laid) return laid
     for (const { kind, count } of laid.leftOut) leaveOut(read.leftOut, kind, count)
     if (tell) await tell(bytes.length, soFar(read.counts.shapes, read.counts.connectors, IMPORT_LIMITS.laidOfEach), true)

@@ -464,6 +464,8 @@ const acrossSeen = (here: InPicture, along: InPicture, up: InPicture): number =>
 export interface SmallName {
   node: NodeItem
   high: number
+  /** The shape that stands before a part of its letters: a larger picture shows them larger, and no more of them. */
+  cutBy?: NodeItem
 }
 
 /** A browser sets letters closer in pairs than their own widths say ("Ta", "Wo"): so wide are its lines, on average, of what the widths add up to. */

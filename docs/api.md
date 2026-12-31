@@ -941,10 +941,11 @@ ids in `layers`; `empty-diagram`, a diagram inside a shape with nothing in it: d
 operation in the sentence; `crossings`, how many pairs of connectors of a diagram cross in the flat view;
 `joined-in-words`, a connector that comes onto the line of another under the words of that one, so that it seems to
 end at them; `joined-at-end`, a connector that arrives at a shape at the point where another leaves it, so that its
-arrowhead lies on the start of that line. `connectors` holds both, the one that arrives first, and `shapes` the shape
-where they meet. The sentence ends in an `updateConnector` that was tried on the drawing: it leads the two apart and
-leaves no more to fix. It ends in `Try another "fromSide" or "toSide"` where the drawing is too large to try. Of more
-than five in a diagram the last note counts the rest. Connectors that only share their last stretch are not named;
+arrowhead lies on the start of that line, or beside another that leaves by the same side, where the two run on along
+one line. `connectors` holds both, the one that arrives first, and `shapes` the shape where they meet. The sentence
+ends in an `updateConnector` that was tried on the drawing: it leads the two apart and leaves no more to fix. It
+ends in `Try another "fromSide" or "toSide"` where the drawing is too large to try. Of more than five in a diagram
+the last note counts the rest. Connectors that only share their last stretch are not named;
 `shape-behind`, a shape that is more than half behind another in the 3D view: `shapes` holds it and the one before
 it. One that shows more of itself all the same than the whole of the shape before it is left out, and so are two
 shapes that stand in one another; `hidden-in-3d`, a name of which another shape
@@ -956,7 +957,8 @@ words of a connector that lie on an arrowhead in 3D that no shape hides, with th
 `name-crossed`, a name under its shape with the line of a connector through its letters in 3D: `shapes` holds the
 shape and `connectors` the line; `names-meet`, two names under shapes of two layers that run into each other in 3D,
 with both shapes in `shapes`; `small-in-3d`, the names under 8 px high in a 3D picture of 1600 x 1000 px that
-no plate shows, in one note, with the shapes in `shapes`; it says what makes them large enough; `copy-original`, a
+no plate shows, in one note, with the shapes in `shapes`; it says what makes them large enough, and which of them a
+shape stands before in part, so that a larger picture does not help them; `copy-original`, a
 copy whose original is no longer in the workspace or cannot be read, or that follows it and has not all of it;
 `copy-not-following`, a copy that the drawing says to follow its original, where nobody asked for that in this
 workspace; `part-unseen`, parts of figures whose `opacity` is
@@ -1008,7 +1010,8 @@ first six names, and under a 3D picture whose names face the camera that they st
 shapes, with the ones of more than one line. In 3D a name that the shape before it hides is drawn on a plate at its own
 shape too, up to 16 px high: beside it, or up to 28 px further out with a line to it. It is then not counted as
 hidden. No plate lies mostly on another shape: a name with no other place is left out, and counted. So is a name that
-its own shape stands before, as seen from behind, where no plate shows it.
+its own shape stands before, as seen from behind, where no plate shows it. The title of a zone stands at its zone and at
+no shape outside it; where it finds no such place it is left out.
 
 ### GET /api/diagrams/:id/threat-model
 
@@ -3101,7 +3104,9 @@ of the drawing, for shapes that no connector orders. Another name is refused.
   clear of every shape on the layers that stay, so nothing lands on anything in the 2D view.
 - With `shapes` (a list of ids or labels, two or more) only those shapes are arranged, among themselves, by the
   connectors between them. They stay around the middle of where they stood, clear of every shape that stays and
-  in the zone they stood in; a name written under a shape is part of that shape. A zone in the list is left out. Nothing else moves. Where there is no room nothing
+  in the zone they stood in; a name written under a shape is part of that shape. Where there is no room they
+  move down (or to the right, top to bottom); before they would pass another shape so, they move back or along the flow
+  instead, to where their connectors are shortest, and the rows keep their order. Only where there is none do they pass one. A zone in the list is left out. Nothing else moves. Where there is no room nothing
   moves and a warning says why. Where finding room would take too long, nothing moves either and a warning says
   so; that layout runs no check, so its answer has no `findings`: run the check to see what is left. `shapes`
   cannot be given with `layer`, and needs no `force`.
@@ -3114,7 +3119,8 @@ of the drawing, for shapes that no connector orders. Another name is refused.
   `layer`, `shapes`, `direction`, `strategy`, `spacing` or `force`.
   The answer has an empty `ids`, `rerouted` (the connectors that changed) and `say`: how many connectors were
   tidied of how many, in counts. It takes no way that leaves the check more to find, a connector that goes round its own
-  end included. Where a straight or curved connector still runs through a shape, `say` names the operation that can
+  end included. A drawing in which no connector crosses and the check finds nothing about them keeps its routes, bend
+  points too, unless another way is better by the rules below. Where a straight or curved connector still runs through a shape, `say` names the operation that can
   bend it: `1 is straight and runs through a shape: { "op": "fix" } can bend it.` A tidy that changes nothing is no new revision. A very large drawing ends at a
   fixed amount of work: `say` then says that the tidy ended early, and the same operation again may change
   connectors once more; where it did not end early, the same operation again changes nothing. A drawing whose
@@ -3138,8 +3144,9 @@ of the drawing, for shapes that no connector orders. Another name is refused.
 - The bars of a Sankey are left where the Sankey lays them, whichever strategy is asked and with `force` too, and
   so is a group that holds a bar. The other shapes are arranged clear of the frame of the Sankey, and a warning
   counts what was left: `left the bars of Sankeys where their Sankeys lay them (bars: 5, Sankeys: 1).`
-- Connectors of shapes that moved start again from automatic sides (as their bend points are dropped; a connector
-  from such a shape to itself too gives up its sides and its bend points, which the app's own arrangement carries), and
+- Connectors of shapes that moved start again from automatic sides (as their bend points are dropped, and with bend points the place of the label along them; a connector
+  from such a shape to itself too gives up its bend points, which the app's own arrangement carries, and its sides unless
+  the drawing is clearer with them), and
   those whose automatic route would cross a shape, run along an unrelated connector, or come round a corner into
   a shape along the very line on which another connector leaves it (the two would read as one arrow with a head
   at each end) are tried on the other sides and given the cleanest ones (`rerouted`). A straight connector
@@ -3157,16 +3164,19 @@ of the drawing, for shapes that no connector orders. Another name is refused.
   shapes that the layout did not arrange. Where nothing is found and no two labels read as one, nothing changes.
 - Where connectors still cross after that, something is left to fix, or two connectors meet so that one is taken for
   the other, the connectors of the shapes that moved are tidied as Arrange the shapes tidies them in the app, and
-  then cured. The drawing gets them so where one of the three is fewer and none is more; else they stay as they were. The tidy counts with
+  then cured, and tidied again from there until nothing changes, twice at the most. The drawing gets them so where no more is left to fix
+  and the rest is less by the prices of the tidy: two connectors taken for one another weigh more than one crossing and less than
+  two, an arrowhead with no room less than a crossing. Else they stay as they were. The tidy counts with
   the other orders that the layouts of a batch try: past a fixed amount of work, and in a drawing so crowded that it
   would take more than that, the connectors keep the sides that were chosen for them. A connector whose two shapes stayed keeps its sides, its bend points and the place of its
   label.
 - A tidy leads two connectors apart that meet so that one is taken for the other: one that comes onto the line of
   another under its words, so that it seems to end at them, and one that arrives at a shape at the point where
-  another leaves it. It gives one of the two another side, which may cost a crossing. Connectors that only
+  another leaves it, or that turns away beside another that leaves and lies on one line with it. It gives one of the two another side, which may cost a crossing. Connectors that only
   share their last stretch into a shape are left so. Not every such meeting can go.
+- A tidy gives each arrowhead a straight stretch of its own length before the shape, where that costs no crossing.
 - A tidy keeps the main line straight. A right-angled connector whose two shapes face each other with nothing in
-  between runs straight, and an answer or a side line that comes against it goes round. All of these together may
+  between runs straight, between two layers too as the flat view draws them, and an answer or a side line that comes against it goes round. All of these together may
   cost the drawing one crossing more; with `"connectorsOnly": true` and no connectors named, none more than it had.
   One stays bent where straight it would leave more to fix, such as words with no room on the line.
 - What is left is in `warnings`, a line that counts it and says what it needs, then one sentence each, and is counted in
@@ -4941,13 +4951,16 @@ diagram, centred) or `"view"` (exactly what the camera sees).
 the default size (about 5 px for a diagram 2,800 units wide). Three things make it readable: `"mode": "2d"`, the
 overview that reads well at the same size; `layer` or `shapes`, which close in on a part; and a larger
 `viewport` (`{ "width": 3200, "height": 2000 }` doubles the size of everything in the picture).
-Where the words of connectors come out under 8 px high in a picture of the whole diagram or of a layer, the header `X-Superglass-Said`
+Where the words of connectors come out under 8 px high in a picture of the whole diagram or of a layer, from whatever camera it was asked, the header `X-Superglass-Said`
 says how high they are and what makes them 11 px: `The words of 9 connectors are too small to read in this
 picture (about 5 px high): { "op": "setSettings", "connectorFontSize": 31 } makes them 11 px.` Where the text
 would have to grow to more than three times its size it names a larger picture instead, and past 4096 px a
 picture in parts. The names of shapes are said in the same way, before those words: `The names of 4 shapes are too small
 to read in this picture (about 5 px high): "Stock", "Till", "Oven" and 1 more. A picture of 3600 x 2300 px makes
-them 11 px.` A name that a plate shows can be read and is not among them, and a hidden name is counted with the hidden ones.
+them 11 px.` That size is for the names that can be read in it. Where a shape stands before a tenth or more of the letters of
+such a name, the sentence says so, and it says so of a larger picture too: `The names of 2 shapes are partly hidden in this
+picture by the shapes before them: "Till", "Oven". The camera "clearest" shows them whole.` That camera is named only where it
+was found to show each of them at this size; else the sentence asks for more room between the shapes. A name that a plate shows can be read and is not among them, and a hidden name is counted with the hidden ones.
 A name that stands over its shape and faces the camera counts as one that lies does. A picture of the whole diagram from under 26
 degrees over the ground (`front`, `side` or a saved view) says instead that names are not judged from so low a view, and names `clearest`.
 

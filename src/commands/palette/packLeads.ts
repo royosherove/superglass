@@ -58,12 +58,13 @@ export const hintTypingsOf = (shapes: readonly string[]): string[] => [
 
 /**
  * What a typing leads to: the first row, or the first row that can run where the first is greyed; nothing where only scattered letters found it.
- * It gives way where only an everyday word found it in the classic UI's Basic: there it stands under every row that holds the word (`withByWords` of ./model.ts).
+ * It gives way where only an everyday word found it in the classic UI's Basic: there it stands under every row that holds the word (`withByWords` of ./model.ts);
+ * and wherever words of its title typed as one found it (`theWordBeforeWordsAsOne` of ./order.ts).
  */
 export function leadsTo(commands: readonly Command[], typed: string, toAddAShape: boolean): { first?: Command; to?: Command; givesWay?: boolean } {
   const rows = listed(commands, typed, [], toAddAShape)
   const led = rows[0]?.enabled ? rows[0] : rows.find((row) => row.enabled)
-  return { first: rows[0]?.command, to: led?.scattered ? undefined : led?.command, givesWay: led?.also !== undefined && !readsWhatIsMeant() }
+  return { first: rows[0]?.command, to: led?.scattered ? undefined : led?.command, givesWay: led?.asOne !== undefined || (led?.also !== undefined && !readsWhatIsMeant()) }
 }
 
 /**
@@ -95,13 +96,16 @@ export function ledElsewhere(typings: readonly string[], isNew: (command: Comman
   })
 }
 
-/** The typings for which the Library leads with another shape than it led with before the new shapes came, under the older shape that led. */
+/**
+ * The typings for which the Library leads with another shape than it led with before the new shapes came, under the older shape that led.
+ * A name that is only found with its words typed as one did not lead: it gives way to every other match.
+ */
 export function ledInTheLibrary(typings: readonly string[], isNew: (shape: string) => boolean, cameAfter = shapeCameLater): Record<string, string[]> {
   const now = libraryEntries().filter((entry) => isNew(entry.id) || !ofThePackThatCameLast(entry.id))
   const before = now.filter((entry) => !isNew(entry.id) && !cameAfter(entry.id))
   const best = (entries: typeof now, typed: string): string | undefined => {
     const found = searchLibrary(entries, typed)
-    return found.entries[found.best]?.id
+    return found.bestAsOne ? undefined : found.entries[found.best]?.id
   }
   const led: Record<string, string[]> = {}
   for (const typed of typings) {

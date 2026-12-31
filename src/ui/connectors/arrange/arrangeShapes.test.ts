@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkContent } from '../../../api/check'
-import { connectorsThrough, givenUp, planTidy, tidied } from '../../../api/connectorTidy'
+import { connectorsThrough, givenUp, isHandMade, planTidy, tidied } from '../../../api/connectorTidy'
 import { layoutDiagram } from '../../../api/layout'
 import { atTheEdge, deepOnOneSpot, nested, zoneOfTwoLarge } from '../../../api/testing/pastAFile'
 import { readFactory, simulate } from '../../../factory/engine'
@@ -70,7 +70,9 @@ describe.each(EXAMPLES)('everything arranged on %s', (_id, build) => {
       }
       expect(edge.waypoints).toBeUndefined()
       for (const end of [edge.source, edge.target]) expect(end.offset).toBeUndefined()
-      expect({ ...edge, source: null, target: null, waypoints: null }).toEqual({ ...doc.edges[edge.id], source: null, target: null, waypoints: null })
+      // The place of a label along a line of a person's goes with that line.
+      const { labelAlong, ...was } = doc.edges[edge.id]
+      expect({ ...edge, source: null, target: null, waypoints: null }).toEqual({ ...was, ...(!isHandMade(doc.edges[edge.id]) && labelAlong !== undefined && { labelAlong }), source: null, target: null, waypoints: null })
     }
     const again = planArrangement(after, request(after, direction))
     expect(Object.keys(again.nodes)).toEqual([])

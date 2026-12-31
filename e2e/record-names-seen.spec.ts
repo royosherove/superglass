@@ -171,7 +171,9 @@ for (const [at, way] of WAYS.entries())
     await corner(page).getByRole('button', { name: new RegExp(`^${STOP}`) }).focus()
     await page.keyboard.press('Enter')
     await takeIsHeld(page)
-    // The bar over the selected shape is back by now, and is read twice a second: a name that stands under it moves aside.
+    // With nothing selected: the toolbar of a selected shape may come back at another place after Play, and a name that
+    // stands under it moves aside (the next case). It is read twice a second.
+    await page.evaluate(() => window.__app.useUI.getState().select({ nodeIds: [] }))
     await namesNow(page)
     await page.waitForTimeout(600)
     await namesNow(page)

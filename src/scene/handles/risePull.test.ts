@@ -2,7 +2,7 @@
 import type { ThreeEvent } from '@react-three/fiber'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getRoutes } from '../../geometry/routing'
-import type { Vec2, Vec3 } from '../../model/types'
+import type { ArchDocument, Vec2, Vec3 } from '../../model/types'
 import { agentPlatform } from '../../samples/factory/agentPlatform'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -39,6 +39,15 @@ vi.mock('../interaction', () => ({ interaction: { claimPointer: vi.fn() } }))
 
 const EDGE = 'e_schedule_to_fetch'
 
+/** The reference with this connector led to the middle of its shape: its run holds the rise halfway. */
+function reference(): ArchDocument {
+  const doc = agentPlatform()
+  const edge = doc.edges[EDGE]
+  delete edge.target.offset
+  edge.waypoints = [edge.waypoints![0], { x: edge.waypoints![0].x, z: doc.nodes[edge.target.nodeId].position.z }]
+  return doc
+}
+
 function press(x: number, y: number): ThreeEvent<PointerEvent> {
   const native = new PointerEvent('pointerdown', { button: 0, isPrimary: true, pointerId: 1, pointerType: 'mouse', clientX: x, clientY: y })
   return { clientX: x, clientY: y, button: 0, pointerId: 1, pointerType: 'mouse', ctrlKey: false, nativeEvent: native, stopPropagation: () => {} } as unknown as ThreeEvent<PointerEvent>
@@ -68,7 +77,7 @@ function between(a: Vec3, b: Vec3, part = 0.5): Vec3 {
 beforeEach(() => {
   // A test that failed in the middle of a drag leaves it open: end it, so the next one can begin.
   fire('pointerup', 0, 0)
-  useDoc.getState().setDocument(agentPlatform())
+  useDoc.getState().setDocument(reference())
   useUI.setState({ selection: { nodeIds: [], edgeIds: [EDGE] }, viewMode: '3d', gesture: null, toasts: [] })
   useHandleState.setState({ hovered: null, pressed: null, dragging: false, endPreview: null, inHand: null, givenBack: null })
 })
@@ -88,12 +97,12 @@ describe('a pull on the run that holds the rise, seen at a slant', () => {
     const { from, foot, head, to } = run()
     const halves = { before: between(from, foot), beyond: between(head, to) }
     // Where the run stands by itself, with its two bend points taken off: the magnet's line.
-    const home = planOf(routeWith(agentPlatform(), EDGE, [])!.points).corners[1].x
+    const home = planOf(routeWith(reference(), EDGE, [])!.points).corners[1].x
     expect(home).toBeCloseTo(-845.67, 1)
     for (const by of [40, -40]) {
       const left: Record<string, Vec2[]> = {}
       for (const [half, at] of Object.entries(halves)) {
-        useDoc.getState().setDocument(agentPlatform())
+        useDoc.getState().setDocument(reference())
         const down = seen(at)
         expect(startLinePull(press(down.x, down.y), EDGE), half).toBe(true)
         // The pointer travels across the run in several moves: the sheet is read again at each of them.

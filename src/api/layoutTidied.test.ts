@@ -5,8 +5,9 @@ import type { ArchDocument, EdgeItem, ID } from '../model/types'
 import { loadSample } from '../samples'
 import { finishConnectors, leftToFixIn, ordersIn } from './arrangedLeaves'
 import type { ArrangementsKept, ConnectorsFinished, TidyAsked } from './arrangedLeaves'
-import { countJoins } from './arrowsJoined'
+import { countJoins, joinsIn } from './arrowsJoined'
 import { countCrossings } from './connectorCrossings'
+import { planTidy } from './connectorTidy'
 import { fixingSteps } from './fixOperation'
 import { applyOps } from './ops'
 import type { OpResult } from './ops'
@@ -52,14 +53,32 @@ const byHand = (edge: EdgeItem): void => {
 describe('a layout of a whole drawing or of a layer', () => {
   it.each([
     ['ticket-to-pull-request', 'right', 0],
-    // At these four crossings none of its connectors leaves a shape where another arrives.
-    ['ticket-to-pull-request', 'down', 4],
+    ['ticket-to-pull-request', 'down', 2],
     ['dev-workflow', 'right', 1],
     ['built-the-fast-lane', 'down', 1],
   ])('%s to the %s: its connectors cross %d times, and nothing is left to fix', (id, direction, crossings) => {
     const { doc, result } = laid(sample(id), { direction })
     expect(countCrossings(doc)).toBe(crossings)
     expect(result.findings).toBe(0)
+  })
+
+  it('is settled: one more tidy takes no crossing away, leads no two connectors apart and gives no arrowhead room', () => {
+    for (const [id, direction] of [['agent-platform-2027', 'right'], ['ticket-to-pull-request', 'down'], ['recordings-to-tables', 'down'], ['bike-share-at-night', 'right']]) {
+      const { doc } = laid(sample(id), { direction })
+      const { before, after, joined } = planTidy(doc, Object.keys(doc.edges), false)
+      expect([after.crossings, after.cramped, joined], `${id} ${direction}`).toEqual([before.crossings, before.cramped, countJoins(openLaidApart(doc))])
+    }
+  })
+
+  it('a connector from a shape to itself keeps its sides where the drawing is clearer for it', () => {
+    const doc = sample('built-the-fast-lane')
+    const loop = doc.edges.e_readers_to_readers
+    expect([loop.source.nodeId, loop.source.side, loop.target.side]).toEqual([loop.target.nodeId, 'w', 'w'])
+    const { doc: after, result } = laid(doc, { direction: 'right' })
+    expect(after.edges[loop.id].source).toEqual(loop.source)
+    expect(after.edges[loop.id].target).toEqual(loop.target)
+    expect(result.sidesReset ?? []).not.toContain(loop.id)
+    expect(countCrossings(after)).toBe(1)
   })
 
   it('a drawing inside a shape comes out as it does alone', () => {
@@ -105,9 +124,11 @@ describe('a layout of a whole drawing or of a layer', () => {
       source.side = 'w'
       target.side = 'e'
     }
+    // Words that stood on bend points go with them.
+    const bent = new Set(Object.values(doc.edges).flatMap(({ id, waypoints }) => (waypoints?.length ? [id] : [])))
     const { doc: after, result } = laid(doc)
     const slid = new Set(result.labelsMoved)
-    for (const [id, { labelAlong }] of Object.entries(after.edges)) if (!slid.has(id)) expect(labelAlong, id).toBe(0.4)
+    for (const [id, { labelAlong }] of Object.entries(after.edges)) if (!slid.has(id)) expect(labelAlong, id).toBe(bent.has(id) ? undefined : 0.4)
     expect(after.edges[faced.id].source.side).toBe('up')
     const backOn = others.filter(({ id }) => after.edges[id].source.side === 'auto' || after.edges[id].target.side === 'auto').map(({ id }) => id)
     expect(backOn.length).toBeGreaterThan(0)
@@ -130,13 +151,13 @@ describe('a layout of some shapes', () => {
   }
 
   it.each([
-    ['ticket-to-pull-request', 3, 3],
+    ['ticket-to-pull-request', 3, 2],
     ['release-in-steps', 4, 0],
   ])('%s, all shapes but %d: connectors cross %d times, those to the shapes that stay too, none leaves a shape where another arrives, and nothing is left to fix', (id, few, crossings) => {
     const doc = sample(id)
     const { doc: after, result } = laid(doc, { force: undefined, shapes: allBut(doc, few).shapes })
     expect(countCrossings(after)).toBe(crossings)
-    expect(countJoins(openLaidApart(after))).toBe(0)
+    expect(joinsIn(openLaidApart(after)).filter(({ way }) => way !== 'one-behind-the-other')).toEqual([])
     expect(result.findings).toBe(0)
   })
 
@@ -154,13 +175,16 @@ describe('a layout of some shapes', () => {
 
 describe('the two ways to finish the connectors of an arrangement', () => {
   const DRAWINGS: Array<[string, ArchDocument]> = [1, 2, 3, 4, 5, 6, 7, 8].flatMap((seed) => (['laid', 'tight'] as const).map((placed): [string, ArchDocument] => [`${seed} ${placed}`, depot(seed, { placed, times: 2 })]))
-  it('tidied, no drawing has more crossings or more to fix, and most have fewer crossings', () => {
-    const fewer = DRAWINGS.filter(([name, doc]) => {
-      const [sided, tidied] = [finished(doc, UNTIDIED), finished(doc, NO_BOUND)]
-      expect(tidied.left.crossings, name).toBeLessThanOrEqual(sided.left.crossings!)
-      expect(tidied.left.cures.left.length, name).toBeLessThanOrEqual(sided.left.cures.left.length)
-      return tidied.left.crossings! < sided.left.crossings!
-    })
+  // One test for each drawing: together they take longer than one test may.
+  const fewer: string[] = []
+  it.each(DRAWINGS)('tidied, drawing %s has no more crossings and no more to fix', (name, doc) => {
+    const [sided, tidied] = [finished(doc, UNTIDIED), finished(doc, NO_BOUND)]
+    expect(tidied.left.crossings).toBeLessThanOrEqual(sided.left.crossings!)
+    expect(tidied.left.cures.left.length).toBeLessThanOrEqual(sided.left.cures.left.length)
+    if (tidied.left.crossings! < sided.left.crossings!) fewer.push(name)
+  })
+
+  it('tidied, most of the drawings above have fewer crossings', () => {
     expect(fewer.length).toBeGreaterThan(DRAWINGS.length / 2)
   })
 

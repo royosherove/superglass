@@ -2,7 +2,7 @@ import { NAME } from '../../name.mjs'
 import type { ImportFormat } from '../format'
 import { FORMATS } from '../formats'
 import { soFar, teller } from '../progress'
-import type { Imported, Importer, ImportListener } from '../result'
+import type { Imported, Importer, ReadOptions } from '../result'
 import { fencedBlocks } from './fences'
 import { MARKDOWN_LIMITS } from './limits'
 
@@ -21,7 +21,7 @@ const LEFT_OUT: Record<string, KindWords> = {}
  * the diagram, named after the Markdown file, and is counted among the blocks that are tried. A file over the
  * bound is not searched.
  */
-export async function readBlocks(bytes: Uint8Array, fileName: string, formats: readonly ImportFormat[], progress?: ImportListener): Promise<Imported> {
+export async function readBlocks(bytes: Uint8Array, fileName: string, formats: readonly ImportFormat[], { progress, ...laidAs }: ReadOptions = {}): Promise<Imported> {
   if (bytes.length > MARKDOWN_LIMITS.fileBytes) return { refused: { kind: 'tooLarge' } }
   const tell = progress && teller(progress, bytes.length)
   await tell?.(0, soFar(0, 0))
@@ -30,7 +30,7 @@ export async function readBlocks(bytes: Uint8Array, fileName: string, formats: r
     if (block.length > row.fileBytes) continue
     // A reader that cannot be loaded opens nothing: the next block is tried.
     const reader = (await row.load?.().catch(() => undefined))?.importer
-    const read = await reader?.read(block, fileName)
+    const read = await reader?.read(block, fileName, laidAs)
     if (reader === undefined || read === undefined || 'refused' in read) continue
     const own = reader.leftOut ?? {}
     for (const [kind, words] of Object.entries(own)) LEFT_OUT[`${row.word}.${kind}`] = words
@@ -52,7 +52,7 @@ export async function readBlocks(bytes: Uint8Array, fileName: string, formats: r
  * address and runs nothing.
  */
 export const importer: Importer = {
-  read: (bytes, fileName, options) => readBlocks(bytes, fileName, FORMATS, options?.progress),
+  read: (bytes, fileName, options) => readBlocks(bytes, fileName, FORMATS, options),
   leftOut: LEFT_OUT,
   refusals: { noBlock: { why: `holds no diagram in a fenced block that ${NAME.display} opens` } },
 }

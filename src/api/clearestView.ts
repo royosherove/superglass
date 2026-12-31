@@ -84,6 +84,8 @@ export interface ClearestView {
   partlyUsual: number
   /** The names that are too small to read as they lie there. */
   small: SmallName[]
+  /** The shapes whose names a shape hides there, with their shapes or alone. */
+  unseen: ReadonlySet<ID>
   /** False where the steps were spent before every view was looked from: another may hide less. */
   complete: boolean
 }
@@ -98,10 +100,10 @@ export function clearestView(view: ArchDocument, frame: { width: number; height:
   if (visibleNodes(view).length === 0) return null
   const size = Object.keys(view.nodes).length + Object.keys(view.edges).length
   const routes = exactRoutes(view)
-  const from = (look: Look): { look: Look; pose: CameraPose | null; faults: number; partly: number; small: SeenIn3d['small']; unread: number } | null =>
+  const from = (look: Look): { look: Look; pose: CameraPose | null; faults: number; partly: number; small: SeenIn3d['small']; unseen: () => Set<ID>; unread: number } | null =>
     withinSteps(() => {
       const seen = hiddenIn3d(view, routes, frame, projection ? { ...look, projection } : look, steps, plates)
-      return { look, pose: seen.pose, faults: faultsIn3d(view, routes, seen, steps).length, partly: seen.partly, small: seen.small, unread: size > LOOKED_AT_FOR_SMALL ? 0 : tooSmall(seen.small()).length }
+      return { look, pose: seen.pose, faults: faultsIn3d(view, routes, seen, steps).length, partly: seen.partly, small: seen.small, unseen: () => new Set([...seen.hidden.map(({ name: node }) => node.id), ...seen.behind.map(({ shape: node }) => node.id)]), unread: size > LOOKED_AT_FOR_SMALL ? 0 : tooSmall(seen.small()).length }
     })
   const usual = from(USUAL)
   if (!usual) return null
@@ -113,7 +115,7 @@ export function clearestView(view: ArchDocument, frame: { width: number; height:
     if (!next) break
     if ((next.faults - best.faults || next.partly - best.partly || next.unread - best.unread) < 0) best = next
   }
-  return best.pose && { look: best.look, pose: best.pose, faults: best.faults, usual: usual.faults, partly: best.partly, partlyUsual: usual.partly, small: best.small(), complete: !steps.spent }
+  return best.pose && { look: best.look, pose: best.pose, faults: best.faults, usual: usual.faults, partly: best.partly, partlyUsual: usual.partly, small: best.small(), unseen: best.unseen(), complete: !steps.spent }
 }
 
 /** What a picture from a saved view, or from the usual one where none is given, does not show on a stage of this size. */

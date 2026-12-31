@@ -1435,10 +1435,12 @@ function arrangedBest(content: DiagramContent, options: LayoutOptions, sankeys: 
   return { outcome: { ...outcome, moved: [...best.moved] }, ...(own?.content !== best.content && { own }) }
 }
 
-/** Bend points placed by hand describe the arrangement before: connectors of shapes that moved lose them. */
+/** Bend points placed by hand describe the arrangement before: connectors of shapes that moved lose them, and the place of their words, which was chosen for that line. */
 function dropBends(content: DiagramContent, moved: ReadonlySet<ID>): void {
   for (const edge of Object.values(content.edges)) {
-    if (edge.waypoints && (moved.has(edge.source.nodeId) || moved.has(edge.target.nodeId))) delete edge.waypoints
+    if (!edge.waypoints || (!moved.has(edge.source.nodeId) && !moved.has(edge.target.nodeId))) continue
+    if (edge.waypoints.length > 0) delete edge.labelAlong
+    delete edge.waypoints
   }
 }
 

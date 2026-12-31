@@ -5,6 +5,7 @@ import { withUnreached } from '../src/api/factoryText'
 import { CLEAREST } from '../src/api/clearestView'
 import { placeInLine, REQUEST_SECONDS } from '../src/api/inTurn'
 import { PICTURE_MOST } from '../src/api/pictureNames'
+import { poseOfCamera } from '../src/api/fittedScale'
 import { smallNamesSaid } from '../src/api/smallNames'
 import type { NamesPictured } from '../src/api/smallNames'
 import { smallWordsSaid } from '../src/api/smallWords'
@@ -1425,18 +1426,21 @@ function sizeOfFitted(format: ExportFormat, options: ExportRequestOptions, bytes
 }
 
 /**
- * What is said of the words of connectors that a picture of a diagram draws too small to read, or null. A camera
- * that was asked for and a picture that closes in on some shapes are not reckoned: only the page knows how near
- * those look. `only`: the shapes that the picture shows alone.
+ * What is said of the words of connectors that a picture of a diagram draws too small to read, or null: from the
+ * camera that was asked, or from the usual view. A picture that closes in on some shapes is not reckoned: only the
+ * page knows how near it looks. `only`: the shapes that the picture shows alone.
  */
 function smallWordsIn(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, bytes: Uint8Array, only: readonly string[] | undefined): string | null {
-  if (options.view !== undefined || options.projection !== undefined || options.shapes !== undefined) return null
+  if (options.shapes !== undefined) return null
   const size = sizeOfFitted(format, options, bytes)
   if (!size) return null
   const flat = drawnFlat('diagram', format, viewAsked(doc, options))
+  const asked = !flat && (options.view !== undefined || options.projection !== undefined)
+  const pose = asked ? poseOfCamera(doc, options.view ?? 'iso', options.projection, size.stage) : undefined
+  if (pose === null) return null
   const shown = new Set(only)
   const view = only ? { ...doc, edges: Object.fromEntries(Object.entries(doc.edges).filter(([, { source, target }]) => shown.has(source.nodeId) && shown.has(target.nodeId))) } : doc
-  return smallWordsSaid(view, { ...size, flat })
+  return smallWordsSaid(view, { ...size, flat, ...(pose ? { pose } : {}) })
 }
 
 /** What is said of the names of shapes that a 3D picture of the whole diagram draws too small to read, or null: those that were found from where its camera stands. */

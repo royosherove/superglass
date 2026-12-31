@@ -49,6 +49,23 @@ describe('the note of a connector that comes onto the line of another under its 
   })
 })
 
+describe('the note of a connector that arrives beside another that leaves, the two on one line further on', () => {
+  it('says so, and its operation leads them apart', () => {
+    const doc = made([
+      box('mill', 'Mill', 300, -300),
+      box('oven', 'Oven', 0, 0),
+      box('counter', 'Counter', 300, 300),
+      { op: 'connect', id: 'e1', from: 'mill', to: 'oven', fromSide: 's', toSide: 'e' },
+      { op: 'connect', id: 'e2', from: 'oven', to: 'counter', fromSide: 'e', toSide: 'n' },
+    ])
+    const [note, ...others] = notes(doc)
+    expect(others).toEqual([])
+    expect(note).toMatchObject({ kind: 'joined-at-end', connectors: ['e1', 'e2'], shapes: ['oven'] })
+    expect(note.message).toMatch(/^Connector e1 \(.*\) arrives at "Oven" \(oven\) on the side where e2 \(.*\) leaves it, and further on the two run along one line, so they read as one that passes the shape by\. Send /)
+    expect(notes(send(doc, [said(note)!]))).toEqual([])
+  })
+})
+
 describe('the note of a connector that arrives where another leaves', () => {
   it('names both, their ids and their shape, and its operation leads them apart', () => {
     const doc = made(crumbs())
@@ -87,9 +104,14 @@ it('names five one by one and counts the rest', () => {
   expect(all[5]).toMatchObject({ kind: 'joined-at-end', message: '2 more pairs of connectors meet so. Send the operations above, then check again.', connectors: ['in5', 'out', 'in6'], shapes: ['counter'] })
 })
 
-describe('in the examples that come with the app', () => {
+describe('in the examples that come with the app, with every connector back at the middle of its sides', () => {
+  /** The drawing without the places along a side that its connectors say: some then meet in the middle. */
+  const atTheMiddle = (doc: ArchDocument): ArchDocument => ({
+    ...doc,
+    edges: Object.fromEntries(Object.entries(doc.edges).map(([id, edge]) => [id, { ...edge, source: { ...edge.source, offset: undefined }, target: { ...edge.target, offset: undefined } }])),
+  })
   const named = examples().flatMap(({ id }) => {
-    const doc = loadSample(id) as ArchDocument
+    const doc = atTheMiddle(loadSample(id) as ArchDocument)
     const found = notes(doc)
     return found.length > 0 ? [{ id, doc, found }] : []
   })

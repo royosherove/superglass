@@ -330,6 +330,38 @@ describe('searchLibrary, when a name of one word is typed with a space in it', (
   })
 })
 
+describe('searchLibrary, when a name of several words is typed as one', () => {
+  const entries = libraryEntries()
+  const search = (typed: string) => {
+    const found = searchLibrary(entries, typed)
+    return { ids: found.entries.map((entry) => entry.id), best: found.entries[found.best]?.id }
+  }
+  const mill = { id: 'plain-mill', name: 'Flour mill', group: 'Architecture', kind: 'box', label: 'Mill', hint: 'Grinds grain' } satisfies ConceptSpec
+
+  it('finds the shape by its name, whole and begun, from four letters on', () => {
+    const list = libraryEntries([mill])
+    const finds = (typed: string) => searchLibrary(list, typed).entries.length === 1
+    expect(['flourmill', 'flourm', 'grinds flourmill', 'FlourMill'].filter((typed) => !finds(typed))).toEqual([])
+    expect(['lourmill', 'flourill', 'flourmillgrinds', 'grindsgrain', 'flourmill zebra'].filter(finds)).toEqual([])
+  })
+
+  it('finds each name of two words so, and each label of two words that a shape starts with', () => {
+    const said = entries.flatMap(({ id, name }) => [name, conceptById(id)?.label ?? ''].map((text) => ({ id, text }))).filter(({ text }) => /^[a-z]{2,} [a-z]{2,}$/i.test(text))
+    expect(said.length).toBeGreaterThan(300)
+    expect(said.filter(({ id, text }) => !search(text.replace(' ', '')).ids.includes(id)).map(({ text }) => text)).toEqual([])
+    expect(search('agentteam').best).toBe('abstract-agent-team')
+    // The whole name leads over a longer one that begins with it.
+    expect(search('loadbalancer').best).toBe(entries.find(({ name }) => name === 'Load balancer')?.id)
+  })
+
+  it('gives way to every other match', () => {
+    const list = libraryEntries([mill, { id: 'plain-bakery', name: 'Bakery', group: 'Architecture', kind: 'box', label: 'Bakery', hint: 'Beside the flourmill' }])
+    const both = searchLibrary(list, 'flourmill')
+    expect(both.entries.map((entry) => entry.id)).toEqual(['plain-mill', 'plain-bakery'])
+    expect(both.entries[both.best].id).toBe('plain-bakery')
+  })
+})
+
 describe('searchLibrary, when a shape that names a product is found by a word of its hint', () => {
   const hermes = product('hermes-agent', 'Hermes Agent', 'An agent that takes tasks from a chat')
   const queue = general('a-queue', 'Work queue', 'Where tasks wait')
@@ -1474,6 +1506,13 @@ describe('the sections of installed packs, each told by its folder', () => {
       expect(both.entries.slice(0, alone.entries.length), word).toEqual(alone.entries)
       expect(both.entries.slice(alone.entries.length).map((entry) => entry.id), word).toEqual([`x-mine.${word}`])
     }
+  })
+
+  it('lights a shape of an installed pack before a name of the app whose words are typed as one', () => {
+    const alone = searchLibrary(app, 'agentteam')
+    const both = withInstalled(alone, searchLibrary(installed(['mine', 'Mine', 'Agentteam']), 'agentteam'))
+    expect(alone.entries[alone.best].id).toBe('abstract-agent-team')
+    expect(both.entries[both.best].id).toBe('x-mine.agentteam')
   })
 
   it('lights a shape of an installed pack only where the word finds no shape of the app', () => {

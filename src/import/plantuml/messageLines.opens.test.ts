@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { ArchDocument } from '../../model/types'
+import { AS_ARRANGED } from '../clearer'
 import { readByRow, roadOf } from '../door'
 import { laidOut } from '../laid'
 import type { Tally } from '../leftOut'
-import type { Imported } from '../result'
+import type { Imported, ReadOptions } from '../result'
 import { openedSays, refusedSays } from '../words'
 import { plantuml } from './format'
 import { importer } from './index'
@@ -13,8 +14,8 @@ import { diagramOf, drawnOf, fileOf, refusalOf, sequenceOf, walked } from './tes
 type Opened = Extract<Imported, { doc: ArchDocument }>
 
 /** What the reader makes of a file that it opens. It throws where the file is refused. */
-async function opened(bytes: Uint8Array, name = 'rounds.puml'): Promise<Opened> {
-  const read = await importer.read(bytes, name)
+async function opened(bytes: Uint8Array, name = 'rounds.puml', options?: ReadOptions): Promise<Opened> {
+  const read = await importer.read(bytes, name, options)
   if ('refused' in read) throw new Error(`refused: ${JSON.stringify(read.refused)}`)
   return read
 }
@@ -138,7 +139,7 @@ describe('a PlantUML sequence diagram, as the reader opens it', () => {
     expect(road.format).toBe(plantuml)
     const read = await readByRow(road.format, road.format.load, bytes, 'rounds.puml', 'rounds.puml')
     if ('refused' in read) throw new Error(read.refused)
-    expect(withoutId(read.doc)).toEqual(withoutId((await opened(bytes)).doc))
+    expect(withoutId(read.doc)).toEqual(withoutId((await opened(bytes, 'rounds.puml', AS_ARRANGED)).doc))
     expect(read.lines).toEqual(['Read “rounds.puml”: 1 diagram, 3 shapes, 3 connectors.', 'Its 3 steps are a story.'])
     expect(read.json).toMatchObject({ format: plantuml.word, parts: [{ number: 1, shapes: 3, connectors: 3 }], partsNotRead: 0, story: { steps: 3 }, leftOut: [] })
   })

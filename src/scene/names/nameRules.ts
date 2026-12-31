@@ -71,6 +71,11 @@ export const NAME_COVER = 1 / 3
 export const NAME_EDGE_ON = 0.1
 /** A name with less of itself than this on the body of another shape does not touch it: that is a corner of its rim, and no letter. */
 export const NAME_TOUCHES = 0.02
+/**
+ * In the 3D view the title of a zone keeps so far, in pixels, from the body of a shape that does not stand in its
+ * zone: nearer it is read as the name of that shape, whose own name stands no further from it.
+ */
+export const TITLE_OFF = NAME_CLEAR * 2
 /** How much of a name's width the breakpoint's sign of its own shape may cover where the name stands beside that sign: its beginning, and no more than this. */
 export const NAME_SIGN_COVERS = 1 / 3
 /** The line of a shape hangs this far under a readable name that stands under the shape (`BADGE_UNDER`). */
@@ -579,6 +584,42 @@ export function namePlaces(ask: NameAsk, stack = false, room: Box | null = null,
   return places
 }
 
+/** So many places are tried for the title of a zone each time round it, at even distances. */
+const ROUND = 48
+/** So many titles look round their zones at the most, the first in the order of the names. */
+const ROUND_TITLES = 60
+
+/**
+ * The places of the title of a zone round the zone as it is seen, for a title that none of its four places takes:
+ * first as clear of the zone as a name is of its shape, then half over its edge, and those nearest its north-west
+ * corner first. Each is an 'above' with an `out` of its own (`NamePut.out`).
+ */
+export function placesRound(ask: NameAsk): Array<{ place: 'above'; box: Box; out: number }> {
+  const { corners, mark } = ask
+  if (corners?.length !== 4) return []
+  const block = mark?.drawn ?? ask
+  return [NAME_CLEAR, -block.height / 2].flatMap((off, turn) => onceRound(corners, block, off).map(({ box, at }) => ({ place: 'above' as const, box, out: (turn * ROUND + at + 1) * ROUND_STEP })))
+    .filter(({ box }) => !mark || !boxesMeet(box, mark.box, NAME_AIR))
+}
+
+/** Where a block of this size goes round a figure of four corners, `off` pixels from it, nearest the first corner first; `at`: which it is on the way round. */
+function onceRound(corners: readonly Pt[], { width, height }: { width: number; height: number }, off: number): Array<{ box: Box; at: number }> {
+  // The middle of the block goes along the outline of the figure grown by half the block.
+  const [wide, high] = [width / 2 + off, height / 2 + off]
+  const way = convexHull(corners.flatMap(({ x, y }) => [{ x: x - wide, y: y - high }, { x: x + wide, y: y - high }, { x: x + wide, y: y + high }, { x: x - wide, y: y + high }]))
+  const long = way.map((from, at) => Math.hypot(way[(at + 1) % way.length].x - from.x, way[(at + 1) % way.length].y - from.y))
+  const all = long.reduce((sum, side) => sum + side, 0)
+  const [first] = corners
+  let [side, gone] = [0, 0]
+  return Array.from({ length: ROUND }, (_, at) => {
+    const along = (all * at) / ROUND
+    while (side < way.length - 1 && gone + long[side] < along) gone += long[side++]
+    const [from, to, share] = [way[side], way[(side + 1) % way.length], (along - gone) / Math.max(long[side], 1e-6)]
+    const [x, y] = [from.x + (to.x - from.x) * share, from.y + (to.y - from.y) * share]
+    return { box: { x: Math.round(x - width / 2), y: Math.round(y - height / 2), width, height }, at, away: Math.hypot(x - first.x, y - first.y) }
+  }).sort((a, b) => a.away - b.away)
+}
+
 /* ------------------------------------------------------------------- geometry */
 
 const rightOf = (box: Box): number => box.x + box.width
@@ -588,6 +629,9 @@ const bottomOf = (box: Box): number => box.y + box.height
 export function boxesMeet(a: Box, b: Box, apart = 0): boolean {
   return a.x < rightOf(b) + apart && rightOf(a) + apart > b.x && a.y < bottomOf(b) + apart && bottomOf(a) + apart > b.y
 }
+
+/** A box with so many pixels more on each side. */
+const grown = ({ x, y, width, height }: Box, by: number): Box => ({ x: x - by, y: y - by, width: width + by * 2, height: height + by * 2 })
 
 /** How much of two boxes lies on each other, in square pixels. */
 export function overlapArea(a: Box, b: Box): number {
@@ -630,6 +674,11 @@ function readAsOne(a: Box, b: Box): boolean {
 function pushedOut(side: { place: NamePlace; box: Box }, out: number): Box {
   const { place, box } = side
   return { x: box.x + (place === 'right' ? out : place === 'left' ? -out : 0), y: box.y + (place === 'under' ? out : place === 'over' ? -out : 0), width: box.width, height: box.height }
+}
+
+/** The box of a name that stands `out` pixels beyond one of its places, or of a title at that place round its zone. */
+function outAt(ask: NameAsk, side: { place: NamePlace; box: Box }, out: number): Box {
+  return (out > 0 && side.place === 'above' ? placesRound(ask).find((round) => round.out === out)?.box : undefined) ?? pushedOut(side, out)
 }
 
 /** True when a box is nearer than `apart` to a disc. */
@@ -705,6 +754,8 @@ export const NAME_ON_PILE = 4
  */
 export const NAME_FAR_STEP = 4
 export const NAME_FAR = 28
+/** From one place of a title round its zone (`placesRound`) to the next in `NamePut.out`: more than a name is taken to glide by (`samePlace`). */
+const ROUND_STEP = NAME_FAR_STEP + 1
 
 /** A sign of what work waits for as it stands in the drawing (`signPlace` of waitSource.ts). */
 export interface NameSign {
@@ -1058,7 +1109,7 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
   }
   /** For a name whose own tag gave way in a single picture: the place meets a tag that stays. */
   const onTagsThatStand = (id: ID, box: Box): boolean => stage.tagsStand?.clear.has(id) === true && stage.tagsStand.boxes.some((tag) => boxesMeet(box, tag, air))
-  const withAir = (box: Box): Box => ({ x: box.x - air, y: box.y - air, width: box.width + air * 2, height: box.height + air * 2 })
+  const withAir = (box: Box): Box => grown(box, air)
   /** For a name that a shape hides: the place meets a name that stays as it is drawn. */
   const onNameThatStays = ({ behind }: NameAsk, box: Box): boolean => behind === true && !!stay && stay.near(withAir(box)).some((words) => boxMeetsQuad(box, words, air))
   const meetsWords = (box: Box): boolean => wordCells?.near(withAir(box)).some((words) => boxesMeet(box, words, air)) ?? false
@@ -1169,6 +1220,22 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
    * that is seen from its end the next one's always is.
    */
   const besideIts = (ask: NameAsk, place: NamePlace, box: Box): boolean => (inDepth || ask.behind === true) && (place === 'right' || place === 'left') && offOthers(ask, box)
+  /** The turn of the titles that found no place in their own, after every name. */
+  let last = false
+  /** Of those, the turn of the ones that found none there either: nearer to a shape that has its own name beside it, and nearer to their zone still. */
+  let closer = false
+  const STRANGER = 'at a shape outside its zone'
+  /** What each shape that was asked about stands on, itself first. */
+  const grounded = new Map<ID, ID[]>()
+  /** Whether a shape stands in a zone: on its floor, or on a shape that does. */
+  const inZone = ({ id, box }: NameStage['shapes'][number], zone: ID): boolean => {
+    let own = grounded.get(id)
+    if (!own) grounded.set(id, (own = [id, ...cells.near(box).flatMap((other) => (other.id !== id && standsOn(id, other.id) ? [other.id] : []))]))
+    return own.some((one) => standsOn(one, zone))
+  }
+  /** Whether the title of a zone at a place lies on a shape outside the zone or right at it, in the 3D view: it would be read as that shape's name. */
+  const atStranger = (ask: NameAsk, box: Box): boolean =>
+    ask.lies === 'corner' && inDepth && cells.near(grown(box, TITLE_OFF)).some((shape) => shape.body !== undefined && boxMeetsQuad(box, outlineOf(shape), closer && names.has(shape.id) ? NAME_CLEAR + 1 : TITLE_OFF) && !inZone(shape, ask.id))
   /** Where the line of a name's shape hangs under the name, and whether it has room there. */
   const lineUnder = (ask: NameAsk, box: Box): Box | null => {
     if (!ask.line) return null
@@ -1241,6 +1308,8 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
       const had = first ? places.findIndex((entry) => entry.place === first) : -1
       if (had > 0) places.unshift(...places.splice(had, 1))
     }
+    // A title in hand stays at the place round its zone that it stands at.
+    if (ask.hand && ask.was === 'above' && ask.wasOut) places.unshift(...placesRound(ask).filter(({ out }) => out === ask.wasOut))
     // Beside its own shape's sign a name tries the box it stands at, then every slide, the longest first.
     const beside = places.findIndex((entry) => entry.place === 'by-sign')
     const over = places.find((entry) => entry.place === 'over')
@@ -1284,6 +1353,8 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
                 ? 'where another name stands'
                 : !nearest(ask, box) && !besideIts(ask, place, box)
                 ? 'nearer another shape'
+                : atStranger(ask, box)
+                  ? STRANGER
                 : !coversLittle(ask, box) || (apart === true && !offOthers(ask, box))
                   ? 'a third of another shape'
                   : onLines(box, ask.id, !stacked)
@@ -1295,6 +1366,11 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
       if (other !== null) {
         reason = 'on another shape'
         keptOff.set(ask.id, other)
+      }
+      // It waits until every name has had its turn: a title that has to leave its place takes that of no shape's name.
+      if (reason === STRANGER && !last) {
+        why.set(ask.id, `${kept}${kept === '' ? '' : '; '}${place}: ${reason}`)
+        return false
       }
       if (reason === null && apart === 'first' && (place === 'face' || place === 'corner' ? !offOthers(ask, box) : touchesOther(ask, box))) {
         ;(offOthers(ask, box) ? edges : touching).push({ place, box, hung, out })
@@ -1323,7 +1399,7 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
     if (!at) return false
     const out = ask.wasOut ?? 0
     // One that stands further out with its hairline keeps that distance.
-    const entry = at.place === 'by-sign' ? at : { place: at.place, box: pushedOut(at, out) }
+    const entry = at.place === 'by-sign' ? at : { place: at.place, box: outAt(ask, at, out) }
     const stacked = !!ask.line && entry.place === 'under'
     air = 0
     const hung = stacked ? lineUnder(ask, entry.box) : null
@@ -1335,7 +1411,7 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
   }
   /** A place is free for a name in hand (3.3): by the frame and what stands before it; `own`: nearest its own shape too, and not on the body of another. */
   const freeInHand = (ask: NameAsk, box: Box, own: boolean, under: readonly Box[] = NO_ROOMS): boolean =>
-    inside(box) && !underFloor(ask, box) && !onFixed(box, ask.id, under) && !onTagsThatStand(ask.id, box) && !onNameThatStays(ask, box) && !onNames(box, ask.id) && (!own || (nearest(ask, box) && onBodyOf(ask, box) === null))
+    inside(box) && !underFloor(ask, box) && !onFixed(box, ask.id, under) && !onTagsThatStand(ask.id, box) && !onNameThatStays(ask, box) && !onNames(box, ask.id) && (!own || (nearest(ask, box) && onBodyOf(ask, box) === null && !atStranger(ask, box)))
   /**
    * A name in hand stands on the words of a connector where it stood before it was in hand, and while the view turns:
    * pointing at a shape moves no name.
@@ -1367,7 +1443,7 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
       const stood = other.onTwoLines?.stands ? askedOnTwoLines(other) : other
       if (!stood.was) continue
       const stands = namePlaces(stood, stack, roomOf(stood.id)).find((entry) => entry.place === stood.was)
-      if (stands) standing.push({ id: stood.id, box: inDepth ? pushedOut(stands, stood.wasOut ?? 0) : stands.box })
+      if (stands) standing.push({ id: stood.id, box: inDepth ? outAt(stood, stands, stood.wasOut ?? 0) : stands.box })
     }
     return standing
   }
@@ -1421,6 +1497,19 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
     for (let out = NAME_FAR_STEP; out <= NAME_FAR; out += NAME_FAR_STEP) for (const side of sides) if (side !== kept && takes(side, out)) return true
     return false
   }
+  /**
+   * The title of a zone that none of its four places takes, outside an edge of its zone, in the 3D view: the first of
+   * those places that is free (`placesRound`), and the one that it stands at before the rest. `only`: at that one alone.
+   */
+  const roundIts = (ask: NameAsk, only?: number): boolean => {
+    if (ask.lies !== 'corner' || !inDepth) return false
+    const places = placesRound(ask).filter(({ out }) => only === undefined || out === only)
+    return places.some(({ place, box, out }) => {
+      if (barredAt(ask, place, out) || !inside(box) || underFloor(ask, box) || onFixed(box, undefined, withOwnNotes(ask.id, NO_ROOMS)) || onTagsThatStand(ask.id, box) || onNames(box, ask.id) || (settling && onOneAway(box, ask.id))) return false
+      if (atStranger(ask, box) || onBodyOf(ask, box) !== null || !coversLittle(ask, box) || onLines(box, ask.id, true)) return false
+      return settles(ask, box, () => put(ask, place, box, false, null, false, out))
+    })
+  }
   /** The hairline of a name that stands further out runs to its shape over the body of no other shape and over no other name. */
   const lineIsClear = (ask: NameAsk, place: NamePlace, box: Box): boolean => {
     const { x, y, width, height } = ask.shape
@@ -1469,7 +1558,7 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
    * name; a sign's words under the wrong name, and two names on each other, say what is not so.
    */
   const liesOn = (ask: NameAsk, box: Box): number => {
-    const aired: Box = { x: box.x - NAME_AIR, y: box.y - NAME_AIR, width: box.width + NAME_AIR * 2, height: box.height + NAME_AIR * 2 }
+    const aired = grown(box, NAME_AIR)
     let on = Math.max(0, box.width * box.height - overlapArea(box, { x: 0, y: 0, width: frame.width, height: frame.height })) * 4
     if (underFloor(ask, box)) on += box.width * box.height * 4
     const own = ownBarOf(ask.id)
@@ -1560,17 +1649,22 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
   const stays = (ask: NameAsk, home = false): boolean => {
     offWords.delete(ask.id)
     const out = inDepth ? ask.wasOut : 0
-    if (!out && ordinary(ask, [ask.was], NO_ROOMS, inDepth)) return true
+    if (!out && ordinary(ask, [ask.was], NO_ROOMS, inDepth)) {
+      if (outOfCorner(ask, ask.was) && !home && !opts.still) uneasy.push(ask)
+      return true
+    }
     if (!inDepth) return false
-    const asItStood = (): boolean => (!!ask.was && !!out && besideWithLine(ask, { place: ask.was, out })) || ordinary(ask, [ask.was])
+    const asItStood = (): boolean => (!!ask.was && !!out && (besideWithLine(ask, { place: ask.was, out }) || roundIts(ask, out))) || ordinary(ask, [ask.was])
     if (!asItStood() && !onLeastWords(ask, asItStood)) return false
     if (!home && !opts.still) uneasy.push(ask)
     return true
   }
-  /** The names that stand on another shape, on words or further out, since they stood there. */
+  /** The title of a zone stands elsewhere than in its corner in the 3D view: it goes back once the corner is free. */
+  const outOfCorner = (ask: NameAsk, place: NamePlace | null | undefined): boolean => inDepth && ask.lies === 'corner' && !!place && place !== 'corner'
+  /** The names that stand on another shape, on words, further out or, a title, out of its corner, since they stood there. */
   const uneasy: NameAsk[] = []
-  /** How far a place is from a free one at the shape itself: further out, on another shape, on words. */
-  const amiss = (ask: NameAsk, { box, out = 0 }: NamePut): number => (meetsWords(box) ? 3 * NAME_FAR : touchesOther(ask, box) ? 2 * NAME_FAR : out)
+  /** How far a place is from a free one at the shape itself: further out, on another shape, on words. A title out of its corner is a little amiss. */
+  const amiss = (ask: NameAsk, { place, box, out = 0 }: NamePut): number => (meetsWords(box) ? 3 * NAME_FAR : touchesOther(ask, box) ? 2 * NAME_FAR : out) + (outOfCorner(ask, place) ? 0.5 : 0)
   const takeOff = (name: NamePut): void => {
     take(name)
     if (name.line) unhang(name.id)
@@ -1582,7 +1676,7 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
       const stood = names.get(ask.id)
       if (!stood) continue
       takeOff(stood)
-      finds(ask)
+      if (!outOfCorner(ask, stood.place) || !ordinary(ask, ['corner'], NO_ROOMS, true)) finds(ask)
       const found = names.get(ask.id)
       if (found && amiss(ask, found) < amiss(ask, stood)) continue
       if (found) takeOff(found)
@@ -1679,6 +1773,17 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
     if (!waits(two)) continue
     const onOne = why.get(two.id)
     if (!finds(two) && onOne !== undefined) why.set(two.id, `${onOne}; on two lines: ${why.get(two.id)}`)
+  }
+  // The titles that found none of their places take what room is left round their zones, once every name
+  // has had its turn: a title takes no place that the name of a shape would have.
+  if (inDepth) {
+    const left = (titles: readonly NameAsk[], stands: (ask: NameAsk) => boolean): NameAsk[] => titles.filter((ask) => ordinaryShown() >= most || !stands(ask))
+    last = true
+    let round = left(asks.filter((ask) => ask.lies === 'corner' && mine(ask)), finds).slice(0, ROUND_TITLES)
+    round = left(round, (ask) => roundIts(ask))
+    closer = true
+    left(round, (ask) => roundIts(ask))
+    last = closer = false
   }
   return layout
 }

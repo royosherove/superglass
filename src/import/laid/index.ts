@@ -1,15 +1,16 @@
 import { layoutDiagram, pastAFile, ZonesTooDeep } from '../../api/layout'
 import type { LayoutOptions } from '../../api/layout'
-import { conceptById, createDocument, createEdge, createLayer, createNode, KINDS } from '../../model/defaults'
+import { conceptById, createDocument, createEdge, createLayer, createNode, KINDS, nodeLabelPlacement } from '../../model/defaults'
 import type { ConceptSpec } from '../../model/defaults'
 import { DEFAULT_FACTORY_DOC } from '../../model/factory'
 import { footprintBounds } from '../../model/geometry'
 import { cleanText, cutTo } from '../../model/line'
+import { ownCopy } from '../../model/ownCopy'
 import type { ArchDocument, EdgeItem, EdgeStyle, ID, Layer, NodeItem } from '../../model/types'
 import { drawingNameOf } from '../drawingName'
 import { labelSigns } from '../labelSigns'
 import { IMPORT_LIMITS } from '../limits'
-import type { LeftOut, Refused } from '../result'
+import type { LaidAs, LeftOut, Refused } from '../result'
 import type { Drawn, End, Side, Sign } from './drawn'
 import { LAID_LIMITS } from './limits'
 import { seated } from './seat'
@@ -126,21 +127,40 @@ function longerSide(doc: ArchDocument): number {
 }
 
 /**
+ * How far the name under each shape reaches past it, measured once for all arrangements, in the order given until
+ * `LAID_LIMITS.nameCharactersInAll` are measured: a later name has the gap alone.
+ */
+function namesUnder(doc: ArchDocument, nameReach: NonNullable<LaidAs['nameReach']>): ReadonlyMap<ID, number> {
+  let room: number = LAID_LIMITS.nameCharactersInAll
+  const reach = new Map<ID, number>()
+  for (const node of Object.values(doc.nodes)) {
+    if (nodeLabelPlacement(node) !== 'below') continue
+    room -= node.label.length
+    if (room < 0) break
+    reach.set(node.id, nameReach(node))
+  }
+  return reach
+}
+
+/**
  * The diagram of a drawing whose file says no places (Mermaid, DOT, PlantUML, D2): named as the file without its
  * ending, on one layer, in the app's own colours, with ids of its own in the order given (`n1`, `z1`, `e1`).
  * A shape or a zone that names a concept is that shape of its pack, in
  * its plain outline whatever the icon set. Every shape gets its size here (`laidSize`), is seated in its zone
- * (`seated`), and the whole drawing is laid out once by the layout of the app, along `direction`. Where that flow
+ * (`seated`), and the whole drawing is laid out once by the layout of the app, along `direction`, with room for the
+ * names that are written under shapes where `nameReach` is handed (`namesUnder`). Where that flow
  * does not fit a file (one zone longer than a side may be) or is longer than `LAID_LIMITS.longestFlow`, the
  * drawing is laid out in equal cells too, from the same first places: of two that fit a file the shorter by its
- * longer side is kept, and a drawing that fits neither way is refused as too wide. A label longer than a diagram
+ * longer side is kept. A drawing that fits neither way with the room for its names is laid out without it, and one
+ * that does not fit then either is refused as too wide. A drawing that stands along its connectors is then made clearer
+ * where `clearer` is handed; an end that keeps the side that the file names is not turned. A label longer than a diagram
  * keeps is cut.
  *
  * `leftOut`: what the app does not take of the drawing: the labels that were cut (`notRead`), and the connectors that named a side
  * which the laid drawing does not agree with (`layoutHints`): such an end is left to the app, so that no side sends a connector
  * round its own shape. A connector may end on a zone.
  */
-export function laidOut(fileName: string, drawn: Drawn): { doc: ArchDocument; leftOut: LeftOut[] } | { refused: Refused } {
+export function laidOut(fileName: string, drawn: Drawn, { nameReach, clearer }: LaidAs = {}): { doc: ArchDocument; leftOut: LeftOut[] } | { refused: Refused } {
   const refused = refusal(drawn)
   if (refused) return { refused }
 
@@ -178,23 +198,45 @@ export function laidOut(fileName: string, drawn: Drawn): { doc: ArchDocument; le
   })
 
   const seatedAt = standingOf(doc)
-  const arranged = (strategy?: LayoutOptions['strategy']): { at: Standing; fits: boolean; longest: number } => {
-    stand(doc, seatedAt)
-    layoutDiagram(doc, { layerIds: [layer.id], grid: doc.settings.gridSize, direction: drawn.direction, ...(strategy && { strategy }) })
-    return { at: standingOf(doc), fits: fitsAFile(doc), longest: longerSide(doc) }
-  }
-  try {
-    const flow = arranged()
-    if (!flow.fits || flow.longest > LAID_LIMITS.longestFlow) {
-      const cells = arranged('grid')
-      if (!flow.fits && !cells.fits) return { refused: { kind: 'tooWide' } }
-      // The document stands in cells now: the flow comes back where it fits and the cells do not, or are no shorter.
-      if (flow.fits && (!cells.fits || flow.longest <= cells.longest)) stand(doc, flow.at)
+  const optionsWith = (names: ReadonlyMap<ID, number>): LayoutOptions => ({ layerIds: [layer.id], grid: doc.settings.gridSize, direction: drawn.direction, nameReach: ({ id }) => names.get(id) ?? 0 })
+  /** Lays the drawing out along its connectors or in cells, and says which stands: null where neither fits a file. */
+  const laid = (names: ReadonlyMap<ID, number>): 'flow' | 'cells' | null => {
+    const arranged = (strategy?: LayoutOptions['strategy']): { at: Standing; fits: boolean; longest: number } => {
+      stand(doc, seatedAt)
+      layoutDiagram(doc, { ...optionsWith(names), ...(strategy && { strategy }) })
+      return { at: standingOf(doc), fits: fitsAFile(doc), longest: longerSide(doc) }
     }
+    const flow = arranged()
+    if (flow.fits && flow.longest <= LAID_LIMITS.longestFlow) return 'flow'
+    const cells = arranged('grid')
+    // The document stands in cells now: the flow comes back where it fits and the cells do not, or are no shorter.
+    if (flow.fits && (!cells.fits || flow.longest <= cells.longest)) {
+      stand(doc, flow.at)
+      return 'flow'
+    }
+    return cells.fits ? 'cells' : null
+  }
+  let names: ReadonlyMap<ID, number> = nameReach ? namesUnder(doc, nameReach) : new Map()
+  let stands: ReturnType<typeof laid>
+  try {
+    stands = laid(names)
+    if (!stands && names.size > 0) {
+      names = new Map()
+      stands = laid(names)
+    }
+    if (!stands) return { refused: { kind: 'tooWide' } }
   } catch (error) {
     if (error instanceof ZonesTooDeep) return { refused: { kind: 'tooDeep' } }
     throw error
   }
   const lostASide = Object.values(doc.edges).filter(({ source, target }) => [leftToTheApp(doc, source, target), leftToTheApp(doc, target, source)].includes(true)).length
-  return { doc, leftOut: [...(cut > 0 ? [{ kind: 'notRead', count: cut }] : []), ...(lostASide > 0 ? [{ kind: 'layoutHints', count: lostASide }] : [])] }
+  const madeClearer = (): ArchDocument | null => {
+    if (!clearer || stands !== 'flow') return null
+    const seated = ownCopy(doc)
+    stand(seated, seatedAt)
+    const free = Object.values(doc.edges).filter(({ source, target }) => source.side === 'auto' && target.side === 'auto')
+    const made = clearer(doc, seated, optionsWith(names), free.map(({ id }) => id))
+    return made && fitsAFile(made) ? made : null
+  }
+  return { doc: madeClearer() ?? doc, leftOut: [...(cut > 0 ? [{ kind: 'notRead', count: cut }] : []), ...(lostASide > 0 ? [{ kind: 'layoutHints', count: lostASide }] : [])] }
 }

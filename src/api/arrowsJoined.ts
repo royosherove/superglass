@@ -1,6 +1,6 @@
 import { labelBox } from '../geometry/connectorText'
 import type { RoutedEdge } from '../geometry/routeTypes'
-import { getRoutes } from '../geometry/routing'
+import { getRoutes, ROUTE_METRICS } from '../geometry/routing'
 import type { Rect2 } from '../model/geometry'
 import { connectorTextSize } from '../model/textSize'
 import type { ArchDocument, EdgeItem, ID, Vec3 } from '../model/types'
@@ -11,21 +11,23 @@ import { drawnConnectors } from './connectorCrossings'
  * lines as they are drawn, the check and the tidying of connectors alike.
  *
  * Connectors that share their last stretch into a shape read as a bracket, and most drawings have some: nothing is
- * said of those. Two ways to meet do not read:
+ * said of those. Three ways to meet do not read:
  *  - IN THE WORDS: a connector comes onto the line of another where the words of that one stand. Its last stretch,
  *    with its arrow, is then the line of the other: it seems to point at the words.
  *  - AT ONE POINT: a connector arrives at a shape where another leaves it, so its arrowhead lies on the start of
  *    that line.
+ *  - ONE BEHIND THE OTHER: a connector that arrives and one that leaves turn away from the same side of a shape, a
+ *    lane or two apart, and run on along one line in opposite directions. The two read as one line that passes the shape by.
  */
 
 type EndName = 'source' | 'target'
 
-interface Spot {
+export interface Spot {
   x: number
   z: number
 }
 
-/** An end of a connector, and its corners on the plan from there on: a riser between two layers has no length there. */
+/** An end of a connector, and its corners on the plan from there on. */
 interface End {
   name: EndName
   shape: ID
@@ -42,13 +44,13 @@ export interface DrawnArrow {
   words: Rect2 | null
 }
 
-export type JoinWay = 'in-words' | 'at-one-point'
+export type JoinWay = 'in-words' | 'at-one-point' | 'one-behind-the-other'
 
 export interface Join {
   way: JoinWay
   /** The connector that arrives at the shape. */
   arrives: EdgeItem
-  /** The one whose words it comes onto, or that leaves where it arrives. */
+  /** The one whose words it comes onto, that leaves where it arrives, or that runs on along its line. */
   other: EdgeItem
   /** The shape where the two meet. */
   shape: ID
@@ -57,9 +59,35 @@ export interface Join {
 /** How far apart two lines, or two ends, may lie and still be drawn as one: about the width of a line. */
 const AS_ONE = 3
 
+/** So far apart at a shape at the most are two lines that read as one behind the other: two of the lanes that connectors on one side stand in. */
+const NO_GAP = 2 * ROUTE_METRICS.laneSpacing
+
+/** Whether a line goes on straight from one corner over the next to a third. */
+function goesOn(from: Spot, over: Spot, to: Spot): boolean {
+  const [ax, az, bx, bz] = [over.x - from.x, over.z - from.z, to.x - over.x, to.z - over.z]
+  return ax * bx + az * bz > 0 && Math.abs(ax * bz - az * bx) <= STRAIGHT * Math.hypot(ax, az) * Math.hypot(bx, bz)
+}
+
+/** The sine of the angle below which two legs are one straight line. */
+const STRAIGHT = 1e-3
+
+/** The corners of a route on the plan, its two ends included: a riser between two layers has no length there, and where a line goes straight on there is no corner. */
+export function cornersOf(points: readonly Vec3[]): Spot[] {
+  const corners: Spot[] = []
+  for (const { x, z } of points) {
+    const here = { x, z }
+    const last = corners.at(-1)
+    if (last && apart(last, here) < 1) continue
+    const before = corners.at(-2)
+    if (last && before && goesOn(before, last, here)) corners.pop()
+    corners.push(here)
+  }
+  return corners
+}
+
 /** A connector by the corner points of its route, from its source to its target. A loop meets nobody: it stands at one shape. */
 export function arrowOf(edge: EdgeItem, points: readonly Vec3[], words: Rect2 | null): DrawnArrow {
-  const corners = points.filter((point, at) => at === 0 || Math.hypot(point.x - points[at - 1].x, point.z - points[at - 1].z) >= 1)
+  const corners = cornersOf(points)
   if (corners.length < 2 || edge.source.nodeId === edge.target.nodeId) return { edge, ends: [], words }
   return {
     edge,
@@ -91,10 +119,25 @@ const holds = (box: Rect2, { x, z }: Spot): boolean => x > box.minX && x < box.m
 
 /** How an end meets one of another connector at their shape, where the first arrives there. */
 function joinOf(end: End, other: End, words: Rect2 | null): JoinWay | null {
-  if (!end.head || apart(end.corners[0], other.corners[0]) > AS_ONE) return null
+  if (!end.head) return null
+  const leaves = other.name === 'source' && !other.head
+  if (apart(end.corners[0], other.corners[0]) > AS_ONE) return leaves && oneBehindTheOther(end.corners, other.corners) ? 'one-behind-the-other' : null
   const off = words && comesOff(end.corners, other.corners)
   if (words && off && holds(words, off)) return 'in-words'
-  return other.name === 'source' && !other.head ? 'at-one-point' : null
+  return leaves ? 'at-one-point' : null
+}
+
+/** Whether two ways that turn a corner near their shape run on from there along one line, away from each other. */
+function oneBehindTheOther([, a, toA]: readonly Spot[], [, b, toB]: readonly Spot[]): boolean {
+  if (!toA || !toB) return false
+  const gap = apart(a, b)
+  if (gap > NO_GAP + AS_ONE) return false
+  const [first, second] = [apart(a, toA), apart(b, toB)]
+  const way = { x: (toA.x - a.x) / first, z: (toA.z - a.z) / first }
+  // The second goes back along the way of the first, from behind where that one starts.
+  const opposite = way.x * (toB.x - b.x) + way.z * (toB.z - b.z) <= -second * (1 - STRAIGHT)
+  const beside = Math.abs(way.x * (b.z - a.z) - way.z * (b.x - a.x))
+  return opposite && beside <= AS_ONE && way.x * (b.x - a.x) + way.z * (b.z - a.z) <= AS_ONE
 }
 
 /** Whether two connectors join the same two shapes: there and back, or both the same way. */

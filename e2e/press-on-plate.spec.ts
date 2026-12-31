@@ -113,3 +113,60 @@ test('a name that is read where it lies is its shape’s to press, as one on a p
   await page.mouse.click(at.x, at.y)
   expect((await inHand(page)).selected).toEqual(['Baker'])
 })
+
+/** The connectors of the drawing, each as "from > to". */
+const joined = (page: Page) =>
+  page.evaluate(() => {
+    const { nodes, edges } = window.__app.useDoc.getState().doc
+    return (Object.values(edges) as Array<{ source: { nodeId: string }; target: { nodeId: string } }>).map((edge) => `${nodes[edge.source.nodeId].label} > ${nodes[edge.target.nodeId].label}`)
+  })
+
+/** Stands the bakery's Oven and Counter in a zone, and lets the view come to rest again. */
+async function inAKitchen(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const { useDoc, useUI } = window.__app
+    useDoc.getState().addNode({ kind: 'zone', layerId: useDoc.getState().doc.layers[0].id, x: 360, z: 0, size: { width: 420, depth: 460 }, label: 'Kitchen' })
+    useUI.getState().clearSelection()
+    window.__app.runCommand('view.fit')
+  })
+  await viewAtRest(page)
+}
+
+const plateIsUp = (page: Page, label: string) => expect.poll(async () => (await plateOf(page, label)) !== null).toBe(true)
+
+for (const view of ['3d', 'flat'] as const) {
+  test(`a connector of the Connector tool ends at the shape on whose name it is let go, not at the zone behind it: ${view}`, async ({ page }) => {
+    await bakery(page)
+    await inAKitchen(page)
+    if (view === 'flat') {
+      await page.evaluate(() => window.__app.useUI.getState().setViewMode('2d'))
+      await page.evaluate(() => window.__app.runCommand('view.fit'))
+      await viewAtRest(page)
+      await page.evaluate(() => window.__app.bridge.camera.zoomTo(35, { animate: false }))
+      await viewAtRest(page)
+    }
+    await plateIsUp(page, 'Oven')
+    await page.evaluate(() => window.__app.runCommand('tool.connect'))
+    const from = await page.evaluate(() => {
+      const { bridge, useDoc } = window.__app
+      const baker = (Object.values(useDoc.getState().doc.nodes) as Array<{ label: string; position: { x: number; z: number } }>).find((node) => node.label === 'Baker')!
+      const { camera, gl, scene } = bridge.root!
+      const { left, top, width, height } = gl.domElement.getBoundingClientRect()
+      const point = scene.position.clone().set(baker.position.x, 0, baker.position.z).project(camera)
+      return { x: left + ((point.x + 1) / 2) * width, y: top + ((1 - point.y) / 2) * height }
+    })
+    const to = middle((await plateOf(page, 'Oven'))!.box)
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 3 })
+    await page.mouse.move(to.x, to.y, { steps: 3 })
+    // Its shape is lit while the pointer is on the name.
+    const lit = await page.evaluate(async () => {
+      const { useVisuals } = await import(/* @vite-ignore */ '/src/scene/interaction/visuals.ts' as string)
+      return window.__app.useDoc.getState().doc.nodes[useVisuals.getState().connection?.targetId]?.label
+    })
+    expect(lit).toBe('Oven')
+    await page.mouse.up()
+    await expect.poll(() => joined(page)).toEqual(['Baker > Oven'])
+  })
+}

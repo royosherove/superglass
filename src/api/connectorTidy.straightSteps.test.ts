@@ -3,9 +3,10 @@ import { getRoutes } from '../geometry/routing'
 import { createDocument, createEdge, createNode } from '../model/defaults'
 import type { ArchDocument, ID } from '../model/types'
 import { ticketToPullRequest } from '../samples/factory/ticketToPullRequest'
+import { cornersOf } from './arrowsJoined'
 import { countCrossings } from './connectorCrossings'
 import { measureDrawing, planTidy, tidied } from './connectorTidy'
-import { applyOps } from './ops'
+import { applyOps, createFromOps } from './ops'
 
 /**
  * A straight step: a right-angled connector between two shapes that face each other with nothing in between. A
@@ -44,6 +45,22 @@ const crossedBy = (lines: number): ArchDocument => {
   )
 }
 
+/** The counter and the till stand on one layer, and the van, below the counter in the flat view, on the next. */
+function betweenLayers(): ArchDocument {
+  const { doc } = createFromOps('bakery', [
+    { op: 'addLayer', name: 'Street' },
+    { op: 'addShape', id: 'Counter', concept: 'service', label: 'Counter', position: { x: 0, z: 0 } },
+    { op: 'addShape', id: 'Till', concept: 'service', label: 'Till', position: { x: -300, z: 0 } },
+    { op: 'addShape', id: 'Van', concept: 'service', label: 'Van', layer: 'Street', position: { x: 0, z: 360 } },
+    { op: 'connect', id: 'Van-Counter', from: 'Van', to: 'Counter' },
+    { op: 'connect', id: 'Till-Counter', from: 'Till', to: 'Counter' },
+  ])
+  return doc
+}
+
+/** How often a connector turns as the flat view draws it. */
+const bends = (doc: ArchDocument, id: ID): number => cornersOf(getRoutes(doc).get(id)!.points).length - 2
+
 describe('the straight steps of a tidy', () => {
   it('a step stays straight beside the way back, and no connector crosses another for it', () => {
     const doc = pressed(row(), true)
@@ -78,8 +95,25 @@ describe('the straight steps of a tidy', () => {
     expect([plan.after.label, plan.bent]).toEqual([0, 1])
   })
 
+  it('a step between two layers stays straight as the flat view draws it, beside a connector that comes in from the side', () => {
+    const doc = betweenLayers()
+    for (const whole of [false, true]) expect(bends(pressed(doc, whole), 'Van-Counter')).toBe(0)
+    // With the shapes on one layer the plan is the same.
+    for (const node of Object.values(doc.nodes)) node.layerId = doc.layers[0].id
+    for (const whole of [false, true]) expect(bends(pressed(doc, whole), 'Van-Counter')).toBe(0)
+  })
+
+  it('a step between two layers that is bent is led straight with nothing selected', () => {
+    const doc = betweenLayers()
+    doc.edges['Van-Counter'].target.side = 'e'
+    expect(bends(doc, 'Van-Counter')).toBeGreaterThan(0)
+    const plan = planTidy(doc, ids(doc), false)
+    expect(Object.keys(plan.edges)).toEqual(['Van-Counter'])
+    expect(bends(tidied(doc, plan), 'Van-Counter')).toBe(0)
+  })
+
   it('a second press changes nothing, with nothing selected and with everything', () => {
-    for (const build of [row, () => crossedBy(1), () => crossedBy(2)]) {
+    for (const build of [row, betweenLayers, () => crossedBy(1), () => crossedBy(2)]) {
       for (const whole of [false, true]) {
         const once = pressed(build(), whole)
         expect(planTidy(once, ids(once), whole).edges).toEqual({})
