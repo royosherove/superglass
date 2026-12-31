@@ -32,6 +32,9 @@ const BATCH = JSON.stringify([
   { op: 'connect', from: 'oven', to: 'shelf' },
 ])
 const ANOTHER = JSON.stringify([{ op: 'addShape', kind: 'box', id: 'till', label: 'Till' }])
+/** A batch with two stories and an explanation, and the line that says so of the drawing that went in its place. */
+const TOLD = JSON.stringify([{ op: 'addShape', kind: 'box', id: 'oven', label: 'Oven', explanation: 'Bakes at night.' }, { op: 'setScenario', scenario: 'Early bread' }, { op: 'setScenario', scenario: 'Late cakes' }])
+const GONE = '2 stories and 1 explanation of the earlier drawing are not in this one: the same undo brings them back.'
 const REFUSED_BATCH = JSON.stringify([{ op: 'addShape', kind: 'box', id: 'till', label: 'Till' }, { op: 'connect', from: 'till', to: 'nobody' }])
 
 async function said(args: string[], stdin = ''): Promise<{ exit: number; out: string; err: string }> {
@@ -93,6 +96,37 @@ describe('new --replace in a workspace folder', () => {
     expect((await inFolder(['new', 'Bakery', '--from-ops', '-', '--replace'], REFUSED_BATCH)).exit).toBe(EXIT.refused)
     expect(await readFile(fileOf('bakery'), 'utf8')).toBe(first)
     expect((await inFolder(['undo', 'bakery'])).err).toContain('There is nothing to undo')
+  })
+})
+
+describe('new --replace of a drawing with stories and explanations', () => {
+  it('says how many of them the new one has not, as a dry run does before, and undo brings them back', async () => {
+    await inFolder(['new', 'Bakery', '--from-ops', '-'], TOLD)
+    const first = await readFile(fileOf('bakery'), 'utf8')
+    const tried = await inFolder(['new', 'Bakery', '--from-ops', '-', '--replace', '--dry-run'], ANOTHER)
+    expect(tried.out).toBe(`Dry run: nothing was replaced. "bakery" in ${root} would hold 1 layer, 1 shape, 0 connectors (now: "Bakery", 1 layer, 1 shape, 0 connectors). 2 stories and 1 explanation of it are not in the new one.`)
+    expect((await inFolder(['new', 'Bakery', '--from-ops', '-', '--replace'], ANOTHER)).out.split('\n')[2]).toBe(GONE)
+    await inFolder(['undo', 'bakery'])
+    expect(await readFile(fileOf('bakery'), 'utf8')).toBe(first)
+  })
+
+  it('says it on a server and of a file too, and --json gives the counts', async () => {
+    server = await startServer({ dir: path.join(root, 'served'), port: 0, appDir: path.join(root, 'no-app'), watch: false })
+    const there = (args: string[], stdin?: string) => said([...args, '--server', server!.url], stdin)
+    await there(['new', 'Bakery', '--from-ops', '-'], TOLD)
+    expect((await there(['new', 'Bakery', '--from-ops', '-', '--replace'], ANOTHER)).out.split('\n')[2]).toBe(GONE)
+    const file = ['new', 'Plan', '--file', fileOf('plan'), '--from-ops', '-']
+    await said(file, TOLD)
+    expect(JSON.parse((await said([...file, '--replace', '--dry-run', '--json'], ANOTHER)).out).gone).toEqual({ stories: 2, explanations: 1 })
+    expect((await said([...file, '--replace'], ANOTHER)).out.split('\n')[2]).toBe(GONE)
+  })
+
+  it('says nothing where the new drawing has them all', async () => {
+    await inFolder(['new', 'Bakery', '--from-ops', '-'], TOLD)
+    const more = JSON.stringify([...JSON.parse(TOLD), ...JSON.parse(ANOTHER)])
+    const answer = JSON.parse((await inFolder(['new', 'Bakery', '--from-ops', '-', '--replace', '--json'], more)).out)
+    expect(answer).toMatchObject({ created: false, changed: true })
+    expect(answer).not.toHaveProperty('gone')
   })
 })
 

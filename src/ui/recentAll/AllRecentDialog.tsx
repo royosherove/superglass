@@ -6,6 +6,7 @@ import { openWorkspaceDiagram } from '../../remote'
 import { useUI } from '../../store/uiStore'
 import { inNewTab } from '../docTabs/openTabs'
 import { cx, Dialog, Kbd } from '../kit'
+import { rowMove } from '../kit/rowMove'
 import './recentAll.css'
 
 const TITLE = 'All recent diagrams'
@@ -43,8 +44,7 @@ function AllRecent() {
   }
   const onKeyDown = (e: KeyboardEvent): void => {
     if (e.metaKey || e.ctrlKey || e.altKey) return
-    const last = rows.length - 1
-    const to = e.key === 'ArrowDown' ? Math.min(current + 1, last) : e.key === 'ArrowUp' ? Math.max(current - 1, 0) : e.key === 'Home' ? 0 : e.key === 'End' ? last : null
+    const to = rowMove(e.key, current, rows.length)
     if (to === null) return
     e.preventDefault()
     setCurrent(to)

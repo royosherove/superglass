@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
+import { THE_3D_VIEW, THIS_DRAWING } from '../src/ui/settings/words.ts'
 import { openApp, openSettingsHeading, toSettingsTab } from './helpers.ts'
+import { partsBehind } from './settingsLookKit.ts'
 
 /**
  * Settings covers the middle of the drawing. A choice of "Look" whose change the drawing shows beside the window
@@ -13,11 +15,10 @@ const INTERFACES = { classic: 'sample=layered-system&mode=3d&shell=full', simple
 /** The least width of the stage, in pixels, that stays in sight at one side of Settings: 288 were measured in the classic interface and 340 in the simple one. */
 const STAGE_IN_SIGHT = 280
 
+/** The one part behind a heading of "Look" that draws no picture: the drawing beside the window shows its change. */
+const ON_THE_STAGE = 'drawingLook'
 /** The headings of "Look" and the parts behind each that draw a small picture. */
-const HEADINGS = [
-  ['This drawing', ['shapeTextSize', 'lineTextSize', 'layerTextSize']],
-  ['3D view', ['layerNames', 'sheetFit', 'loopArch']],
-] as const
+const HEADINGS = [THIS_DRAWING, THE_3D_VIEW].map((heading) => [heading, partsBehind(heading).filter((part) => part !== ON_THE_STAGE)] as const)
 
 /** The rows of the page that are asked for the stage, from under the bars to over the status line. */
 const ROWS = [200, 280, 360, 440, 520]

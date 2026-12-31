@@ -166,8 +166,14 @@ export function rectUnion(a: Rect2 | null, b: Rect2): Rect2 {
   }
 }
 
+/** Whether two rectangles meet; two that only touch at an edge do (`rectsOverlap`: those do not). */
 export function rectsIntersect(a: Rect2, b: Rect2): boolean {
   return a.minX <= b.maxX && a.maxX >= b.minX && a.minZ <= b.maxZ && a.maxZ >= b.minZ
+}
+
+/** Whether two rectangles lie on one another, or come nearer than `room` on both axes; two that only touch at an edge do not (`rectsIntersect`: those meet). */
+export function rectsOverlap(a: Rect2, b: Rect2, room = 0): boolean {
+  return a.minX < b.maxX + room && a.maxX > b.minX - room && a.minZ < b.maxZ + room && a.maxZ > b.minZ - room
 }
 
 /** True when the layer-plane point lies inside the node's (rotated) footprint rectangle. */

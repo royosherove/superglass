@@ -15,6 +15,8 @@ import { readNext } from '../../src/api/next'
 import type { NextFacts } from '../../src/api/next'
 import { otherNameSaid } from '../../src/api/otherName'
 import type { OtherNamed } from '../../src/api/otherName'
+import { goneClause, goneSaid, readGone } from '../../src/api/goneWith'
+import type { Gone } from '../../src/api/goneWith'
 import { runningAt } from '../../src/api/runningAt.mjs'
 import { endedWith, NONE_MADE, NONE_REPLACED } from '../../src/api/refusedEnds'
 import { otherIdSaid, takenSaid } from '../../src/api/takenId'
@@ -33,7 +35,7 @@ import { flag, list, number, readOps, text } from '../args'
 import type { Parsed } from '../args'
 import { openInBrowser, openerIsOff } from '../browser'
 import { ArchClient, defaultServerUrl } from '../client'
-import type { ReplacingDoor } from '../client'
+import type { CreatedDiagram, ReplacingDoor } from '../client'
 import { DIAGRAM_ARGUMENT, GLOBAL_HELP, identity } from '../command'
 import type { Command, Context, Outcome } from '../command'
 import { CliError, EXIT, toCliError, UsageError } from '../errors'
@@ -137,6 +139,8 @@ interface Made {
 /** What stood where a new drawing was laid with --replace. */
 interface Replaced {
   before: DocumentSummary
+  /** What of its stories and explanations is not in the new one. */
+  gone?: Gone
   /** False where the drawing that stood is this one: nothing was written. */
   changed: boolean
   /** The diagram as "undo" takes it. */
@@ -152,7 +156,7 @@ const REPLACES: ReplacingDoor = { replace: '--replace', taken: '--replace puts t
 
 /** What an answer to --replace says under --json: the same three words from a server, a folder and a file. */
 const replacedAnswer = (replace: boolean, replaced: Replaced | undefined): Record<string, unknown> =>
-  replace ? { created: replaced === undefined, changed: replaced?.changed ?? true, ...(replaced && { before: replaced.before }), ...(replaced?.copies && { copies: replaced.copies }) } : {}
+  replace ? { created: replaced === undefined, changed: replaced?.changed ?? true, ...(replaced && { before: replaced.before }), ...(replaced?.gone && { gone: replaced.gone }), ...(replaced?.copies && { copies: replaced.copies }) } : {}
 
 /** The key of an answer under --json that says which id was taken, where it was. */
 const takenKey = ({ taken }: { taken?: string }): { taken?: string } => (taken === undefined ? {} : { taken })
@@ -161,7 +165,7 @@ const takenKey = ({ taken }: { taken?: string }): { taken?: string } => (taken =
 function doneSaid({ where, summary, otherId = [], replaced }: Made): string[] {
   if (replaced === undefined) return [`Created ${where} (${counts(summary)})`, ...otherId]
   if (!replaced.changed) return [`${where} is this drawing already: nothing was written.`]
-  return [`Replaced ${where}: ${counts(summary)} (before: ${show(replaced.before.name)}, ${counts(replaced.before)}).`, `What was changed in it by hand is in the earlier state: ${commandName()} undo ${replaced.undo}`, ...(replaced.copies ? [replaced.copies.say] : [])]
+  return [`Replaced ${where}: ${counts(summary)} (before: ${show(replaced.before.name)}, ${counts(replaced.before)}).`, `What was changed in it by hand is in the earlier state: ${commandName()} undo ${replaced.undo}`, ...(replaced.gone ? [goneSaid(replaced.gone)] : []), ...(replaced.copies ? [replaced.copies.say] : [])]
 }
 
 /** What was put inside which shape, a line for each copy that the operations of a new drawing took: which diagram it is now, and what stayed in the original. */
@@ -170,7 +174,7 @@ const copiedSaid = ({ results = [], replaced }: Made): string[] => (replaced?.ch
 /** What a dry run says of a diagram: what would be made, or stand in the place of another. */
 function wouldSay({ where, summary, otherId = [], replaced }: Made): string {
   if (replaced === undefined) return ['Dry run: nothing was made. It would hold ' + counts(summary) + '.', ...otherId].join('\n')
-  return replaced.changed ? `Dry run: nothing was replaced. ${where} would hold ${counts(summary)} (now: ${show(replaced.before.name)}, ${counts(replaced.before)}).` : `Dry run: ${where} is this drawing already, so nothing would be written.`
+  return replaced.changed ? `Dry run: nothing was replaced. ${where} would hold ${counts(summary)} (now: ${show(replaced.before.name)}, ${counts(replaced.before)}).${replaced.gone ? ` ${goneClause(replaced.gone, 'it', 'the new one')}.` : ''}` : `Dry run: ${where} is this drawing already, so nothing would be written.`
 }
 
 /** The keys that say what was tried, under --json: no revision and no address, since nothing is there to open. */
@@ -278,6 +282,100 @@ const wearing = (args: Parsed): Array<{ op: 'setSettings'; brand: string }> => {
   return brand === undefined ? [] : [{ op: 'setSettings', brand }]
 }
 
+/** What was asked of `new`, whatever the door that it goes through: a file, a server or a folder. */
+interface Asked {
+  name: string
+  /** The name as a workspace holds one. */
+  nameHeld: string
+  id?: string
+  /** The operations, those of the brand with them. */
+  ops?: readonly unknown[]
+  worn: ReturnType<typeof wearing>
+  /** What was drawn here already, as of a factory folder: each door is handed the whole drawing. */
+  kept?: Drawn
+  replace: boolean
+  ifRevision?: number
+  strict: boolean
+  asking: boolean
+  otherName: (standing: OtherNamed) => string
+}
+
+/** The diagram as a file of its own. */
+async function madeInFile(ctx: Context, args: Parsed, file: string, { nameHeld, id, ops, worn, kept, replace, ifRevision, strict, asking }: Asked): Promise<Made> {
+  if (id !== undefined) throw new UsageError('--id names a diagram in a workspace. With --file, the file name is its name.', 'new')
+  noRevisions(ifRevision)
+  const target = path.resolve(ctx.io.cwd, expandHome(file, ctx.io.home))
+  const stands = await fileExists(target)
+  if (stands && !replace && !flag(args, 'force')) {
+    throw new CliError(`${pathSaid(target)} already exists. Use --force to replace it, or change it with "${commandName()} apply".`, EXIT.refused)
+  }
+  // Asked before anything is written: a file that would be a diagram's second one in its folder.
+  refuseSecondFile(path.dirname(target), target, 'new')
+  // Even with no operations, so that the first layer has the id operations promise (l1).
+  const brands = brandsOf(path.dirname(target))
+  const originals = await originalsBeside(target, ops ?? [])
+  const built = kept === undefined ? withEqualJoined(createFromOps(nameHeld, ops ?? [], { originals, brands, strict })) : worn.length === 0 ? kept : { ...withEqualJoined(applyOps(kept.doc, worn, { brands })) }
+  // What the reading of a file had to say comes before what the brand says.
+  const inKept = kept !== undefined && worn.length > 0 ? kept : { results: [], warnings: [] }
+  const placed = stands && replace ? await replaceFile(target, built.doc, ctx.io.cwd, asking) : undefined
+  if (placed === undefined && !asking) await writeDiagramFile(target, built.doc)
+  const { copies } = asking || placed?.changed === false ? {} : await new Workspace(path.dirname(target)).copiesAfter(fileStem(target), { after: placed?.doc ?? built.doc, originals, anew: true, results: built.results })
+  if (!asking && placed?.changed !== false) await copiesOfFileFollow(target)
+  const said = shown(target, ctx.io.cwd)
+  return {
+    json: { file: target, name: built.doc.name },
+    where: said,
+    replaced: placed && { ...placed, undo: toCopy(said, '<the file>', LONGEST_PATH), copies: copiesTyped(copies, folderTyped(path.dirname(target))) },
+    summary: summarize(placed?.doc ?? built.doc),
+    results: ops === undefined ? undefined : [...inKept.results, ...built.results],
+    warnings: [...inKept.warnings, ...built.warnings],
+    hint: addToItWith(said),
+    drawing: toCopy(said, '<the file>', LONGEST_PATH),
+    next: built.next,
+  }
+}
+
+/** What a server and a folder answer of a diagram alike. */
+const inWorkspace = (created: Pick<CreatedDiagram, 'id' | 'results' | 'taken' | 'before' | 'gone' | 'changed' | 'copies'> & { warnings: string[] }, kept: Drawn | undefined, globals: Context['globals']) => ({
+  otherId: otherIdSaid(created),
+  results: kept === undefined ? created.results : [...kept.results, ...(created.results ?? [])],
+  warnings: [...(kept?.warnings ?? []), ...created.warnings],
+  drawing: idInALine(created.id),
+  replaced: created.before && { before: created.before, gone: readGone(created.gone), changed: created.changed !== false, undo: undoInPlace(created.id, globals), copies: copiesTyped(readCopies(created.copies), placeTyped(globals)) },
+})
+
+/** The diagram in the workspace: on its server where one runs, else in its folder. */
+async function madeInWorkspace(ctx: Context, asked: Asked): Promise<Made> {
+  const { name, id, ops, worn, kept, replace, ifRevision, strict, asking, otherName } = asked
+  const sent = kept === undefined ? { ops } : { document: JSON.parse(serializeDocument(kept.doc, { compact: true })) as unknown, ...(worn.length > 0 && { ops: worn }) }
+  const where = await resolveWhere(ctx.globals, ctx.io)
+  if (where.kind === 'server') {
+    const created = await where.client.create({ name, id, ...sent, ...(replace && { replace }), ...(asking && { dryRun: true }), ...(strict && { strict }) }, { ifRevision, door: { ...REPLACES, otherName } })
+    return {
+      ...inWorkspace(created, kept, ctx.globals),
+      json: { id: created.id, server: where.client.url, name: created.name, revision: created.revision, url: created.url, ...takenKey(created), ...(created.tabsTold === undefined ? {} : { tabsTold: created.tabsTold }) },
+      where: `${showId(created.id)} on ${where.client.url}`,
+      summary: created.summary,
+      hint: created.before === undefined ? afterMaking(created) : `A page that has it open shows this one. Address: ${created.url}`,
+      next: readNext(created.next),
+    }
+  }
+  noRevisions(ifRevision)
+  const created = await where.workspace.create({ name, id, ...sent, replace, dryRun: asking, strict }, 'cli').catch((error: unknown) => {
+    if (error instanceof WorkspaceError && error.standing !== undefined) throw new CliError(otherNameSaid(error.standing, otherName(error.standing)), EXIT.refused, { ...error.came })
+    throw error instanceof WorkspaceError && error.taken !== undefined ? new CliError(takenSaid(error.taken, REPLACES.taken), EXIT.refused, { ...error.came }) : error
+  })
+  const target = diagramFile(where.workspace.dir, created.id)
+  return {
+    ...inWorkspace(created, kept, ctx.globals),
+    json: { id: created.id, file: target, name: created.document.name, revision: null, ...takenKey(created) },
+    where: `${showId(created.id)} in ${where.workspace.dir}`,
+    summary: summarize(created.document),
+    hint: `No server is running: start one with "${commandName()} serve --background" to open it in the app.`,
+    next: created.next,
+  }
+}
+
 /**
  * Makes the one diagram of a command line of `new`: empty, of operations, of a factory folder, or of `page`, a
  * page of a file of another diagram tool that was read, and answers where it was made. `asking`: a dry run, for
@@ -316,79 +414,10 @@ async function newDiagram(ctx: Context, args: Parsed, page?: DrawioPageRead, { a
   const nameHeld = cutTo(cleanText(name, 'name'), LIMITS.name)
   // A factory folder is drawn here, so that the drawing keeps the files that were read: each door below is handed the whole drawing, and so it is of a draw.io file.
   const kept = opsDrawn ?? (page !== undefined ? drawnOf(page, nameHeld) : folder === undefined || drawing === undefined ? undefined : drawnKeepingItsFolder(nameHeld, drawing, folder.factory))
-  const document = kept === undefined ? undefined : (JSON.parse(serializeDocument(kept.doc, { compact: true })) as unknown)
 
   const otherName = (standing: OtherNamed): string => waysPast(standing, args, several ? page?.number : undefined)
-  let made: Made
-  if (file !== undefined) {
-    if (id !== undefined) throw new UsageError('--id names a diagram in a workspace. With --file, the file name is its name.', 'new')
-    noRevisions(ifRevision)
-    const target = path.resolve(ctx.io.cwd, expandHome(file, ctx.io.home))
-    const stands = await fileExists(target)
-    if (stands && !replace && !flag(args, 'force')) {
-      throw new CliError(`${pathSaid(target)} already exists. Use --force to replace it, or change it with "${commandName()} apply".`, EXIT.refused)
-    }
-    // Asked before anything is written: a file that would be a diagram's second one in its folder.
-    refuseSecondFile(path.dirname(target), target, 'new')
-    // Even with no operations, so that the first layer has the id operations promise (l1).
-    const brands = brandsOf(path.dirname(target))
-    const originals = await originalsBeside(target, ops ?? [])
-    const built = kept === undefined ? withEqualJoined(createFromOps(nameHeld, ops ?? [], { originals, brands, strict })) : worn.length === 0 ? kept : { ...withEqualJoined(applyOps(kept.doc, worn, { brands })) }
-    // What the reading of a file had to say comes before what the brand says.
-    const inKept = kept !== undefined && worn.length > 0 ? kept : { results: [], warnings: [] }
-    const placed = stands && replace ? await replaceFile(target, built.doc, ctx.io.cwd, asking) : undefined
-    if (placed === undefined && !asking) await writeDiagramFile(target, built.doc)
-    const { copies } = asking || placed?.changed === false ? {} : await new Workspace(path.dirname(target)).copiesAfter(fileStem(target), { after: placed?.doc ?? built.doc, originals, anew: true, results: built.results })
-    if (!asking && placed?.changed !== false) await copiesOfFileFollow(target)
-    const said = shown(target, ctx.io.cwd)
-    made = {
-      json: { file: target, name: built.doc.name },
-      where: said,
-      replaced: placed && { ...placed, undo: toCopy(said, '<the file>', LONGEST_PATH), copies: copiesTyped(copies, folderTyped(path.dirname(target))) },
-      summary: summarize(placed?.doc ?? built.doc),
-      results: ops === undefined ? undefined : [...inKept.results, ...built.results],
-      warnings: [...inKept.warnings, ...built.warnings],
-      hint: addToItWith(said),
-      drawing: toCopy(said, '<the file>', LONGEST_PATH),
-      next: built.next,
-    }
-  } else {
-    const where = await resolveWhere(ctx.globals, ctx.io)
-    if (where.kind === 'server') {
-      const created = await where.client.create({ name, id, ...(document === undefined ? { ops } : { document, ...(worn.length > 0 && { ops: worn }) }), ...(replace && { replace }), ...(asking && { dryRun: true }), ...(strict && { strict }) }, { ifRevision, door: { ...REPLACES, otherName } })
-      made = {
-        json: { id: created.id, server: where.client.url, name: created.name, revision: created.revision, url: created.url, ...takenKey(created), ...(created.tabsTold === undefined ? {} : { tabsTold: created.tabsTold }) },
-        where: `${showId(created.id)} on ${where.client.url}`,
-        otherId: otherIdSaid(created),
-        summary: created.summary,
-        results: kept === undefined ? created.results : [...kept.results, ...(created.results ?? [])],
-        warnings: [...(kept?.warnings ?? []), ...created.warnings],
-        hint: created.before === undefined ? afterMaking(created) : `A page that has it open shows this one. Address: ${created.url}`,
-        drawing: idInALine(created.id),
-        next: readNext(created.next),
-        replaced: created.before && { before: created.before, changed: created.changed !== false, undo: undoInPlace(created.id, ctx.globals), copies: copiesTyped(readCopies(created.copies), placeTyped(ctx.globals)) },
-      }
-    } else {
-      noRevisions(ifRevision)
-      const created = await where.workspace.create({ name, id, ...(document === undefined ? { ops } : { document, ...(worn.length > 0 && { ops: worn }) }), replace, dryRun: asking, strict }, 'cli').catch((error: unknown) => {
-        if (error instanceof WorkspaceError && error.standing !== undefined) throw new CliError(otherNameSaid(error.standing, otherName(error.standing)), EXIT.refused, { ...error.came })
-        throw error instanceof WorkspaceError && error.taken !== undefined ? new CliError(takenSaid(error.taken, REPLACES.taken), EXIT.refused, { ...error.came }) : error
-      })
-      const target = diagramFile(where.workspace.dir, created.id)
-      made = {
-        json: { id: created.id, file: target, name: created.document.name, revision: null, ...takenKey(created) },
-        where: `${showId(created.id)} in ${where.workspace.dir}`,
-        otherId: otherIdSaid(created),
-        summary: summarize(created.document),
-        results: kept === undefined ? created.results : [...kept.results, ...(created.results ?? [])],
-        warnings: [...(kept?.warnings ?? []), ...created.warnings],
-        hint: `No server is running: start one with "${commandName()} serve --background" to open it in the app.`,
-        drawing: idInALine(created.id),
-        next: created.next,
-        replaced: created.before && { before: created.before, changed: created.changed !== false, undo: undoInPlace(created.id, ctx.globals), copies: copiesTyped(readCopies(created.copies), placeTyped(ctx.globals)) },
-      }
-    }
-  }
+  const asked: Asked = { name, nameHeld, id, ops, worn, kept, replace, ifRevision, strict, asking, otherName }
+  const made = file === undefined ? await madeInWorkspace(ctx, asked) : await madeInFile(ctx, args, file, asked)
   if (asking) return { json: { ...wouldBe(made.json), ...replacedAnswer(replace, made.replaced), results: made.results ?? [], warnings: made.warnings, summary: made.summary }, text: [wouldSay(made), ...copiedSaid(made)].join('\n'), warnings: made.warnings, done: [] }
   const done = doneSaid(made)
   const brandSaid = worn.length === 0 || made.replaced?.changed === false ? undefined : made.results?.at(-1)?.say

@@ -4403,6 +4403,21 @@ function firstByLabel(content: DiagramContent): Map<string, NodeItem> {
   return first
 }
 
+/**
+ * What the style of an operation keeps, says or refuses on one shape once its keys are laid, in the order of the
+ * warnings: a new shape and a changed one ask it alike. `iconModeWas`: of a shape that stood already. The fill of
+ * its layer (`layFillRun`) and its picture stay with the two: each lays them at another moment.
+ */
+function layStyleKept(c: Context, node: NodeItem, style: Partial<NodeStyle> | undefined, path: string, iconModeWas?: NodeStyle['iconMode']): void {
+  keepColours(c, node, style)
+  keepIconMode(c, node, style, iconModeWas)
+  sayRadiusKept(c, node, style)
+  sayCornerKept(c, node, style)
+  layFrame(c, node, style)
+  layTitleAs(c, node, style)
+  strengthsOnAZoneAlone(c, node, style, path)
+}
+
 const addShape: Handler = (c, f, scope) => {
   const kind = f.oneOf('kind', SHAPE_KINDS)
   const conceptName = f.text('concept')
@@ -4474,13 +4489,7 @@ const addShape: Handler = (c, f, scope) => {
     c.fail(`${NOT_TURNED} A shape of the concept "${node.concept}" is drawn with AWS's own icon in the shape theme "${shapeThemeOf(c.doc)}": leave "rotation" out, or give 0.`)
   }
   layFillRun(c, node, style, nameShape)
-  keepColours(c, node, style)
-  keepIconMode(c, node, style)
-  sayRadiusKept(c, node, style)
-  sayCornerKept(c, node, style)
-  layFrame(c, node, style)
-  layTitleAs(c, node, style)
-  strengthsOnAZoneAlone(c, node, style, f.path('style'))
+  layStyleKept(c, node, style, f.path('style'))
   picture.lay(node)
   sayColumns(c, node)
   takeFile(node, file, c.doc.files, size)
@@ -5043,13 +5052,7 @@ function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly
     if (node.style.prompt !== promptWas) node.label = labelFollowsPrompt(c, node, promptWas)
     if (lift !== undefined) node.lift = lift
     keepUpright(c, node, rotation, wasOfficial)
-    keepColours(c, node, style)
-    keepIconMode(c, node, style, hadIconMode)
-    sayRadiusKept(c, node, style)
-    sayCornerKept(c, node, style)
-    layFrame(c, node, style)
-    layTitleAs(c, node, style)
-    strengthsOnAZoneAlone(c, node, style, f.path('style'))
+    layStyleKept(c, node, style, f.path('style'), hadIconMode)
     // The style of this operation is on the shape as drawn when it goes into the look again: it is the hand's, and what the batch writes after it is too.
     if (sort) {
       node.style = shapeIntoLook(node, c.doc.settings).style

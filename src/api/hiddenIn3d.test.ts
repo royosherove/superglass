@@ -35,6 +35,24 @@ const counter = () => {
 const IN_3D = ['shape-behind', 'hidden-in-3d', 'words-behind', 'words-on-head']
 const in3d = (doc: ArchDocument) => (checkReport(doc).notes ?? []).filter((note) => IN_3D.includes(note.kind))
 
+/**
+ * The same drawing with pebbles strewn round some shapes, too low to hide anything: a plate beside such a shape would
+ * cover a pebble whole, so a name that is hidden finds no place to be shown at.
+ */
+function strewn(doc: ArchDocument, ...ids: ID[]): ArchDocument {
+  for (const id of ids) {
+    const { position, size, layerId } = doc.nodes[id]
+    const [across, deep] = [size.width, size.depth].map((side) => Math.ceil((side / 2 + 130) / 14))
+    for (let i = -across; i <= across; i++) {
+      for (let j = -deep; j <= deep; j++) {
+        const pebble = createNode({ id: `${id} ${i} ${j}`, kind: 'box', label: '', layerId, x: position.x + i * 14, z: position.z + j * 14 })
+        doc.nodes[pebble.id] = { ...pebble, size: { width: 4, depth: 4, height: 1 } }
+      }
+    }
+  }
+  return doc
+}
+
 /** The view from the south-east, or from another side round the drawing, saved as the view it opens with. */
 function opensFrom(doc: ArchDocument, round: number, up: number, far = 900): ArchDocument {
   const [az, el] = [round, up].map((angle) => (angle * Math.PI) / 180)
@@ -52,8 +70,9 @@ describe('the note of a shape that is behind another in 3D, or its name', () => 
     expect(describeCheck(report)).toContain('Noted, nothing to fix:\n- In 3D "Orders" hides')
   })
 
-  it('names the name where that alone is hidden', () => {
-    expect(in3d(counter())).toEqual([
+  it('names the name where that alone is hidden, and no plate beside the shape has room to show it', () => {
+    expect(in3d(counter())).toEqual([])
+    expect(in3d(strewn(counter(), 'n4'))).toEqual([
       { kind: 'hidden-in-3d', message: 'In 3D "Orders" hides the name of "Basket" (n4). More room between the rows, or a steeper saved view.', shapes: ['n4', 'n5'] },
     ])
   })
@@ -115,16 +134,17 @@ describe('the note of a shape that is behind another in 3D, or its name', () => 
         doc.nodes[`low${at}`].size = { ...doc.nodes[`low${at}`].size, width: deep / 0.6, depth: deep }
       }
     })
-    opensFrom(doc, 35, 35).views[0].pose.projection = 'orthographic'
+    const [view] = opensFrom(doc, 35, 35, 9000).views
+    view.pose = { ...view.pose, position: [view.pose.position[0] + 2000, view.pose.position[1], view.pose.position[2]], target: [2000, 0, 0], projection: 'orthographic', zoom: 0.2 }
     return doc
   }
 
   it.each([
-    [96, 6, /^In 3D 6 shapes are more than half behind others: "B0" \(low0\) behind "Tower 0", "B1" \(low1\) behind "Tower 1", "B2" \(low2\) behind "Tower 2" and 3 more\. More room/],
-    [240, 6, /^In 3D 6 names are hidden by the shapes before them: "B0" \(low0\) behind "Tower 0", .* and 3 more\. More room/],
-    [240, 2, /^In 3D 2 names are hidden by the shapes before them: "B0" \(low0\) behind "Tower 0", "B1" \(low1\) behind "Tower 1"\. More room/],
-  ])('says several of one kind as one line with their count (%s deep, %s of them)', (deep, many, message) => {
-    const notes = in3d(row(deep, many))
+    [96, 6, (doc: ArchDocument) => doc, /^In 3D 6 shapes are more than half behind others: "B0" \(low0\) behind "Tower 0", "B1" \(low1\) behind "Tower 1", "B2" \(low2\) behind "Tower 2" and 3 more\. More room/],
+    [240, 6, (doc: ArchDocument) => strewn(doc, 'low0', 'low1', 'low2', 'low3', 'low4', 'low5'), /^In 3D 6 names are hidden by the shapes before them: "B0" \(low0\) behind "Tower 0", .* and 3 more\. More room/],
+    [240, 2, (doc: ArchDocument) => strewn(doc, 'low0', 'low1'), /^In 3D 2 names are hidden by the shapes before them: "B0" \(low0\) behind "Tower 0", "B1" \(low1\) behind "Tower 1"\. More room/],
+  ])('says several of one kind as one line with their count (%s deep, %s of them)', (deep, many, on, message) => {
+    const notes = in3d(on(row(deep, many)))
     expect(notes).toHaveLength(1)
     expect(notes[0].message).toMatch(message)
     expect(notes[0].shapes).toHaveLength(many)
@@ -144,21 +164,26 @@ describe('the note of a shape that is behind another in 3D, or its name', () => 
     return doc
   }
 
-  it('names a name behind a solid tile that a plain layout put before it', () => {
-    expect(in3d(laidOut()).map((note) => note.message)).toEqual(['In 3D "Returns" hides the name of "Orders" (o). More room between the rows, or a steeper saved view.'])
+  it('says nothing of a name that a plate shows beside its shape, as every plain layout of a few shapes has one', () => {
+    expect(in3d(laidOut())).toEqual([])
+    expect(in3d(laidOut(150, -30))).toEqual([])
+  })
+
+  it('names a name behind a solid tile where no plate has room', () => {
+    expect(in3d(strewn(laidOut(140), 'o')).map((note) => note.message)).toEqual(['In 3D "Returns" hides the name of "Orders" (o). More room between the rows, or a steeper saved view.'])
   })
 
   it('says a part of the name where the first letters are gone, and nothing where it reads', () => {
-    expect(in3d(laidOut(150, -30)).map((note) => note.message)).toEqual(['In 3D "Returns" hides a part of the name of "Orders" (o). More room between the rows, or a steeper saved view.'])
-    expect(in3d(laidOut(150, 90))).toEqual([])
-    expect(in3d(laidOut(180))).toEqual([])
+    expect(in3d(strewn(laidOut(140, -30), 'o')).map((note) => note.message)).toEqual(['In 3D "Returns" hides a part of the name of "Orders" (o). More room between the rows, or a steeper saved view.'])
+    expect(in3d(strewn(laidOut(150, 90), 'o'))).toEqual([])
+    expect(in3d(strewn(laidOut(180), 'o'))).toEqual([])
   })
 
   it('takes a figure that narrows upward, and a picture with gaps, for lower than a solid body of their height', () => {
     const before = (look: Partial<NodeItem>) => {
-      const doc = laidOut(170)
+      const doc = laidOut(155)
       doc.nodes.r = { ...doc.nodes.r, ...look, size: { ...doc.nodes.r.size, height: 44 } }
-      return in3d(doc).length
+      return in3d(strewn(doc, 'o')).length
     }
     expect(before({})).toBe(1)
     expect(before({ kind: 'cylinder', art: undefined })).toBe(1)

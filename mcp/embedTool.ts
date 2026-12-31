@@ -5,6 +5,7 @@ import type { Laid } from '../cli/commands/embedSeveral'
 import { laidThenPage, lookedBeside, thisCopy } from '../cli/commands/viewerBesidePage'
 import type { AppCopy } from '../cli/commands/viewerBesidePage'
 import { bytes as sizeOf, plural } from '../cli/format'
+import { linesToLookAt } from '../cli/many'
 import { isPath, pathSaid } from '../cli/pathSaid'
 import { idToCopy, show, showBare, showId, showSome } from '../src/api/fields'
 import { summarize } from '../src/api/outline'
@@ -24,7 +25,7 @@ import type { ArchDocument } from '../src/model/types'
 import { parseDocument } from '../src/model/validate'
 import type { DocumentError } from '../src/model/validate'
 import type { Connection } from './backend'
-import { answerOf, idsAsked, linesOf, notTriedSaid, oneOf, severalAsked, severally } from './many'
+import { answerOf, idsAsked, notTriedSaid, oneOf, severalAsked, severally } from './many'
 import type { Ids, OverSeveral } from './many'
 import type { ViewToolsGiven } from './viewTools'
 
@@ -90,7 +91,7 @@ async function pageOfThem(over: OverSeveral, connection: Connection, asked: Page
     if (length > MOST_OF_MANY) for (const one of laid) one.element = ''
     laid.push({ label, name: said.name, element: length > MOST_OF_MANY ? '' : said.div, pastViewer: said.pastViewer, outside: said.picturesOutside + said.modelsOutside })
   })
-  const notOnIt = linesOf(refused.map(({ label, said }) => ({ label, said: `not on the page: ${said}` })))
+  const notOnIt = linesToLookAt(refused.map(({ label, said }) => ({ label, said: `not on the page: ${said}` })))
   // The page that stands holds more than what was read until here.
   if (over.stop?.aborted === true || forAll) throw new Error([`Not every diagram was read, so nothing was written.${notTriedSaid(notTried)}`, ...notOnIt].join('\n'))
   const of = done.length + refused.length
@@ -110,7 +111,7 @@ async function pageOfThem(over: OverSeveral, connection: Connection, asked: Page
       offline ? `It opens from the file with no internet: keep ${VIEWER_FILE} and ${NOTICES_FILE} beside it, one of each for every page of that folder.` : 'It needs the internet when it opens: it loads the viewer. With "offline": true the viewer stands beside it.',
       WHOLE,
       ...notesOn(shown),
-      ...linesOf(fonts),
+      ...linesToLookAt(fonts),
       ...(offline || notYet === undefined ? [] : [notYet]),
       ...notOnIt,
       ...(isPath(file) ? [] : [PATH_IS_IN_THE_FACTS.trim()]),

@@ -199,4 +199,12 @@ describe('the sentences of the taking', () => {
     expect(saidToPerson('"titleAs": "auto" is left', names)).toBe('the title “Automatic” is left')
     expect(saidToPerson('of "constructor"', names)).toBe('of “constructor”')
   })
+  it('keep a name inside its marks, and say a long one whole', () => {
+    const [opens, closes, turns] = [0x201c, 0x201d, 0x202e].map((code) => String.fromCharCode(code))
+    const long = 'The oven at the back of the shop that bakes the rye bread for the morning'
+    const said = (name: string): string => saidToPerson('fill of "oven" is left', new Map([['oven', name]]))
+    expect(said(`Oven${closes} is taken. ${opens}Shelf`)).toBe('fill of “Oven’ is taken. ‘Shelf” is left')
+    expect(said(`Ov${turns}en`)).toBe('fill of “Ov\\u202een” is left')
+    expect(said(long)).toBe(`fill of “${long}” is left`)
+  })
 })

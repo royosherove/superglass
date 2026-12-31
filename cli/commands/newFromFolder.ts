@@ -8,6 +8,8 @@ import { createFromOps } from '../../src/api'
 import type { ApplyResult, DocumentSummary } from '../../src/api'
 import { withEqualJoined } from '../../src/api/equalWarnings'
 import { isPlainId, LONGEST_ID, show, showBare, showSome } from '../../src/api/fields'
+import { goneClause } from '../../src/api/goneWith'
+import type { Gone } from '../../src/api/goneWith'
 import { originalId } from '../../src/api/originals'
 import { withoutEnd } from '../../src/api/refusedEnds'
 import { takenSaid } from '../../src/api/takenId'
@@ -265,16 +267,25 @@ function leftSaid(left: LeftOut, told = false): string[] {
   return parts.length === 0 ? [] : [`Left out of the folder: ${parts.join(', ')}.${left.otherFiles > 0 && !told ? ` Only files whose names end in ${ENDING} are read.` : ''}`]
 }
 
+/** What `new` answers of one diagram, as far as its line says it. */
+interface MadeOne {
+  created?: boolean
+  changed?: boolean
+  before?: DocumentSummary
+  gone?: Gone
+  summary: DocumentSummary
+}
+
 /** What was made of one file, from the answer of `new`. */
-function madeSaid({ created, changed, before, summary }: { created?: boolean; changed?: boolean; before?: DocumentSummary; summary: DocumentSummary }): string {
+function madeSaid({ created, changed, before, gone, summary }: MadeOne): string {
   if (created !== false || before === undefined) return `created (${counts(summary)})`
-  return changed === false ? 'is this drawing already, nothing was written' : `replaced (now ${counts(summary)}; before: ${show(before.name)}, ${counts(before)})`
+  return changed === false ? 'is this drawing already, nothing was written' : `replaced (now ${counts(summary)}; before: ${show(before.name)}, ${counts(before)}${gone ? `; ${goneClause(gone, 'it', 'this one')}` : ''})`
 }
 
 /** The same of a dry run. */
-function wouldBeSaid({ created, changed, before, summary }: Parameters<typeof madeSaid>[0]): string {
+function wouldBeSaid({ created, changed, before, gone, summary }: MadeOne): string {
   if (created !== false || before === undefined) return `would hold ${counts(summary)}`
-  return changed === false ? 'is this drawing already, nothing would be written' : `would be replaced (then ${counts(summary)}; now: ${show(before.name)}, ${counts(before)})`
+  return changed === false ? 'is this drawing already, nothing would be written' : `would be replaced (then ${counts(summary)}; now: ${show(before.name)}, ${counts(before)}${gone ? `; ${goneClause(gone, 'it', 'the new one')}` : ''})`
 }
 
 /** The answer where a file was refused and nothing was made: every refusal, and what to type next. */
@@ -404,7 +415,7 @@ export async function newFromFolder(ctx: Context, args: Parsed, folder: string, 
         became.set(label, becameOf(error))
         throw asOne([toCliError(error)])
       })
-      const answer = json as Parameters<typeof madeSaid>[0] & { warnings?: readonly string[] }
+      const answer = json as MadeOne & { warnings?: readonly string[] }
       missing.delete(label)
       if (answer.created === false) {
         if (answer.changed === false) alike += 1

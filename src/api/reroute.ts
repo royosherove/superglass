@@ -1,6 +1,7 @@
 import type { Rect2 } from '../model/geometry'
 import { searchSteps } from '../geometry/path'
 import { exactRoutes, routeEdge } from '../geometry/routing'
+import type { KeptWays } from '../geometry/routing'
 import { openLaidApart } from '../model/layersApart'
 import { connectorTextSize } from '../model/textSize'
 import type { AnchorSide, ArchDocument, DiagramContent, EdgeItem, ID } from '../model/types'
@@ -118,9 +119,9 @@ export function chooseSides(
 
   /** What the routes tried have told so far: `workAtMost` is held against it. */
   let tried = 0
-  const rate = (edge: EdgeItem, source: AnchorSide, target: AnchorSide): Rated | null => {
+  const rate = (edge: EdgeItem, source: AnchorSide, target: AnchorSide, ways: KeptWays): Rated | null => {
     // An edge object that is not the document's own is routed afresh, on its own.
-    const route = routeEdge(view, { ...edge, source: { ...edge.source, side: source }, target: { ...edge.target, side: target } })
+    const route = routeEdge(view, { ...edge, source: { ...edge.source, side: source }, target: { ...edge.target, side: target } }, ways)
     tried += tellRoute(bodies.size + connectors)
     if (!route) return null
     let crossed = 0
@@ -178,14 +179,16 @@ export function chooseSides(
       notLookedAt++
       continue
     }
-    const current = rate(edge, edge.source.side, edge.target.side)
+    // The ways found for this connector and no other: between two connectors the sides of the drawing change.
+    const ways: KeptWays = new Map()
+    const current = rate(edge, edge.source.side, edge.target.side, ways)
     // A straight connector is never the one to move for a head-to-tail meeting: the one that comes round a corner is.
     if (!current || (current.cost < 100 && (current.opposed === 0 || current.legs.length < 2))) continue
     let best = current
     let sides: [AnchorSide, AnchorSide] = [edge.source.side, edge.target.side]
     for (const source of SIDES) {
       for (const target of SIDES) {
-        const rated = rate(edge, source, target)
+        const rated = rate(edge, source, target, ways)
         if (rated && rated.cost < best.cost - 1e-9) {
           best = rated
           sides = [source, target]

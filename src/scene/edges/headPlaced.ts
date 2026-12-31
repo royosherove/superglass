@@ -28,7 +28,7 @@ export interface HeadPlaced {
 const FAR = 1e6
 
 /** The way from a place to the eye of a camera. */
-function towardEye(camera: Camera): (at: Vec3) => Vec3 {
+export function towardEye(camera: Camera): (at: Vec3) => Vec3 {
   const pose = camera.matrixWorld.elements
   if ((camera as OrthographicCamera).isOrthographicCamera === true) {
     const way = { x: pose[8] * FAR, y: pose[9] * FAR, z: pose[10] * FAR }

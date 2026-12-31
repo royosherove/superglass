@@ -10,7 +10,7 @@ import { visibleEdges, visibleNodes } from '../model/layers'
 import { documentAsDrawn } from '../model/linkedDiagram'
 import type { ArchDocument, ID, NodeItem, Vec2, Vec3 } from '../model/types'
 import { wordsAreAll } from '../model/wordsAreAll'
-import { isSmall, layOutNames, lineWidth, nameBlock, NAME_FLOOR, nameOrder, readableSize, seenAcross, wordsOnTwoLines } from '../scene/names/nameRules'
+import { cornersOnFace, isSmall, layOutNames, lineWidth, nameBlock, NAME_FLOOR, nameOrder, readableSize, seenAcross, sizeBehind, wordsOnTwoLines } from '../scene/names/nameRules'
 import { captionWidth, faceLabelBox, floatingLabelWidth, nameOnStage, standingSize } from '../scene/nodes/labelLayout'
 import { displayText, wrapLines } from '../scene/nodes/labelText'
 import { fitScale, fontVariant } from '../scene/nodes/textFit'
@@ -257,8 +257,7 @@ function lyingHere(view: ArchDocument, baseOf: (node: NodeItem) => number): Lyin
     const said = lines(room.maxWidth, drawnAt)
     const block = nameBlock(said.map((line) => lineWidth(line, drawnAt, variant, typeFor(node.style))), drawnAt)
     const { x, z } = node.position
-    const [wide, deep] = [Math.min(block.width, room.maxWidth) / 2, Math.min(block.height, room.maxHeight) / 2]
-    return [{ node, lies: 'face', corners: [{ x: x - wide, z: z - deep }, { x: x + wide, z: z - deep }, { x: x + wide, z: z + deep }, { x: x - wide, z: z + deep }], y: baseOf(node) + node.size.height, drawnAt, lines: said }]
+    return [{ node, lies: 'face', corners: cornersOnFace({ x, z }, block, room), y: baseOf(node) + node.size.height, drawnAt, lines: said }]
   })
 }
 
@@ -274,23 +273,39 @@ export interface SeenName {
   here: InPicture
   along: InPicture
   up: InPicture
+  /** Its corners, going round. */
+  corners: readonly InPicture[]
   /** How many connectors its shape has. */
   degree: number
 }
 
+/** What the plates of a picture are laid out among: the shapes as they are seen, the frame, the names that a shape in front hides, and the words of connectors by their corners. */
+export interface AmongPlates {
+  shapes: ReadonlyArray<{ id: ID; box: InPicture & { width: number; height: number } }>
+  frame: { width: number; height: number }
+  behind: ReadonlySet<ID>
+  words: ReadonlyArray<readonly InPicture[]>
+}
+
 /**
- * The names that a 3D picture shows as they lie and in no other way: those large enough to read, and the small
- * ones that find no free place beside their shape for the plate that the app draws a small name on. Each step is
- * the scene's own rule. What else stands on a stage (texts, titles, signs, numbers) is not told here, so a plate
- * may have less room than this says and never more.
+ * The names that a 3D picture shows as they lie and in no other way: those that are large enough to read with no
+ * shape before them, and of the small and the hidden ones those that find no free place beside their shape for the
+ * plate that the app draws them on. Each step is the scene's own rule. What else stands on a stage (texts, titles,
+ * signs, numbers) is not told here, so a plate may have less room than this says and never more.
  */
-export function namesWithoutPlate(seen: readonly SeenName[], shapes: ReadonlyArray<{ id: ID; box: InPicture & { width: number; height: number } }>, frame: { width: number; height: number }, type?: BrandType): Set<ID> {
+export function namesWithoutPlate(seen: readonly SeenName[], { shapes, frame, behind, words }: AmongPlates, type?: BrandType): Set<ID> {
   const boxes = new Map(shapes.map((shape) => [shape.id, shape.box]))
-  const small = seen.flatMap(({ lying: { node, lies, drawnAt, lines }, here, along, up, degree }, index) => {
+  const asDrawn: Array<readonly InPicture[]> = [...words]
+  const asked = seen.flatMap(({ lying: { node, lies, drawnAt, lines }, here, along, up, corners, degree }, index) => {
     const own = drawnAt * seenAcross({ x: along.x - here.x, y: along.y - here.y }, { x: up.x - here.x, y: up.y - here.y })
     const shape = boxes.get(node.id)
-    if (!shape || !isSmall(own, drawnAt)) return []
-    const size = readableSize(drawnAt)
+    if (!shape) return []
+    const hidden = behind.has(node.id)
+    if (!hidden && !isSmall(own, drawnAt)) {
+      asDrawn.push(corners)
+      return []
+    }
+    const size = hidden ? sizeBehind(own, drawnAt) : readableSize(drawnAt)
     const variant = fontVariant(node.style.bold, node.style.italic)
     const widthOf = (line: string): number => lineWidth(line, size, variant, node.style.font === undefined ? type : undefined)
     // A label of three lines or more is named by its first line, and stays drawn itself.
@@ -299,11 +314,11 @@ export function namesWithoutPlate(seen: readonly SeenName[], shapes: ReadonlyArr
     const onTwoLines = wordsOnTwoLines(said, lies, size, widthOf)
     const { width, height } = nameBlock(said.map(widthOf), size)
     return [{
-      ...{ id: node.id, width, height, lies, shape, labelStays: rows.length > 2, ...(lies === 'under' && { top: here.y }), ...(onTwoLines && { onTwoLines }) },
+      ...{ id: node.id, width, height, lies, shape, labelStays: rows.length > 2, ...(lies === 'under' && { top: here.y }), ...(hidden && { behind: true }), ...(onTwoLines && { onTwoLines }) },
       ...{ pointed: false, selected: false, lit: false, sign: null, ends: false, zone: false, degree, area: node.size.width * node.size.depth, index },
     }]
   })
-  const asks = nameOrder(small).map(({ id, width, height, lies, shape, labelStays, top, onTwoLines }) => ({ id, width, height, lies, shape, labelStays, top, onTwoLines }))
-  const { names } = layOutNames(asks, { frame, before: [], signs: [], tabs: [], lines: [], shapes })
+  const asks = nameOrder(asked).map(({ id, width, height, lies, shape, labelStays, top, behind: hidden, onTwoLines }) => ({ id, width, height, lies, shape, labelStays, top, behind: hidden, onTwoLines }))
+  const { names } = layOutNames(asks, { frame, before: [], signs: [], tabs: [], lines: [], shapes, asDrawn })
   return new Set(seen.map(({ lying }) => lying.node.id).filter((id) => !names.has(id)))
 }

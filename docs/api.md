@@ -540,6 +540,8 @@ curl -X POST http://127.0.0.1:4317/api/diagrams -H 'Content-Type: application/js
   new one and keeps its own steps of Undo. A change made there and not saved yet is put on the new drawing; where
   the new drawing has no place for it, Undo in the page brings it back.
 - The runs kept in the diagram stay. Where it has none, those of a `document` that you send are kept.
+- `"gone": { "stories": 2, "explanations": 1 }` is there where the earlier drawing had stories or explanations that
+  the new one has not: a story counts by its name, an explanation by its words. An undo brings them back.
 - The same drawing again writes nothing: `"changed": false`, the same revision, no step of undo.
 - Where no diagram has the id it is made: `201` and `"created": true`, with no `before`.
 - With `If-Match`, only at that revision: else `409` and the current one, or `404` where there is no such diagram.
@@ -938,7 +940,7 @@ operation in the sentence; `crossings`, how many pairs of connectors of a diagra
 `shape-behind`, a shape that is more than half behind another in the 3D view: `shapes` holds it and the one before
 it. One that shows more of itself all the same than the whole of the shape before it is left out, and so are two
 shapes that stand in one another; `hidden-in-3d`, a name of which another shape
-hides a quarter of the letters or more in the 3D view: `shapes` holds the shape whose name it is and the one before it; `words-behind`, words of a
+hides a quarter of the letters or more in the 3D view, where the plate that shows such a name has no room beside its shape: `shapes` holds the shape whose name it is and the one before it; `words-behind`, words of a
 connector that a shape hides in 3D, with the shape in `shapes` and the connector in `connectors`; `words-on-head`,
 words of a connector that lie on an arrowhead in 3D that no shape hides, with the connector in `connectors`;
 `name-crossed`, a name under its shape with the line of a connector through its letters in 3D: `shapes` holds the
@@ -990,7 +992,8 @@ picture of the whole of it, at the usual 1600 x 1000, draws so (the row's `small
 ("At least": the picture's scale is reckoned as a bound, from its size and the export's margin.) The MCP tool
 `screenshot_diagram` says the same under a flat picture of a whole diagram, at that picture's size and with the
 first six names, and under a 3D picture whose names face the camera that they stand on plates above their
-shapes, with the ones of more than one line.
+shapes, with the ones of more than one line. In 3D a name that the shape before it hides is drawn on a plate beside its own
+shape too, up to 16 px high, and is then not counted as hidden.
 
 ### GET /api/diagrams/:id/threat-model
 

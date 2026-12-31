@@ -13,7 +13,6 @@ import { chooseGesture, gesturesInUse, resetGestures } from './choices'
 import { chooseMarker, markerInUse, resetMarker } from './markerChoices'
 import { MARKER_PART } from './MarkerPart'
 import { openSettingsAt } from './openAt'
-import { SETTINGS_PARTS } from './parts'
 import { SettingsDialog } from './SettingsDialog'
 import { RESET } from './words'
 
@@ -90,8 +89,7 @@ afterEach(() => {
 })
 
 describe('the part "Marker on what is selected" of Settings', () => {
-  it('stands second, after the mouse\'s part, and is one line as Settings opens: its heading is a button that says its rows are closed, the switch stands beside it, and the rows are in the page, hidden', () => {
-    expect(SETTINGS_PARTS.map((one) => one.title).indexOf(MARKER_TITLE)).toBe(1)
+  it('is one line as Settings opens: its heading is a button that says its rows are closed, the switch stands beside it, and the rows are in the page, hidden', () => {
     expect(part().querySelector('.settings__part-head')?.textContent).toBe('Marker on what is selected')
     expect([line().type, line().getAttribute('aria-expanded')]).toEqual(['button', 'false'])
     expect(part().querySelector('.settings__part-line')?.contains(shown())).toBe(true)

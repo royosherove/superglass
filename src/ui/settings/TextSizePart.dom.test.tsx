@@ -8,7 +8,6 @@ import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../a
 import { DEFAULT_GESTURES } from '../../pointer/gestures'
 import { chooseGesture, gesturesInUse, resetGestures } from './choices'
 import { chooseLoopArch, loopArchAtDefault, resetLoopArch } from './loopArchChoices'
-import { SETTINGS_PARTS } from './parts'
 import { SettingsDialog } from './SettingsDialog'
 import { TEXT_STEPS, USUAL } from './textSizeChoice'
 import { chooseTextSize, resetTextSize, textSizeInUse } from './textSizeChoices'
@@ -64,8 +63,7 @@ afterEach(() => {
 describe('the part "Interface text size" of Settings', () => {
   beforeEach(draw)
 
-  it('stands last of the choices about the window itself, before the text sizes on a drawing’s lines, shapes and layer names, the drawing look and the agent\'s four parts, and first on the tab "General", which Settings opens on, under its heading; at the usual size it says no sentence', () => {
-    expect(SETTINGS_PARTS.at(-9)?.title).toBe(TEXT_SIZE_TITLE)
+  it('stands first on the tab "General", which Settings opens on, under its heading; at the usual size it says no sentence', () => {
     expect(document.querySelector('[role="tabpanel"]:not([hidden])')?.firstElementChild).toBe(part())
     expect(part().querySelector('.settings__part-head')?.textContent).toBe('Interface text size')
     expect(said()).toEqual([])

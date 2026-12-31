@@ -7,6 +7,7 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { inNewTab } from '../docTabs/openTabs'
 import { Dialog, Kbd } from '../kit'
+import { rowMove } from '../kit/rowMove'
 import { askFactoryFolderDrawn, askFactoryFolders, FOLDERS_SHOWN } from './factoryFoldersAsked'
 import type { FactoryFolderRow, FactoryFoldersListed, FactoryFoldersRefused } from './factoryFoldersAsked'
 import { drawingSaid, drawnFromSaid, filesSaid, LOOKING, NO_LIST, NOT_DRAWN, notOpenedSaid, WHAT_A_FOLDER_IS, whereSaid, WINDOW_TITLE } from './factoryFolderWords'
@@ -79,8 +80,7 @@ export default function FactoryFoldersBody() {
   const rows = listed?.folders ?? []
   const onKeyDown = (e: KeyboardEvent): void => {
     if (e.metaKey || e.ctrlKey || e.altKey) return
-    const last = rows.length - 1
-    const to = e.key === 'ArrowDown' ? Math.min(current + 1, last) : e.key === 'ArrowUp' ? Math.max(current - 1, 0) : e.key === 'Home' ? 0 : e.key === 'End' ? last : null
+    const to = rowMove(e.key, current, rows.length)
     if (to === null) return
     e.preventDefault()
     setCurrent(to)

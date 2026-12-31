@@ -9,7 +9,7 @@ import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../a
 import { chooseLoopArch, resetLoopArch } from './loopArchChoices'
 import { standInBrowser } from './pictureTestkit'
 import { SettingsDialog } from './SettingsDialog'
-import { DRAWINGS_OWN_LOOK, RESET } from './words'
+import { DRAWINGS_OWN_LOOK, RESET, THE_3D_VIEW } from './words'
 
 /**
  * The part "The arch of a loop is" of Settings, as the dialog draws it on "Look": the heading with two
@@ -54,10 +54,9 @@ afterEach(() => {
 })
 
 describe('the part "The arch of a loop is" of Settings', () => {
-  it('is the last part behind the heading "3D view" of "Look", after "A layer sheet fits" and before what is saved with the drawing, and the sentence about what the Design tab holds still ends the tab', () => {
-    const parts = [...look().querySelectorAll('[data-settings-part]')]
-    expect(parts.slice(4, 7).map((one) => one.getAttribute('data-settings-part'))).toEqual(['sheetFit', 'loopArch', 'drawingLook'])
-    expect(part().closest('[role="tabpanel"] > *')?.lastElementChild?.lastElementChild).toBe(part())
+  it('stands behind the heading "3D view" of "Look", and the sentence about what the Design tab holds still ends the tab', () => {
+    expect(look().contains(part())).toBe(true)
+    expect(part().closest('.settings__part:not([data-settings-part])')?.getAttribute('aria-label')).toBe(THE_3D_VIEW)
     expect(look().lastElementChild?.textContent).toBe(DRAWINGS_OWN_LOOK)
   })
 

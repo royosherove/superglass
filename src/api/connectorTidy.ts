@@ -5,6 +5,7 @@ import { searchSteps } from '../geometry/path'
 import { loopPlaces } from '../geometry/loops'
 import type { RoutedEdge } from '../geometry/routeTypes'
 import { getRoutes, routeEdge, ROUTE_METRICS } from '../geometry/routing'
+import type { KeptWays } from '../geometry/routing'
 import { selfCrossings, turnsBack } from '../geometry/selfCross'
 import { isCompassSide } from '../geometry/outline'
 import { footprintBounds } from '../model/geometry'
@@ -197,6 +198,11 @@ interface Ground {
   bodies: Body[]
   weights: TidyWeights
   lines: WeakMap<RoutedEdge, Line>
+  /**
+   * The ways that the searches for each connector found (`KeptWays`): a round asks for the same ways again. They
+   * hold because a press moves no shape, and they go with the press: the next one may find the shapes elsewhere.
+   */
+  ways: Map<ID, KeptWays>
   /** The pairs of sides rated so far. */
   rated: number
   /** The steps of the router's searches when work was last told: what a route took is their count before and after. */
@@ -214,7 +220,7 @@ function groundOf(doc: ArchDocument, weights: TidyWeights, told?: Count, workAtM
     if (node.kind === 'zone' || node.kind === 'text' || hidden.has(node.layerId)) continue
     bodies.push({ id: node.id, body: shrink(bodyOf(node), SLACK + 2), face: shrink(footprintBounds(node), SLACK) })
   }
-  return { bodies, weights, lines: new WeakMap(), rated: 0, steps: searchSteps(), work: 0, told, workAtMost }
+  return { bodies, weights, lines: new WeakMap(), ways: new Map(), rated: 0, steps: searchSteps(), work: 0, told, workAtMost }
 }
 
 /**
@@ -227,6 +233,13 @@ function tell(ground: Ground, held: number): void {
   ground.steps = steps
   ground.work += work
   ground.told?.(work)
+}
+
+/** The ways kept for one connector, none at its first asking. */
+function waysOf(ground: Ground, id: ID): KeptWays {
+  let ways = ground.ways.get(id)
+  if (!ways) ground.ways.set(id, (ways = new Map()))
+  return ways
 }
 
 /** Whether the work told has reached the bound. A bound that is no number counts as reached. */
@@ -396,7 +409,7 @@ function rate(doc: ArchDocument, base: EdgeItem, source: AnchorSide, target: Anc
   ground.rated++
   // A connector object that is not the document's own is routed afresh, on its own.
   const turned = { ...base, source: { ...base.source, side: source }, target: { ...base.target, side: target } }
-  const route = routeEdge(doc, turned)
+  const route = routeEdge(doc, turned, waysOf(ground, base.id))
   tell(ground, ground.bodies.length + others.length)
   if (!route) return null
   const { bodies } = ground

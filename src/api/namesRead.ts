@@ -5,7 +5,7 @@ import { edgeTextColors, inkFor, isHexColor, labelOnBackground, mix } from '../m
 import { flattenToRoot } from '../model/diagrams'
 import { canvasRun, shapeFillRun } from '../model/fillRun'
 import type { RunInSeat } from '../model/fillRun'
-import { footprintBounds, pointInFootprint } from '../model/geometry'
+import { footprintBounds, pointInFootprint, rectsOverlap } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import { canvasPictureFill, shapeFacePicture } from '../model/pictureFill'
 import { readSankeys } from '../model/sankey'
@@ -59,8 +59,6 @@ function placeOfName(node: NodeItem): Rect2 {
   return node.kind === 'text' || node.kind === 'zone' ? r : { ...r, minZ: r.maxZ, maxZ: r.maxZ + node.style.fontSize * 1.6 }
 }
 
-const meets = (a: Rect2, b: Rect2): boolean => a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ
-
 const areaOf = ({ size }: NodeItem): number => size.width * size.depth
 
 /**
@@ -83,7 +81,7 @@ export function* unreadNames(doc: ArchDocument, steps: Pick<CheckSteps, 'take'>)
   const groundsBeside = (node: NodeItem, onCanvas: Grounds): Grounds | null => {
     steps.take(STEPS_OF_A_ZONE * nodes.length)
     const place = placeOfName(node)
-    if (node.kind !== 'zone' && nodes.some((other) => other !== node && other.kind !== 'zone' && other.kind !== 'text' && meets(place, footprintBounds(other)))) return null
+    if (node.kind !== 'zone' && nodes.some((other) => other !== node && other.kind !== 'zone' && other.kind !== 'text' && rectsOverlap(place, footprintBounds(other)))) return null
     const floors: Color[] = []
     let under = background
     for (const zone of zones) {

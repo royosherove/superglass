@@ -1,6 +1,7 @@
 import { labelBox } from '../geometry/connectorText'
 import { exactRoutes } from '../geometry/routing'
 import type { RoutedEdge } from '../geometry/routeTypes'
+import { rectsOverlap } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import { visibleEdges } from '../model/layers'
 import { connectorTextSize } from '../model/textSize'
@@ -97,7 +98,7 @@ export function onShapes({ view, routes }: Sight, bodies: readonly Rect2[]): Set
   const lie = visibleEdges(view).filter((edge) => {
     const route = routes.get(edge.id)
     const box = route && labelBox(edge.label, route.labelAt, connectorTextSize(edge, view.settings))
-    return box && bodies.some((body) => box.minX < body.maxX && box.maxX > body.minX && box.minZ < body.maxZ && box.maxZ > body.minZ)
+    return box && bodies.some((body) => rectsOverlap(box, body))
   })
   return new Set(lie.map((edge) => edge.id))
 }

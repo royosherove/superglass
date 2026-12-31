@@ -2,6 +2,7 @@ import { Check } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { cx } from '../kit'
+import { rowMove } from '../kit/rowMove'
 import { SEVERAL_WORDS } from './exportSeveralWords'
 import type { DiagramListed } from './severalListed'
 
@@ -34,8 +35,7 @@ export function DiagramTicks({ rows, ticked, onTick, onEnter, disabled }: Diagra
   }
   const onKeyDown = (e: KeyboardEvent): void => {
     if (e.metaKey || e.ctrlKey || e.altKey) return
-    const last = rows.length - 1
-    const to = e.key === 'ArrowDown' ? Math.min(current + 1, last) : e.key === 'ArrowUp' ? Math.max(current - 1, 0) : e.key === 'Home' ? 0 : e.key === 'End' ? last : null
+    const to = rowMove(e.key, current, rows.length)
     if (to === null && e.key !== ' ' && e.key !== 'Enter') return
     e.preventDefault()
     if (to !== null) {

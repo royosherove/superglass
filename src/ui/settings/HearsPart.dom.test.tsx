@@ -16,7 +16,6 @@ import { HEARING_TITLE } from '../voice/words'
 import { AGENT_VOICE_PART_ID } from './agentVoiceWords'
 import { CONNECTIONS_PART_ID } from './connectionsWords'
 import { HEARS_PART_ID, HEARS_TITLE } from './hearsWords'
-import { SETTINGS_PARTS } from './parts'
 import { SettingsDialog } from './SettingsDialog'
 import { SETTINGS_TABS } from './tabs'
 
@@ -154,7 +153,6 @@ describe('the part "How the app hears" of Settings', () => {
     await openSettings()
     await press(tab('Agent'))
     expect(SETTINGS_TABS.find(({ id }) => id === 'agent')?.parts.slice(0, 3)).toEqual([CONNECTIONS_PART_ID, HEARS_PART_ID, AGENT_VOICE_PART_ID])
-    expect(SETTINGS_PARTS.map((one) => one.id).slice(14, 17)).toEqual([CONNECTIONS_PART_ID, HEARS_PART_ID, AGENT_VOICE_PART_ID])
     expect(`${HEARS_TITLE}…`).toBe(HEARING_TITLE)
     expect([line().type, line().textContent, line().getAttribute('aria-expanded'), rows().hidden]).toEqual(['button', HEARS_TITLE, 'false', true])
     expect([...part().querySelector('.settings__part-line')!.children].map((one) => one.tagName)).toEqual(['H3'])

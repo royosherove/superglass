@@ -12,6 +12,8 @@ import { readCopies, withCopies } from '../src/api/copiesCheck'
 import type { CopiesBehind } from '../src/api/copiesCheck'
 import { withEqualJoined } from '../src/api/equalWarnings'
 import { showId } from '../src/api/fields'
+import { goneWith } from '../src/api/goneWith'
+import type { Gone } from '../src/api/goneWith'
 import { inPlaceOf } from '../src/api/inPlaceOf'
 import { noDiagramSaid } from '../src/api/missingDiagram'
 import { endedWith, NONE_CHANGED } from '../src/api/refusedEnds'
@@ -515,11 +517,12 @@ export function originalsBeside(file: string, ops: readonly unknown[], drawing?:
 /**
  * A new drawing in the place of the one that a file holds (`new --file --replace`), as the workspace lays one in
  * the place of a diagram: what the file held is kept next to it, so that an undo brings it back, and a file that
- * is this drawing already is not written. Where it cannot be kept the file stays as it is. `before`: how much it held.
+ * is this drawing already is not written. Where it cannot be kept the file stays as it is. `before`: how much it held, `gone`: what of its
+ * stories and explanations is not in the new one.
  * With `dryRun` nothing is kept or written.
  * @throws CliError where what the file holds cannot be read or kept
  */
-export async function replaceFile(file: string, drawing: ArchDocument, cwd: string, dryRun = false): Promise<{ doc: ArchDocument; changed: boolean; before: DocumentSummary }> {
+export async function replaceFile(file: string, drawing: ArchDocument, cwd: string, dryRun = false): Promise<{ doc: ArchDocument; changed: boolean; before: DocumentSummary; gone?: Gone }> {
   const stood = await standingOf(file)
   const { document: standing } = await readFile(file)
   refuseTwin(file)
@@ -533,7 +536,7 @@ export async function replaceFile(file: string, drawing: ArchDocument, cwd: stri
     if (notKept !== null) throw new CliError(`${notKept} Or give --force in place of --replace: it keeps nothing of the earlier drawing.`, EXIT.refused)
     await writeDiagramText(file, text)
   }
-  return { doc, changed, before: summarize(standing) }
+  return { doc, changed, before: summarize(standing), gone: goneWith(standing, doc) }
 }
 
 async function appliedToFile(file: string, ops: readonly unknown[], options: ApplyOptions, cwd: string): Promise<AppliedDiagram> {

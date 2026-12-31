@@ -29,7 +29,7 @@ describe('the diagram an agent made, by its id', () => {
 
   it('is read where the tool writes it: the answer of create_diagram in mcp/server.ts still begins with those words', () => {
     const tool = readFileSync(new URL('../../mcp/server.ts', import.meta.url), 'utf8')
-    for (const word of ['Created', 'Replaced']) expect(tool).toContain(`\`${word} "\${created.id}" (\${show(created.name)}): `)
+    for (const word of ['Created', 'Replaced']) expect(tool).toContain(`\`${word} \${showId(created.id)} (\${show(created.name)}): `)
   })
 
   it('is asked of create_diagram alone, by any name a harness gives the tool', () => {

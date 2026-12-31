@@ -76,9 +76,9 @@ afterEach(() => {
 })
 
 describe('the part "Typing on the drawing" of Settings, in the simple interface', () => {
-  it('stands on "General" between the interface text size and the mouse: its heading with three choices beside it, named by the heading, "Adds a shape" chosen in a browser that kept nothing, and one polite line under them that is empty until its sayer is laid; no fold, no row and no button of its own', () => {
+  it('stands on "General" right under the interface text size: its heading with three choices beside it, named by the heading, "Adds a shape" chosen in a browser that kept nothing, and one polite line under them that is empty until its sayer is laid; no fold, no row and no button of its own', () => {
     open('lean')
-    expect([...mouse().querySelectorAll('[data-settings-part]')].map((one) => one.getAttribute('data-settings-part'))).toEqual(['textSize', 'typedLetters', 'pointer', 'cardStay'])
+    expect([part().parentElement, part().previousElementSibling?.getAttribute('data-settings-part')]).toEqual([mouse(), 'textSize'])
     const [line, under] = [...part().children]
     expect(part().children).toHaveLength(2)
     expect([line.className, line.children.length, line.firstElementChild?.tagName, line.firstElementChild?.textContent]).toEqual(['settings__part-line', 2, 'H3', 'Typing on the drawing'])

@@ -3798,6 +3798,15 @@ and connectors' labels are not names.
   while six or fewer do. An ordinary name takes its first free place or does not
   show (`layOutNames`), and at most `NAMES_MOST` (240) show at once. A name is held against the shapes
   near it alone, which the layout sorts into cells once (`shapeCells`).
+- **A name that a shape hides.** In 3D a name that lies flat shows as well where the body of another shape stands
+  before a quarter of its letters or more (`nameBehind` of `src/geometry/behindBodies.ts`; `behindOnStage.ts` holds
+  the bodies as the stage draws them). It takes a place over its shape, right, left or under it, first one that lies
+  on no other shape and keeps clear of the words that stay as they are drawn, and never one on the face. Its letters
+  are as large as they are seen where the name lies, 11 to 16 px (`sizeBehind`). While the camera moves it stays
+  until less than a tenth is hidden (`NAME_STILL_HIDDEN`), and its letters keep their size until rest. A shape that
+  is mostly behind another itself gets no such name. The bodies lie in cells of the ground, so a name asks those near
+  it alone, and one layout takes `LOOKS_AT_MOST` looks at the most. The check, the count of a picture and the camera
+  `clearest` ask the same rules (`src/api/hiddenIn3d.ts`), so a name that a plate shows is not told as hidden.
 - **What gives way** (the stage's texts know of each other through the book of `src/scene/factory/stageText.ts`).
   A line under a shape that is not kept gives way to a name in hand; the tags of a connector give way to the
   names; a name keeps off the words beside a sign and off the work that rests at a shape, and off every text and

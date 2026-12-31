@@ -68,6 +68,15 @@ describe('a new drawing in the place of one that stands', () => {
     expect(heard.map(({ id, kind, revision }) => ({ id, kind, revision }))).toEqual([{ id: 'bakery', kind: 'updated', revision: 2 }])
   })
 
+  it('counts the stories and the explanations that the new drawing has not, and leaves the key out where it has them all', async () => {
+    const story = { op: 'setScenario', scenario: 'Early bread' }
+    await post({ name: 'Bakery', ops: [...BAKERY, story] })
+    const all = await post({ name: 'Bakery', ops: [...BAKERY_AGAIN, story], replace: true })
+    expect(all.body).toMatchObject({ created: false, changed: true })
+    expect(all.body).not.toHaveProperty('gone')
+    for (const dryRun of [true, false]) expect((await post({ name: 'Bakery', ops: BAKERY, replace: true, dryRun })).body.gone).toEqual({ stories: 1, explanations: 0 })
+  })
+
   it('makes the diagram where the id is free, and says that it was made', async () => {
     const answer = await post({ id: 'bakery', name: 'Bakery', ops: BAKERY, replace: true })
     expect(answer).toMatchObject({ status: 201, body: { id: 'bakery', revision: 1, created: true, changed: true } })

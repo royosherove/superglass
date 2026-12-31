@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- In 3D, a name that the next shape hides now shows on a small plate at its own shape, in the app and in
+  pictures. The check names a hidden name only where there is no room for that. In a very large drawing
+  the check leaves out its notes on what is hard to read, and says so.
+- Arrange the shapes takes about half as long on a drawing of 50 shapes. Tidy the connectors and a
+  layout are quicker too, and the drawing comes out the same. When a new drawing takes the place of
+  another (`superglass new --replace`, `create_diagram`), the answer says how many stories and
+  explanations of the earlier one it leaves out. Undo brings them back.
 - `layout` takes wider gaps in a diagram of several layers where shapes or names would hide each other in
   3D, and its answer has them as `spacing`. Arrange the shapes in the app does the same. `layout` and
   `fix` slide the label of a connector to a free place on its line, and move two labels apart that read as

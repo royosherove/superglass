@@ -1,3 +1,4 @@
+import { nameInMarksWhole } from '../../api/labelSaid'
 import { conceptById, KINDS } from '../../model/defaults'
 import type { ArchDocument, NodeItem, ShapeKind } from '../../model/types'
 
@@ -51,6 +52,6 @@ export function saidToPerson(sentence: string, names: ReadonlyMap<string, string
     if (field !== undefined) return `the ${FIELDS[field] ?? field} “${value === 'auto' ? 'Automatic' : value}”`
     if (bare !== undefined) return FIELDS[bare] ?? bare
     const name = names.get(quoted!) ?? conceptById(quoted)?.name ?? (Object.hasOwn(KINDS, quoted!) ? KINDS[quoted as ShapeKind].name : quoted!)
-    return name === '' ? whole : `“${name}”`
+    return name === '' ? whole : nameInMarksWhole(name)
   })
 }

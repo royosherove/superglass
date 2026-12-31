@@ -74,9 +74,9 @@ afterEach(() => {
 })
 
 describe('the part "Text size on lines" of Settings', () => {
-  it('stands with the four parts that are saved with the drawing on "Look", under the text size on shapes and over the one on layer names, and the sentence about what the Design tab holds still ends the tab', () => {
+  it('stands on "Look" right after the text size on shapes, and the sentence about what the Design tab holds still ends the tab', () => {
     const parts = [...look().querySelectorAll<HTMLElement>('[data-settings-part]')].map((one) => one.dataset.settingsPart)
-    expect(parts.slice(-4)).toEqual(['drawingLook', 'shapeTextSize', LINE_TEXT_SIZE_PART_ID, 'layerTextSize'])
+    expect(parts[parts.indexOf('shapeTextSize') + 1]).toBe(LINE_TEXT_SIZE_PART_ID)
     expect(look().lastElementChild?.textContent).toBe(DRAWINGS_OWN_LOOK)
   })
 

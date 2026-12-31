@@ -110,10 +110,49 @@ export interface Finding {
   diagram?: ID
 }
 
+/** What a note may be about, one kind a line. `oneSide`: it is judged from one side in 3D alone, so a picture from another side may show what it names. */
+const NOTE_KINDS = {
+  /** A Sankey has bars that take in and send on unequal amounts. */
+  'sankey-uneven': { oneSide: false },
+  /** A Sankey says a place by hand for bars and does not follow it. */
+  'sankey-not-followed': { oneSide: false },
+  /** Shapes say a prompt that their first line does not begin with. */
+  'prompt-missing': { oneSide: false },
+  /** Layers that somebody named hold nothing. */
+  'empty-layer': { oneSide: false },
+  /** A diagram inside a shape holds nothing. */
+  'empty-diagram': { oneSide: false },
+  /** Connectors cross. */
+  'crossings': { oneSide: false },
+  /** In 3D a shape hides another. */
+  'shape-behind': { oneSide: true },
+  /** In 3D a shape hides a name, whole or in part. */
+  'hidden-in-3d': { oneSide: true },
+  /** In 3D a shape hides the words of a connector. */
+  'words-behind': { oneSide: true },
+  /** In 3D the words of a connector lie on an arrowhead. */
+  'words-on-head': { oneSide: true },
+  /** In 3D a line runs through a name. */
+  'name-crossed': { oneSide: true },
+  /** In 3D two names run into each other. */
+  'names-meet': { oneSide: true },
+  /** The labels of two connectors read as one, in the flat view or in 3D. */
+  'labels-crowded': { oneSide: false },
+  /** A label nearly touches something in the flat view. */
+  'label-near': { oneSide: false },
+  /** The original of a copy cannot be read. */
+  'copy-original': { oneSide: false },
+  /** A copy is set to follow its original, and nobody asked for that here. */
+  'copy-not-following': { oneSide: false },
+  /** A part of a figure is so see-through that nobody sees it. */
+  'part-unseen': { oneSide: false },
+  /** Diagrams were not looked through for what is hard to read. */
+  'reading-left-out': { oneSide: false },
+} as const satisfies Record<string, { oneSide: boolean }>
+
 /** What the check says beside its findings: nothing to fix, and worth a look. */
 export interface CheckNote {
-  /** A Sankey has bars that take in and send on unequal amounts; a Sankey says a place by hand for bars and does not follow it; shapes say a prompt that their first line does not begin with; layers that somebody named hold nothing; a diagram inside a shape holds nothing; connectors cross; the labels of two connectors read as one, in the flat view or in 3D; a label nearly touches something in the flat view; in 3D a shape hides another, a name or the words of a connector, a name has a line or another name running through it, or words lie on an arrowhead; the original of a copy cannot be read; a copy is set to follow its original, and nobody asked for that here; a part of a figure is so see-through that nobody sees it; diagrams were not looked through for what is hard to read. */
-  kind: 'sankey-uneven' | 'sankey-not-followed' | 'prompt-missing' | 'empty-layer' | 'empty-diagram' | 'crossings' | 'shape-behind' | 'hidden-in-3d' | 'words-behind' | 'words-on-head' | 'name-crossed' | 'names-meet' | 'labels-crowded' | 'label-near' | 'copy-original' | 'copy-not-following' | 'part-unseen' | 'reading-left-out'
+  kind: keyof typeof NOTE_KINDS
   /** One sentence, naming the Sankey by its id and its bars by label and id, the shapes by label and id, the layers by name and id, or the diagram by the shape that opens it. */
   message: string
   shapes: ID[]
@@ -1019,7 +1058,7 @@ const nothingToFix = (filled: boolean, in3d: string | null): string =>
 /** The line above the notes of a check. */
 const NOTED = 'Noted, nothing to fix:'
 /** What a picture from another side may show. */
-const SEEN_FROM_ONE_SIDE: ReadonlyArray<CheckNote['kind']> = ['shape-behind', 'hidden-in-3d', 'words-behind', 'words-on-head', 'name-crossed', 'names-meet']
+const SEEN_FROM_ONE_SIDE = (Object.keys(NOTE_KINDS) as Array<CheckNote['kind']>).filter((kind) => NOTE_KINDS[kind].oneSide)
 const ANOTHER_CAMERA: Record<NonNullable<CheckReport['clearest']> | 'untried', string> = {
   clear: `A picture with the camera "${CLEAREST}" is taken from where none of this was found badly hidden.`,
   fewer: `A picture with the camera "${CLEAREST}" looks from where the least is hidden in 3D.`,

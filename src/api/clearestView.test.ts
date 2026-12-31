@@ -21,6 +21,17 @@ function shop(height: number): ArchDocument {
   return doc
 }
 
+/** A plain layout: the shape in front hides the name of the one behind it from the usual view. */
+const fan = (): ArchDocument =>
+  applyOps(createDocument('Bakery'), [
+    { op: 'addShape', concept: 'client', label: 'Web shop', id: 'w' },
+    { op: 'addShape', concept: 'service', label: 'Orders', id: 'o' },
+    { op: 'addShape', concept: 'service', label: 'Returns', id: 'r' },
+    { op: 'connect', from: 'w', to: 'o' },
+    { op: 'connect', from: 'w', to: 'r' },
+    { op: 'layout' },
+  ]).doc
+
 describe('the clearest view of a drawing', () => {
   it('is the usual one where nothing is hidden from there', () => {
     const taken = clearestView(shop(40), PICTURE_SIZE)!
@@ -45,6 +56,12 @@ describe('the clearest view of a drawing', () => {
     expect(taken.partly).toBe(0)
     expect(clearestSaid(taken)).toMatch(/^Taken from [^:]*: no shape, name or label was found badly hidden there; shapes partly behind others: 0 there, 1 from the usual view\. To keep/)
     expect(checkReport(doc).notes).toBeUndefined()
+  })
+
+  it('stays the usual one where a shape hides a name there that a plate shows', () => {
+    const taken = clearestView(fan(), PICTURE_SIZE)!
+    expect([taken.faults, taken.usual]).toEqual([0, 0])
+    expect(clearestSaid(taken)).toMatch(/^Taken from the usual view: no shape, name or label was found badly hidden there/)
   })
 
   it('is said with the operation that keeps it, and a drawing that opens with that view hides no more', () => {
@@ -102,14 +119,12 @@ describe('what a picture hides', () => {
   })
 
   it('holds what the check notes of the same view', () => {
-    const doc = applyOps(createDocument('Bakery'), [
-      { op: 'addShape', concept: 'client', label: 'Web shop', id: 'w' },
-      { op: 'addShape', concept: 'service', label: 'Orders', id: 'o' },
-      { op: 'addShape', concept: 'service', label: 'Returns', id: 'r' },
-      { op: 'connect', from: 'w', to: 'o' },
-      { op: 'connect', from: 'w', to: 'r' },
-      { op: 'layout' },
-    ]).doc
+    const doc = fan()
+    // The name of the shape behind stands on a plate over it: it is read, and nothing is counted.
+    expect(checkReport(doc).notes).toBeUndefined()
+    expect(faultsFrom(undefined, doc, PICTURE_SIZE)).toEqual([])
+    // A word that lies wherever such a plate would stand leaves it hidden, for the check and for the picture.
+    doc.nodes.board = { ...createNode({ id: 'board', kind: 'box', label: 'WWWWWWWW', layerId: doc.layers[0].id, x: 200, z: 0, style: { fontSize: 900 } }), size: { width: 2000, depth: 1000, height: 1 } }
     expect(checkReport(doc).notes?.map(({ kind, shapes }) => [kind, shapes])).toEqual([['hidden-in-3d', ['o', 'r']]])
     expect(faultsFrom(undefined, doc, PICTURE_SIZE)).toEqual(['the name "Orders"'])
     expect(clearestView(doc, PICTURE_SIZE)).toMatchObject({ faults: 0, usual: 1 })
@@ -167,6 +182,12 @@ describe('the steps of the clearest view', () => {
 })
 
 describe('what names the camera "clearest"', () => {
+  it('is a check with a note of any kind that is judged from one side in 3D', () => {
+    const kinds = ['shape-behind', 'hidden-in-3d', 'words-behind', 'words-on-head', 'name-crossed', 'names-meet', 'labels-crowded', 'label-near', 'crossings', 'part-unseen'] as const
+    const advised = kinds.filter((kind) => describeCheck({ ...checkReport(shop(40)), notes: [{ kind, message: 'A note.', shapes: [] }] }).includes('camera "clearest"'))
+    expect(advised).toEqual(['shape-behind', 'hidden-in-3d', 'words-behind', 'words-on-head', 'name-crossed', 'names-meet'])
+  })
+
   it('is a check with a note of 3D that another side may not have, and no other', () => {
     expect(describeCheck(checkReport(shop(200)))).toContain('\nA picture with the camera "clearest" looks from where the least is hidden in 3D.\nChecked 1 diagram:')
     expect(describeCheck(checkReport(shop(40)))).not.toContain('clearest')

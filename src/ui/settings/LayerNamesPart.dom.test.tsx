@@ -8,7 +8,7 @@ import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../a
 import { chooseLayerNames, layerNamesShown, resetLayerNames } from './layerNameChoices'
 import { standInBrowser } from './pictureTestkit'
 import { SettingsDialog } from './SettingsDialog'
-import { DRAWINGS_OWN_LOOK, RESET } from './words'
+import { DRAWINGS_OWN_LOOK, RESET, THE_3D_VIEW } from './words'
 
 /**
  * The part "Layer names" of Settings, as the dialog draws it on "Look": one line, the
@@ -52,9 +52,9 @@ afterEach(() => {
 })
 
 describe('the part "Layer names" of Settings', () => {
-  it('is the fourth part of "Look", after the flags and before what a layer sheet fits and the arch of a loop, and the sentence about what the Design tab holds still ends the tab', () => {
-    const parts = [...look().querySelectorAll('[data-settings-part]')]
-    expect(parts.slice(2, 4).map((one) => one.getAttribute('data-settings-part'))).toEqual(['startEnd', part().getAttribute('data-settings-part')])
+  it('stands behind the heading "3D view" of "Look", and the sentence about what the Design tab holds still ends the tab', () => {
+    expect(look().contains(part())).toBe(true)
+    expect(part().closest('.settings__part:not([data-settings-part])')?.getAttribute('aria-label')).toBe(THE_3D_VIEW)
     expect(look().lastElementChild?.textContent).toBe(DRAWINGS_OWN_LOOK)
   })
 

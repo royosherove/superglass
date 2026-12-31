@@ -110,7 +110,7 @@ import type { Ids, OverSeveral } from './many'
 import { opSchema } from './opAsSent'
 import { appliedWithPictures, askedPictures, keptInStore, PASTED, refusePictures, whyNotShown } from './pastedPictureLaid'
 import { BIG_JOB_PAGE, registerSkillPages, skillPageAddress } from './skillPages'
-import { appliedText, triedText, catalogueText, checkedText, colourText, copiesLines, diagramListText, outlineDescription, packsText, packText, patternsText, pictureOfText, themeText, withKept, workOfPictureText } from './text'
+import { appliedText, triedText, catalogueText, checkedText, colourText, copiesLines, diagramListText, goneLines, outlineDescription, packsText, packText, patternsText, pictureOfText, themeText, withKept, workOfPictureText } from './text'
 import { readEveryScheme, sayUnknownKeysShort, sayUnknownNamesShort } from './unknownNames'
 import { registerShowScenario, registerViewTools, seenBy } from './viewTools'
 
@@ -831,13 +831,14 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         // Nothing opens a new diagram. The chat inside the app has no tool that opens one: it is told the address alone.
         // An app that is open adds the diagram as a tab: then no tool that opens a browser is named.
         const outside = toldATab(created) ? `${ADDED_AS_TAB}: tell the user to click its tab, or give them this address: ${created.url}` : `Not opened yet: open_in_browser opens it for the user, or give them this address: ${created.url}`
-        return [`Created "${created.id}" (${show(created.name)}): ${counts(created.summary)}.`, ...otherIdSaid(created), options.chat ? `The user can watch it at ${created.url}` : outside]
+        return [`Created ${showId(created.id)} (${show(created.name)}): ${counts(created.summary)}.`, ...otherIdSaid(created), options.chat ? `The user can watch it at ${created.url}` : outside]
       }
       const replacedLines = (created: CreatedDiagram, before: DocumentSummary): string[] =>
         created.changed === false
-          ? [`"${created.id}" is this drawing already: nothing was written.`]
+          ? [`${showId(created.id)} is this drawing already: nothing was written.`]
           : [
-              `Replaced "${created.id}" (${show(created.name)}): ${counts(created.summary)} (before: ${show(before.name)}, ${counts(before)}). What was changed in it by hand is in the earlier state: undo_change brings it back.`,
+              `Replaced ${showId(created.id)} (${show(created.name)}): ${counts(created.summary)} (before: ${show(before.name)}, ${counts(before)}). What was changed in it by hand is in the earlier state: undo_change brings it back.`,
+              ...goneLines(created.gone),
               options.chat ? `The user can watch it at ${created.url}` : `A page that has it open shows this one. Its address: ${created.url}`,
               ...copiesLines(created.copies),
             ]

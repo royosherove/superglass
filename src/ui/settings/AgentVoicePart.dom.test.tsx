@@ -14,10 +14,7 @@ import { voiceCommands } from '../voice/commands'
 import { voice } from '../voice/voice'
 import { chooseVoice } from '../voice/voiceChoice'
 import { ALOUD_HINT, ALOUD_TITLE, EVERY_VOICE_SHARES_ITS_NAME, NO_VOICE_HERE } from '../voice/words'
-import { AGENT_STYLE_PART_ID } from './agentStyleWords'
 import { AGENT_VOICE_PART_ID, AGENT_VOICE_TITLE, BROWSER_DEFAULT, HEAR_IT, HEARD_SENTENCE, moreVoices, NO_VOICE_MATCHES, NOT_HEARD, readsInstead, SEARCH_VOICES, VOICE_ROWS_MOST, VOICES_LIST } from './agentVoiceWords'
-import { CONNECTIONS_PART_ID } from './connectionsWords'
-import { SETTINGS_PARTS } from './parts'
 import { SettingsDialog } from './SettingsDialog'
 import { DONE } from './words'
 
@@ -143,9 +140,9 @@ afterEach(() => {
 })
 
 describe('the part "Read the agent’s answers aloud" of Settings', () => {
-  it('stands on the tab "Agent" between "Connections" and the style guide: one line as Settings opens, its heading the button that opens its rows, beside it the name of the voice that reads and the switch, off', () => {
+  it('stands on the tab "Agent": one line as Settings opens, its heading the button that opens its rows, beside it the name of the voice that reads and the switch, off', () => {
     openOnAgent()
-    expect(SETTINGS_PARTS.map((one) => one.id).slice(-4)).toEqual([CONNECTIONS_PART_ID, 'appHears', AGENT_VOICE_PART_ID, AGENT_STYLE_PART_ID])
+    expect(tab('Agent').getAttribute('aria-controls')).toBe(part().closest('[role="tabpanel"]')?.id)
     expect(part().querySelector('.settings__part-head')?.textContent).toBe(AGENT_VOICE_TITLE)
     expect(AGENT_VOICE_TITLE).toBe('Read the agent’s answers aloud')
     expect([line().type, line().getAttribute('aria-expanded'), rows().hidden]).toEqual(['button', 'false', true])

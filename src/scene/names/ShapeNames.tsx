@@ -4,6 +4,8 @@ import { BufferAttribute, BufferGeometry, Mesh, MeshBasicMaterial, Vector3 } fro
 import type { Camera, Group, Material, Object3D, WebGLRenderer } from 'three'
 import { connectorLook, playbackIsAnimating, stagePicture, stageTies, stationLook, stepShapes } from '../../factory'
 import { pictureIsSingle } from '../../factory/workShown'
+import { nameBehind, NAME_HIDDEN } from '../../geometry/behindBodies'
+import type { Bodies, NameLies } from '../../geometry/behindBodies'
 import { brandTypeOf } from '../../look/brandType'
 import type { BrandType } from '../../look/brandType'
 import { backgroundOf } from '../../model/backgroundOf'
@@ -41,8 +43,9 @@ import { signPlace } from '../factory/waitSource'
 import { GHOST_THRESHOLD, layerPresence } from '../layerDive'
 import { momentOf } from '../layerMotion/frameOfTheLoop'
 import { badgeDrawn, badgeSpot as chipSpot } from '../nodes/badgeLayout'
+import { towardEye } from '../edges/headPlaced'
 import { signEndsAt, signSide } from '../cornerMarks/zoneSignRules'
-import { captionWidth, cornerTitle, faceLabelBox, nameTop, standingSize } from '../nodes/labelLayout'
+import { captionWidth, cornerTitle, faceLabelBox, nameOnStage, nameTop, standingSize } from '../nodes/labelLayout'
 import { displayText, wrapLines } from '../nodes/labelText'
 import { lowView } from '../nodes/labelView'
 import { nameLoadNow } from '../nodes/nameLoad'
@@ -58,6 +61,7 @@ import { surfacesKey } from '../stage/sheets/surface'
 import type { SheetsUI } from '../stage/sheets/surface'
 import { useGraphicsEpoch } from '../stageSurface'
 import { barTopSeen } from './barTop'
+import { connectorWords, hidingBodies } from './behindOnStage'
 import { nameAsDrawn, nameCounts, namesBegun, namesForEverything, namesOpeningHeld, namesOpeningOver, NOTHING_SAID, noteLines, noteNamesUnder, sayNamesArriving, smallName, smallNames, smallNamesEpoch, stackAsked } from './index'
 import { lineHangs, namesComeFirst, NO_LINES_PLACED, placeLines } from './linesAfter'
 import type { LineAsk, LinesPlaced } from './linesAfter'
@@ -72,7 +76,7 @@ import type { MeasuredLine } from './nameLink'
 import { brandFontFor, loadNameFonts, measureName, monoFontsFor, pageHasMonoFace, paintName, plateOffset, plateOver, tabKey, tabReach } from './namePaint'
 import type { NameTab, NameWords } from './namePaint'
 import { roomBeforeMark, roomInZone, titleLines } from './titleMark'
-import { arcShare, atRest, awaitsSize, breakMeasure, cameraTaken, captureIsClip, choiceSeen, forcedNames, isSmall, layOutNames, lineWidth, lingers, looksForTabs, NAME_GONE, namesArriving, NO_CHOICE, NAME_ORDER, NAME_REFRESH, NAME_REST, NO_STAGE, nameBlock, nameDrawOrder, nameFades, nameGround, nameInMono, nameOrder, namesAlone, namesInHand, nameStageKey, nameTie, ownSize, readableSize, readAgainst, restsAsOpened, seenAcross, sizeWaited, stageRemembered, stepClock, stepName, tabInZone, tabSeen, titleInCorner, titleOnTabAt, whoseLine } from './nameRules'
+import { arcShare, atRest, awaitsSize, breakMeasure, cameraTaken, captureIsClip, choiceSeen, cornersOnFace, forcedNames, isSmall, layOutNames, lineWidth, lingers, looksForTabs, NAME_GONE, namesArriving, NO_CHOICE, NAME_ORDER, NAME_REFRESH, NAME_REST, NAME_STILL_HIDDEN, NO_STAGE, nameBlock, nameDrawOrder, nameFades, nameGround, nameInMono, nameOrder, namesAlone, namesInHand, nameStageKey, nameTie, ownSize, readableSize, readAgainst, restsAsOpened, seenAcross, sizeBehind, sizeWaited, stageRemembered, stepClock, stepName, tabInZone, tabSeen, titleInCorner, titleOnTabAt, whoseLine } from './nameRules'
 import type { ChoiceKept, NameAsk, NameClock, NameLayout, NamePlace, NameRank, NameShown, NameSign, NameSpot, NameStage, NameTie, Pt, ZoneOfTab } from './nameRules'
 import { titleAgainst } from './standsOn'
 import { notesStoodOn, tagsOverTags, tagsOverWords, tagStanding, textAndNoteBoxes, wordsSeen, wordsStanding } from './textsAndNotes'
@@ -187,6 +191,8 @@ interface Named {
    * diagram is measured by before the mark of its zone, and what it goes back to.
    */
   drawn: { own: string[]; width: number; height: number }
+  /** Where the drawing's own name lies on its shape or under it, for what may stand before it (`liesAt`): undefined until it is asked, null for a name that lies nowhere. */
+  lying: NameLies['corners'] | null | undefined
   /** What its lines were last looked at for before the mark of its zone (`breakBeforeMark`): the room there, and where it was drawn. */
   beforeMark: string
   /**
@@ -221,6 +227,10 @@ interface Named {
   tab: NameTab | null
   /** In the drawing in hand: what that tab is asked by, where the stage lays the lying title of its zone on one (`tabAsked`). */
   tabAt: TabAsked | null
+  /** The size its readable words are painted at, in pixels: the floor's, and larger for a name that a shape hides (`sizeBehind`). */
+  size: number
+  /** The body of another shape stood before it in the last drawing it was looked at in: while the camera moves it is so until little of it is left there. */
+  behind: boolean
   /** It was small in the last drawing it was measured in: while the camera moves it turns back only from its floor and a quarter. */
   small: boolean
   /** When it last lost its place, on the names' clock: it does not come again at the next fresh layout of that move. */
@@ -551,6 +561,7 @@ function gather(doc: ArchDocument, links: WorkspaceNames, before: ReadonlyMap<ID
       width: 0,
       height: 0,
       drawn: { own: [], width: 0, height: 0 },
+      lying: undefined,
       beforeMark: '',
       two: null,
       onTwo: sameBlocks && was.onTwo,
@@ -568,6 +579,8 @@ function gather(doc: ArchDocument, links: WorkspaceNames, before: ReadonlyMap<ID
       tie: was?.tie ?? null,
       tab: was?.tab ?? null,
       tabAt: null,
+      size: 0,
+      behind: was?.behind ?? false,
       small: was?.small ?? false,
       leftAt: was?.leftAt ?? Number.NEGATIVE_INFINITY,
       bars: was?.bars ?? NO_BARS,
@@ -613,13 +626,27 @@ function makeBlock(named: Named, drawnAt: number): void {
   const own = wrapLines(named.text, wrapAt, breakMeasure(named.mono, drawnAt, variant, named.type))
   named.madeFor = drawnAt
   named.madeSign = signBefore(named)
+  if (!named.behind || named.size === 0) named.size = readableSize(drawnAt)
   named.wrapAt = wrapAt
   named.under.measured = null
   named.under.line = lineUnderNow(named)
   const blocks = blocksOf(named, own)
   named.drawn = { own, width: blocks.first.width, height: blocks.first.height }
+  named.lying = undefined
   named.beforeMark = ''
   takeBlocks(named, blocks)
+}
+
+/** Where the drawing's own name lies, by the block it was made for: level, `y` high. Null for the title of a zone: its places are its zone's corners. */
+function liesAt(named: Named, y: number): NameLies | null {
+  const { node, drawn: { own: lines }, madeFor: drawnAt } = named
+  if (named.lying === undefined) {
+    if (named.lies === 'face') {
+      const variant = fontVariant(named.bold, named.italic)
+      named.lying = cornersOnFace(node.position, nameBlock(lines.map((line) => lineWidth(line, drawnAt, variant, named.type)), drawnAt), faceLabelBox(node.kind, standingSize(node), node.style.fontSize))
+    } else named.lying = named.lies === 'under' ? (nameOnStage(node)?.corners ?? null) : null
+  }
+  return named.lying && { corners: named.lying, y, lines }
 }
 
 /** The seed text of a name whose block is made, where the pen writes it: asked anew only where the drawing or the size of the name has changed. */
@@ -631,14 +658,14 @@ function penOf(named: Named, load: NameLoad, { besideByPen }: SmallName): string
 
 /** How wide a line of a name is at the size its readable words are painted at. */
 function floorWidth(named: Named): (line: string) => number {
-  const size = readableSize(named.madeFor)
+  const size = named.size
   const variant = fontVariant(named.bold, named.italic)
   return (line) => measureName(line, size, named.bold, named.italic, named.mono ? 'mono' : named.type) || lineWidth(line, size, variant, named.type)
 }
 
 /** The two blocks a name is asked by at the floor's size, for its own words on these lines. */
 function blocksOf(named: Named, own: readonly string[]): ReturnType<typeof nameBlocks> {
-  return nameBlocks(own, named.under.line, named.lies, readableSize(named.madeFor), floorWidth(named))
+  return nameBlocks(own, named.under.line, named.lies, named.size, floorWidth(named))
 }
 
 /** The line under a name as the room that its zone was last seen to have holds it, measured at the size its readable words are painted at. */
@@ -646,7 +673,7 @@ function lineUnderNow(named: Named): string | null {
   const { link, under } = named
   if (link === null || !Number.isFinite(under.room)) return link
   under.measured ??= measuredLine(link, floorWidth(named))
-  return lineInRoom(under.measured, under.room - nameBlock([0], readableSize(named.madeFor)).width)
+  return lineInRoom(under.measured, under.room - nameBlock([0], named.size).width)
 }
 
 /**
@@ -666,6 +693,16 @@ function fitLineUnder(named: Named, room: number): void {
   const whole = blocksOf(named, named.drawn.own).first
   named.drawn = { own: named.drawn.own, width: whole.width, height: whole.height }
   takeBlocks(named, blocksOf(named, own))
+}
+
+/** A name is written at another size from now on: the same lines, each block as large as they are then. */
+function writeAt(named: Named, size: number): void {
+  if (named.size === size) return
+  named.size = size
+  named.under.measured = null
+  const blocks = blocksOf(named, named.drawn.own)
+  named.drawn = { own: named.drawn.own, width: blocks.first.width, height: blocks.first.height }
+  takeBlocks(named, blocks)
 }
 
 /** A name stands by these blocks from now on, and its plate is painted anew. */
@@ -688,7 +725,7 @@ function breakBeforeMark(named: Named, room: number): void {
   const lookedAt = drawn === null || drawn === 'corner' ? `${drawn} ${room}` : 'away'
   if (lookedAt === named.beforeMark) return
   named.beforeMark = lookedAt
-  const own = titleLines(named.drawn.own, room, drawn, readableSize(named.madeFor), floorWidth(named))
+  const own = titleLines(named.drawn.own, room, drawn, named.size, floorWidth(named))
   if (own === null) return
   const blocks = blocksOf(named, own)
   const { lines } = blocks.first
@@ -1208,6 +1245,12 @@ function Names() {
     const bases = new Map<ID, number>()
     // One reading of the Sankeys and one of the floors for the whole walk: neither changes while it runs.
     const sankeys = readSankeys(doc)
+    // What hides a name that lies: the shapes as this drawing has them.
+    let hides: Bodies | null = null
+    const toward = towardEye(camera)
+    const onStage = ({ x, y }: Pt): boolean => x >= 0 && y >= 0 && x <= width && y <= height
+    /** The names that are large enough where they lie and are not asked, by their corners as they are seen. */
+    const asDrawn: Pt[][] = []
     const underFloor = underFloorOf(doc)
     for (const node of Object.values(doc.nodes)) {
       const { id } = node
@@ -1298,7 +1341,18 @@ function Names() {
       // A single picture has no other view to read a text or a note in: a name that is large enough on its tag is
       // held ready there, to be asked as a small one is where the tag would cover such words (`tagsOverWords`, below).
       const tag = named.small || !picture ? null : tagSeen(node, base)
-      if (!named.small && !tag) continue
+      // A name that is large enough and lies behind another shape is asked as a small one is.
+      const level = in3d && small.lies && !tag && onStage(here) ? liesAt(named, lyingY) : null
+      if (level) hides ??= hidingBodies(doc, wallAt.current)
+      const wasBehind = named.behind
+      named.behind = level !== null && hides !== null && nameBehind(node, level, hides, toward, seen.moving && wasBehind ? NAME_STILL_HIDDEN : NAME_HIDDEN) !== null
+      if (!named.small && !tag && !named.behind) {
+        const quad = level?.corners.map(({ x, z }) => seenAt(point.set(x, level.y, z), root, camera, width, height)).filter((at) => at !== null)
+        if (quad?.length === 4) asDrawn.push(quad)
+        continue
+      }
+      // While the camera moves its letters stay as large as they are: they are written anew once it rests.
+      if (!seen.moving || !named.behind || !wasBehind) writeAt(named, named.behind ? sizeBehind(own, small.drawnAt) : readableSize(small.drawnAt))
       const isLit = look.emphasis >= 0.999
       // In Build a shape wears its line while it is pointed at or selected, where no number of the line is the
       // person's own and no lens prints one (the stage's `badgeOf`): that line came with the hand, and where the
@@ -1343,6 +1397,7 @@ function Names() {
         // A label whose tag gives way leaves whole, whatever it holds: the name then says its first line.
         labelStays: named.labelStays && !tag,
         sign: look.wait !== undefined,
+        behind: named.behind || undefined,
         line,
         // From the order alone while nothing is kept.
         // A place it has on two lines is kept apart: on one line it is asked, once that place is lost, as a name that comes.
@@ -1373,6 +1428,9 @@ function Names() {
       if (tag) onTags.push({ id, shape: ask.shape, tag, rank })
       else ranks.push(rank)
     }
+    // The words of the connectors stay as they are drawn too. Both are asked only where a name that a shape hides looks for a place.
+    const anyBehind = ranks.some((rank) => rank.ask.behind)
+    if (anyBehind) asDrawn.push(...connectorWords(doc, (at) => seenAt(point.set(at.x, at.y, at.z), root, camera, width, height), unitSeen))
     // Every text and note that this drawing shows: a name laid over one would hide its words. The name of a shape that stands on one may lie on it.
     const notes = textAndNoteBoxes(shapes, doc.nodes, wordsStand)
     // And so would a tag: the names whose tag meets such words are asked with the small ones, and where one finds
@@ -1501,7 +1559,7 @@ function Names() {
     // The bar over a selection, as `stageBars` read it in this very reading (never the page's box of this moment held against a reading a
     // quarter second old): the names of the selected shapes are laid out without it. The bar keeps off them, never they off the bar.
     const bar = selectionBarRead()
-    const stage: NameStage = { frame: { width, height }, before, rooms, signs, piles, tabs: quads, lines, shapes, covered, ownBar: bar && { box: bar, over: new Set(ui.selection.nodeIds) }, tagsStand, ownNotes: notesStoodOn(asks, notes, state.gave) }
+    const stage: NameStage = { frame: { width, height }, before, rooms, signs, piles, tabs: quads, lines, shapes, covered, asDrawn: anyBehind ? asDrawn : undefined, ownBar: bar && { box: bar, over: new Set(ui.selection.nodeIds) }, tagsStand, ownNotes: notesStoodOn(asks, notes, state.gave) }
     // The places each name does not try in this drawing (`nameBars.ts`). No ground while the camera moves or
     // has only just stopped, nor while a diagram arrives: there the names are laid out by another rule, and
     // what a name leaves then it has not left for anything of its own doing.
@@ -1668,10 +1726,10 @@ function Names() {
       const tab = next.put === put ? tabUnder(named, put) : named.tab
       // And the colour its rim is painted in, which follows where it stands.
       const rim = readAgainst(named.against, next.put.place, tab !== null)
-      if (named.words && (tie !== named.tie || lines !== named.words.lines || rim !== named.words.rim || tabKey(tab) !== tabKey(named.tab))) {
+      if (named.words && (tie !== named.tie || lines !== named.words.lines || rim !== named.words.rim || named.size !== named.words.size || tabKey(tab) !== tabKey(named.tab))) {
         named.tie = tie
         named.tab = tab
-        named.words = { ...named.words, lines, rim, linkFrom: linkFrom(named, lines), tab }
+        named.words = { ...named.words, lines, size: named.size, rim, linkFrom: linkFrom(named, lines), tab }
         paintName(plate, { ...named.words, tie })
       }
       // From where the shape's middle is seen to the middle of the plate's top (y up): the box is on whole pixels.
@@ -1817,7 +1875,7 @@ function Names() {
       entry.words = {
         lines,
         linkFrom: linkFrom(entry, lines),
-        size: readableSize(small.drawnAt),
+        size: entry.size,
         bold: entry.bold,
         italic: entry.italic,
         mono: entry.mono,

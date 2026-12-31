@@ -16,10 +16,9 @@ import { sankeysCarried } from './sankey'
 import { carrySankeys, sankeysTravel } from './sankeyTravel'
 import type { SankeysLeft } from './sankeyTravel'
 import { placeMoved, placesMoved } from './shapeDiffers'
-import { eachListedRef } from './stepFields'
-import type { ArchDocument, DiagramContent, EdgeEnd, EdgeItem, EdgeRef, ID, Layer, NodeItem, NodeRef, ScenarioChange, SubDiagram, Vec2 } from './types'
+import type { ArchDocument, DiagramContent, EdgeEnd, EdgeItem, EdgeRef, ID, Layer, NodeItem, NodeRef, SubDiagram, Vec2 } from './types'
 import { LIMITS, WORLD } from './validate'
-import { sideToward, waysInto } from './wrap'
+import { eachRefOfScenario, sideToward, waysInto } from './wrap'
 
 /**
  * Unwrapping a shape: the diagram inside it comes back onto the diagram the shape stands on, and the shape goes.
@@ -480,7 +479,7 @@ export function applyUnwrap(doc: ArchDocument, content: DiagramContent, diagramI
   followNewIds(doc, plan.diagram, diagramId, { shapes: shapeAfter, edges: edgeAfter })
 }
 
-/** The seven places in which a scenario names a shape or a connector (`withoutRefs` knows the same ones). */
+/** Every shape and connector of the opened diagram that a scenario names (`eachRefOfScenario`) is named where it stands now. */
 function followInScenarios(doc: ArchDocument, diagramId: ID | null, plan: UnwrapPlan, shapeAfter: ReadonlyMap<ID, ID>, edgeAfter: ReadonlyMap<ID, ID>): void {
   const scenarios = doc.factory?.scenarios
   if (!doc.factory || !Array.isArray(scenarios)) return
@@ -488,38 +487,23 @@ function followInScenarios(doc: ArchDocument, diagramId: ID | null, plan: Unwrap
     if (diagramId === null) delete ref.diagram
     else ref.diagram = diagramId
   }
-  const shape = (ref: NodeRef | undefined): void => {
-    if (!ref || ref.diagram !== plan.diagram) return
+  const shape = (ref: NodeRef): void => {
+    if (ref.diagram !== plan.diagram) return
     ref.node = shapeAfter.get(ref.node) ?? ref.node
     out(ref)
   }
-  const link = (ref: EdgeRef | undefined): void => {
-    if (!ref || ref.diagram !== plan.diagram) return
+  const link = (ref: EdgeRef): void => {
+    if (ref.diagram !== plan.diagram) return
     ref.edge = edgeAfter.get(ref.edge) ?? ref.edge
     out(ref)
   }
-  const change = (entry: ScenarioChange): void => {
-    const target = entry?.target
-    if (!target) return
-    if ('node' in target) shape(target)
-    else if ('edge' in target) link(target)
-  }
-  const list = <T>(value: T[] | undefined): T[] => (Array.isArray(value) ? value : [])
   for (const scenario of scenarios) {
     if (!scenario) continue
-    for (const start of list(scenario.starts)) {
-      // A start at W itself is a start at the way in.
-      if (start.at && (start.at.diagram ?? null) === diagramId && start.at.node === plan.shape) start.at.node = plan.entry
-      else shape(start.at)
+    // A start at W itself is a start at the way in: that one stands beside W, so the walk passes over it.
+    for (const { at } of Array.isArray(scenario.starts) ? scenario.starts : []) {
+      if (at && (at.diagram ?? null) === diagramId && at.node === plan.shape) at.node = plan.entry
     }
-    for (const step of list(scenario.steps)) {
-      for (const hop of list(step.hops)) link(hop)
-      shape(step.at)
-      eachListedRef(step, { shape, link })
-    }
-    for (const entry of list(scenario.changes)) change(entry)
-    for (const check of list(scenario.expects)) shape(check.at)
-    for (const whatIf of list(scenario.whatIfs)) for (const entry of list(whatIf?.changes)) change(entry)
+    eachRefOfScenario(scenario, { shape, link })
   }
   // What else named W itself (a change, an expectation, a step shown at it) goes with it, as when a shape is deleted.
   doc.factory = withoutRefs(doc.factory, { nodes: new Set([plan.shape]), edges: new Set(), diagram: diagramId })

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_GESTURES } from '../../pointer/gestures'
 import { useUI } from '../../store/uiStore'
 import { startShell } from '../../store/shellChoice'
+import type { Shell } from '../../store/shellChoice'
 import { memoryStorage } from '../../store/testkit'
 import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { layRewording } from '../chrome/leanPlace'
@@ -15,6 +16,8 @@ import { tabbables } from '../kit/focus'
 import { forgetAskedPart, openSettingsAt } from './openAt'
 import { POINTER_PART, SETTINGS_PARTS } from './parts'
 import { SettingsDialog } from './SettingsDialog'
+import { PACKS_TAB, SETTINGS_TABS } from './tabs'
+import type { SettingsTab } from './tabs'
 import { RESET, SAVED_WITH_THE_DRAWING } from './words'
 
 /**
@@ -32,6 +35,15 @@ const line = () => document.querySelector('.settings__moved')?.textContent ?? ''
 const beside = () => document.querySelector('.settings__defaults')?.textContent ?? ''
 const button = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('.k-dialog__foot button')].find((one) => one.textContent === name)!
 const press = (el: HTMLElement): void => act(() => el.click())
+
+/** The parts of the list with these ids that stand in an interface, in the order of the ids: what the page is held against. */
+const partsIn = (ids: readonly string[], inUse: Shell = 'full') => ids.flatMap((id) => SETTINGS_PARTS.filter((part) => part.id === id && (part.onlyIn ?? inUse) === inUse))
+/** The headings that the tables have for a tab, top to bottom: of the parts behind a heading, those behind the ones named `open`, or all of them. */
+const headingsOf = (tab: SettingsTab, inUse?: Shell, open?: readonly string[]): string[] =>
+  tab.lines.flatMap((line) => {
+    if (typeof line === 'string') return partsIn([line], inUse).map((part) => part.title)
+    return [line.heading, ...(open?.includes(line.heading) === false ? [] : partsIn(line.parts, inUse).map((part) => part.title))]
+  })
 
 /** Opens a row's list and answers its choices as they are offered. */
 function offeredBy(row: number): HTMLElement[] {
@@ -71,15 +83,17 @@ describe('the dialog', () => {
     expect(dialog()?.querySelector('.k-dialog__desc')).toBeNull()
   })
 
-  it('draws every part of the list that stands in the advanced interface under its heading: "Mouse and track pad", "Marker on what is selected", "Zone walls", "Start and end flags", "Layer names", "A layer sheet fits", "The arch of a loop is", "Card of a shape", then, of the simple interface alone and not drawn here, "Typing on the drawing", "Interface text size", "Text size on lines", "Text size on shapes", "Drawing look", "Connections", "How the app hears", "Read the agent’s answers aloud", then "Agent’s style guide"; and the two headings that hold parts, "This drawing" and "3D view"', () => {
-    expect([...document.querySelectorAll('.settings__part-head')].map((head) => head.textContent).sort()).toEqual([...SETTINGS_PARTS.filter((part) => part.onlyIn !== 'lean').map((part) => part.title), 'This drawing', '3D view'].sort())
-    expect(SETTINGS_PARTS.map((part) => part.title)).toEqual(['Mouse and track pad', 'Marker on what is selected', 'Zone walls', 'Start and end flags', 'Layer names', 'A layer sheet fits', 'The arch of a loop is', 'Card of a shape', 'Typing on the drawing', 'Interface text size', 'Text size on lines', 'Text size on shapes', 'Text size on layer names', 'Drawing look', 'Connections', 'How the app hears', 'Read the agent’s answers aloud', 'Agent’s style guide'])
+  it.each<Shell>(['full', 'lean'])('draws on each tab, in the order of the tables, every part of the list that stands in the interface in use (%s), under its heading, and the headings that hold parts', (inUse) => {
+    act(() => startShell(inUse))
+    const drawn = [...document.querySelectorAll('[role="tabpanel"]')].map((panel) => [...panel.querySelectorAll('.settings__part-head')].map((head) => head.textContent))
+    expect(drawn).toEqual(SETTINGS_TABS.map((tab) => headingsOf(tab, inUse)))
   })
 
-  it('draws a heading alone at the head of its part, as "<h3>" with its class and nothing more, unless the part says what stands beside it or that its rows stand behind it: the four sizes stand on the line of "Interface text size"; the heading of "Zone walls" is the button that opens its rows, closed, with the switch on its line', () => {
+  it('draws a heading alone at the head of its part, as "<h3>" with its class and nothing more, unless the part says what stands beside it or that its rows stand behind it: the sizes stand on the line of "Interface text size"; the heading of "Zone walls" is the button that opens its rows, closed, with the switch on its line', () => {
     const headOf = (id: string) => document.querySelector(`[data-settings-part="${id}"]`)!.firstElementChild!
-    expect(SETTINGS_PARTS.filter((part) => part.Beside || part.folds).map((part) => part.title)).toEqual(['Mouse and track pad', 'Marker on what is selected', 'Zone walls', 'Start and end flags', 'Layer names', 'A layer sheet fits', 'The arch of a loop is', 'Card of a shape', 'Typing on the drawing', 'Interface text size', 'Text size on lines', 'Text size on shapes', 'Text size on layer names', 'Drawing look', 'How the app hears', 'Read the agent’s answers aloud', 'Agent’s style guide'])
-    for (const { id, title } of SETTINGS_PARTS.filter((part) => !part.Beside && !part.folds)) expect(headOf(id).outerHTML, id).toBe(`<h3 class="settings__part-head">${title}</h3>`)
+    const alone = SETTINGS_PARTS.filter((part) => !part.Beside && !part.folds)
+    expect(alone.map((part) => part.title)).toEqual(['Connections'])
+    for (const { id, title } of alone) expect(headOf(id).outerHTML, id).toBe(`<h3 class="settings__part-head">${title}</h3>`)
     const line = headOf('textSize')
     expect([line.className, line.firstElementChild?.tagName, line.firstElementChild?.textContent, line.querySelectorAll('[role="radio"]').length]).toEqual(['settings__part-line', 'H3', 'Interface text size', 4])
     expect(line.querySelector('h3 button')).toBeNull()
@@ -112,28 +126,27 @@ const showing = () => ({
 const key = (name: string): void => act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true })))
 
 describe('the tabs', () => {
-  it('are "General", "Look", "Agent" and "Packs" on one strip, and a plain opening shows "General" with its three parts of the advanced interface, the interface text size first', () => {
-    expect(tabs().map((tab) => tab.textContent)).toEqual(['General', 'Look', 'Agent', 'Packs'])
-    expect(showing()).toEqual({ tab: 'General', parts: ['Interface text size', 'Mouse and track pad', 'Card of a shape'] })
+  it('stand on one strip under their words, and a plain opening shows the first of them with its parts', () => {
+    expect(tabs().map((tab) => tab.textContent)).toEqual(SETTINGS_TABS.map((tab) => tab.title))
+    expect(showing()).toEqual({ tab: SETTINGS_TABS[0].title, parts: headingsOf(SETTINGS_TABS[0]) })
   })
 
-  it('keep the fourteen parts of the two tabs that do not show, and the one section of "Packs", in the page, each in its hidden panel', () => {
-    expect([...document.querySelectorAll<HTMLElement>('[role="tabpanel"]')].map((panel) => [panel.hidden, panel.querySelectorAll('[data-settings-part]').length])).toEqual([[false, 3], [true, 10], [true, 4], [true, 1]])
+  it('keep the parts of the tabs that do not show, and the one section of "Packs", in the page, each in its hidden panel', () => {
+    const inPanels = [...document.querySelectorAll<HTMLElement>('[role="tabpanel"]')].map((panel) => [panel.hidden, [...panel.querySelectorAll<HTMLElement>('[data-settings-part]')].map((part) => part.dataset.settingsPart)])
+    expect(inPanels).toEqual(SETTINGS_TABS.map((tab, at) => [at > 0, tab.id === PACKS_TAB ? [PACKS_TAB] : partsIn(tab.parts).map((part) => part.id)]))
   })
 
-  it('the Right key on the strip shows "Look" with its ten parts, the marker first, and the two headings that hold seven of them, and keeps the keyboard on the strip; Left and Right go round at the ends', () => {
+  it('the Right key on the strip shows the tabs one after the other, each with its parts under the headings that hold them, and keeps the keyboard on the strip; Left and Right go round at the ends', () => {
     act(() => tabs()[0].focus())
+    for (const [at, tab] of [...SETTINGS_TABS.entries()].slice(1)) {
+      key('ArrowRight')
+      expect(showing()).toEqual({ tab: tab.title, parts: headingsOf(tab) })
+      expect(document.activeElement).toBe(tabs()[at])
+    }
     key('ArrowRight')
-    expect(showing()).toEqual({ tab: 'Look', parts: ['Marker on what is selected', 'Zone walls', 'Start and end flags', '3D view', 'Layer names', 'A layer sheet fits', 'The arch of a loop is', 'This drawing', 'Drawing look', 'Text size on shapes', 'Text size on lines', 'Text size on layer names'] })
-    expect(document.activeElement).toBe(tabs()[1])
-    key('ArrowRight')
-    expect(showing()).toEqual({ tab: 'Agent', parts: ['Connections', 'How the app hears', 'Read the agent’s answers aloud', 'Agent’s style guide'] })
-    key('ArrowRight')
-    expect(showing()).toEqual({ tab: 'Packs', parts: [] })
-    key('ArrowRight')
-    expect(showing().tab).toBe('General')
+    expect(showing().tab).toBe(SETTINGS_TABS[0].title)
     key('ArrowLeft')
-    expect(showing().tab).toBe('Packs')
+    expect(showing().tab).toBe(SETTINGS_TABS.at(-1)?.title)
   })
 
   it('a part keeps what it says while another tab shows: the line of what a choice moved stands after Right and Left', () => {
@@ -150,12 +163,15 @@ describe('the tabs', () => {
 /** The last line of a tab, which is in the page whether or not the tab shows. */
 const endOf = (tab: string) => document.querySelectorAll('[role="tabpanel"]')[tabs().findIndex((one) => one.textContent === tab)]?.lastElementChild
 
-/** The two headings of "Look" that hold parts, top to bottom. */
+/** The headings of "Look" that hold parts, top to bottom. */
 const HEADINGS = ['3D view', 'This drawing']
 /** The line of such a heading: the button that opens and closes the parts behind it. */
 const heading = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('.settings__part-head > button')].find((line) => line.textContent === name)!
 /** What stands behind such a heading: its parts, shown or hidden. */
 const behind = (name: string) => document.getElementById(heading(name).getAttribute('aria-controls')!)!
+/** The tab "Look" of the tables, and the ids of the parts that they have behind one of its headings. */
+const LOOK = SETTINGS_TABS.find((tab) => tab.id === 'look')!
+const heldBy = (name: string) => LOOK.lines.flatMap((line) => (typeof line !== 'string' && line.heading === name ? line.parts : []))
 /** The headings on the tab that shows that are not behind a closed heading, top to bottom. */
 const linesThatShow = () => showing().parts.filter((_, at) => !document.querySelectorAll('[role="tabpanel"]:not([hidden]) .settings__part-head')[at].closest('[hidden]'))
 /** The tab "Look" shown, by the strip. */
@@ -181,20 +197,20 @@ describe('the tab "Look"', () => {
     expect(endOf('Look')?.textContent).toBe('A drawing’s canvas, grid and icon set are in Properties, with nothing selected.')
   })
 
-  it('shows five lines as Settings opens, the marker first: the two headings that hold parts are buttons that say that their parts are closed, with the values beside each and the words of its own beside “This drawing”, and the six parts behind them are in the page and hidden', () => {
+  it('shows its lines as Settings opens: the headings that hold parts are buttons that say that their parts are closed, with the values beside each and the words of its own beside “This drawing”, and the parts behind them are in the page and hidden', () => {
     showLook()
-    expect(linesThatShow()).toEqual(['Marker on what is selected', 'Zone walls', 'Start and end flags', '3D view', 'This drawing'])
+    expect(linesThatShow()).toEqual(headingsOf(LOOK, 'full', []))
     expect(HEADINGS.map((name) => [heading(name).tagName, heading(name).parentElement?.tagName, heading(name).getAttribute('aria-expanded'), heading(name).parentElement?.parentElement?.children.length])).toEqual([['BUTTON', 'H3', 'false', 2], ['BUTTON', 'H3', 'false', 3]])
-    expect(HEADINGS.map((name) => [...behind(name).querySelectorAll<HTMLElement>('[data-settings-part]')].map((part) => part.dataset.settingsPart))).toEqual([['layerNames', 'sheetFit', 'loopArch'], ['drawingLook', 'shapeTextSize', 'lineTextSize', 'layerTextSize']])
+    expect(HEADINGS.map((name) => [...behind(name).querySelectorAll<HTMLElement>('[data-settings-part]')].map((part) => part.dataset.settingsPart))).toEqual(HEADINGS.map(heldBy))
     expect(HEADINGS.map((name) => behind(name).hidden)).toEqual([true, true])
   })
 
-  it('“This drawing” begins with the sentence that says where its three are kept and how a change is taken back, then the drawing look and the two text sizes; “3D view” begins with its first part and no heading behind it says “3D” again; nothing behind either heading folds', () => {
+  it('“This drawing” begins with the sentence that says where its parts are kept and how a change is taken back, and its parts follow; “3D view” begins with its first part and no heading behind it says “3D” again; nothing behind either heading folds', () => {
     showLook()
     const [sentence, ...parts] = [...behind('This drawing').children]
     expect([sentence.tagName, sentence.textContent]).toEqual(['P', SAVED_WITH_THE_DRAWING])
-    expect(parts.map((part) => part.getAttribute('data-settings-part'))).toEqual(['drawingLook', 'shapeTextSize', 'lineTextSize', 'layerTextSize'])
-    expect([...behind('3D view').children].map((part) => part.getAttribute('data-settings-part'))).toEqual(['layerNames', 'sheetFit', 'loopArch'])
+    expect(parts.map((part) => part.getAttribute('data-settings-part'))).toEqual(heldBy('This drawing'))
+    expect([...behind('3D view').children].map((part) => part.getAttribute('data-settings-part'))).toEqual(heldBy('3D view'))
     expect([...behind('3D view').querySelectorAll('.settings__part-head')].filter((head) => head.textContent?.includes('3D'))).toEqual([])
     expect(HEADINGS.flatMap((name) => [...behind(name).querySelectorAll('[aria-expanded]')])).toEqual([])
   })
@@ -203,7 +219,7 @@ describe('the tab "Look"', () => {
     showLook()
     press(heading('3D view'))
     expect(HEADINGS.map((name) => [heading(name).getAttribute('aria-expanded'), behind(name).hidden])).toEqual([['true', false], ['false', true]])
-    expect(linesThatShow()).toEqual(['Marker on what is selected', 'Zone walls', 'Start and end flags', '3D view', 'Layer names', 'A layer sheet fits', 'The arch of a loop is', 'This drawing'])
+    expect(linesThatShow()).toEqual(headingsOf(LOOK, 'full', ['3D view']))
     press(heading('This drawing'))
     expect(HEADINGS.map((name) => behind(name).hidden)).toEqual([false, false])
     press(heading('3D view'))

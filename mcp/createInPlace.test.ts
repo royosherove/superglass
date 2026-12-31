@@ -62,6 +62,13 @@ describe('create_diagram with "replace"', () => {
     expect(await labels('bakery')).toEqual(['Oven', 'Shelf'])
   })
 
+  it('says how many stories and explanations the new drawing has not, as a dry run does before', async () => {
+    await call('create_diagram', { name: 'Bakery', ops: [{ ...shape('oven', 'Oven'), explanation: 'Bakes at night.' }, { op: 'setScenario', scenario: 'Early bread' }] })
+    const anew = { name: 'Bakery', ops: [shape('till', 'Till')], replace: true }
+    expect((await call('create_diagram', { ...anew, dryRun: true })).text.split('\n')[0]).toMatch(/0 connectors\)\. 1 story and 1 explanation of it are not in the new one\.$/)
+    expect((await call('create_diagram', anew)).text.split('\n')[1]).toBe('1 story and 1 explanation of the earlier drawing are not in this one: the same undo brings them back.')
+  })
+
   it('makes the diagram where none has the id, and says one line where it stands already', async () => {
     expect((await call('create_diagram', { ...BAKERY, replace: true })).text).toMatch(/^Created "bakery" \("Bakery"\): 1 layer, 2 shapes, 1 connector\./)
     expect(await call('create_diagram', { ...BAKERY, replace: true })).toEqual({ refused: false, text: '"bakery" is this drawing already: nothing was written.' })

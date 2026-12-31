@@ -5,11 +5,11 @@ import type { Context } from '../cli/command'
 import { firstOf, toldOfSeveral, wayOver } from '../cli/commands/applySeveral'
 import { diagramsOfRun, OF_THE_MAIN_DIAGRAM, PICTURES } from '../cli/commands/outputOfMany'
 import type { DiagramOfRun } from '../cli/commands/outputOfMany'
-import { CliError, EXIT } from '../cli/errors'
+import { CliError } from '../cli/errors'
 import { fileNameOf, namesTaken, refuseTooMany } from '../cli/filesOfMany'
 import { bytes as sizeOf, plural } from '../cli/format'
-import { labelsSaid, MOST_NAMED, oneByOne } from '../cli/many'
-import type { Item, Pace } from '../cli/many'
+import { failsForAll, linesToLookAt, MOST_LINES, MOST_NAMED, oneByOne } from '../cli/many'
+import type { Item, Pace, ToLookAt } from '../cli/many'
 import { pathInMarks, pathSaid } from '../cli/pathSaid'
 import { exactId, forgivingId, idFound, inWorkspace } from '../cli/where'
 import type { Where } from '../cli/where'
@@ -18,9 +18,8 @@ import type { ExportFormat, ExportRequestOptions, ExportWhat } from '../server'
 import { PAGES_AT_MOST } from '../server/pagesAtOnce'
 import { fixableSaid, operationWritten } from '../src/api'
 import { copiesLeftSaid, readCopies } from '../src/api/copiesCheck'
-import { idToCopy, show, showBare, showSome } from '../src/api/fields'
+import { idToCopy, show, showBare, showSome, showWhole } from '../src/api/fields'
 import { updatesCopies } from '../src/api/originals'
-import { cutTo, oneLine } from '../src/model/line'
 
 /**
  * One call of a tool over several diagrams: `ids` in place of `id`. The diagrams are worked on by the runner of
@@ -31,12 +30,6 @@ import { cutTo, oneLine } from '../src/model/line'
 
 /** Which diagrams `ids` names. */
 export type Ids = 'all' | readonly string[]
-
-/** The most diagrams that an answer says something of, and that a call to copy names. */
-const MOST_LINES = 40
-
-/** The longest that one diagram's line says of it, in letters: the tool says the rest when it is asked for that one. */
-const LONGEST_SAID = 400
 
 export const idsAsked = z
   .union([z.literal('all'), z.array(z.string().min(1)).min(1).max(MOST_NAMED)], { error: `"ids" takes a list of 1 to ${MOST_NAMED} diagrams, such as ["shop", "mill"], or the word "all".` })
@@ -79,16 +72,10 @@ export interface Went<Answer> {
   /** Those that were done, in their order. `id`: as the workspace has it. */
   done: Array<{ id: string; answer: Answer }>
   /** A line for each that was not done. */
-  refused: Said[]
+  refused: ToLookAt[]
   notTried: number
   /** One was refused for what the next would meet too, such as a server that has gone: not all were read. */
   forAll: boolean
-}
-
-/** What is said of one diagram, under the name it was asked by. */
-export interface Said {
-  label: string
-  said: string
 }
 
 /** The command's runner writes nothing here: what it answers is read, and said in the words of a tool. */
@@ -115,7 +102,7 @@ async function ran(items: ReadonlyArray<{ label: string; run: () => Promise<void
   const each = items.map(({ label, run }): Item => ({ label, named: { label }, run: async () => run().then(() => ({ json: {}, text: '' })) }))
   const { json } = await oneByOne(SILENT, each, () => '', pace)
   const { results, notTried = 0 } = json as { results: Array<{ label: string; ok: boolean; error?: string; exit?: number }>; notTried?: number }
-  const forAll = results.some(({ exit }) => exit === EXIT.unavailable || exit === EXIT.usage)
+  const forAll = results.some(failsForAll)
   return { refused: results.flatMap(({ label, ok, error = '' }) => (ok ? [] : [{ label, said: error }])), notTried, forAll }
 }
 
@@ -129,21 +116,6 @@ export async function severally<Answer>(over: OverSeveral, work: (id: string) =>
     }),
   }))
   return { done, ...(await ran(items, { stop: over.stop })) }
-}
-
-/** A text on one line and no longer than a line of the answer may be. */
-function short(text: string): string {
-  const line = oneLine(text)
-  return line.length > LONGEST_SAID ? `${cutTo(line, LONGEST_SAID).trimEnd()}…` : line
-}
-
-/** The lines of those that need a look: those of which the same is said share one, and past `MOST_LINES` they are counted. */
-export function linesOf(all: readonly Said[]): string[] {
-  const same = new Map<string, string[]>()
-  for (const { label, said } of all) same.set(short(said), [...(same.get(short(said)) ?? []), label])
-  const lines = [...same].map(([said, labels]) => ({ labels, line: `${labelsSaid(labels)}: ${said}` }))
-  const rest = lines.slice(MOST_LINES).flatMap(({ labels }) => labels)
-  return [...lines.slice(0, MOST_LINES).map(({ line }) => line), ...(rest.length > 0 ? [`${rest.length} more need a look: ${labelsSaid(rest)}.`] : [])]
 }
 
 /** The answer of a call over several. @throws Error with the same words where nothing was done */
@@ -183,8 +155,8 @@ export async function checkedSeveral(over: OverSeveral): Promise<string> {
   const fix = fixableSaid({ fixable: fixable.reduce((sum, { answer }) => sum + (answer.fixable ?? 0), 0), ...(fixable.some(({ answer }) => answer.fixableAtLeast) && { fixableAtLeast: true }) }, findings)
   const more = found.find(({ answer }) => answer.findings.length > 1)
   return answerOf(`${plural(done.length + refused.length, 'diagram')} checked: ${parts.join(', ')}.${notTriedSaid(notTried)}`, done.length, [
-    ...linesOf([...looked, ...refused.map(({ label, said }) => ({ label, said: `not done: ${said}` }))]),
-    ...(more === undefined ? [] : [`All of one: check_diagram {"id": ${JSON.stringify(more.id)}}`]),
+    ...linesToLookAt([...looked, ...refused.map(({ label, said }) => ({ label, said: `not done: ${said}` }))]),
+    ...(more === undefined ? [] : [`All of one: check_diagram {"id": ${showWhole(more.id)}}`]),
     ...(fix === undefined ? [] : [`${fix}: apply_ops {${idsToCopy(fixable.map(({ id }) => id))}, "ops": [${operationWritten({ op: 'fix', everywhere: true })}]}${fixable.length > MOST_LINES ? ` (the first ${MOST_LINES} of ${fixable.length})` : ''}`]),
   ])
 }
@@ -207,7 +179,7 @@ export async function appliedSeveral(over: OverSeveral, ops: readonly unknown[],
 }
 
 /** The field that names these diagrams in a call to copy. */
-const idsToCopy = (ids: readonly string[]): string => (ids.length === 1 ? `"id": ${JSON.stringify(ids[0])}` : `"ids": ${JSON.stringify(ids.slice(0, MOST_LINES)).replaceAll('","', '", "')}`)
+const idsToCopy = (ids: readonly string[]): string => (ids.length === 1 ? `"id": ${showWhole(ids[0])}` : `"ids": [${ids.slice(0, MOST_LINES).map(showWhole).join(', ')}]`)
 
 /** A call over several diagrams, or over every level of them, that makes a picture or files. */
 export interface OverLevels extends OverSeveral {
@@ -249,7 +221,7 @@ export async function sheetOfSeveral(over: OverLevels, options: ExportRequestOpt
   const which = cells.length === all.length ? plural(all.length, 'diagram') : `${from === last ? `Diagram ${from}` : `Diagrams ${from} to ${last}`} of ${all.length}`
   const inOrder = cells.map(({ label, of }) => (of instanceof CliError || of.inside === null || of.inside.name.trim() === '' ? label : `${label} ${show(of.inside.name)}`))
   const text = answerOf(`${which} in one picture, row by row: ${inOrder.join(', ')}.`, cells.length - refused.length, [
-    ...linesOf(refused),
+    ...linesToLookAt(refused),
     ...(last < all.length ? [`${all.length - last} more: the same call with "from": ${last + 1}.`] : []),
     ...(drawn === undefined || cells.length === 1 ? [] : [`One of them, larger: screenshot_diagram ${callOf(drawn)}`]),
   ])
@@ -257,7 +229,7 @@ export async function sheetOfSeveral(over: OverLevels, options: ExportRequestOpt
 }
 
 /** The fields that name one diagram in a call to copy. */
-const callOf = ({ named: { id, level } }: DiagramOfRun): string => `{"id": ${JSON.stringify(id)}${level === undefined ? '' : `, "diagram": ${JSON.stringify(level)}`}}`
+const callOf = ({ named: { id, level } }: DiagramOfRun): string => `{"id": ${showWhole(id)}${level === undefined ? '' : `, "diagram": ${showWhole(level)}`}}`
 
 /** Refuses what shows a part of a diagram, or a size, beside a picture of several. */
 export function refuseOfOnePicture(fields: Readonly<Record<string, unknown>>): void {
@@ -314,5 +286,5 @@ export async function exportedSeveral(over: OverLevels, { format, what, options,
   const files = wrote.flatMap((file) => file ?? [])
   const into = files.length === 0 ? '' : ` into ${pathSaid(path.dirname(files[0].at))} (${sizeOf(files.reduce((sum, { size }) => sum + size, 0))})`
   const listed = files.length === 0 ? '' : `: ${showSome(files.map(({ at }) => path.basename(at)), showBare, MOST_LINES)}`
-  return answerOf(`Wrote ${files.length} of ${plural(items.length, 'file')}${into}${listed}.${notTriedSaid(notTried)}`, files.length, linesOf(refused.map(({ label, said }) => ({ label, said: `not done: ${said}` }))))
+  return answerOf(`Wrote ${files.length} of ${plural(items.length, 'file')}${into}${listed}.${notTriedSaid(notTried)}`, files.length, linesToLookAt(refused.map(({ label, said }) => ({ label, said: `not done: ${said}` }))))
 }

@@ -21,6 +21,16 @@ describe('what is asked before a diagram gives way', () => {
     expect(replaceQuestion('In the bread', 4, 0, 'Bakery')).toBe('“In the bread” is inside now, with 4 shapes. The copy of “Bakery” takes its place.')
     expect(replaceQuestion('In the bread', 1, 2, 'Bakery')).toBe('“In the bread” is inside now, with 1 shape. Here the copy of “Bakery” takes its place. 2 other shapes still open it.')
   })
+
+  it('a name stays inside its marks: a curly mark in it is a single one, and a mark that is not seen is written out', () => {
+    const [opens, closes, turns] = [0x201c, 0x201d, 0x202e].map((code) => String.fromCharCode(code))
+    expect(replaceQuestion(`Bread${closes} is new. ${opens}Rye`, 4, 0, `Bake${turns}ry`)).toBe('“Bread’ is new. ‘Rye” is inside now, with 4 shapes. The copy of “Bake\\u202ery” takes its place.')
+  })
+
+  it('a name of ten signs that are several letters each is said whole', () => {
+    const family = String.fromCodePoint(0x1f468, 0x200d, 0x1f469, 0x200d, 0x1f467).repeat(10)
+    expect(replaceQuestion('Bread', 4, 0, family)).toBe(`“Bread” is inside now, with 4 shapes. The copy of “${family}” takes its place.`)
+  })
 })
 
 describe('what a row says under the name', () => {

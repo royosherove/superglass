@@ -1,12 +1,10 @@
-import { artworkFor } from '../art/registry'
-import { standsSolid } from '../art/standsSolid'
+import { AIR, bodyOnStage, HIDDEN, hiderOf, NAME_HIDDEN, placesOnName, shapeBehind } from '../geometry/behindBodies'
+import type { Body } from '../geometry/behindBodies'
 import { labelBox } from '../geometry/connectorText'
-import { fromPathEnd, headInSight, standing, standsBefore } from '../geometry/lineOfSight'
-import type { Standing } from '../geometry/lineOfSight'
-import { pointInOutline, standingOutline } from '../geometry/outline'
+import { fromPathEnd, headInSight, standsBefore } from '../geometry/lineOfSight'
 import { measurePath } from '../geometry/path'
 import type { RoutedEdge } from '../geometry/routeTypes'
-import { SOLID_FROM, standingBody } from '../geometry/standingBody'
+import { standingBody } from '../geometry/standingBody'
 import { brandTypeOf } from '../look/brandType'
 import { basesOf, footprintBounds, leastAndMost, sheetRect } from '../model/geometry'
 import { layerHeights } from '../model/layerRoom'
@@ -29,8 +27,8 @@ import { segmentHits } from './segmentHits'
  *
  * - at least a quarter of its letters has the body of another shape between itself and the eye: a name of six
  *   letters that lacks two is not read;
- * - no plate shows it. The app draws a name that is too small to read again on a plate that lies over every
- *   body. A name that is large enough has no plate, and one that finds no free place beside its shape has none.
+ * - no plate shows it. The app draws a name that is too small to read, and one that a shape hides, again on a plate
+ *   that lies over every body. One that finds no free place beside its shape has none.
  *
  * A name that lies under its shape without a plate can also have the line of a connector through its letters, on its
  * own layer or on one above; and two such names, each on a layer of its own, can run into each other.
@@ -50,27 +48,10 @@ const LENS = 35
 const MARGIN = 0.11
 /** A camera without perspective stands this many times the size of the drawing away from it: past all of it. */
 const FAR = 2
-/** The part of a shape, or of the words of a connector, that has to be behind other shapes. */
-const HIDDEN = 0.5
-/** The part of the letters of a name that has to be behind them. */
-const NAME_HIDDEN = 0.25
 /** From this share of it on a shape is partly behind another. */
 const PARTLY = 0.1
-/** A name is looked at in this many places along its line and across it. */
-const ALONG = 7
-const ACROSS = 3
-/** A shape is looked at in this many places each way over the ground, and at these heights of its body. */
-const OVER_THE_GROUND = 4
-const AT_HEIGHTS = [0.15, 0.55, 0.95]
 /** The words of a connector are looked at in this many places along their line, the middle one first of all. */
 const ALONG_WORDS = 7
-/**
- * How much of its height a shape fills for certain: a body with a round edge nearly all of it. A figure that narrows
- * upward, and a picture with gaps in it, or one that is not known here, less: the ground that they stand on is
- * mostly bare, so that rather too little is called hidden than too much.
- */
-const FILLS = 0.95
-const FILLS_NARROW = 0.6
 /** The side of a square of the picture, for finding what the eye sees around a place. */
 const SQUARE = 40
 
@@ -111,12 +92,6 @@ export interface Crossed {
 export interface Met {
   one: NodeItem
   other: NodeItem
-}
-
-interface Body extends Standing {
-  node: NodeItem
-  /** Its whole height, of which it fills the part up to `top` for certain. */
-  height: number
 }
 
 const degrees = (angle: number): number => (angle * Math.PI) / 180
@@ -244,26 +219,6 @@ function bodiesAt(bodies: readonly Body[], eye: Eye, frame: Frame, steps?: Check
   }
 }
 
-/** How much of its height a shape fills for certain. */
-function filledOf(node: NodeItem): number {
-  if (node.kind === 'actor') return FILLS_NARROW
-  if (node.kind !== 'art') return FILLS
-  const art = artworkFor(node)
-  return art && standsSolid(art) ? 1 : FILLS_NARROW
-}
-
-/** The places of a name that are looked at: on its letters, not on the room over and under them. */
-function* placesOf({ corners: [nw, ne, , sw], y, lines }: LyingName): Iterable<Vec3> {
-  const air = AIR / Math.max(lines.length, 1)
-  for (let i = 0; i < ALONG; i++) {
-    for (let j = 0; j < ACROSS; j++) {
-      const along = (i + 0.5) / ALONG
-      const across = air + ((j + 0.5) / ACROSS) * (1 - 2 * air)
-      yield { x: nw.x + (ne.x - nw.x) * along + (sw.x - nw.x) * across, y, z: nw.z + (ne.z - nw.z) * along + (sw.z - nw.z) * across }
-    }
-  }
-}
-
 const within = (frame: Frame, at: { x: number; y: number }): boolean => at.x >= 0 && at.y >= 0 && at.x <= frame.width && at.y <= frame.height
 
 /** What a reader of the 3D view of a diagram cannot read, and the eye that it was looked at with; null where it looks from too low or from straight above. */
@@ -325,27 +280,26 @@ export function hiddenIn3d(view: ArchDocument, routes: ReadonlyMap<ID, RoutedEdg
   const eye = pose && eyeFrom(pose, frame)
   if (!eye) return { behind: [], wordsBehind: [], hidden: [], onHeads: [], crossed: [], met: [], partly: 0, eye, pose, lying: () => new Set() }
 
-  const bodies: Body[] = shown
-    .filter((node) => node.kind !== 'zone' && node.kind !== 'text' && !node.parts && node.size.height > 2 && node.style.opacity >= SOLID_FROM)
-    .map((node) => {
-      const base = baseOf(node)
-      return { node, height: node.size.height, ...standing(standingOutline(node).map((p) => ({ x: p.x + node.position.x, z: p.z + node.position.z })), base, base + node.size.height * filledOf(node)) }
-    })
+  const bodies = shown.flatMap((node) => bodyOnStage(node, baseOf(node)) ?? [])
   const near = bodiesAt(bodies, eye, frame, steps)
-  const before = (at: Vec3, but?: ID): NodeItem[] => {
+  const standBefore = (at: Vec3): Body[] => {
     const way = eye.toward(at)
     const around = near(at)
     steps?.take(STEPS_OF_A_BODY * around.length)
-    return around.flatMap((body) => (body.node.id !== but && standsBefore(body, at, way) ? [body.node] : []))
+    return around.filter((body) => standsBefore(body, at, way))
   }
+  const before = (at: Vec3, but?: ID): NodeItem[] => standBefore(at).flatMap(({ node }) => (node.id !== but ? [node] : []))
   // A camera that is chosen is judged by what is partly behind as well.
-  const shares = shapesBehindOthers(bodies, before, look ? PARTLY : HIDDEN)
+  const shares = bodies.flatMap((body) => {
+    const hider = shapeBehind(body, standBefore, look ? PARTLY : HIDDEN)
+    return hider ? [{ shape: body.node, ...hider }] : []
+  })
   const shapesBehind = shares.filter(({ share }) => share > HIDDEN).map(({ shape, by }) => ({ shape, by }))
   const partly = shares.length - shapesBehind.length
   const wordsBehind = wordsMostlyBehind(view, edges, routes, eye, before)
   const behind = new Map<ID, { by: NodeItem; share: number }>()
   for (const lying of names) {
-    const hider = hiderOf([...placesOf(lying)], NAME_HIDDEN, (at) => before(at, lying.node.id))
+    const hider = hiderOf(placesOnName(lying), NAME_HIDDEN, (at) => before(at, lying.node.id))
     if (hider) behind.set(lying.node.id, hider)
   }
   const unseen = new Set(wordsBehind.map(({ words }) => words.id))
@@ -353,27 +307,41 @@ export function hiddenIn3d(view: ArchDocument, routes: ReadonlyMap<ID, RoutedEdg
   const under = namesSeen(names, eye)
   const through = linesThroughNames(under, edges, routes, eye, steps)
   const meeting = namesThatMeet(under, steps)
+  // Of a shape that is behind another its name goes without saying, and the app gives it no plate for that.
+  const goneWhole = new Set(shapesBehind.map(({ shape }) => shape.id))
+  const hiddenHere = new Set([...behind.keys()].filter((id) => !goneWhole.has(id)))
   let known: ReadonlySet<ID> | undefined
-  const lying = (): ReadonlySet<ID> => (known ??= namesLying(view, shown, names, edges, baseOf, eye, frame))
+  const lying = (): ReadonlySet<ID> => (known ??= namesLying({ view, shown, names, edges, routes, baseOf, eye, frame, behind: hiddenHere }))
   const found = { behind: shapesBehind, wordsBehind, onHeads, partly, eye, pose, lying }
   if (behind.size === 0 && through.length === 0 && meeting.length === 0) return { ...found, hidden: [], crossed: [], met: [] }
 
   const inSight = (node: NodeItem): boolean => lying().has(node.id) && !behind.has(node.id)
-  // Of a shape that is behind another its name goes without saying.
-  const goneWhole = new Set(shapesBehind.map(({ shape }) => shape.id))
   return {
     ...found,
     hidden: names.flatMap(({ node }) => {
       const hider = behind.get(node.id)
-      return hider && lying().has(node.id) && !goneWhole.has(node.id) ? [{ name: node, by: hider.by, inPart: hider.share < HIDDEN }] : []
+      return hider && hiddenHere.has(node.id) && lying().has(node.id) ? [{ name: node, by: hider.by, inPart: hider.share < HIDDEN }] : []
     }),
     crossed: through.filter(({ name }) => inSight(name)),
     met: meeting.filter(({ one, other }) => inSight(one) && inSight(other)),
   }
 }
 
+interface Pictured {
+  view: ArchDocument
+  shown: readonly NodeItem[]
+  names: readonly LyingName[]
+  edges: readonly EdgeItem[]
+  routes: ReadonlyMap<ID, RoutedEdge>
+  baseOf: (node: NodeItem) => number
+  eye: Eye
+  frame: Frame
+  /** The names that a shape hides where they lie. */
+  behind: ReadonlySet<ID>
+}
+
 /** The names that no plate shows, of those that lie. */
-function namesLying(view: ArchDocument, shown: readonly NodeItem[], names: readonly LyingName[], edges: readonly EdgeItem[], baseOf: (node: NodeItem) => number, eye: Eye, frame: Frame): Set<ID> {
+function namesLying({ view, shown, names, edges, routes, baseOf, eye, frame, behind }: Pictured): Set<ID> {
   const degree = new Map<ID, number>()
   for (const edge of edges) for (const id of [edge.source.nodeId, edge.target.nodeId]) degree.set(id, (degree.get(id) ?? 0) + 1)
   const seen: SeenName[] = names.flatMap((lying) => {
@@ -381,8 +349,9 @@ function namesLying(view: ArchDocument, shown: readonly NodeItem[], names: reado
     const here = eye.seen(middle)
     const along = eye.seen({ ...middle, x: middle.x + 1 })
     const up = eye.seen({ ...middle, z: middle.z - 1 })
-    if (!here || !along || !up || !within(frame, here)) return []
-    return [{ lying, here, along, up, degree: degree.get(lying.node.id) ?? 0 }]
+    const corners = lying.corners.map(({ x, z }) => eye.seen({ x, y: lying.y, z })).filter((corner) => corner !== null)
+    if (!here || !along || !up || corners.length < 4 || !within(frame, here)) return []
+    return [{ lying, here, along, up, corners, degree: degree.get(lying.node.id) ?? 0 }]
   })
   const boxes = shown.flatMap((node) => {
     if (node.kind === 'zone' || node.kind === 'text') return []
@@ -394,47 +363,16 @@ function namesLying(view: ArchDocument, shown: readonly NodeItem[], names: reado
     const ys = leastAndMost(corners.map((corner) => corner!.y))
     return [{ id: node.id, box: { x: xs.least, y: ys.least, width: xs.most - xs.least, height: ys.most - ys.least } }]
   })
-  const lyingAlone = namesWithoutPlate(seen, boxes, frame, brandTypeOf(view.settings))
-  const laidOut = new Set(seen.map(({ lying }) => lying.node.id))
-  // The stage lays out the plates of the names it shows. A picture frames the whole diagram anew: a name beside the stage is in it, as it lies.
-  return new Set(names.map(({ node }) => node.id).filter((id) => lyingAlone.has(id) || !laidOut.has(id)))
-}
-
-/** Of the shapes before each of these places, the one that is before the most of them, where some are before `least` or more of the places; else null. */
-function hiderOf(places: readonly Vec3[], least: number, before: (at: Vec3) => NodeItem[]): { by: NodeItem; share: number } | null {
-  const times = new Map<NodeItem, number>()
-  let open = 0
-  for (const at of places) {
-    const hiders = before(at)
-    // Most have nothing before them: no place more is asked than it takes to know that.
-    if (hiders.length === 0 && ++open > places.length * (1 - least)) return null
-    for (const node of hiders) times.set(node, (times.get(node) ?? 0) + 1)
-  }
-  if (times.size === 0) return null
-  return { by: [...times].reduce((most, one) => (one[1] > most[1] ? one : most))[0], share: 1 - open / places.length }
-}
-
-/** Whether two bodies stand in one another: they are drawn so, or it is a finding of the flat view. */
-const inOneAnother = (a: Body, b: Body): boolean =>
-  a.around[0] < b.around[2] && b.around[0] < a.around[2] && a.around[1] < b.around[3] && b.around[1] < a.around[3] && a.base < b.base + b.height && b.base < a.base + a.height
-
-const groundOf = ({ around: [west, north, east, south] }: Body): number => (east - west) * (south - north)
-
-/** The shapes that are behind another with more than `least` of their body, and how much of it is. */
-function shapesBehindOthers(bodies: readonly Body[], before: (at: Vec3, but: ID) => NodeItem[], least: number): Array<Behind & { share: number }> {
-  const bodyOf = new Map(bodies.map((body) => [body.node.id, body]))
-  return bodies.flatMap((body): Array<Behind & { share: number }> => {
-    const { node, base, height, outline, around: [west, north, east, south] } = body
-    const place = (right: number, under: number, over: number): Vec3 => ({ x: west + (east - west) * right, y: base + height * over, z: north + (south - north) * under })
-    const others = (at: Vec3): NodeItem[] => before(at, node.id).filter((one) => !inOneAnother(body, bodyOf.get(one.id)!))
-    // Most shapes have nothing before them: a few places tell that one is not mostly behind.
-    if (least >= HIDDEN && ![[0.5, 0.5], [0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]].some(([right, under]) => others(place(right, under, AT_HEIGHTS[1])).length > 0)) return []
-    const steps = Array.from({ length: OVER_THE_GROUND }, (_, i) => (i + 0.5) / OVER_THE_GROUND)
-    const places = AT_HEIGHTS.flatMap((over) => steps.flatMap((right) => steps.map((under) => place(right, under, over)))).filter((at) => pointInOutline(outline, at))
-    const hider = hiderOf(places, least, others)
-    if (!hider || hider.share <= least) return []
-    return (1 - hider.share) * groundOf(body) > groundOf(bodyOf.get(hider.by.id)!) ? [] : [{ shape: node, by: hider.by, share: hider.share }]
+  // The words of the connectors stand where they are drawn: a hidden name looks for a place beside them.
+  const words = behind.size === 0 ? [] : edges.flatMap((edge) => {
+    const block = wordsSeen(view, edge, routes.get(edge.id), eye)
+    return block ? [[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([right, down]) => ({ x: block.at.x + right * block.wide, y: block.at.y + down * block.high }))] : []
   })
+  const lyingAlone = namesWithoutPlate(seen, { shapes: boxes, frame, behind, words }, brandTypeOf(view.settings))
+  const laidOut = new Set(seen.map(({ lying }) => lying.node.id))
+  // The stage lays out the plates of the names it shows. A picture frames the whole diagram anew: a name beside the
+  // stage is in it, as it lies, unless a shape hides it: of that one nobody can tell from here whether its plate has room.
+  return new Set(names.map(({ node }) => node.id).filter((id) => lyingAlone.has(id) || !(laidOut.has(id) || behind.has(id))))
 }
 
 /** The connectors whose words, which face the eye, are half behind shapes or more. */
@@ -453,9 +391,7 @@ function wordsMostlyBehind(view: ArchDocument, edges: readonly EdgeItem[], route
   })
 }
 
-/** The part of a name of one line, from its top and from its foot, that a line may touch: the room over and under its letters. */
-const AIR = 0.2
-/** The same for a connector of the shape itself, which starts or ends at the edge of its name: its line has to reach the middle of the letters. */
+/** The part of a name (`AIR`) that the line of a connector of the shape itself may touch, which starts or ends at the edge of its name: its line has to reach the middle of the letters. */
 const AIR_OF_ITS_OWN = 0.4
 
 interface InPicture {
@@ -582,6 +518,13 @@ function headsOf(view: ArchDocument, edge: EdgeItem, route: RoutedEdge, baseOf: 
   ]
 }
 
+/** Where the words of a connector are seen, which face the eye: their middle, and how far they reach from it across and down. */
+function wordsSeen(view: ArchDocument, edge: EdgeItem, route: RoutedEdge | undefined, eye: Eye): { at: InPicture; wide: number; high: number } | null {
+  const block = route && labelBox(edge.label, route.labelAt, connectorTextSize(edge, view.settings))
+  const at = block && eye.seen(route.labelAt)
+  return at ? { at, wide: ((block.maxX - block.minX) / 2) * at.scale, high: ((block.maxZ - block.minZ) / 2) * at.scale } : null
+}
+
 /**
  * The words that lie on the middle of an arrowhead, as the eye sees both: the words of a connector face it.
  * `hides` says of a place that a shape stands before it: words cover no head that is not seen.
@@ -595,12 +538,9 @@ function wordsOnHeads(view: ArchDocument, edges: readonly EdgeItem[], routes: Re
     }) : []
   })
   return edges.flatMap((words) => {
-    const route = routes.get(words.id)
-    const block = route && labelBox(words.label, route.labelAt, connectorTextSize(words, view.settings))
-    const at = block && eye.seen(route.labelAt)
-    if (!at) return []
-    const wide = ((block.maxX - block.minX) / 2) * at.scale
-    const high = ((block.maxZ - block.minZ) / 2) * at.scale
+    const block = wordsSeen(view, words, routes.get(words.id), eye)
+    if (!block) return []
+    const { at, wide, high } = block
     steps?.take(heads.length)
     const head = heads.find((one) => Math.abs(one.at.x - at.x) < wide && Math.abs(one.at.y - at.y) < high && !hides(one.place))
     return head ? [{ words, head: head.edge }] : []

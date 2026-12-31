@@ -37,6 +37,7 @@ import {
   sampleCubic,
   sampleSpline,
   scale,
+  searchSteps,
   simplify,
   sub,
   sweepCorners,
@@ -922,6 +923,8 @@ class Field implements Obstacles {
   private readonly trace: Trace
   /** What the walk was asked for the connector and what it answered (`walked`): null while it was not asked. */
   walk: WalkAsked | null = null
+  /** The ways of an earlier asking for the same connector (`routeEdge`): null where every search is made anew. */
+  kept: KeptWays | null = null
   /**
    * True for a connector that is laid where a connector took the way of the walk (`routesOf`): a step that such
    * a line is laid by (into the lane of its group, along a side, off another's line) is taken only where the
@@ -1174,6 +1177,14 @@ function throughName(shape: Shape, points: readonly Vec2[]): boolean {
   return planPathNear(local, zone)
 }
 
+/**
+ * The ways that the searches for one connector found, each by its two sides and the bends it was allowed, with the
+ * search steps it took: null where there is no way of so few bends. They hold for as long as no shape of the
+ * drawing changes, whichever sides the connector is given. The way that the walk takes is never among them: it is
+ * an answer to all the sides at once, and a search between its two sides may find another.
+ */
+export type KeptWays = Map<string, { way: Vec2[] | null; steps: number }>
+
 /** The field of a connector between two shapes, of one layer or of two. With `paths`, the routes between their sides that were worked out among these shapes before. */
 function fieldOf(around: Surroundings, a: Shape, b: Shape, trace: Trace, paths?: Map<string, Vec2[]>): Field {
   const layer = inTheWayOf(around, a.node, b.node)
@@ -1201,10 +1212,30 @@ function pathBetween(
   if (!path) {
     const from = orthogonalEnd(a, sourceSide, sourceAlong, b)
     const to = orthogonalEnd(b, targetSide, targetAlong, a)
-    path = orthogonalPathWithin(from, to, options, field, bendsWithin(within, from, to))
+    path = searchedWay(field, key, from, to, options, bendsWithin(within, from, to))
     if (path) field.paths.set(key, path)
   }
   return path
+}
+
+/**
+ * `orthogonalPathWithin` for the two sides that `key` names, searched once where the field holds the ways of an
+ * earlier asking. A way that was kept tells the steps of its search again: a bound of work ends where it would
+ * end if every way were searched.
+ */
+function searchedWay(field: Field, key: string, from: PlanEnd, to: PlanEnd, options: OrthogonalOptions, bends: number): Vec2[] | null {
+  const search = (): Vec2[] | null => orthogonalPathWithin(from, to, options, field, bends)
+  if (!field.kept) return search()
+  const asked = `${key}|${bends}`
+  const known = field.kept.get(asked)
+  if (known) {
+    countSearchSteps(known.steps)
+    return known.way
+  }
+  const before = searchSteps()
+  const way = search()
+  field.kept.set(asked, { way, steps: searchSteps() - before })
+  return way
 }
 
 function pathKey(sourceSide: PlanSide, sourceAlong: Along, targetSide: PlanSide, targetAlong: Along, options: OrthogonalOptions): string {
@@ -1478,10 +1509,11 @@ function sidesRound(a: Shape, b: Shape, facing: [PlanSide, PlanSide], field: Fie
     const bends = bendsWithin(within - pair.extra, pair.from, pair.to)
     if (bends <= pair.tried) return
     pair.tried = bends
-    const corners = orthogonalPathWithin(pair.from, pair.to, ORTHOGONAL, field, bends)
+    const key = pathKey(pair.sides[0], null, pair.sides[1], null, ORTHOGONAL)
+    const corners = searchedWay(field, key, pair.from, pair.to, ORTHOGONAL, bends)
     if (!corners) return
     pair.settled = true
-    field.paths.set(pathKey(pair.sides[0], null, pair.sides[1], null, ORTHOGONAL), corners)
+    field.paths.set(key, corners)
     take(pair, routeCost(corners, field) + pair.extra)
   }
   /** The sides of the walk's way over all the sides of both shapes, the way kept as theirs: null where the walk has no clear way. */
@@ -3741,8 +3773,11 @@ export function exactRoutes(doc: ArchDocument, whileWorking?: () => void): Map<I
  * Computes the route for one edge, or null when either end node is missing.
  * For an edge that is in the document this is its entry in `getRoutes(doc)`, lane and all; any other edge
  * (a connector being previewed, say) is routed on its own, and as the band of a Sankey where it is one (`bandRoute`).
+ *
+ * `kept`: for whoever asks for one connector between many pairs of sides while no shape changes. The same map,
+ * empty at first, goes with every asking, and what one asking searched the next one takes from it.
  */
-export function routeEdge(doc: ArchDocument, edge: EdgeItem): RoutedEdge | null {
+export function routeEdge(doc: ArchDocument, edge: EdgeItem, kept: KeptWays | null = null): RoutedEdge | null {
   if (doc.edges[edge.id] === edge) return getRoutes(doc).get(edge.id) ?? null
   const band = bandRoute(doc, edge)
   if (band) return band
@@ -3753,7 +3788,9 @@ export function routeEdge(doc: ArchDocument, edge: EdgeItem): RoutedEdge | null 
   const source = endOf(baseOf, a, edge.source)
   const target = endOf(baseOf, b, edge.target)
   const around = surroundingsOf(doc)
+  // What a kept way asked of the shapes is not in this trace, and nobody reads it: the route is not kept.
   const field = fieldOf(around, source.shape, target.shape, newTrace())
+  field.kept = kept
   return toRoute(edge, build(edge, source, target, resolveSides(edge, source, target, field, around), SOLO, field))
 }
 

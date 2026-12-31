@@ -5,7 +5,7 @@ import { keepSheetBox, sheetBoxKept } from './layerSheet'
 import { scaledFontSize, SHAPE_TEXT_SIZE } from './textSize'
 import type { ArchDocument, ID, NodeItem, Scenario, ScenarioStep } from './types'
 import { parseDocument, serializeDocument } from './validate'
-import { applyWrap, liesBehind, planWrap, readyWrap, sideToward, waysInto, wrapShape } from './wrap'
+import { applyWrap, eachRefOfScenario, liesBehind, planWrap, readyWrap, sideToward, waysInto, wrapShape } from './wrap'
 import type { WrapIds } from './wrap'
 
 const MIDDLE = ['build', 'lint', 'unit', 'integration']
@@ -391,6 +391,28 @@ describe('carrying a wrap out', () => {
     const { next } = wrapped(doc, MIDDLE, {}, wrapShape(doc, { kind: 'roundedBox', label: 'x'.repeat(400) }, 'w'))
     expect(next.diagrams?.g1.name).toHaveLength(200)
     expect(next.nodes.w.label).toHaveLength(400)
+  })
+})
+
+describe('every shape and connector that a scenario names', () => {
+  it('is handed on once from each of the seven places, by what it is', () => {
+    const story: Scenario = {
+      id: 'morning',
+      name: 'A morning',
+      about: '',
+      load: 'one',
+      starts: [{ at: { node: 'start' }, when: 0 }],
+      steps: [{ id: 'bake', hops: [{ edge: 'hop' }], say: '', at: { node: 'step' }, shows: [{ node: 'shown' }], looks: [{ node: 'look', label: 'Open' }], lights: [{ node: 'lit' }, { edge: 'litLine' }] }],
+      changes: [{ target: { node: 'changed' }, set: {} }, { target: { edge: 'changedLine' }, set: {} }, { target: { concept: 'agent' }, set: {} }],
+      expects: [{ measure: 'leadTime', at: { node: 'expected' }, is: 'under', value: 60 }],
+      clock: { day: 0, hour: 9, lasts: 0, seed: 1 },
+      whatIfs: [{ id: 'more', name: 'A second oven', changes: [{ target: { node: 'tried' }, set: {} }, { target: { edge: 'triedLine' }, set: {} }] }],
+    }
+    const shapes: ID[] = []
+    const links: ID[] = []
+    eachRefOfScenario(story, { shape: ({ node }) => shapes.push(node), link: ({ edge }) => links.push(edge) })
+    expect(shapes.sort()).toEqual(['changed', 'expected', 'lit', 'look', 'shown', 'start', 'step', 'tried'])
+    expect(links.sort()).toEqual(['changedLine', 'hop', 'litLine', 'triedLine'])
   })
 })
 

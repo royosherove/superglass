@@ -1,21 +1,16 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { mkdir, readFile } from 'node:fs/promises'
-import { createServer as createFront, request } from 'node:http'
-import type { AddressInfo } from 'node:net'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { createServer } from 'vite'
-import type { ViteDevServer } from 'vite'
+import { readFile } from 'node:fs/promises'
 import { madeTtf } from '../src/files/testing/fontMade.ts'
-import { appIsUp, pictureAtRest, servedByTheServer, viewAtRest } from './helpers.ts'
+import { appIsUp, pictureAtRest, viewAtRest } from './helpers.ts'
+import { appServer, behindOneAddress } from './serverBehindPage.ts'
+import type { AppServer, Behind, RunningServer } from './serverBehindPage.ts'
 
 /**
  * The words of a drawing in the font of its brand, in 2D and in 3D and while a name is typed; the usual font where the
  * file is gone; and no question for a font where a brand has none.
  *
- * A server of the app over a workspace of its own, with no agents, on a free port of 127.0.0.1; the page and the
- * server stand behind one address, as in e2e/brand-by-hand.spec.ts.
+ * A server of the app over a workspace of its own stands behind the page (e2e/serverBehindPage.ts).
  */
 
 test.use({ viewport: { width: 1280, height: 800 } })
@@ -23,7 +18,6 @@ test.use({ viewport: { width: 1280, height: 800 } })
 /** Where a run keeps its pictures, when it is asked for them, and the regular and the bold file of a font to take them in. */
 const SHOTS = process.env.BRAND_FONT_SHOTS
 const FILES = process.env.BRAND_FONT_FILES?.split(',')
-const ROOT = fileURLToPath(new URL('..', import.meta.url))
 
 const at = (x: number, z: number) => ({ position: { x, z } })
 const BAKERY = [
@@ -39,46 +33,24 @@ const BAKERY = [
 ]
 const CRUMB = { format: 'superglass-brand', version: 1, name: 'Crumb & Kettle', shapes: [{ where: {}, style: { fill: '#4a1d3f', textColor: 'white' } }], connectors: { color: '#4a1d3f' } }
 
-interface Running {
-  url: string
+interface Running extends RunningServer {
   workspace: { create: (input: Record<string, unknown>) => Promise<unknown> }
-  close: () => Promise<void>
 }
 
-let vite: ViteDevServer
-let startServer: (options: Record<string, unknown>) => Promise<Running>
+let app: AppServer<Running>
 let running: Running
-let front: ReturnType<typeof createFront>
-let home: string
+let behind: Behind
 
 test.beforeAll(async () => {
-  vite = await createServer({ root: ROOT, configFile: path.join(ROOT, 'vite.config.ts'), cacheDir: test.info().outputPath('vite'), logLevel: 'error', server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true, include: [] } })
-  ;({ startServer } = (await vite.ssrLoadModule('/server/app.ts')) as { startServer: typeof startServer })
+  app = await appServer()
 })
-test.afterAll(() => vite.close())
+test.afterAll(() => app.close())
 
 test.beforeEach(async ({ page, baseURL }, info) => {
-  await mkdir(info.outputPath('workspace'))
-  running = await startServer({ dir: info.outputPath('workspace'), port: 0, host: '127.0.0.1', watch: false, agents: false })
-  front = createFront((asks, answers) => {
-    const to = new URL(asks.url ?? '/', asks.url?.startsWith('/api/') ? running.url : baseURL)
-    const headers = { ...asks.headers, host: to.host, ...(asks.headers.origin === undefined ? {} : { origin: to.origin }) }
-    const onward = request(to, { method: asks.method, headers }, (heard) => {
-      answers.writeHead(heard.statusCode ?? 502, heard.headers)
-      heard.pipe(answers)
-    })
-    onward.on('error', () => answers.destroy())
-    asks.pipe(onward)
-  })
-  await new Promise<void>((resolve) => front.listen(0, '127.0.0.1', resolve))
-  home = `http://127.0.0.1:${(front.address() as AddressInfo).port}`
-  await servedByTheServer(page)
+  running = await app.start(info.outputPath('workspace'))
+  behind = await behindOneAddress(page, running, baseURL!)
 })
-test.afterEach(async () => {
-  front.closeAllConnections()
-  await new Promise((resolve) => front.close(resolve))
-  await running.close()
-})
+test.afterEach(() => behind.close())
 
 /** Every font that the page asked the server for, with what it was answered. */
 function fontsAsked(page: Page): number[] {
@@ -101,7 +73,7 @@ async function give(cut: number): Promise<void> {
 async function opened(page: Page, diagram: string, theme = 'light', mode = '2d'): Promise<string[]> {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
-  await page.goto(`${home}/?doc=${diagram}&mode=${mode}&theme=${theme}`)
+  await page.goto(`${behind.address}/?doc=${diagram}&mode=${mode}&theme=${theme}`)
   await appIsUp(page)
   await viewAtRest(page)
   return errors

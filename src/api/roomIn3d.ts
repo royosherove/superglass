@@ -1,5 +1,5 @@
 import { standingOutline } from '../geometry/outline'
-import { basesOf, leastAndMost } from '../model/geometry'
+import { basesOf, leastAndMost, rectsOverlap } from '../model/geometry'
 import { visibleNodes } from '../model/layers'
 import type { ArchDocument, NodeItem, Vec2, Vec3 } from '../model/types'
 import { eyeOf } from './hiddenIn3d'
@@ -51,7 +51,6 @@ const boxOf = (points: readonly Vec2[]): Box => {
   const zs = leastAndMost(points.map((p) => p.z))
   return { minX: xs.least, maxX: xs.most, minZ: zs.least, maxZ: zs.most }
 }
-const meet = (a: Box, b: Box): boolean => a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ
 const inBox = (p: Vec2, box: Box): boolean => p.x > box.minX && p.x < box.maxX && p.z > box.minZ && p.z < box.maxZ
 
 /** The outline that goes round every one of the points, one way round. */
@@ -122,11 +121,11 @@ export function crowdedIn3d(view: ArchDocument): number {
   const crowded = new Set<string>()
   const told = (what: 'shape' | 'name', { node }: Shown): void => void crowded.add(`${what} ${node.id}`)
   for (const one of shown) {
-    const over = shown.filter((other) => other !== one && other.base > one.base && other.node.layerId !== one.node.layerId && meet(other.box, one.box))
+    const over = shown.filter((other) => other !== one && other.base > one.base && other.node.layerId !== one.node.layerId && rectsOverlap(other.box, one.box))
     if (over.length > 0 && shareOf(one.places, (place) => over.some((other) => inHull(place, other.hull))) >= SHAPE_COVERED) told('shape', one)
     const { name } = one
     if (!name) continue
-    const near = shown.filter((other) => other !== one && (meet(other.box, name) || (other.name !== null && meet(other.name, name))))
+    const near = shown.filter((other) => other !== one && (rectsOverlap(other.box, name) || (other.name !== null && rectsOverlap(other.name, name))))
     const places = Array.from({ length: ALONG }, (_, i) => ({ x: name.minX + ((name.maxX - name.minX) * (i + 0.5)) / ALONG, z: (name.minZ + name.maxZ) / 2 }))
     if (shareOf(places, (place) => near.some((other) => inHull(place, other.hull) || (other.name !== null && inBox(place, other.name)))) >= NAME_CROWDED) told('name', one)
   }

@@ -131,6 +131,15 @@ describe('a folder of operations', () => {
     expect(await readFile(fileOf('bread'), 'utf8')).toBe(first)
   })
 
+  it('with --replace says of each diagram how many of its stories and explanations the new drawing has not', async () => {
+    await lay({ 'bread.ops.json': [{ ...box('oven'), explanation: 'Bakes at night.' }, { op: 'setScenario', scenario: 'Early bread' }] })
+    await make()
+    await lay({ 'bread.ops.json': [box('rack')] })
+    const held = '1 layer, 1 shape, 0 connectors'
+    expect((await make('--replace', '--dry-run')).out[0]).toBe(`bread: would be replaced (then ${held}; now: "Bread", ${held}; 1 story and 1 explanation of it are not in the new one)`)
+    expect((await make('--replace')).out[0]).toBe(`bread: replaced (now ${held}; before: "Bread", ${held}; 1 story and 1 explanation of it are not in this one)`)
+  })
+
   it('leaves out links, hidden names, folders and other files, and counts them', async () => {
     await writeFile(path.join(root, 'outside.json'), JSON.stringify([box('secret')]))
     await symlink(path.join(root, 'outside.json'), path.join(ops, 'linked.ops.json'))

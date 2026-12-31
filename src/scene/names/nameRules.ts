@@ -3,7 +3,8 @@ import type { TabbedZone } from '../../geometry/zoneTab'
 import { cornerArcAt, roundForTitle, zoneTitle } from '../../geometry/zoneTitle'
 import type { BrandType } from '../../look/brandType'
 import { MONO_ADVANCE } from '../../look/mono'
-import type { ID, ShapeFont } from '../../model/types'
+import { leastAndMost } from '../../model/geometry'
+import type { ID, ShapeFont, Vec2 } from '../../model/types'
 import type { Box } from '../factory/plateLayout'
 import type { FontVariant } from '../nodes/fontMetrics'
 import { needsSystemFont } from '../nodes/labelText'
@@ -27,6 +28,8 @@ export type NameMeasure = 'facing' | 'seen'
 export const NAME_MEASURE: NameMeasure = 'seen'
 /** While the camera moves a name turns small only this far under its floor, and back this far over it. */
 export const NAME_EDGE = 0.25
+/** While the camera moves a name that a shape hid is hidden for as long as so much of its letters is: no flutter at the edge of the shape. */
+export const NAME_STILL_HIDDEN = 0.1
 /** A hundredth of a pixel is no difference: at 100% a name is exactly its floor, and is not small. */
 const SAME = 0.01
 /** The height of a line of a name, in its font's size (`LINE_HEIGHT` of textFit.ts). */
@@ -61,6 +64,8 @@ export const NAME_AIR_MOVING = 6
 export const NAME_REFRESH = 0.6
 /** The share of another shape's picture that names may cover: one name, and all names together. */
 export const NAME_COVER = 1 / 3
+/** A name that a shape hides stands with no more than this share of itself on the picture of another shape while such a place is free. */
+export const NAME_EDGE_ON = 0.1
 /** How much of a name's width the breakpoint's sign of its own shape may cover where the name stands beside that sign: its beginning, and no more than this. */
 export const NAME_SIGN_COVERS = 1 / 3
 /** The line of a shape hangs this far under a readable name that stands under the shape (`BADGE_UNDER`). */
@@ -136,6 +141,14 @@ export function readableSize(drawnAt: number): number {
   return nameFloor(drawnAt)
 }
 
+/** No name that a shape hides is written larger than this, in pixels, however near the view is. */
+export const NAME_BEHIND_MOST = 16
+
+/** The size a name that a shape hides is written at: as large as it is seen where it lies, so that it stands among its neighbours as one of them, within bounds. */
+export function sizeBehind(own: number, drawnAt: number): number {
+  return Math.max(readableSize(drawnAt), Math.min(NAME_BEHIND_MOST, Math.round(own)))
+}
+
 /* ------------------------------------------------------------- measuring words */
 
 /** The width of a line of words in the label font at `fontSize`, from the font's own table of advances, or in the font of a brand by what the drawing keeps of it. */
@@ -170,6 +183,12 @@ export function nameInMono(font: ShapeFont | undefined, pageHasFace: boolean, na
 export function nameBlock(widths: readonly number[], size: number): { width: number; height: number } {
   const widest = widths.reduce((most, width) => Math.max(most, width), 0)
   return { width: Math.ceil(widest + NAME_PAD * 2), height: Math.ceil(Math.max(1, widths.length) * size * NAME_LINE + NAME_PAD * 2) }
+}
+
+/** Where a name lies on the face of a shape: the corners of its block round the middle of the shape, no further than the face has room, from the north-west on round. */
+export function cornersOnFace({ x, z }: { x: number; z: number }, block: { width: number; height: number }, room: { maxWidth: number; maxHeight: number }): [Vec2, Vec2, Vec2, Vec2] {
+  const [wide, deep] = [Math.min(block.width, room.maxWidth) / 2, Math.min(block.height, room.maxHeight) / 2]
+  return [{ x: x - wide, z: z - deep }, { x: x + wide, z: z - deep }, { x: x + wide, z: z + deep }, { x: x - wide, z: z + deep }]
 }
 
 /**
@@ -330,6 +349,12 @@ export interface NameAsk {
    * name never stands where the label is (`labelPlace`). Not said of a zone, whose title is whole.
    */
   labelStays?: boolean
+  /**
+   * The body of another shape stands before its letters where it lies (`nameBehind` of geometry/behindBodies.ts). It
+   * stands over its shape first and under it last, where it would lie on the shape that hides it; it takes a place on
+   * no other shape while one is free, and keeps clear of the words that stay as they are drawn (`NameStage.asDrawn`).
+   */
+  behind?: boolean
   /** Its shape carries a sign of what work waits for: the south corner is the sign's. */
   sign?: boolean
   /** Its shape wears a line: the size of that line's plate. */
@@ -489,9 +514,9 @@ export function namePlaces(ask: NameAsk, stack = false, room: Box | null = null,
   const over = { place: 'over' as const, box: at(middleX - width / 2, shape.y - clear - height) }
   const right = { place: 'right' as const, box: at(shape.x + shape.width + clear, middleY - height / 2) }
   const left = { place: 'left' as const, box: at(shape.x - clear - width, middleY - height / 2) }
-  let places: Array<{ place: NamePlace; box: Box }> = ask.sign ? [over, right, left, under] : ask.upright ? [over, under, right, left] : [under, over, right, left]
+  let places: Array<{ place: NamePlace; box: Box }> = ask.sign || ask.behind ? [over, right, left, under] : ask.upright ? [over, under, right, left] : [under, over, right, left]
   if (ask.line && !stack) places = places.filter((entry) => entry.place !== 'under')
-  if (ask.lies === 'face' && width <= shape.width && height <= shape.height) places.unshift({ place: 'face', box: at(middleX - width / 2, middleY - height / 2) })
+  if (ask.lies === 'face' && !ask.behind && width <= shape.width && height <= shape.height) places.unshift({ place: 'face', box: at(middleX - width / 2, middleY - height / 2) })
   if (ask.labelStays) {
     const label = labelPlace(ask)
     places = places.filter((entry) => entry.place !== label)
@@ -662,6 +687,12 @@ export interface NameStage {
    * name is laid among them.
    */
   tagsStand?: { boxes: readonly Box[]; clear: ReadonlyMap<ID, readonly Box[]> }
+  /**
+   * The words that stay as they are drawn, by their corners as seen: the names large enough to be read where they
+   * lie, and the words of connectors. The names that a shape hides (`NameAsk.behind`) keep clear of them; no other
+   * name is laid among them. Left out where no name is hidden.
+   */
+  asDrawn?: ReadonlyArray<readonly Pt[]>
   /** Row 3: every sign that is drawn, with its text. */
   signs: readonly NameSign[]
   /**
@@ -811,7 +842,7 @@ function asFarAsItsShape(box: Box, own: Box): Box {
 }
 
 /**
- * The shapes of a stage sorted into cells by where their boxes lie, so that a name is held against the shapes
+ * The shapes of a stage, or its words that stay, sorted into cells by where their boxes lie, so that a name is held against those
  * near it and not against every shape of the drawing. `hold` takes the shapes one by one; `near` answers every
  * shape that a box can meet, each once, as a list that is good until `near` is asked again: every shape whose
  * box reaches a cell that the box reaches. The middle of a shape lies in its box, so the shapes whose middles
@@ -822,7 +853,7 @@ function asFarAsItsShape(box: Box, own: Box): Box {
  * is. A shape with a side that is no number meets no box and is held in no cell; a box asked about that is
  * endless or no number is held against every shape. `everyShape`: one cell holds every shape.
  */
-function shapeCells(shapes: NameStage['shapes'], frame: NameStage['frame'], everyShape: boolean): { hold: (at: number, box: Box) => void; near: (box: Box) => NameStage['shapes'] } {
+function shapeCells<Held>(shapes: readonly Held[], frame: NameStage['frame'], everyShape: boolean): { hold: (at: number, box: Box) => void; near: (box: Box) => readonly Held[] } {
   if (everyShape) return { hold: () => {}, near: () => shapes }
   const side = Math.max(NAME_CELL, Math.sqrt((frame.width * frame.height) / Math.max(1, shapes.length)) || 0)
   const cellsIn = (length: number): number => Math.min(CELLS_MOST, Math.max(1, Math.ceil(length / side) || 1))
@@ -832,7 +863,7 @@ function shapeCells(shapes: NameStage['shapes'], frame: NameStage['frame'], ever
   const cellOf = (position: number, cells: number): number => Math.max(0, Math.min(cells + 1, Math.floor(position / side) + 1))
   const cells: Array<number[] | undefined> = []
   const wide: number[] = []
-  const found: Array<NameStage['shapes'][number]> = []
+  const found: Held[] = []
   /** The asking in which each shape was last found: a shape that lies in several cells is read once. */
   const foundAt = new Uint32Array(shapes.length)
   let asking = 0
@@ -905,6 +936,12 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
     areas.set(id, Math.max(1, box.width * box.height))
     cells.hold(at, box)
   })
+  /** The words that stay as they are drawn, by where they lie. */
+  const stay = stage.asDrawn?.length ? shapeCells(stage.asDrawn, frame, opts.everyShape === true) : null
+  stage.asDrawn?.forEach((words, at) => {
+    const [xs, ys] = [leastAndMost(words.map(({ x }) => x)), leastAndMost(words.map(({ y }) => y))]
+    stay?.hold(at, { x: xs.least, y: ys.least, width: xs.most - xs.least, height: ys.most - ys.least })
+  })
 
   const inside = (box: Box): boolean => box.x >= 0 && box.y >= 0 && rightOf(box) <= frame.width && bottomOf(box) <= frame.height
   /** The air a name keeps from what stands before it: more for a name that comes while the camera moves. */
@@ -938,6 +975,8 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
   }
   /** For a name whose own tag gave way in a single picture: the place meets a tag that stays. */
   const onTagsThatStand = (id: ID, box: Box): boolean => stage.tagsStand?.clear.has(id) === true && stage.tagsStand.boxes.some((tag) => boxesMeet(box, tag, air))
+  /** For a name that a shape hides: the place meets words that stay as they are drawn. */
+  const onWordsThatStay = ({ behind }: NameAsk, box: Box): boolean => behind === true && !!stay && stay.near({ x: box.x - air, y: box.y - air, width: box.width + air * 2, height: box.height + air * 2 }).some((words) => boxMeetsQuad(box, words, air))
   const onNames = (box: Box, self: ID): boolean => {
     for (const put of names.values()) if (put.id !== self && boxesMeet(box, put.box, air)) return true
     return false
@@ -963,6 +1002,14 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
     }
     return true
   }
+  /** On no other shape's picture, but for its very edge. */
+  const offOthers = (ask: NameAsk, box: Box): boolean => cells.near(box).every((shape) => shape.id === ask.id || overlapArea(box, shape.box) <= box.width * box.height * NAME_EDGE_ON)
+  /**
+   * A name that a shape hides, beside its own shape and on no other: it begins or ends at the very edge of its shape,
+   * so it reads as that shape's however near the middle of another is. In a row of shapes that is seen from its end
+   * the next one's always is.
+   */
+  const besideIts = (ask: NameAsk, place: NamePlace, box: Box): boolean => ask.behind === true && (place === 'right' || place === 'left') && offOthers(ask, box)
   /** Where the line of a name's shape hangs under the name, and whether it has room there. */
   const lineUnder = (ask: NameAsk, box: Box): Box | null => {
     if (!ask.line) return null
@@ -1042,8 +1089,8 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
     }
     return places
   }
-  /** An ordinary name: its first free place (3.2), or none. `only`: no other places than these. */
-  const ordinary = (ask: NameAsk, only: ReadonlyArray<NamePlace | null | undefined> | null = null, under: readonly Box[] = NO_ROOMS): boolean => {
+  /** An ordinary name: its first free place (3.2), or none. `only`: no other places than these. `apart`: none that lies on another shape. */
+  const ordinary = (ask: NameAsk, only: ReadonlyArray<NamePlace | null | undefined> | null = null, under: readonly Box[] = NO_ROOMS, apart = false): boolean => {
     let kept = ''
     for (const { place, box, out } of placesOf(ask)) {
       if (only !== null && !only.includes(place)) continue
@@ -1060,13 +1107,15 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
           ? 'under a floor'
           : onFixed(box, undefined, underAt(ask, place, under)) || onTagsThatStand(ask.id, box)
             ? 'a plate, a bar, a sign or a tab'
+            : onWordsThatStay(ask, box)
+              ? 'words that stay'
             : onNames(box, ask.id)
               ? 'a name before it'
               : place === 'by-sign' && onStanding(box, ask.id)
                 ? 'where another name stands'
-                : !nearest(ask, box)
+                : !nearest(ask, box) && !besideIts(ask, place, box)
                 ? 'nearer another shape'
-                : !coversLittle(ask, box)
+                : !coversLittle(ask, box) || (apart && !offOthers(ask, box))
                   ? 'a third of another shape'
                   : onLines(box, ask.id, !stacked)
                     ? 'a line'
@@ -1082,7 +1131,7 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
       return true
     }
     // No place is clear of every breakpoint's sign, and no slide beside its own shape's sign is free: the name takes the place it would have with no sign (where it went home to, where it stood, else by its order), and the sign is drawn over that part of it. A sign never costs a name.
-    if (only === null && under === NO_ROOMS && signRooms.length > 0) return [homeOf(ask), ask.was].some((first) => first != null && ordinary(ask, [first], signRooms)) || ordinary(ask, null, signRooms)
+    if (only === null && under === NO_ROOMS && !apart && signRooms.length > 0) return [homeOf(ask), ask.was].some((first) => first != null && ordinary(ask, [first], signRooms)) || ordinary(ask, null, signRooms)
     if (only === null) why.set(ask.id, kept)
     return false
   }
@@ -1100,7 +1149,7 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
     const stacked = !!ask.line && entry.place === 'under'
     air = 0
     const hung = stacked ? lineUnder(ask, entry.box) : null
-    const free = inside(entry.box) && !underFloor(ask, entry.box) && !onFixed(entry.box, undefined, withOwnNotes(ask.id, signRooms)) && !onTagsThatStand(ask.id, entry.box) && !onNames(entry.box, ask.id) && !onLines(entry.box, ask.id, !stacked) && (!stacked || hung !== null)
+    const free = inside(entry.box) && !underFloor(ask, entry.box) && !onFixed(entry.box, undefined, withOwnNotes(ask.id, signRooms)) && !onTagsThatStand(ask.id, entry.box) && !onWordsThatStay(ask, entry.box) && !onNames(entry.box, ask.id) && !onLines(entry.box, ask.id, !stacked) && (!stacked || hung !== null)
     air = NAME_AIR
     if (!free) return false
     put(ask, entry.place, entry.box, false, hung, false, entry.place === 'by-sign' ? ask.wasOut : 0)
@@ -1108,11 +1157,11 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
   }
   /** A place is free for a name in hand (3.3): by the frame and what stands before it; `own`: nearest its own shape too. */
   const freeInHand = (ask: NameAsk, box: Box, own: boolean, under: readonly Box[] = NO_ROOMS): boolean =>
-    inside(box) && !underFloor(ask, box) && !onFixed(box, ask.id, under) && !onTagsThatStand(ask.id, box) && !onNames(box, ask.id) && (!own || nearest(ask, box))
+    inside(box) && !underFloor(ask, box) && !onFixed(box, ask.id, under) && !onTagsThatStand(ask.id, box) && !onWordsThatStay(ask, box) && !onNames(box, ask.id) && (!own || nearest(ask, box))
   /** A name in hand at one of its places. False where none is free. `under`: the signs' rooms it may lie under. */
   const atItsPlace = (ask: NameAsk, clearOfLines: boolean, own: boolean, under: readonly Box[] = NO_ROOMS): boolean => {
     for (const { place, box, out } of placesOf(ask)) {
-      if (barredAt(ask, place) || !freeInHand(ask, box, own, underAt(ask, place, under)) || (place === 'by-sign' && onStanding(box, ask.id))) continue
+      if (barredAt(ask, place) || !freeInHand(ask, box, own && !besideIts(ask, place, box), underAt(ask, place, under)) || (place === 'by-sign' && onStanding(box, ask.id))) continue
       const stacked = ask.line && place === 'under'
       if (clearOfLines && onLines(box, ask.id, !stacked)) continue
       const hung = stacked ? lineUnder(ask, box) : null
@@ -1275,7 +1324,7 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
   /** An ordinary name that comes, in its turn: its first free place, while there is room for one name more. */
   const comes = (ask: NameAsk): void => {
     if (ordinaryShown() >= most) why.set(ask.id, `more than ${most} names`)
-    else ordinary(ask)
+    else if (!ask.behind || !ordinary(ask, null, NO_ROOMS, true)) ordinary(ask)
   }
   /** It has a place on two lines to go back to or to keep: while it has that place it is not asked on one line. */
   const keepsTwoLines = (ask: NameAsk): boolean => !!ask.onTwoLines && (!!ask.onTwoLines.stands || (opts.goHome === true && !!ask.onTwoLines.home))

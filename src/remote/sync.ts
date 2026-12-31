@@ -22,6 +22,7 @@ import { useRun } from '../factory/runStore'
 import { takeIsShown } from '../record/takeSession'
 import { playbackIsAnimating } from '../factory/stage'
 import { asKept, beforeGesture, HISTORY_LIMIT, historyStep, keptNow, useDoc } from '../store/docStore'
+import { whoSaid } from '../flags/words'
 import { noteOutsideChange } from '../store/flags'
 import { useMotionHeld } from '../store/motionHeld'
 import { useRunDebug } from '../store/runDebug'
@@ -413,16 +414,6 @@ const NOT_SAVED = 'This diagram could not be saved to the workspace.'
 
 /** What the tab says of a save that the workspace refused: that the diagram could not be saved, then the workspace's sentence. */
 const refusedSays = (sentence: string): string => `${NOT_SAVED} ${sentence}`
-
-/** How a change event names who made it, as the end of "Updated …". */
-function whoChanged(by: string): string {
-  if (by.startsWith('browser')) return 'in another tab'
-  if (by === 'file') return 'on disk'
-  if (by === 'cli') return 'from the command line'
-  // A copy in the drawing that follows its original (server/copiesFollow.ts).
-  if (by === 'live') return 'with the original of a copy'
-  return 'by an agent'
-}
 
 /**
  * What the tab says where decisions of the person's took other numbers on top of a newer version. The first
@@ -1353,7 +1344,7 @@ class Session {
         if (message && matches) notify(message, 'error')
         else if (updated && by !== null && now - this.lastToast > TOAST_GAP_MS) {
           this.lastToast = now
-          notify(`Updated ${whoChanged(by)}`)
+          notify(`Updated ${whoSaid(by)}`)
         }
       } catch (error) {
         console.error(`Loading "${this.id}" from the workspace failed`, error)

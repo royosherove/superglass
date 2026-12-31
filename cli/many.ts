@@ -112,8 +112,8 @@ export interface ToLookAt {
   said: string
 }
 
-/** The most lines of such an answer, and the longest text of one: `--json` has all of it. */
-const MOST_LINES = 40
+/** The most lines of such an answer, and the longest text of one: `--json` has all of it, and a tool says the rest when it is asked for that one. */
+export const MOST_LINES = 40
 const LONGEST_SAID = 400
 
 /** One line for each that needs a look: those of which the same is said share one, and past `MOST_LINES` they are counted. */
@@ -130,7 +130,7 @@ export function linesToLookAt(all: readonly ToLookAt[]): string[] {
 }
 
 /** A refusal that the next would meet too: nothing answers, something the command needs is not there, or the command line is wrong. */
-export const failsForAll = ({ exit }: CliError): boolean => exit === EXIT.unavailable || exit === EXIT.usage
+export const failsForAll = ({ exit }: { exit?: number }): boolean => exit === EXIT.unavailable || exit === EXIT.usage
 
 /** An item that has ended: with its answer, or refused. */
 type Ended = { answer: Outcome } | { failure: CliError }

@@ -96,7 +96,9 @@ describe('the names’ drawing', () => {
 describe('the names’ drawing, of a name that is large enough on its tag', () => {
   it('asks it where the exporter says that it takes a single picture: not on the stage at rest, and never in a clip', () => {
     expect(drawing).toContain('const picture = capture && pictureIsSingle()\n')
-    expect(drawing).toContain('const tag = named.small || !picture ? null : tagSeen(node, base)\n      if (!named.small && !tag) continue\n')
+    expect(drawing).toContain('const tag = named.small || !picture ? null : tagSeen(node, base)\n')
+    // One that no shape hides either is not asked at all.
+    expect(drawing).toContain('if (!named.small && !tag && !named.behind) {')
     // The word is said round a picture alone, before its capture begins and until it has ended.
     expect(pictureExport).toMatch(/stillPicture\(true\)\n\s+else workStill\(true\)\n[\s\S]*await beginCapture\([\s\S]*stillPicture\(false\)\n\s+workStill\(false\)\n/)
     // No recorder of a clip, no film of a script, no picture of a story and nothing of a capture itself says it, whatever time its first drawings take.

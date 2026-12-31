@@ -9,7 +9,7 @@ import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../a
 import { standInBrowser } from './pictureTestkit'
 import { SettingsDialog } from './SettingsDialog'
 import { chooseSheetFit, resetSheetFit } from './sheetFitChoices'
-import { RESET } from './words'
+import { RESET, THE_3D_VIEW } from './words'
 
 /**
  * The part "A layer sheet fits" of Settings, as the dialog draws it on "Look": one line, the heading with
@@ -54,9 +54,9 @@ afterEach(() => {
 })
 
 describe('the part "A layer sheet fits" of Settings', () => {
-  it('stands on "Look" right after "Layer names" and before the arch of a loop', () => {
-    const parts = [...look().querySelectorAll('[data-settings-part]')]
-    expect(parts.slice(3, 6).map((one) => one.getAttribute('data-settings-part'))).toEqual(['layerNames', 'sheetFit', 'loopArch'])
+  it('stands behind the heading "3D view" of "Look"', () => {
+    expect(look().contains(part())).toBe(true)
+    expect(part().closest('.settings__part:not([data-settings-part])')?.getAttribute('aria-label')).toBe(THE_3D_VIEW)
   })
 
   it('is one line and one small picture under it: its heading with two choices beside it, named by the heading, "Its own shapes" chosen as the app opens; no fold, no sentence, no row and no button of its own', () => {

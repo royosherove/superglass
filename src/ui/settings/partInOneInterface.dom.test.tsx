@@ -15,7 +15,7 @@ import { chooseGesture, gesturesInUse, resetGestures } from './choices'
 import { MARKER_PART } from './MarkerPart'
 import { openSettingsAt } from './openAt'
 import type { SettingsPart } from './part'
-import { allAtDefaults, resetAll } from './parts'
+import { allAtDefaults, resetAll, SETTINGS_PARTS } from './parts'
 import { SettingsDialog } from './SettingsDialog'
 import { SETTINGS_TABS } from './tabs'
 import { RESET } from './words'
@@ -34,8 +34,8 @@ let page: { host: HTMLDivElement; root: Root }
 const panels = () => [...document.querySelectorAll<HTMLElement>('[role="tabpanel"]')]
 /** The headings of each tab, top to bottom, whether or not the tab shows. */
 const headings = () => panels().map((panel) => [...panel.querySelectorAll('.settings__part-head')].map((head) => head.textContent))
-/** How many parts each tab holds in the page. */
-const sections = () => panels().map((panel) => panel.querySelectorAll('[data-settings-part]').length)
+/** The parts that each tab holds in the page, by their ids. */
+const sections = () => panels().map((panel) => [...panel.querySelectorAll<HTMLElement>('[data-settings-part]')].map((part) => part.dataset.settingsPart))
 const inThePage = (part: SettingsPart) => document.querySelector(`[data-settings-part="${part.id}"]`) !== null
 const tabThatShows = () => document.querySelector('.k-dialog [role="tab"][aria-selected="true"]')?.textContent
 const reset = () => [...document.querySelectorAll<HTMLButtonElement>('.k-dialog__foot button')].find((one) => one.textContent === RESET)!
@@ -51,6 +51,14 @@ function open(inUse: Shell, cardOnlyIn?: Shell): void {
   if (cardOnlyIn) CARD_STAY_PART.onlyIn = cardOnlyIn
   putInUse(inUse)
   act(() => useUI.getState().openDialog('settings'))
+}
+
+/** What Settings draws in an interface where no part has the fact laid on it, tab by tab: what a row then holds its own opening against. */
+function drawnIn(inUse: Shell) {
+  open(inUse)
+  const drawn = { headings: headings(), sections: sections() }
+  act(() => useUI.getState().openDialog(null))
+  return drawn
 }
 
 beforeEach(() => {
@@ -81,11 +89,13 @@ afterEach(() => {
 })
 
 describe('a part of Settings that stands in one interface only', () => {
-  it('is not drawn in the other interface: no section and no heading of it is in the page, "General" shows its other two parts, and the four tabs hold 2, 10, 4 and 1 sections', () => {
+  it('is not drawn in the other interface: no section and no heading of it is in the page, and every other part stands where it stood', () => {
+    const usual = drawnIn('full')
+    expect(usual.headings[0]).toContain(CARD_STAY_TITLE)
     open('full', 'lean')
     expect(inThePage(CARD_STAY_PART)).toBe(false)
-    expect(headings()).toEqual([['Interface text size', 'Mouse and track pad'], expect.not.arrayContaining([CARD_STAY_TITLE]), expect.not.arrayContaining([CARD_STAY_TITLE]), []])
-    expect(sections()).toEqual([2, 10, 4, 1])
+    expect(headings()).toEqual(usual.headings.map((tab) => tab.filter((heading) => heading !== CARD_STAY_TITLE)))
+    expect(sections()).toEqual(usual.sections.map((tab) => tab.filter((id) => id !== CARD_STAY_PART.id)))
   })
 
   it('is not counted there: with its choice away from its default the reset on "General" stays greyed and the line beside it stays empty', () => {
@@ -110,10 +120,11 @@ describe('a part of Settings that stands in one interface only', () => {
   })
 
   it('in the interface that it names is drawn where it stands today, lights the reset and is brought back by it', () => {
+    const usual = drawnIn('lean')
+    expect(usual.headings[0]).toContain(CARD_STAY_TITLE)
     act(() => chooseCardStay('five'))
     open('lean', 'lean')
-    expect(headings()[0]).toEqual(['Interface text size', 'Typing on the drawing', 'Mouse and track pad', CARD_STAY_TITLE])
-    expect(sections()).toEqual([4, 10, 4, 1])
+    expect({ headings: headings(), sections: sections() }).toEqual(usual)
     expect(greyed()).toBe(false)
     press(reset())
     expect(cardStay()).toBe(USUAL_STAY)
@@ -164,12 +175,13 @@ describe('a part of Settings that stands in one interface only', () => {
 })
 
 describe('the parts of the list that stand in both interfaces', () => {
-  it('stand under the same headings on the same tabs in the simple interface as in the advanced one: seventeen parts and the two headings that hold six of them; the simple one has "Typing on the drawing" on "General" besides, right under the interface text size', () => {
-    open('full')
-    const advanced = headings()
-    act(() => useUI.getState().openDialog(null))
-    open('lean')
-    expect(headings()).toEqual([[advanced[0][0], 'Typing on the drawing', ...advanced[0].slice(1)], ...advanced.slice(1)])
-    expect(advanced.map((tab) => tab.length)).toEqual([3, 12, 4, 0])
+  it('stand under the same headings on the same tabs, in the same order, in the simple interface as in the advanced one, and a part that names one of the two stands in that one besides', () => {
+    const only = (shell: Shell) => SETTINGS_PARTS.filter((part) => part.onlyIn === shell).map((part) => part.title)
+    const besides = (shell: Shell, drawn: (string | null)[][]) => drawn.map((tab) => tab.filter((heading) => !only(shell).includes(heading ?? '')))
+    const [advanced, simple] = [drawnIn('full').headings, drawnIn('lean').headings]
+    expect(besides('lean', simple)).toEqual(besides('full', advanced))
+    expect(simple.flat()).toEqual(expect.arrayContaining(only('lean')))
+    expect(advanced.flat()).toEqual(expect.arrayContaining(only('full')))
+    expect(only('lean')).toContain('Typing on the drawing')
   })
 })

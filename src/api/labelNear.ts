@@ -1,5 +1,7 @@
 import { measurePath, pointAtDistance } from '../geometry/path'
+import { LABEL_PLACES } from '../geometry/labelPlaces'
 import { exactRoutes } from '../geometry/routing'
+import { rectsOverlap as meets } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import { visibleEdges } from '../model/layers'
 import type { ArchDocument, EdgeItem, ID, NodeItem } from '../model/types'
@@ -35,8 +37,6 @@ export interface LabelNear {
 
 type Words = ReturnType<typeof wordsSeen>[number]
 
-const meets = (a: Rect2, b: Rect2, room = 0): boolean => a.minX < b.maxX + room && a.maxX > b.minX - room && a.minZ < b.maxZ + room && a.maxZ > b.minZ - room
-
 /** Whether an edge of the flat view runs along a side of a label, no further from it than `NEAR` on either side. An edge that crosses the label lies under it. */
 const alongSide = (edge: number, least: number, most: number): boolean => Math.abs(edge - least) < NEAR || Math.abs(edge - most) < NEAR
 
@@ -60,9 +60,6 @@ function nearIn(words: readonly Words[], taken: readonly Taken[], steps?: CheckS
     }),
   )
 }
-
-/** The places along a line that are measured, as shares of its way: the nearest to its middle first. */
-const PLACES = Array.from({ length: 17 }, (_, i) => (10 + 5 * i) / 100).sort((a, b) => Math.abs(a - 0.5) - Math.abs(b - 0.5) || a - b)
 
 type Cure = NonNullable<CrowdedWords['cure']>
 
@@ -120,7 +117,7 @@ export function labelsNear(flat: Sight, solid: Sight | null, taken: readonly Tak
   }
   /** The nearest place along its line where a label is clear of everything. */
   const cureOf = ({ id }: EdgeItem): LabelNear['cure'] => {
-    for (const labelAlong of PLACES) {
+    for (const labelAlong of LABEL_PLACES) {
       const [above, inside] = sights.map((sight) => wordsAt(sight, id, labelAlong))
       if (!above || (solid && !inside)) continue
       if (bodies.some((body) => meets(above.box, body)) || taken.some((one) => nearlyTouches(above.box, one))) continue

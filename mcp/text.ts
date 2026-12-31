@@ -10,6 +10,7 @@ import type { DiagramChecked } from '../src/api/check'
 import { yourPacksSaid } from '../src/api/copiedPackPage'
 import { idToCopy, isPlainId, show, showId } from '../src/api/fields'
 import { copiesBehindSaid, readCopies } from '../src/api/copiesCheck'
+import { goneClause, goneSaid, readGone } from '../src/api/goneWith'
 import { NEXT_ROWS, nextOfCheck, nextSaid, readNext } from '../src/api/next'
 import type { NextFacts } from '../src/api/next'
 import { packForTools, setForTools } from '../src/api/packPage'
@@ -109,14 +110,21 @@ export function appliedText(applied: Pick<AppliedOps, 'id' | 'revision' | 'resul
   return out.join('\n')
 }
 
+/** The line that says what the earlier drawing told and the new one does not, from the answer to a replace; none where nothing is missing. */
+export function goneLines(answered: unknown): string[] {
+  const gone = readGone(answered)
+  return gone === undefined ? [] : [goneSaid(gone)]
+}
+
 /** What a dry run of a new diagram says: what it would hold, what each of `results` would do, and every warning. */
-export function triedText({ id, name, summary, warnings, taken, before, changed }: CreatedDiagram, results: AppliedOps['results']): string {
+export function triedText({ id, name, summary, warnings, taken, before, gone: sent, changed }: CreatedDiagram, results: AppliedOps['results']): string {
+  const gone = readGone(sent)
   const would =
     before === undefined
       ? `Dry run: nothing was made. It would hold ${counts(summary)}. Its id would be ${showId(id)}${taken === undefined ? '' : `, since ${showId(taken)} is taken`}.`
       : changed === false
         ? `Dry run: ${showId(id)} is this drawing already, so nothing would be written.`
-        : `Dry run: nothing was replaced. ${showId(id)} (${show(name)}) would hold ${counts(summary)} (now: ${show(before.name)}, ${counts(before)}).`
+        : `Dry run: nothing was replaced. ${showId(id)} (${show(name)}) would hold ${counts(summary)} (now: ${show(before.name)}, ${counts(before)}).${gone ? ` ${goneClause(gone, 'it', 'the new one')}.` : ''}`
   return [would, ...results.map((result, index) => `${index + 1}. ${resultLine(result)}`), ...(warnings.length > 0 ? ['', 'Warnings:', ...warnings.map((warning) => `- ${warning}`)] : [])].join('\n')
 }
 

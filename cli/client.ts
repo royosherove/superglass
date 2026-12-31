@@ -256,6 +256,8 @@ export interface CreatedDiagram {
   changed?: boolean
   /** With `replace`: how much the drawing held in whose place this one went. */
   before?: DocumentSummary
+  /** With `replace`: how much of what that drawing told is not in this one, read with `readGone`. A server of an earlier version does not say. */
+  gone?: unknown
   /** How many tabs of the app were told of the new diagram; a server of an earlier version does not say. */
   tabsTold?: number
   /** Address of the app showing the diagram. */

@@ -1,25 +1,19 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { createServer as createFront, request } from 'node:http'
-import type { AddressInfo } from 'node:net'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { createServer } from 'vite'
-import type { ViteDevServer } from 'vite'
-import { appIsUp, chordOf, nodePosition, savedToTheWorkspace, servedByTheServer, shapeOnPage, viewAtRest } from './helpers.ts'
+import { appIsUp, chordOf, nodePosition, savedToTheWorkspace, shapeOnPage, viewAtRest } from './helpers.ts'
+import { appServer, behindOneAddress } from './serverBehindPage.ts'
+import type { AppServer, Behind, RunningServer } from './serverBehindPage.ts'
 import { openUnder, shapeMenu } from './shape-menu.ts'
 
 /*
  * A copy of a diagram that follows its original by itself, by hand: the tick in the window of the copy, the change that
  * comes once the original has stood still, a drag that goes on while it comes, and one Undo that takes it back.
  *
- * A server of the app over a workspace of its own, with no agents, on a free port of 127.0.0.1; the page and the
- * server stand behind one address, as in e2e/replaced-while-open.spec.ts.
+ * A server of the app over a workspace of its own stands behind the page (e2e/serverBehindPage.ts).
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
 
-const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const TICK = 'Keep it up to date by itself from now on'
 
 const box = (id: string, label: string, x: number) => ({ op: 'addShape', kind: 'box', id, label, position: { x, z: 0 } })
@@ -28,50 +22,31 @@ interface Drawing {
   nodes: Record<string, { label: string; position: { x: number; z: number }; explodesTo?: string }>
   diagrams?: Record<string, { copyLive?: boolean; nodes: Drawing['nodes'] }>
 }
-interface Running {
-  url: string
+interface Running extends RunningServer {
   workspace: { create: (input: Record<string, unknown>) => Promise<unknown>; get: (id: string) => Promise<{ document: Drawing }> }
-  close: () => Promise<void>
 }
 
-let vite: ViteDevServer
-let startServer: (options: Record<string, unknown>) => Promise<Running>
+let app: AppServer<Running>
 let running: Running
-let front: ReturnType<typeof createFront>
+let behind: Behind
 let address: string
 
 test.beforeAll(async () => {
-  vite = await createServer({ root: ROOT, configFile: path.join(ROOT, 'vite.config.ts'), cacheDir: test.info().outputPath('vite'), logLevel: 'error', server: { middlewareMode: true, hmr: false, watch: null }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } })
-  ;({ startServer } = (await vite.ssrLoadModule('/server/app.ts')) as { startServer: typeof startServer })
+  app = await appServer()
 })
 
-test.afterAll(() => vite.close())
+test.afterAll(() => app.close())
 
 test.beforeEach(async ({ page, baseURL }, info) => {
-  running = await startServer({ dir: info.outputPath('workspace'), port: 0, host: '127.0.0.1', watch: true, agents: false })
+  running = await app.start(info.outputPath('workspace'), { watch: true })
   await running.workspace.create({ name: 'Bakery', ops: [box('oven', 'Oven', -200), box('counter', 'Counter', 200)] })
   await running.workspace.create({ name: 'Town', ops: [box('bread', 'Bread', -200), box('milk', 'Milk', 200)] })
   await change('town', [{ op: 'insertDiagram', from: 'bakery', shape: 'bread' }])
-  front = createFront((asks, answers) => {
-    const to = new URL(asks.url ?? '/', asks.url?.startsWith('/api/') ? running.url : baseURL)
-    const headers = { ...asks.headers, host: to.host, ...(asks.headers.origin === undefined ? {} : { origin: to.origin }) }
-    const onward = request(to, { method: asks.method, headers }, (heard) => {
-      answers.writeHead(heard.statusCode ?? 502, heard.headers)
-      heard.pipe(answers)
-    })
-    onward.on('error', () => answers.destroy())
-    asks.pipe(onward)
-  })
-  await new Promise<void>((resolve) => front.listen(0, '127.0.0.1', resolve))
-  address = `http://127.0.0.1:${(front.address() as AddressInfo).port}/?doc=town&mode=2d`
-  await servedByTheServer(page)
+  behind = await behindOneAddress(page, running, baseURL!)
+  address = `${behind.address}/?doc=town&mode=2d`
 })
 
-test.afterEach(async () => {
-  front.closeAllConnections()
-  await new Promise((resolve) => front.close(resolve))
-  await running.close()
-})
+test.afterEach(() => behind.close())
 
 /** Changes a diagram of the workspace, as a command or a program does. */
 async function change(id: string, ops: unknown[]): Promise<void> {

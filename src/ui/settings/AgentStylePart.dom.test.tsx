@@ -12,7 +12,6 @@ import { AGENT_STYLE_PART_ID, AGENT_STYLE_TITLE, PUT_BACK_OWN, STYLE_CHANGED_SIN
 import { chooseGesture, resetGestures } from './choices'
 import { forgetAskedPart, openSettingsAt } from './openAt'
 import { READING_STYLE } from './AgentStylePart'
-import { SETTINGS_PARTS } from './parts'
 import { SettingsDialog } from './SettingsDialog'
 import { KEEP_BOUND_MS, NOT_KEPT_YET, useStyleHeld } from './styleDraftHeld'
 import { CLOSE_WITHOUT, GO_BACK, notKept } from '../shapeOptions/words'
@@ -115,9 +114,8 @@ afterEach(async () => {
 })
 
 describe('the part "Agent\'s style guide" of Settings', () => {
-  it('stands last, under its heading and the one sentence "What the agent in the chat is told about drawing."', async () => {
+  it('stands under its heading and the one sentence "What the agent in the chat is told about drawing."', async () => {
     await draw()
-    expect(SETTINGS_PARTS.at(-1)?.title).toBe(AGENT_STYLE_TITLE)
     expect(part().querySelector('h3')?.textContent).toBe(AGENT_STYLE_TITLE)
     expect(said()[0]).toBe('What the agent in the chat is told about drawing.')
     expect(asked).toHaveBeenCalledTimes(1)

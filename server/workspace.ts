@@ -16,6 +16,8 @@ import { followsOf } from '../src/api/followSaid'
 import { namesOriginals, originalId, readOriginals, updatesCopies } from '../src/api/originals'
 import type { Originals } from '../src/api/originals'
 import { isFoundId, isPlainId, LONGEST_FOUND_ID, LONGEST_ID, show, showId, showLines, showSome } from '../src/api/fields'
+import { goneWith } from '../src/api/goneWith'
+import type { Gone } from '../src/api/goneWith'
 import { inPlaceOf } from '../src/api/inPlaceOf'
 import { aLetterAway, noDiagramSaid } from '../src/api/missingDiagram'
 import type { NextFacts } from '../src/api/next'
@@ -220,6 +222,8 @@ interface PutInPlace {
   changed: boolean
   /** How much the drawing held that stood there. */
   before?: DocumentSummary
+  /** How many of its stories and explanations are not in the new one; left out where none is missing. */
+  gone?: Gone
   /** Nothing was written: the answer says what would be. */
   dryRun?: true
 }
@@ -954,6 +958,7 @@ export class Workspace {
   private async putInPlace(given: string | undefined, built: Built, options: WriteOptions, stood: (current: ArchDocument) => void): Promise<StoredDiagram & PutInPlace> {
     const id = given ?? slugify(built.doc.name)
     let before: DocumentSummary | undefined
+    let gone: Gone | undefined
     const put = await this.put(id, built, options, (current) => {
       before = summarize(current)
       stood(current)
@@ -963,9 +968,10 @@ export class Workspace {
         const standing = { id, name: current.name, freeId: this.freeId(id) }
         throw new WorkspaceError('exists', otherNameSaid(standing), { standing })
       }
+      gone = goneWith(current, read.doc)
       return { doc: read.doc, warnings: [...built.warnings, ...read.warnings] }
     })
-    return before === undefined ? put : { ...put, before }
+    return before === undefined ? put : { ...put, before, ...(gone && { gone }) }
   }
 
   /** Puts a drawing that was built into the diagram's file. `placed`: that drawing as it is laid over the one that stands, which must then be kept. */
