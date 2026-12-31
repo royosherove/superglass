@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { hiddenIn3d } from '../../../api/hiddenIn3d'
 import { applyOps } from '../../../api/ops'
 import { registerAllCommands } from '../../../commands/defs'
 import { runCommand } from '../../../commands/registry'
@@ -10,6 +11,10 @@ import { bicycleShop } from './bicycleShopTestkit'
 import { CHECK_COMMAND, FIX_COMMAND } from './checkCommands'
 import { checkPicture, fixLinesAndLayers, foundNow, goToFound, nextInHand } from './pictureCheck'
 
+vi.mock('../../../api/hiddenIn3d', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../../api/hiddenIn3d')>()
+  return { ...real, hiddenIn3d: vi.fn(real.hiddenIn3d) }
+})
 vi.mock('../../../export', async () => (await import('../../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../../persistence', async () => (await import('../../../commands/defs/standIns')).persistenceStandIn())
 
@@ -34,6 +39,12 @@ describe('Check the picture', () => {
     expect(useUI.getState().dialog).toBe('checkPicture')
     expect(foundNow().map(({ kind }) => kind).sort()).toEqual(['empty-layer', 'empty-zone', 'label', 'overlap', 'through', 'tight-label'].sort())
     expect(steps()).toBe(before)
+  })
+
+  it('asks for the findings alone: what 3D hides is not worked out', () => {
+    vi.mocked(hiddenIn3d).mockClear()
+    expect(foundNow()).toHaveLength(6)
+    expect(hiddenIn3d).not.toHaveBeenCalled()
   })
 
   it('says in one line that nothing is found, and opens no window', () => {

@@ -99,11 +99,11 @@ describe('the note of a shape that is behind another in 3D, or its name', () => 
     expect(in3d(apart)).toHaveLength(1)
   })
 
-  it('costs the check nothing: one that has no steps left for it says nothing of 3D and is as good as before', () => {
+  it('costs the check nothing: one that has no steps left for it says that it left 3D out, and finds what it found before', () => {
     const steps = checkSteps()
     checkReport(tower(160), {}, steps)
     const report = checkReport(tower(160), {}, checkSteps(steps.taken + 1))
-    expect([report.findings, report.notes]).toEqual([[], undefined])
+    expect([report.findings, report.notes?.map((note) => note.kind)]).toEqual([[], ['reading-left-out']])
   })
 
   /** Baskets in a row, each behind a tower and seen from the same side. `deep`: how far each reaches to the north and the south. */

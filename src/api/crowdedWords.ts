@@ -5,6 +5,8 @@ import type { Rect2 } from '../model/geometry'
 import { visibleEdges } from '../model/layers'
 import { connectorTextSize } from '../model/textSize'
 import type { ArchDocument, EdgeItem, ID } from '../model/types'
+import { STEPS_OF_A_PAIR } from './checkBound'
+import type { CheckSteps } from './checkBound'
 import type { Eye } from './hiddenIn3d'
 import { labelLineWidth } from './pictureNames'
 
@@ -69,16 +71,20 @@ export function readAsOne(a: Words, b: Words): boolean {
   return beside < BESIDE * letter && over < OVER * letter && !sayTheSame(a.edge, b.edge)
 }
 
-/** Every two that read as one, by their ids. In the order of their left edges, so that each is held against those near it alone. */
-export function crowdedIn(sight: Sight): Map<string, [EdgeItem, EdgeItem]> {
+/** Every two that read as one, by their ids. In the order of their left edges, so that each is held against those near it alone. `steps` count each that it is held against, and each pair. */
+export function crowdedIn(sight: Sight, steps?: CheckSteps): Map<string, [EdgeItem, EdgeItem]> {
   const words = wordsSeen(sight)
   const order = new Map(words.map((one, at) => [one, at]))
   const pairs: Array<[Words, Words]> = []
   const open: Words[] = []
   for (const next of [...words].sort((a, b) => a.box.minX - b.box.minX)) {
+    steps?.take(open.length)
     for (let i = open.length - 1; i >= 0; i--) {
       if (open[i].box.maxX + BESIDE * Math.min(open[i].size, next.size) <= next.box.minX) open.splice(i, 1)
-      else if (readAsOne(open[i], next)) pairs.push(order.get(open[i])! < order.get(next)! ? [open[i], next] : [next, open[i]])
+      else if (readAsOne(open[i], next)) {
+        steps?.take(STEPS_OF_A_PAIR)
+        pairs.push(order.get(open[i])! < order.get(next)! ? [open[i], next] : [next, open[i]])
+      }
     }
     open.push(next)
   }
@@ -107,6 +113,8 @@ const LINES_LAID = 12_000
 export interface CrowdedAsked {
   mayMove?: (edge: EdgeItem) => boolean
   laid?: (lines: number) => boolean
+  /** Counts what the labels are held against, and in each place that is tried. */
+  steps?: CheckSteps
 }
 
 /**
@@ -114,9 +122,9 @@ export interface CrowdedAsked {
  * by the eye of its 3D picture; a place that takes two labels apart crowds none in either view and lays no label on
  * one of `bodies` in the flat view. A label that somebody placed is moved last.
  */
-export function crowdedWords(flat: Sight, solid: Sight | null, bodies: readonly Rect2[], most: number, { mayMove = () => true, laid = () => true }: CrowdedAsked = {}): CrowdedWords[] {
+export function crowdedWords(flat: Sight, solid: Sight | null, bodies: readonly Rect2[], most: number, { mayMove = () => true, laid = () => true, steps }: CrowdedAsked = {}): CrowdedWords[] {
   let sights = solid ? [flat, solid] : [flat]
-  const found = sights.map(crowdedIn)
+  const found = sights.map((sight) => crowdedIn(sight, steps))
   const pairs = found.flatMap((pairsOf, i) => [...pairsOf].filter(([pair]) => i === 0 || !found[0].has(pair)).map(([pair, [one, other]]) => ({ pair, one, other, in3d: i > 0 }))).slice(0, most)
   if (pairs.length === 0) return []
   let crowds = found.map((pairsOf) => new Set(pairsOf.keys()))
@@ -141,7 +149,7 @@ export function crowdedWords(flat: Sight, solid: Sight | null, bodies: readonly 
       if (left < lines || !laid(lines * new Set(sights.map(({ view }) => view)).size)) return null
       left -= lines
       const next = moved(id, labelAlong)
-      const then = next.map((sight) => new Set(crowdedIn(sight).keys()))
+      const then = next.map((sight) => new Set(crowdedIn(sight, steps).keys()))
       if (then.some((now, i) => now.has(pair) || [...now].some((one) => !crowds[i].has(one)))) continue
       const lies = onShapes(next[0], bodies)
       if ([...lies].some((one) => !lie.has(one))) continue

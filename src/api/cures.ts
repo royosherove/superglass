@@ -327,7 +327,7 @@ function stand(level: Level, now: ArchDocument, found: Finding[]): void {
 /** What the check finds in a level as `now` has it. @throws CheckStopped where the steps are spent. */
 function findingsOf(level: Level, now: ArchDocument, steps: CheckSteps): Finding[] {
   steps.take(level.letters)
-  const { findings } = checkReport(level.alone(now), {}, steps)
+  const { findings } = checkReport(level.alone(now), {}, steps, { notes: false })
   if (steps.spent) throw new CheckStopped()
   return findings.filter((finding) => (finding.diagram ?? null) === level.id)
 }

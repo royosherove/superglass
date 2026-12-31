@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createNode } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
 import { checkAnswered, checkReport, describeCheck } from './check'
-import { asksClearest, clearestSaid, clearestView, faultsFrom, hiddenSaid } from './clearestView'
+import { checkSteps } from './checkBound'
+import { asksClearest, clearestSaid, clearestView, faultsFrom, hiddenSaid, UNASKED_STEPS_AT_MOST } from './clearestView'
 import { heightOfPicture } from './heightOfPicture'
 import { applyOps } from './ops'
 import { PICTURE_SIZE } from './pictureNames'
@@ -96,8 +97,8 @@ describe('what a picture hides', () => {
 
   it('is said by name, and the first three of more', () => {
     expect(faultsFrom(undefined, shop(200), PICTURE_SIZE)).toEqual(['the shape "Basket"'])
-    expect(hiddenSaid(['the shape "Basket"'], 0)).toBe('Shapes, names and labels hidden or crossed in this picture: 1 (the shape "Basket"). With the camera "clearest" no shape, name or label was found badly hidden.')
-    expect(hiddenSaid(['a', 'b', 'c', 'd', 'e'], 2)).toBe('Shapes, names and labels hidden or crossed in this picture: 5 (a, b, c and 2 more). With the camera "clearest" it is 2.')
+    expect(hiddenSaid(['the shape "Basket"'], { faults: 0, complete: true })).toBe('Shapes, names and labels hidden or crossed in this picture: 1 (the shape "Basket"). With the camera "clearest" no shape, name or label was found badly hidden.')
+    expect(hiddenSaid(['a', 'b', 'c', 'd', 'e'], { faults: 2, complete: true })).toBe('Shapes, names and labels hidden or crossed in this picture: 5 (a, b, c and 2 more). With the camera "clearest" it is 2.')
   })
 
   it('holds what the check notes of the same view', () => {
@@ -112,6 +113,56 @@ describe('what a picture hides', () => {
     expect(checkReport(doc).notes?.map(({ kind, shapes }) => [kind, shapes])).toEqual([['hidden-in-3d', ['o', 'r']]])
     expect(faultsFrom(undefined, doc, PICTURE_SIZE)).toEqual(['the name "Orders"'])
     expect(clearestView(doc, PICTURE_SIZE)).toMatchObject({ faults: 0, usual: 1 })
+  })
+})
+
+describe('the steps of the clearest view', () => {
+  /** What the usual view of a drawing takes. */
+  const usualTakes = (doc: ArchDocument): number => {
+    const steps = checkSteps()
+    faultsFrom(undefined, doc, PICTURE_SIZE, undefined, steps)
+    return steps.taken
+  }
+
+  it('a view that passes their bound is not taken, and the best until then stands', () => {
+    const doc = shop(200)
+    const all = checkSteps()
+    const best = clearestView(doc, PICTURE_SIZE, undefined, all)!
+    expect(best.complete).toBe(true)
+    const short = Array.from({ length: 40 }, (_, at) => clearestView(doc, PICTURE_SIZE, undefined, checkSteps(Math.ceil((all.taken * (at + 1)) / 40))))
+    const first = short.find((one) => one !== null)!
+    expect(first.complete).toBe(false)
+    expect(first.faults).toBeGreaterThanOrEqual(best.faults)
+    expect(first.usual).toBe(best.usual)
+    expect(short.at(-1)).toEqual(best)
+  })
+
+  it('where the usual view passes it nothing is taken, and nothing is said of what is hidden', () => {
+    const doc = shop(200)
+    expect(clearestView(doc, PICTURE_SIZE, undefined, checkSteps(10))).toBeNull()
+    expect(faultsFrom(undefined, doc, PICTURE_SIZE, undefined, checkSteps(usualTakes(doc) - 1))).toEqual([])
+    expect(faultsFrom(undefined, doc, PICTURE_SIZE, undefined, checkSteps(usualTakes(doc)))).toEqual(['the shape "Basket"'])
+  })
+
+  it('where not every view was looked from, a picture says that the camera hides as many or fewer', () => {
+    expect(hiddenSaid(['a', 'b', 'c'], { faults: 2, complete: false })).toMatch(/With the camera "clearest" it is 2 or fewer\.$/)
+  })
+
+  it('names that words may lie over count, each with every text', () => {
+    const named = (texts: boolean): ArchDocument => {
+      const doc = shop(40)
+      for (const node of Object.values(doc.nodes)) doc.nodes[node.id] = { ...node, kind: 'actor' }
+      doc.edges.e1 = { ...doc.edges.e1, label: texts ? 'rolls' : '' }
+      return doc
+    }
+    expect(usualTakes(named(true))).toBeGreaterThan(usualTakes(named(false)))
+  })
+
+  it('a drawing of 1,000 shapes and connectors is looked from every side for a plain picture', () => {
+    const doc = createDocument('Bicycle shop')
+    for (let at = 0; at < 600; at++) doc.nodes[`b${at}`] = createNode({ id: `b${at}`, kind: 'box', label: `Basket ${at}`, layerId: doc.layers[0].id, x: (at % 25) * 240, z: Math.floor(at / 25) * 200, size: { width: 160, depth: 96, height: 40 } })
+    for (let at = 0; at < 400; at++) doc.edges[`e${at}`] = createEdge({ id: `e${at}`, source: `b${at}`, target: `b${at + 25}`, label: 'rolls' })
+    expect(clearestView(doc, PICTURE_SIZE, undefined, checkSteps(UNASKED_STEPS_AT_MOST))!.complete).toBe(true)
   })
 })
 

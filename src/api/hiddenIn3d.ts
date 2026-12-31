@@ -14,6 +14,8 @@ import { visibleEdges, visibleNodes } from '../model/layers'
 import { startViewOf } from '../model/startView'
 import { connectorTextSize } from '../model/textSize'
 import type { ArchDocument, CameraPose, EdgeItem, ID, NodeItem, Projection, Vec3 } from '../model/types'
+import { STEPS_OF_A_BODY, STEPS_OF_A_PAIR, STEPS_OF_TWO_FIGURES } from './checkBound'
+import type { CheckSteps } from './checkBound'
 import { lyingNames, namesWithoutPlate } from './pictureNames'
 import type { LyingName, SeenName } from './pictureNames'
 import { segmentHits } from './segmentHits'
@@ -218,7 +220,7 @@ export function eyeOf(view: ArchDocument, places: readonly Vec3[], frame: Frame)
 }
 
 /** The bodies that a place may be behind: those that the eye sees around it, by squares of the picture. */
-function bodiesAt(bodies: readonly Body[], eye: Eye, frame: Frame): (at: Vec3) => readonly Body[] {
+function bodiesAt(bodies: readonly Body[], eye: Eye, frame: Frame, steps?: CheckSteps): (at: Vec3) => readonly Body[] {
   const columns = Math.ceil(frame.width / SQUARE)
   const rows = Math.ceil(frame.height / SQUARE)
   // What is beside the picture is held in the squares along its edge.
@@ -233,6 +235,7 @@ function bodiesAt(bodies: readonly Body[], eye: Eye, frame: Frame): (at: Vec3) =
     const whole = corners.length === seen.length
     const xs = whole ? leastAndMost(corners.map(({ x }) => x)) : { least: 0, most: frame.width }
     const ys = whole ? leastAndMost(corners.map(({ y }) => y)) : { least: 0, most: frame.height }
+    steps?.take((column(xs.most) - column(xs.least) + 1) * (row(ys.most) - row(ys.least) + 1))
     for (let i = column(xs.least); i <= column(xs.most); i++) for (let j = row(ys.least); j <= row(ys.most); j++) squares[i * rows + j].push(body)
   }
   return (at) => {
@@ -280,21 +283,17 @@ export interface SeenIn3d {
   lying: () => ReadonlySet<ID>
 }
 
-/** What a reader of the 3D view of the open diagram cannot read: seen from `look`, else from the view that it opens with, else from the usual one. */
-export function hiddenIn3d(view: ArchDocument, routes: ReadonlyMap<ID, RoutedEdge>, frame: Frame, look?: Look): SeenIn3d {
-  const baseOf = basesOf(view)
-  const shown = visibleNodes(view)
-  const names = lyingNames(view, baseOf)
-  const edges = visibleEdges(view)
+/** Every place that a picture of the diagram has in it: the corners of its shapes, its names and the sheets that it shows, and the ways of its connectors. */
+function placesShown(view: ArchDocument, routes: ReadonlyMap<ID, RoutedEdge>, baseOf: (node: NodeItem) => number, names: readonly LyingName[]): Vec3[] {
   const places: Vec3[] = []
-  for (const node of shown) {
+  for (const node of visibleNodes(view)) {
     const { minX, maxX, minZ, maxZ } = footprintBounds(node)
     const base = baseOf(node)
     const tops = node.kind === 'zone' || node.kind === 'text' ? [base] : [base, base + node.size.height]
     for (const y of tops) places.push({ x: minX, y, z: minZ }, { x: maxX, y, z: minZ }, { x: maxX, y, z: maxZ }, { x: minX, y, z: maxZ })
   }
   for (const { corners, y } of names) for (const corner of corners) places.push({ x: corner.x, y, z: corner.z })
-  for (const edge of edges) places.push(...(routes.get(edge.id)?.points ?? []))
+  for (const edge of visibleEdges(view)) places.push(...(routes.get(edge.id)?.points ?? []))
   // The sheets of the layers are in the picture where the drawing shows them.
   if (view.settings.showLayerPlanes) {
     const { minX, maxX, minZ, maxZ } = sheetRect(view)
@@ -304,7 +303,25 @@ export function hiddenIn3d(view: ArchDocument, routes: ReadonlyMap<ID, RoutedEdg
       if (layer.visible && y !== undefined) places.push({ x: minX, y, z: minZ }, { x: maxX, y, z: minZ }, { x: maxX, y, z: maxZ }, { x: minX, y, z: maxZ })
     }
   }
-  const pose = cameraOf(view, places, frame, look)
+  return places
+}
+
+/** The eye of the open diagram: of the view that it opens with, else of the usual one. */
+export function eyeIn3d(view: ArchDocument, routes: ReadonlyMap<ID, RoutedEdge>, frame: Frame): Eye | null {
+  const baseOf = basesOf(view)
+  return eyeOf(view, placesShown(view, routes, baseOf, lyingNames(view, baseOf)), frame)
+}
+
+/**
+ * What a reader of the 3D view of the open diagram cannot read: seen from `look`, else from the view that it opens with, else from the usual one.
+ * @throws CheckStopped where that takes more than `steps` has left
+ */
+export function hiddenIn3d(view: ArchDocument, routes: ReadonlyMap<ID, RoutedEdge>, frame: Frame, look?: Look, steps?: CheckSteps): SeenIn3d {
+  const baseOf = basesOf(view)
+  const shown = visibleNodes(view)
+  const names = lyingNames(view, baseOf)
+  const edges = visibleEdges(view)
+  const pose = cameraOf(view, placesShown(view, routes, baseOf, names), frame, look)
   const eye = pose && eyeFrom(pose, frame)
   if (!eye) return { behind: [], wordsBehind: [], hidden: [], onHeads: [], crossed: [], met: [], partly: 0, eye, pose, lying: () => new Set() }
 
@@ -314,10 +331,12 @@ export function hiddenIn3d(view: ArchDocument, routes: ReadonlyMap<ID, RoutedEdg
       const base = baseOf(node)
       return { node, height: node.size.height, ...standing(standingOutline(node).map((p) => ({ x: p.x + node.position.x, z: p.z + node.position.z })), base, base + node.size.height * filledOf(node)) }
     })
-  const near = bodiesAt(bodies, eye, frame)
+  const near = bodiesAt(bodies, eye, frame, steps)
   const before = (at: Vec3, but?: ID): NodeItem[] => {
     const way = eye.toward(at)
-    return near(at).flatMap((body) => (body.node.id !== but && standsBefore(body, at, way) ? [body.node] : []))
+    const around = near(at)
+    steps?.take(STEPS_OF_A_BODY * around.length)
+    return around.flatMap((body) => (body.node.id !== but && standsBefore(body, at, way) ? [body.node] : []))
   }
   // A camera that is chosen is judged by what is partly behind as well.
   const shares = shapesBehindOthers(bodies, before, look ? PARTLY : HIDDEN)
@@ -330,10 +349,10 @@ export function hiddenIn3d(view: ArchDocument, routes: ReadonlyMap<ID, RoutedEdg
     if (hider) behind.set(lying.node.id, hider)
   }
   const unseen = new Set(wordsBehind.map(({ words }) => words.id))
-  const onHeads = wordsOnHeads(view, edges, routes, baseOf, eye, (at) => before(at).length > 0).filter(({ words }) => !unseen.has(words.id))
+  const onHeads = wordsOnHeads(view, edges, routes, baseOf, eye, (at) => before(at).length > 0, steps).filter(({ words }) => !unseen.has(words.id))
   const under = namesSeen(names, eye)
-  const through = linesThroughNames(under, edges, routes, eye)
-  const meeting = namesThatMeet(under)
+  const through = linesThroughNames(under, edges, routes, eye, steps)
+  const meeting = namesThatMeet(under, steps)
   let known: ReadonlySet<ID> | undefined
   const lying = (): ReadonlySet<ID> => (known ??= namesLying(view, shown, names, edges, baseOf, eye, frame))
   const found = { behind: shapesBehind, wordsBehind, onHeads, partly, eye, pose, lying }
@@ -468,7 +487,7 @@ const lettersOf = ({ at, along, down, air }: UnderName): InPicture[] =>
   [[0, air], [1, air], [1, 1 - air], [0, 1 - air]].map(([right, under]) => ({ x: at.x + along.x * right + down.x * under, y: at.y + along.y * right + down.y * under }))
 
 /** The names that lie under their shape and have the line of a connector through their letters, as the eye sees both. */
-function linesThroughNames(under: readonly UnderName[], edges: readonly EdgeItem[], routes: ReadonlyMap<ID, RoutedEdge>, eye: Eye): Crossed[] {
+function linesThroughNames(under: readonly UnderName[], edges: readonly EdgeItem[], routes: ReadonlyMap<ID, RoutedEdge>, eye: Eye, steps?: CheckSteps): Crossed[] {
   if (under.length === 0) return []
   const lines = edges.flatMap((edge) => {
     const path = (routes.get(edge.id)?.samples ?? []).map(eye.seen)
@@ -483,8 +502,10 @@ function linesThroughNames(under: readonly UnderName[], edges: readonly EdgeItem
     const ys = leastAndMost([at.y, at.y + along.y, at.y + down.y, at.y + along.y + down.y])
     // A place in the name's own measure: from 0 to 1 along its line, and from its top to its foot.
     const own = (p: InPicture): Vec3 => ({ x: ((p.x - at.x) * down.y - (p.y - at.y) * down.x) / area, y: 0, z: ((p.y - at.y) * along.x - (p.x - at.x) * along.y) / area })
+    steps?.take(lines.length)
     const by = lines.find(({ edge, seen, x, y }) => {
       if (x.most < xs.least || x.least > xs.most || y.most < ys.least || y.least > ys.most) return false
+      steps?.take(STEPS_OF_A_BODY * seen.length)
       const bare = edge.source.nodeId === node.id || edge.target.nodeId === node.id ? AIR_OF_ITS_OWN : air
       const path = seen.map(own)
       return path.some((p, i) => i > 0 && segmentHits(path[i - 1], p, { minX: 0, maxX: 1, minZ: bare, maxZ: 1 - bare }))
@@ -506,15 +527,16 @@ function overlap(a: readonly InPicture[], b: readonly InPicture[]): boolean {
 }
 
 /** The names under their shapes that something of the picture lies over: `over` holds the four corners of each such thing. */
-export function namesCovered(view: ArchDocument, eye: Eye, over: ReadonlyArray<readonly InPicture[]>): NodeItem[] {
+export function namesCovered(view: ArchDocument, eye: Eye, over: ReadonlyArray<readonly InPicture[]>, steps: CheckSteps): NodeItem[] {
   return namesSeen(lyingNames(view, basesOf(view)), eye).flatMap((name) => {
+    steps.take(STEPS_OF_TWO_FIGURES * over.length)
     const letters = lettersOf(name)
     return over.some((one) => overlap(letters, one)) ? [name.node] : []
   })
 }
 
 /** The names that run into each other in the picture though each lies on a layer of its own. In the order of their left edges, so that each is held against those near it alone. */
-function namesThatMeet(under: readonly UnderName[]): Met[] {
+function namesThatMeet(under: readonly UnderName[], steps?: CheckSteps): Met[] {
   const seen = under.map((name) => {
     const letters = lettersOf(name)
     return { name, letters, ...leastAndMost(letters.map((at) => at.x)) }
@@ -523,7 +545,14 @@ function namesThatMeet(under: readonly UnderName[]): Met[] {
   let open: typeof seen = []
   for (const next of seen.sort((a, b) => a.least - b.least)) {
     open = open.filter((one) => one.most > next.least)
-    for (const one of open) if (Math.abs(one.name.height - next.name.height) > 1 && overlap(one.letters, next.letters)) met.push({ one: one.name.node, other: next.name.node })
+    steps?.take(open.length)
+    for (const one of open) {
+      if (Math.abs(one.name.height - next.name.height) <= 1) continue
+      steps?.take(STEPS_OF_TWO_FIGURES)
+      if (!overlap(one.letters, next.letters)) continue
+      steps?.take(STEPS_OF_A_PAIR)
+      met.push({ one: one.name.node, other: next.name.node })
+    }
     open.push(next)
   }
   return met
@@ -557,7 +586,7 @@ function headsOf(view: ArchDocument, edge: EdgeItem, route: RoutedEdge, baseOf: 
  * The words that lie on the middle of an arrowhead, as the eye sees both: the words of a connector face it.
  * `hides` says of a place that a shape stands before it: words cover no head that is not seen.
  */
-function wordsOnHeads(view: ArchDocument, edges: readonly EdgeItem[], routes: ReadonlyMap<ID, RoutedEdge>, baseOf: (node: NodeItem) => number, eye: Eye, hides: (at: Vec3) => boolean): OnHead[] {
+function wordsOnHeads(view: ArchDocument, edges: readonly EdgeItem[], routes: ReadonlyMap<ID, RoutedEdge>, baseOf: (node: NodeItem) => number, eye: Eye, hides: (at: Vec3) => boolean, steps?: CheckSteps): OnHead[] {
   const heads = edges.flatMap((edge) => {
     const route = routes.get(edge.id)
     return route ? headsOf(view, edge, route, baseOf, eye).flatMap((place) => {
@@ -572,6 +601,7 @@ function wordsOnHeads(view: ArchDocument, edges: readonly EdgeItem[], routes: Re
     if (!at) return []
     const wide = ((block.maxX - block.minX) / 2) * at.scale
     const high = ((block.maxZ - block.minZ) / 2) * at.scale
+    steps?.take(heads.length)
     const head = heads.find((one) => Math.abs(one.at.x - at.x) < wide && Math.abs(one.at.y - at.y) < high && !hides(one.place))
     return head ? [{ words, head: head.edge }] : []
   })

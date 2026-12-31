@@ -5,6 +5,8 @@ import { visibleEdges } from '../model/layers'
 import type { ArchDocument, EdgeItem, ID, NodeItem } from '../model/types'
 import { crowdedIn, onShapes, readAsOne, sayTheSame, TRIED_AT_MOST, wordsSeen } from './crowdedWords'
 import type { CrowdedWords, Sight } from './crowdedWords'
+import { STEPS_OF_A_PAIR } from './checkBound'
+import type { CheckSteps } from './checkBound'
 
 /**
  * A label of a connector that nearly touches a shape, the edge of a zone or another label in the flat view, and the
@@ -47,11 +49,13 @@ function nearlyTouches(label: Rect2, { box, body }: Taken): boolean {
 }
 
 /** The labels that nearly touch something, by the ids of the two. A label is named with one shape or zone at the most: the place that is said is clear of them all. */
-function nearIn(words: readonly Words[], taken: readonly Taken[]): Map<ID, Pick<LabelNear, 'one' | 'other'>> {
+function nearIn(words: readonly Words[], taken: readonly Taken[], steps?: CheckSteps): Map<ID, Pick<LabelNear, 'one' | 'other'>> {
   return new Map(
     words.flatMap((label, i) => {
+      steps?.take(taken.length + words.length - i)
       const by = taken.find((one) => nearlyTouches(label.box, one))
       const beside = words.slice(i + 1).filter((other) => meets(label.box, other.box, NEAR) && !readAsOne(label, other) && !sayTheSame(label.edge, other.edge))
+      steps?.take(STEPS_OF_A_PAIR * beside.length)
       return [...(by ? [by.node] : []), ...beside.map(({ edge }) => edge)].map((other): [ID, Pick<LabelNear, 'one' | 'other'>] => [`${label.edge.id} ${other.id}`, { one: label.edge, other }])
     }),
   )
@@ -89,12 +93,13 @@ const news = (now: { keys(): Iterable<ID>; size: number }, was: () => { has(key:
  * eye of its 3D picture. `placed`: the places that were said for labels before these. A place that takes a label
  * away from what it nearly touches lays none on a shape, brings none near to anything else and crowds no two in
  * either view: each is measured on its line, and then the drawing is laid once with all of them.
+ * @throws CheckStopped where that takes more than `steps` has left
  */
-export function labelsNear(flat: Sight, solid: Sight | null, taken: readonly Taken[], placed: readonly Cure[], most: number): LabelNear[] {
+export function labelsNear(flat: Sight, solid: Sight | null, taken: readonly Taken[], placed: readonly Cure[], most: number, steps?: CheckSteps): LabelNear[] {
   // Two that read as one in 3D are said as that.
-  const asOne = solid && crowdedIn(solid)
+  const asOne = solid && crowdedIn(solid, steps)
   const seen = wordsSeen(flat)
-  const all = nearIn(seen, taken)
+  const all = nearIn(seen, taken, steps)
   const found = [...all].filter(([pair]) => !asOne?.has(pair)).slice(0, most)
   const bare = (): LabelNear[] => found.map(([, two]) => ({ ...two, cure: null }))
   if (found.length === 0 || visibleEdges(flat.view).length > TRIED_AT_MOST) return bare()
@@ -102,7 +107,7 @@ export function labelsNear(flat: Sight, solid: Sight | null, taken: readonly Tak
   const asGiven = solid ? [flat, solid] : [flat]
   const sights = placed.length > 0 ? withPlaces(asGiven, placed) : asGiven
   const words = sights.map((sight) => (sight === flat ? seen : wordsSeen(sight)))
-  const near = placed.length > 0 ? nearIn(words[0], taken) : all
+  const near = placed.length > 0 ? nearIn(words[0], taken, steps) : all
   const said = new Map(placed.map((cure) => [cure.connector, cure]))
 
   /** The words of a connector in one view with its label at this share of its line. */
@@ -140,8 +145,8 @@ export function labelsNear(flat: Sight, solid: Sight | null, taken: readonly Tak
   const cures = [...said.values()].filter((cure) => !placed.includes(cure))
   if (cures.length === 0) return answer
   const after = withPlaces(sights, cures)
-  const nearAfter = nearIn(wordsSeen(after[0]), taken)
+  const nearAfter = nearIn(wordsSeen(after[0]), taken, steps)
   // Other labels may give way to one that is moved: where that brings a new fault no place is said.
-  const fails = news(nearAfter, () => near) || after.some((sight, i) => news(crowdedIn(sight), () => crowdedIn(sights[i]))) || news(onShapes(after[0], bodies), () => onShapes(sights[0], bodies))
+  const fails = news(nearAfter, () => near) || after.some((sight, i) => news(crowdedIn(sight, steps), () => crowdedIn(sights[i], steps))) || news(onShapes(after[0], bodies), () => onShapes(sights[0], bodies))
   return fails ? bare() : answer.map((note, i) => (nearAfter.has(found[i][0]) ? { ...note, cure: null } : note))
 }

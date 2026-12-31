@@ -126,6 +126,22 @@ export const STEPS_OF_A_LEG_AT_A_SHAPE = 4
 export const STEPS_OF_TWO_CONNECTORS = 4
 export const STEPS_OF_TWO_LEGS = 2
 
+/**
+ * The most steps of what a check says of reading: what hides what in 3D, and labels that stand too close. It is a
+ * count of its own over every diagram, so that a note takes no step from the findings. By measure a grid of 8,000
+ * boxes takes 112 million and one of 3,000 takes 22 million.
+ */
+export const READING_STEPS_AT_MOST = 200_000_000
+
+/** Asking of one body whether it stands between a place and the eye counts as so many steps. */
+export const STEPS_OF_A_BODY = 5
+
+/** Holding the letters of two names, or of a name and a text, against each other in the picture counts as so many steps. */
+export const STEPS_OF_TWO_FIGURES = 20
+
+/** Every two labels or names that are kept as one pair count as so many steps: a list of them stays within a bound too. */
+export const STEPS_OF_A_PAIR = 600
+
 /** The one sentence of a check that stopped at its bound: every place that answers a check says it first. */
 export const TOO_LARGE = 'This drawing is too large to check whole: the check stopped part way, and what follows is what it found until then.'
 
@@ -137,6 +153,16 @@ export class CheckStopped extends Error {
   constructor() {
     super(TOO_LARGE)
     this.name = 'CheckStopped'
+  }
+}
+
+/** What `look` finds, or null where it passes the bound of its steps. */
+export function withinSteps<Found>(look: () => Found): Found | null {
+  try {
+    return look()
+  } catch (error) {
+    if (error instanceof CheckStopped) return null
+    throw error
   }
 }
 

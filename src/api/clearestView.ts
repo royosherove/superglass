@@ -2,6 +2,8 @@ import { exactRoutes } from '../geometry/routing'
 import { visibleNodes } from '../model/layers'
 import type { RoutedEdge } from '../geometry/routeTypes'
 import type { ArchDocument, CameraPose, EdgeItem, ID, NodeItem, Projection, SavedView } from '../model/types'
+import { checkSteps, withinSteps } from './checkBound'
+import type { CheckSteps } from './checkBound'
 import { crowdedIn, wordsSeen } from './crowdedWords'
 import { show } from './fields'
 import { hiddenIn3d, namesCovered, USUAL } from './hiddenIn3d'
@@ -34,6 +36,10 @@ const TRIED: readonly Look[] = [
 ]
 /** So many shapes and connectors are looked at in all: a large drawing is tried from fewer sides, and from the usual one always. */
 const LOOKED_AT = 20_000
+/** The most steps (./checkBound.ts) of all the views that are looked from for a picture with this camera. */
+export const CLEAREST_STEPS_AT_MOST = 500_000_000
+/** The same for a picture that did not ask for it. */
+export const UNASKED_STEPS_AT_MOST = 100_000_000
 
 /** So much of a label is said. */
 const LABEL_SAID = 40
@@ -46,7 +52,7 @@ const name = ({ label, id }: NodeItem): string => `the name ${said(label, id)}`
 const words = ({ label, id }: EdgeItem): string => `the words ${said(label, id)}`
 
 /** What of the drawing a reader cannot read from there, each as it is said: each shape, name and text of a connector that is hidden or crossed is one, and so are two texts that read as one and a name that a text lies over, where no plate shows that name. */
-function faultsIn3d(view: ArchDocument, routes: ReadonlyMap<ID, RoutedEdge>, { behind, wordsBehind, hidden, crossed, met, onHeads, eye, lying }: SeenIn3d): string[] {
+function faultsIn3d(view: ArchDocument, routes: ReadonlyMap<ID, RoutedEdge>, { behind, wordsBehind, hidden, crossed, met, onHeads, eye, lying }: SeenIn3d, steps: CheckSteps): string[] {
   const found = [
     ...behind.map((one) => shape(one.shape)),
     ...hidden.map((one) => name(one.name)),
@@ -58,7 +64,7 @@ function faultsIn3d(view: ArchDocument, routes: ReadonlyMap<ID, RoutedEdge>, { b
   if (!eye) return found
   const sight = { view, routes, eye }
   const texts = wordsSeen(sight).map(({ box: { minX, maxX, minZ, maxZ } }) => [[minX, minZ], [maxX, minZ], [maxX, maxZ], [minX, maxZ]].map(([x, y]) => ({ x, y })))
-  return [...found, ...[...crowdedIn(sight).values()].map(([one, other]) => `${words(one)} with ${words(other)}`), ...namesCovered(view, eye, texts).filter(({ id }) => lying().has(id)).map(name)]
+  return [...found, ...[...crowdedIn(sight, steps).values()].map(([one, other]) => `${words(one)} with ${words(other)}`), ...namesCovered(view, eye, texts, steps).filter(({ id }) => lying().has(id)).map(name)]
 }
 
 export interface ClearestView {
@@ -70,32 +76,41 @@ export interface ClearestView {
   /** How many shapes more are partly behind others from there, and from the usual view. */
   partly: number
   partlyUsual: number
+  /** False where the steps were spent before every view was looked from: another may hide less. */
+  complete: boolean
 }
 
-/** The clearest view of the open diagram on a stage of this size (the page that draws a picture, not the file); null where nothing is shown. `projection`: that of the picture, where it was asked. */
-export function clearestView(view: ArchDocument, frame: { width: number; height: number }, projection?: Projection): ClearestView | null {
+/**
+ * The clearest view of the open diagram on a stage of this size (the page that draws a picture, not the file).
+ * `projection`: that of the picture, where it was asked. A view that passes the bound of `steps` is not taken, and
+ * none after it. Null where nothing is shown, and where the usual view passes it: that view then stands.
+ */
+export function clearestView(view: ArchDocument, frame: { width: number; height: number }, projection?: Projection, steps: CheckSteps = checkSteps(CLEAREST_STEPS_AT_MOST)): ClearestView | null {
   if (visibleNodes(view).length === 0) return null
   const routes = exactRoutes(view)
-  const from = (look: Look): { look: Look; pose: CameraPose | null; faults: number; partly: number } => {
-    const seen = hiddenIn3d(view, routes, frame, projection ? { ...look, projection } : look)
-    return { look, pose: seen.pose, faults: faultsIn3d(view, routes, seen).length, partly: seen.partly }
-  }
+  const from = (look: Look): { look: Look; pose: CameraPose | null; faults: number; partly: number } | null =>
+    withinSteps(() => {
+      const seen = hiddenIn3d(view, routes, frame, projection ? { ...look, projection } : look, steps)
+      return { look, pose: seen.pose, faults: faultsIn3d(view, routes, seen, steps).length, partly: seen.partly }
+    })
   const usual = from(USUAL)
+  if (!usual) return null
   let best = usual
   const tries = Math.floor(LOOKED_AT / Math.max(1, Object.keys(view.nodes).length + Object.keys(view.edges).length)) - 1
   for (const look of TRIED.slice(0, Math.max(0, tries))) {
     if (best.faults + best.partly === 0) break
     const next = from(look)
+    if (!next) break
     if (next.faults < best.faults || (next.faults === best.faults && next.partly < best.partly)) best = next
   }
-  return best.pose && { look: best.look, pose: best.pose, faults: best.faults, usual: usual.faults, partly: best.partly, partlyUsual: usual.partly }
+  return best.pose && { look: best.look, pose: best.pose, faults: best.faults, usual: usual.faults, partly: best.partly, partlyUsual: usual.partly, complete: !steps.spent }
 }
 
-/** What is hidden or crossed on a stage of this size, each as it is said: by a saved view, or by the usual one where none is given. */
-export function faultsFrom(saved: SavedView | undefined, view: ArchDocument, frame: { width: number; height: number }, projection?: Projection): string[] {
+/** What is hidden or crossed on a stage of this size, each as it is said: by a saved view, or by the usual one where none is given. Nothing where that passes the bound of `steps`. */
+export function faultsFrom(saved: SavedView | undefined, view: ArchDocument, frame: { width: number; height: number }, projection?: Projection, steps: CheckSteps = checkSteps(UNASKED_STEPS_AT_MOST)): string[] {
   const seen: ArchDocument = saved ? { ...view, views: [{ ...saved, start: true, pose: { ...saved.pose, projection: projection ?? saved.pose.projection } }] } : view
   const routes = exactRoutes(view)
-  return faultsIn3d(view, routes, hiddenIn3d(seen, routes, frame, saved ? undefined : { ...USUAL, projection: projection ?? USUAL.projection }))
+  return withinSteps(() => faultsIn3d(view, routes, hiddenIn3d(seen, routes, frame, saved ? undefined : { ...USUAL, projection: projection ?? USUAL.projection }, steps), steps)) ?? []
 }
 
 /** Whether a picture is asked with the clearest view: by its word, where no saved view of the diagram has that name or id. */
@@ -109,11 +124,15 @@ const NONE = 'no shape, name or label was found badly hidden'
 /** How many of them are said by name. */
 const SAID = 3
 
-/** Under a picture that hides `here`: what it hides, and how much a picture with the clearest view would (`clearest`). */
-export function hiddenSaid(here: readonly string[], clearest: number): string {
+/** Under a picture that hides `here`: what it hides, and how much a picture with the clearest view would. */
+export function hiddenSaid(here: readonly string[], { faults, complete }: Pick<ClearestView, 'faults' | 'complete'>): string {
   const more = here.length > SAID ? ` and ${here.length - SAID} more` : ''
-  return `${COUNTED} in this picture: ${here.length} (${here.slice(0, SAID).join(', ')}${more}). With the camera "${CLEAREST}" ${clearest === 0 ? NONE : `it is ${clearest}`}.`
+  return `${COUNTED} in this picture: ${here.length} (${here.slice(0, SAID).join(', ')}${more}). With the camera "${CLEAREST}" ${faults === 0 ? NONE : `it is ${faults}${complete ? '' : ' or fewer'}`}.`
 }
+
+/** Under a picture with the camera "clearest" of a drawing that is too large to look for that view; nothing where nothing is shown. */
+export const usualStandsSaid = (view: ArchDocument): string | undefined =>
+  visibleNodes(view).length === 0 ? undefined : 'Taken from the usual view: the drawing is too large to look for a clearer one. A saved view can be asked for by its name.'
 
 const whole = (place: CameraPose['position']): number[] => place.map(Math.round)
 

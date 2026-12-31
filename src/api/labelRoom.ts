@@ -13,7 +13,7 @@ import { bodyOf, shrink, SLACK } from './check'
 import type { CheckSteps } from './checkBound'
 import { crowdedWords } from './crowdedWords'
 import type { Sight } from './crowdedWords'
-import { hiddenIn3d } from './hiddenIn3d'
+import { eyeIn3d } from './hiddenIn3d'
 import { PICTURE_SIZE } from './pictureNames'
 
 /**
@@ -63,7 +63,7 @@ export function labelsApart(view: ArchDocument, mayMove: (edge: EdgeItem) => boo
   // From above and in 3D, where the two are not one.
   if (!laid(2 * edges.length)) return []
   const judged = openLaidApart(view)
-  const { eye } = hiddenIn3d(view, exactRoutes(view), PICTURE_SIZE)
+  const eye = eyeIn3d(view, exactRoutes(view), PICTURE_SIZE)
   const flat: Sight = { view: judged, routes: exactRoutes(judged), eye: null }
   const in3d: Sight | null = eye && { view, routes: exactRoutes(view), eye }
   const bodies = visibleNodes(judged).filter(solid).map((node) => shrink(bodyOf(node), SLACK))

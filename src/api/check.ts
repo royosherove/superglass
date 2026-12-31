@@ -29,7 +29,7 @@ import { FACE_INSET, faceLabelBox } from '../scene/nodes/labelLayout'
 import { fitScale, fontVariant, layoutText, MIN_FIT } from '../scene/nodes/textFit'
 import { diagramAsked, insideNamed, MAIN_DIAGRAM } from './asked'
 import type { CheckAsked } from './asked'
-import { bandSteps, checkSteps, CheckStopped, findingSteps, labelSteps, layingSteps, ROUTES_OF_A_LOOP, routeSteps, STEPS_OF_A_BEND_POINT, STEPS_OF_A_LEG_AT_A_SHAPE, STEPS_OF_A_SEARCH_STEP, STEPS_OF_A_LOOP, STEPS_OF_A_SANKEY_AT_A_SHAPE, STEPS_OF_A_ZONE, STEPS_OF_A_ZONE_EDGE, STEPS_OF_TWO_BEND_POINTS, STEPS_OF_TWO_CONNECTORS, STEPS_OF_TWO_LEGS, TOO_LARGE } from './checkBound'
+import { bandSteps, checkSteps, CheckStopped, findingSteps, labelSteps, layingSteps, READING_STEPS_AT_MOST, ROUTES_OF_A_LOOP, routeSteps, STEPS_OF_A_BEND_POINT, STEPS_OF_A_LEG_AT_A_SHAPE, STEPS_OF_A_SEARCH_STEP, STEPS_OF_A_LOOP, STEPS_OF_A_SANKEY_AT_A_SHAPE, STEPS_OF_A_ZONE, STEPS_OF_A_ZONE_EDGE, STEPS_OF_TWO_BEND_POINTS, STEPS_OF_TWO_CONNECTORS, STEPS_OF_TWO_LEGS, TOO_LARGE, withinSteps } from './checkBound'
 import type { CheckSteps } from './checkBound'
 import { CLEAREST, clearestView, faultsFrom } from './clearestView'
 import { crowdedWords } from './crowdedWords'
@@ -112,8 +112,8 @@ export interface Finding {
 
 /** What the check says beside its findings: nothing to fix, and worth a look. */
 export interface CheckNote {
-  /** A Sankey has bars that take in and send on unequal amounts; a Sankey says a place by hand for bars and does not follow it; shapes say a prompt that their first line does not begin with; layers that somebody named hold nothing; a diagram inside a shape holds nothing; connectors cross; the labels of two connectors read as one, in the flat view or in 3D; a label nearly touches something in the flat view; in 3D a shape hides another, a name or the words of a connector, a name has a line or another name running through it, or words lie on an arrowhead; the original of a copy cannot be read; a copy is set to follow its original, and nobody asked for that here; a part of a figure is so see-through that nobody sees it. */
-  kind: 'sankey-uneven' | 'sankey-not-followed' | 'prompt-missing' | 'empty-layer' | 'empty-diagram' | 'crossings' | 'shape-behind' | 'hidden-in-3d' | 'words-behind' | 'words-on-head' | 'name-crossed' | 'names-meet' | 'labels-crowded' | 'label-near' | 'copy-original' | 'copy-not-following' | 'part-unseen'
+  /** A Sankey has bars that take in and send on unequal amounts; a Sankey says a place by hand for bars and does not follow it; shapes say a prompt that their first line does not begin with; layers that somebody named hold nothing; a diagram inside a shape holds nothing; connectors cross; the labels of two connectors read as one, in the flat view or in 3D; a label nearly touches something in the flat view; in 3D a shape hides another, a name or the words of a connector, a name has a line or another name running through it, or words lie on an arrowhead; the original of a copy cannot be read; a copy is set to follow its original, and nobody asked for that here; a part of a figure is so see-through that nobody sees it; diagrams were not looked through for what is hard to read. */
+  kind: 'sankey-uneven' | 'sankey-not-followed' | 'prompt-missing' | 'empty-layer' | 'empty-diagram' | 'crossings' | 'shape-behind' | 'hidden-in-3d' | 'words-behind' | 'words-on-head' | 'name-crossed' | 'names-meet' | 'labels-crowded' | 'label-near' | 'copy-original' | 'copy-not-following' | 'part-unseen' | 'reading-left-out'
   /** One sentence, naming the Sankey by its id and its bars by label and id, the shapes by label and id, the layers by name and id, or the diagram by the shape that opens it. */
   message: string
   shapes: ID[]
@@ -714,6 +714,12 @@ const IN_3D_NAMED = 5
 /** How many a sentence on several of one kind names. */
 const FIRST_NAMED = 3
 const firstOf = (all: readonly string[]): string => `${all.slice(0, FIRST_NAMED).join(', ')}${all.length > FIRST_NAMED ? ` and ${all.length - FIRST_NAMED} more` : ''}`
+/** What was found in one diagram of what a reader cannot read. */
+interface ReadIn {
+  notes: CheckNote[]
+  in3d?: DiagramChecked['in3d']
+}
+
 /** What a line of sight, or a name beside the shapes near it, is reckoned at in the steps of a check. */
 const STEPS_OF_A_NAME_IN_3D = 100
 
@@ -721,16 +727,14 @@ const STEPS_OF_A_NAME_IN_3D = 100
  * What a reader cannot read, as notes: in the flat view and in 3D two labels that read as one (./crowdedWords.ts),
  * and in 3D alone what ./hiddenIn3d.ts finds. In 3D the layers stand over one another
  * wherever the flat view draws them, so a drawing whose layers are laid apart is read here as the file has it.
- * A check that has not the steps left for it says nothing of 3D: it is never stopped by a note. `in3d`: from which
- * view 3D was judged, left out where it was not.
+ * `in3d`: from which view 3D was judged, left out where it was not. `reading` counts the work.
+ * @throws CheckStopped where `reading` is spent
  */
-function notesOfReading(flat: ArchDocument, diagram: ID | null, judged: ArchDocument, steps: CheckSteps): { notes: CheckNote[]; in3d?: DiagramChecked['in3d'] } {
+function notesOfReading(flat: ArchDocument, diagram: ID | null, judged: ArchDocument, reading: CheckSteps): ReadIn {
   const apart = flat.settings.layersApart === true
-  const edges = Object.keys(judged.edges).length
-  if (steps.left < STEPS_OF_A_NAME_IN_3D * Object.keys(judged.nodes).length + (apart ? STEPS_OF_TWO_CONNECTORS * edges ** 2 : 0)) return { notes: [] }
   const view = apart ? opened(flat, diagram) : judged
   if (!view) return { notes: [] }
-  const { behind, wordsBehind, hidden, onHeads, crossed, met, eye } = hiddenIn3d(view, exactRoutes(view), PICTURE_SIZE)
+  const { behind, wordsBehind, hidden, onHeads, crossed, met, eye } = hiddenIn3d(view, exactRoutes(view), PICTURE_SIZE, undefined, reading)
   const of = diagram ?? undefined
   // One of a kind is a sentence of its own, and several are one sentence.
   const stands: CheckNote[] =
@@ -758,10 +762,10 @@ function notesOfReading(flat: ArchDocument, diagram: ID | null, judged: ArchDocu
   const taken = visibleNodes(judged)
     .filter((node) => node.kind !== 'text' && (node.kind !== 'zone' || node.rotation % 90 === 0))
     .map((node) => (node.kind === 'zone' ? { node, box: footprintBounds(node), body: null } : { node, box: bodyOf(node), body: shrink(bodyOf(node), SLACK) }))
-  const crowds = crowdedWords(above, from, taken.flatMap(({ body }) => body ?? []), IN_3D_NAMED)
+  const crowds = crowdedWords(above, from, taken.flatMap(({ body }) => body ?? []), IN_3D_NAMED, { steps: reading })
   const way = (cure: (typeof crowds)[number]['cure'], what: string): string => (cure ? `${sent({ op: 'updateConnector', ...within(of), ...cure })} takes ${what} apart.` : 'More room between their shapes, or fewer words.')
   const crowded = crowds.map(({ one, other, in3d, cure }) => inDiagram({ kind: 'labels-crowded' as const, message: `${in3d ? 'In 3D the' : 'The'} labels of ${nameConnector(judged, one)} and ${nameConnector(judged, other)} stand so close that they read as one. ${way(cure, 'them')}`, shapes: [], connectors: [one.id, other.id] }, of))
-  const near = labelsNear(above, from, taken, crowds.flatMap(({ cure }) => cure ?? []), IN_3D_NAMED - crowded.length).map(({ one, other, cure }): CheckNote => {
+  const near = labelsNear(above, from, taken, crowds.flatMap(({ cure }) => cure ?? []), IN_3D_NAMED - crowded.length, reading).map(({ one, other, cure }): CheckNote => {
     const label = nameConnector(judged, one)
     if ('source' in other) return inDiagram({ kind: 'label-near' as const, message: `The labels of ${label} and ${nameConnector(judged, other)} nearly touch. ${way(cure, 'them')}`, shapes: [], connectors: [one.id, other.id] }, of)
     return inDiagram({ kind: 'label-near' as const, message: `The label of ${label} nearly touches ${other.kind === 'zone' ? 'the edge of ' : ''}${name(other)}. ${way(cure, 'the two')}`, shapes: [other.id], connectors: [one.id] }, of)
@@ -769,6 +773,20 @@ function notesOfReading(flat: ArchDocument, diagram: ID | null, judged: ArchDocu
   const notes = [...stands, ...hides, ...through, ...meet, ...covered, ...words, ...crowded, ...near]
   return { notes, ...(eye ? { in3d: startViewOf(view.views) ? ('start' as const) : ('usual' as const) } : {}) }
 }
+
+/**
+ * `notesOfReading`, or null where they are left out: the check has not the steps left for them, or `reading` is
+ * spent. A note stops no check: the findings are the same with it and without.
+ */
+function readOrLeftOut(flat: ArchDocument, diagram: ID | null, judged: ArchDocument, steps: CheckSteps, reading: CheckSteps): ReadIn | null {
+  const crossed = flat.settings.layersApart ? STEPS_OF_TWO_CONNECTORS * Object.keys(judged.edges).length ** 2 : 0
+  if (reading.spent || steps.left < STEPS_OF_A_NAME_IN_3D * Object.keys(judged.nodes).length + crossed) return null
+  return withinSteps(() => notesOfReading(flat, diagram, judged, reading))
+}
+
+/** The one note of a check that left out what is hard to read in these diagrams. */
+const readingLeftOut = (rows: readonly DiagramChecked[]): CheckNote =>
+  inDiagram({ kind: 'reading-left-out', message: `What is hard to read was not looked for in ${rows.length > 1 ? `${rows.length} diagrams: ` : ''}${firstOf(rows.map(diagramNamed))}. The drawing is too large for that: look at a picture.`, shapes: [] }, rows.length === 1 ? (rows[0].diagram ?? undefined) : undefined)
 
 const within = (diagram: ID | undefined): { diagram?: ID } => (diagram === undefined ? {} : { diagram })
 /** An operation as it is to be sent. */
@@ -1050,16 +1068,20 @@ export interface CheckReport {
 /**
  * The check of a document as every door gives it: the findings, and which diagrams they were looked for in.
  * With nothing asked, every diagram: the main one, then each diagram inside a shape.
- * `steps` are those of this one check, over all its diagrams; a row hands its own to count them.
+ * `steps` are those of this one check, over all its diagrams, and `reading` those of its notes on what is hard to
+ * read; a row hands its own to count them.
+ * `notes: false` is for a caller that reads the findings alone: how the drawing reads in 3D and which names a picture
+ * draws small are not worked out. The crossings are still looked for, for they take steps.
  * @throws AskedError for a `diagram` that names none
  */
-export function checkReport(doc: ArchDocument, asked: CheckAsked = {}, steps: CheckSteps = checkSteps()): CheckReport {
+export function checkReport(doc: ArchDocument, asked: CheckAsked = {}, steps: CheckSteps = checkSteps(), { notes: withNotes = true, reading = checkSteps(READING_STEPS_AT_MOST) }: { notes?: boolean; reading?: CheckSteps } = {}): CheckReport {
   const flat = flattenToRoot(doc)
   const only = diagramAsked(flat, asked)
   const findings: Finding[] = []
   const notes: CheckNote[] = []
   const checked: DiagramChecked[] = []
   const notChecked: DiagramChecked[] = []
+  const notRead: DiagramChecked[] = []
   const openers = openersOf(flat)
   for (const row of levelsOf(flat, openers)) {
     if (steps.spent || (only !== undefined && row.diagram !== only)) {
@@ -1079,11 +1101,13 @@ export function checkReport(doc: ArchDocument, asked: CheckAsked = {}, steps: Ch
     }
     const content = row.diagram === null ? flat : flat.diagrams?.[row.diagram]
     if (content) notes.push(...notesOf(content, row.diagram ?? undefined), ...emptyNotes(content, row.diagram ?? undefined, openers.get(row.diagram ?? '') ?? [], flat.settings.showLayerPlanes), ...crossing)
-    const read = view ? notesOfReading(flat, row.diagram, view, steps) : { notes: [] }
-    notes.push(...read.notes)
-    const small = view ? smallNamesIn(view, PICTURE_SIZE).length : 0
-    checked.push({ ...row, findings: found.length, ...(small > 0 ? { smallNames: small } : {}), ...(read.in3d ? { in3d: read.in3d } : {}) })
+    const read = view && withNotes ? readOrLeftOut(flat, row.diagram, view, steps, reading) : { notes: [] }
+    if (read) notes.push(...read.notes)
+    else notRead.push(row)
+    const small = view && withNotes ? smallNamesIn(view, PICTURE_SIZE).length : 0
+    checked.push({ ...row, findings: found.length, ...(small > 0 ? { smallNames: small } : {}), ...(read?.in3d ? { in3d: read.in3d } : {}) })
   }
+  if (notRead.length > 0) notes.push(readingLeftOut(notRead))
   return { findings, ...(notes.length > 0 ? { notes } : {}), checked, notChecked }
 }
 

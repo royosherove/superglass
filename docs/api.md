@@ -963,6 +963,9 @@ are not reported. `label-near`, the label of a connector with less than 4 units 
 zone or another label in the flat view: `connectors` holds the connector, or both, and `shapes` the shape or the zone.
 Its sentence ends in an operation of the same kind, tried the same way: the label is then clear of everything. With
 those of `labels-crowded` a diagram is told five at the most.
+`reading-left-out`, the diagrams that were not looked through for what is hard to read, by name in one sentence: the
+notes of 3D and those on labels have a bound of their own over the whole drawing, and past it they are left out. The
+findings are the same with them and without.
 The text says them under `Noted, nothing to fix:`. Where one says that something is hidden or crossed in 3D, the text
 names the camera of a picture that looks from where the least is: [`clearest`](#exports). In a diagram of 60 shapes
 and connectors at the most, and where no more than five diagrams have such a note, the check looks from there too and
@@ -976,7 +979,7 @@ room on its shape at the size the document draws it. Judged flat, and in 3D from
 words on empty layers are left out where a note names one, and where a diagram that was checked has no shape. A
 diagram with a start view is judged from that in 3D (`from the start view only`), and what another view hides is not
 looked for. Each row of `checked` says it as `in3d`, `usual` or `start`. Where a diagram was not judged in 3D, seen from
-nearly level or from right above or too large for it, the row has no `in3d` and the text ends in `Judged in the flat view. In 3D: look at a picture.`
+nearly level or from right above or left out for its size (`reading-left-out`), the row has no `in3d` and a text with no finding says `Judged in the flat view. In 3D: look at a picture.`
 
 The check is of the drawing as the document draws it. Whether a name has room is not judged for a name on
 artwork's own face, a caption under a shape and a zone's title. **What a picture does to names is said, and is no finding.** In a flat picture
@@ -4879,7 +4882,7 @@ How it went: done in 1.2 h, $1.80, one person, once.
 | Option | Default | |
 | --- | --- | --- |
 | `mode` | `"3d"` | `"2d"` for the flat view from above |
-| `view` | the iso view | `iso`, `top`, `front`, `side`, `clearest`, or the name or id of a saved view. `clearest` tries the usual view and nine others, always the same, by reckoning alone, and takes the first from which the fewest shapes, names and labels are hidden, crossed or run into each other, and then the fewest shapes partly behind others. The header `X-Superglass-Camera` then says which view it took and the `saveView` that keeps it; nothing of the diagram changes. A saved view named `clearest` is that saved view. Under a picture of the whole diagram from the usual or a saved view, that header says how many are hidden there, the first three by name, where `clearest` has fewer. Both are reckoned for the page that draws the picture (`viewport`), so they are the same for every `width` and `height`. With the flat view asked too, a camera still gives a picture of the 3D view; only a saved view that looks straight down without perspective keeps it flat. |
+| `view` | the iso view | `iso`, `top`, `front`, `side`, `clearest`, or the name or id of a saved view. `clearest` tries the usual view and nine others, always the same, by reckoning alone, and takes the first from which the fewest shapes, names and labels are hidden, crossed or run into each other, and then the fewest shapes partly behind others. The header `X-Superglass-Camera` then says which view it took and the `saveView` that keeps it; nothing of the diagram changes. The work of this has a bound: in a very large drawing fewer views are tried, and where the usual one alone passes the bound the picture is taken from there and the header says so. A saved view named `clearest` is that saved view. Under a picture of the whole diagram from the usual or a saved view, that header says how many are hidden there, the first three by name, where `clearest` has fewer. Both are reckoned for the page that draws the picture (`viewport`), so they are the same for every `width` and `height`. With the flat view asked too, a camera still gives a picture of the 3D view; only a saved view that looks straight down without perspective keeps it flat. |
 | `viewport` | `{ "width": 1600, "height": 1000 }` | size of the stage in CSS pixels |
 | `theme` | `"dark"` | `"light"`: the app's own theme. The file keeps the colours of the drawing, so it is the same |
 | `settle` | until the page has come to rest | By default the picture is taken once everything on the stage has arrived: the label font is read, every text is laid out, the shapes have their pictures and the readable names stand. That is waited for up to 8 seconds, longer on a busy computer. A number: wait that many milliseconds instead, 10,000 at the most. |

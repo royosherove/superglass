@@ -22,7 +22,7 @@ import { fixedToast, foundAt, foundSaid, leftToast, NOTHING_TO_FIX } from './fou
 /** What the check finds in the open diagram. */
 export function foundNow(): Finding[] {
   const doc = currentDoc()
-  return checkReport(doc, { diagram: doc.openDiagramId ?? MAIN_DIAGRAM }).findings
+  return checkReport(doc, { diagram: doc.openDiagramId ?? MAIN_DIAGRAM }, undefined, { notes: false }).findings
 }
 
 /** True where a finding is of a kind that "Fix lines and layers" may cure. */

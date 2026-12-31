@@ -125,7 +125,7 @@ export function planFix(doc: ArchDocument, { everywhere, kinds }: FixAsked, diag
   // The diagrams inside shapes alone: under a main diagram with nothing in it.
   const inside = withoutPictures({ ...doc, ...contentOf(newSubDiagram('')) })
   steps.count(JSON.stringify(inside.diagrams).length)
-  const { findings } = checkReport(inside, {}, steps)
+  const { findings } = checkReport(inside, {}, steps, { notes: false })
   const asked = kinds ?? CURED_KINDS
   return { plan, elsewhere: { found: findings.filter(({ kind }) => asked.some((one) => one === kind)), whole: !steps.spent } }
 }
@@ -228,5 +228,5 @@ export function leftToFix(doc: ArchDocument, left: ReadonlyMap<ID | null, number
 function curedKindsIn(doc: ArchDocument, content: DiagramContent, steps: CheckSteps): number {
   const alone = withoutPictures({ ...doc, ...contentOf(content), diagrams: undefined, openDiagramId: null, trail: [] })
   steps.count(JSON.stringify(contentOf(alone)).length)
-  return checkReport(alone, {}, steps).findings.filter(({ kind }) => isCured(kind) && kind !== 'empty-layer').length
+  return checkReport(alone, {}, steps, { notes: false }).findings.filter(({ kind }) => isCured(kind) && kind !== 'empty-layer').length
 }

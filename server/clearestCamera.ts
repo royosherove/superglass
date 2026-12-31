@@ -1,4 +1,5 @@
-import { asksClearest, CLEAREST, clearestSaid, clearestView, faultsFrom, hiddenSaid } from '../src/api/clearestView'
+import { checkSteps } from '../src/api/checkBound'
+import { asksClearest, CLEAREST, CLEAREST_STEPS_AT_MOST, clearestSaid, clearestView, faultsFrom, hiddenSaid, UNASKED_STEPS_AT_MOST, usualStandsSaid } from '../src/api/clearestView'
 import type { ArchDocument } from '../src/model/types'
 import { cameraDrawsFile, isFlatView, savedViewAsked } from './pictureNames'
 import type { ExportRequestOptions } from './render'
@@ -21,13 +22,14 @@ export interface CameraTaken {
  * of the whole diagram, or is of a run. `doc`: the diagram that is drawn, with its names as the picture has them.
  * `stage`: the size of the page that draws it. The page chooses there which names stand on plates, and a file of
  * any other size or shape is that stage fitted into it: so it is the stage that is reckoned with, never the file.
+ * `most`: the steps that one look may take, for the camera "clearest" and for a picture that did not ask for it.
  */
-export function cameraTaken(doc: ArchDocument, what: string, format: string, options: ExportRequestOptions, closeUp: boolean, stage: { width: number; height: number }): CameraTaken {
+export function cameraTaken(doc: ArchDocument, what: string, format: string, options: ExportRequestOptions, closeUp: boolean, stage: { width: number; height: number }, most = { asked: CLEAREST_STEPS_AT_MOST, unasked: UNASKED_STEPS_AT_MOST }): CameraTaken {
   const { view, mode, projection, diagram } = options
   if (!cameraDrawsFile(what, format, options.includeView) || isFlatView({ mode, camera: view, views: doc.views })) return { doc, options }
   if (asksClearest(view, doc.views)) {
-    const taken = clearestView(doc, stage, projection)
-    if (!taken) return { doc, options: { ...options, view: 'iso' } }
+    const taken = clearestView(doc, stage, projection, checkSteps(most.asked))
+    if (!taken) return { doc, options: { ...options, view: 'iso' }, said: usualStandsSaid(doc) }
     return {
       doc: { ...doc, views: [...doc.views, { id: CLEAREST, name: CLEAREST, pose: taken.pose }] },
       options: { ...options, view: CLEAREST },
@@ -37,9 +39,9 @@ export function cameraTaken(doc: ArchDocument, what: string, format: string, opt
   const usual = view === undefined || (typeof view === 'string' && view.trim().toLowerCase() === 'iso')
   const saved = usual ? undefined : savedViewAsked(view, doc.views)
   if (!(usual || saved) || closeUp || !['png', 'jpeg', 'webp'].includes(format) || Object.keys(doc.nodes).length + Object.keys(doc.edges).length > LOOKED_AT_UNASKED) return { doc, options }
-  const here = faultsFrom(saved, doc, stage, projection)
+  const here = faultsFrom(saved, doc, stage, projection, checkSteps(most.unasked))
   // Most pictures hide nothing, and are looked at from one side alone.
-  const better = here.length > 0 ? clearestView(doc, stage, projection) : null
+  const better = here.length > 0 ? clearestView(doc, stage, projection, checkSteps(most.unasked)) : null
   if (!better || better.faults >= here.length) return { doc, options }
-  return { doc, options, said: hiddenSaid(here, better.faults) }
+  return { doc, options, said: hiddenSaid(here, better) }
 }

@@ -15,7 +15,7 @@ function bakery(high = 200): ArchDocument {
 
 /** The page that draws a picture where no other size of it is asked. */
 const STAGE = { width: 1600, height: 1000 }
-const taken = (options: ExportRequestOptions, doc = bakery(), closeUp = false, format = 'png', stage = STAGE) => cameraTaken(doc, 'diagram', format, options, closeUp, stage)
+const taken = (options: ExportRequestOptions, doc = bakery(), closeUp = false, format = 'png', stage = STAGE, most?: { asked: number; unasked: number }) => cameraTaken(doc, 'diagram', format, options, closeUp, stage, most)
 /** Files of the stage's own shape, and a tall one. */
 const FILES = [{ width: 800, height: 500 }, { width: 3200, height: 2000 }, { width: 4800, height: 3000 }, { width: 900, height: 1600 }]
 
@@ -47,13 +47,28 @@ describe('a picture with the camera "clearest"', () => {
   })
 
   it('is the usual view where nothing is drawn', () => {
-    expect(taken({ view: 'clearest' }, createDocument('Bakery')).options).toEqual({ view: 'iso' })
+    const { options, said } = taken({ view: 'clearest' }, createDocument('Bakery'))
+    expect([options, said]).toEqual([{ view: 'iso' }, undefined])
+  })
+
+  it('is the usual view where the drawing is too large to look for another, and says so', () => {
+    const doc = bakery()
+    expect(taken({ view: 'clearest', width: 800 }, doc, false, 'png', STAGE, { asked: 10, unasked: 1e9 })).toEqual({
+      doc,
+      options: { view: 'iso', width: 800 },
+      said: 'Taken from the usual view: the drawing is too large to look for a clearer one. A saved view can be asked for by its name.',
+    })
   })
 })
 
 describe('a picture that did not ask for it', () => {
   it('says how many are hidden, and how many the camera "clearest" would hide', () => {
     for (const options of [{}, { view: 'iso' }]) expect(taken(options).said).toMatch(/^Shapes, names and labels hidden or crossed in this picture: [1-9]\d* \(the .*\)\. With the camera "clearest" no shape, name or label was found badly hidden\.$/)
+  })
+
+  it('says nothing where the drawing is too large to look for what is hidden', () => {
+    const doc = bakery()
+    expect(taken({}, doc, false, 'png', STAGE, { asked: 1e9, unasked: 10 })).toEqual({ doc, options: {} })
   })
 
   it('counts the same whatever the size of the file', () => {
