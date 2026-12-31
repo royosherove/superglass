@@ -58,6 +58,8 @@ async function workspaceOf(page: Page, holds: Drawing): Promise<{ file: () => Dr
       if (path === '/api/update') return route.fulfill({ status: 204, body: '' })
       // Nor is what the server can hear: the microphone's question is answered with nothing, quietly.
       if (path === '/api/voice') return route.fulfill({ status: 204, body: '' })
+      // Nor which brands the workspace keeps: that question is answered with nothing, quietly.
+      if (path === '/api/brands') return route.fulfill({ status: 204, body: '' })
       // The stream ends with each answer, and the tab asks again.
       if (path === `${DOORS}/events`) return route.fulfill({ contentType: 'text/event-stream', body: `retry: 300\n\nevent: hello\ndata: ${JSON.stringify({ revision: file.revision })}\n\n` })
       if (path !== DOORS) {

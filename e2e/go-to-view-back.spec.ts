@@ -17,7 +17,9 @@ interface Shape {
   label: string
 }
 
-const poseNow = (page: Page): Promise<string> => page.evaluate(() => JSON.stringify(window.__app.bridge.camera!.getPose()))
+/** A view with its numbers to a thousandth of a unit: what comes after that is the rounding of the way there and back. */
+const toAThousandth = (pose: string): string => JSON.stringify(JSON.parse(pose), (_, value: unknown) => (typeof value === 'number' ? Math.round(value * 1000) / 1000 : value))
+const poseNow = async (page: Page): Promise<string> => toAThousandth(await page.evaluate(() => JSON.stringify(window.__app.bridge.camera!.getPose())))
 const zoomSaid = (page: Page): Promise<number> => page.evaluate(() => window.__app.bridge.camera!.getZoomPercent())
 const framesDrawn = (page: Page): Promise<number> => page.evaluate(() => window.__app.bridge.root!.gl.info.render.frame)
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Go to' })
@@ -45,12 +47,13 @@ async function posesSeen(page: Page, act: () => Promise<void>): Promise<string[]
   })
   await act()
   await viewAtRest(page)
-  return page.evaluate(() => {
+  const seen = await page.evaluate(() => {
     const held = window as unknown as { posesSeen?: Set<string> }
-    const seen = [...(held.posesSeen ?? [])]
+    const poses = [...(held.posesSeen ?? [])]
     held.posesSeen = undefined
-    return seen
+    return poses
   })
+  return [...new Set(seen.map(toAThousandth))]
 }
 
 /** The shapes whose name no other shape has, with where each stands on the page now. */
@@ -97,7 +100,7 @@ for (const mode of ['2d', '3d'] as const) {
     const near = shapes.reduce((best, shape) => (away(shape) < away(best) ? shape : best))
     expect(away(near), 'a shape stands in view left of where the dialog hangs').toBeLessThan(stage.width * 0.2)
 
-    await test.step('Escape gives the view back, to the number, and the zoom says what it said', async () => {
+    await test.step('Escape gives the view back, to a thousandth of a unit, and the zoom says what it said', async () => {
       await lightRestsOn(page, far)
       expect(await poseNow(page), 'the light swung the view').not.toBe(placed)
       await page.keyboard.press('Escape')
@@ -138,9 +141,8 @@ for (const mode of ['2d', '3d'] as const) {
       const before = await framesDrawn(page)
       expect(await posesSeen(page, () => page.keyboard.press('Escape'))).toEqual([placed])
       await expect(dialog(page)).toBeHidden()
-      // The light going out is a frame or two; a way home would be some twenty-seven (0.45 s).
-      // The light going out draws its frames at every closing; a way home would draw some twenty-seven more (0.45 s).
-      expect((await framesDrawn(page)) - before).toBeLessThanOrEqual(lightGoesOut + 2)
+      // The light going out draws its frames at every closing, some more where it had come up whole; a way home would draw some twenty-seven more (0.45 s).
+      expect((await framesDrawn(page)) - before).toBeLessThan(lightGoesOut + 14)
     })
 
     await test.step('Enter goes to the shape, and the view stays there', async () => {

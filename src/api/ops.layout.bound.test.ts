@@ -27,6 +27,9 @@ vi.mock('../geometry/path', async (importOriginal) => {
   return { ...real, searchSteps: () => real.searchSteps() * seen.dear }
 })
 
+// What is held here is the choosing of sides: no tidy follows it, for there is no work left for one.
+vi.mock('./connectorTidy', async (importOriginal) => ({ ...(await importOriginal<typeof import('./connectorTidy')>()), TIDY_WORK_AT_MOST: 0 }))
+
 // So are the choosings of sides: each is the real one, handed what the layout hands it.
 vi.mock('./reroute', async (importOriginal) => {
   const real = await importOriginal<typeof import('./reroute')>()

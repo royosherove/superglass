@@ -20,9 +20,8 @@ const CARD = 'n_a'
 const WHEEL = 'n_b'
 const KILN = 'n_c'
 const TEXT_SIZE = 'superglass.textSize'
-/** A name of the list that is typed by its first letters, and one of the two longest. */
+/** A name of the list that is typed by its first letters. */
 const STORE = 'Durable store'
-const LONGEST = 'Customer authentication & identity'
 const AXES = ['Environment', 'Kind of change']
 
 /** Opens the small example as a pottery at a kept size of the interface text, with the card of a definition or without. */
@@ -65,6 +64,17 @@ async function savedDefinition(page: Page): Promise<string> {
   await expect(page.getByRole('option').first()).toBeVisible()
   const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')])
   return readFileSync(await download.path(), 'utf8')
+}
+
+/** Picks the name with the most letters of the list of the row "It is", by the pointer, and answers it. */
+async function pickTheLongest(page: Page, bar: Locator): Promise<string> {
+  await row(bar, IT_IS).locator('.k-select').click()
+  const options = page.getByRole('listbox').getByRole('option')
+  await expect(options.first()).toBeVisible()
+  const names = (await options.allInnerTexts()).map((name) => name.trim())
+  const longest = names.reduce((most, name) => (name.length > most.length ? name : most))
+  await options.nth(names.indexOf(longest)).click()
+  return longest
 }
 
 for (const { name, query } of [
@@ -143,7 +153,8 @@ for (const size of ['100', '150'] as const) {
     await pressOn(page, KILN)
     const bar = page.getByTestId('inspector')
     await expect(word(bar)).toHaveText(LESS)
-    await expect(row(bar, IT_IS).locator('.k-select')).toHaveText(LONGEST)
+    const longest = await pickTheLongest(page, bar)
+    await expect(row(bar, IT_IS).locator('.k-select')).toHaveText(longest)
     const px = await part(bar).evaluate((el) => {
       const fields = [...el.querySelectorAll<HTMLElement>('.k-field')]
       const boxes = fields.flatMap((field) => [field, ...field.querySelectorAll('*')])
@@ -175,7 +186,7 @@ for (const size of ['100', '150'] as const) {
       }
     })
     console.log(`PX ${size} ${JSON.stringify(px)}`)
-    expect({ wider: px.wider, gains: px.gains, sideways: px.sideways, whole: px.whole }).toEqual({ wider: [], gains: 0, sideways: 0, whole: LONGEST })
+    expect({ wider: px.wider, gains: px.gains, sideways: px.sideways, whole: px.whole }).toEqual({ wider: [], gains: 0, sideways: 0, whole: longest })
     expect(px.overhang).toBeLessThanOrEqual(0)
     for (const button of [word(bar), part(bar).getByRole('button', { name: REMOVE_IT_IS })]) {
       await button.scrollIntoViewIfNeeded()

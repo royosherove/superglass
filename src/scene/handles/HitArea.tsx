@@ -2,8 +2,10 @@ import { useThree } from '@react-three/fiber'
 import type { ThreeEvent } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import type { ID } from '../../model/types'
 import { canvasToolsFilmed } from '../../store/canvasToolsHidden'
 import { useUI } from '../../store/uiStore'
+import { namesUnderHandles } from '../names'
 import type { Ray3 } from './axisMath'
 import { hitRank, insideReach } from './crowding'
 import { setHoverCursor } from './cursor'
@@ -48,6 +50,11 @@ export interface HitAreaProps {
    * reach is all outside it (crowding.ts).
    */
   overBody?: (ray: Ray3) => boolean
+  /**
+   * For a handle that is long, the shape whose name it may cross: on that name the press is the name's, as long as
+   * the last `headPx` of the handle, from `b` back, are clear of it to be taken hold of.
+   */
+  crosses?: { nameOf: ID; headPx: number }
   onPress: (e: ThreeEvent<PointerEvent>) => void
   onDoubleClick?: (e: ThreeEvent<MouseEvent>) => void
 }
@@ -55,23 +62,27 @@ export interface HitAreaProps {
 /** Far in front of anything a real ray test can return (those distances are never negative). */
 export const IN_FRONT = -1e6
 
+const NOWHERE = new THREE.Vector3()
+
 const COARSE_POINTER = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches === true
 
-export function HitArea({ id, geometry, radius, drawn, priority, cursor, overBody, onPress, onDoubleClick }: HitAreaProps) {
+export function HitArea({ id, geometry, radius, drawn, priority, cursor, overBody, crosses, onPress, onDoubleClick }: HitAreaProps) {
   const get = useThree((s) => s.get)
   const reach = radius + (COARSE_POINTER ? HIT_PAD_COARSE : HIT_PAD)
 
   // The ray test and the registry outlive renders; they read the latest props through this.
   const tight = insideReach(drawn ?? radius)
-  const latest = useRef({ geometry, reach, tight, overBody, priority })
+  const latest = useRef({ geometry, reach, tight, overBody, crosses, priority })
   useLayoutEffect(() => {
-    latest.current = { geometry, reach, tight, overBody, priority }
+    latest.current = { geometry, reach, tight, overBody, crosses, priority }
   })
 
   const raycast = useMemo(() => {
     const a = new THREE.Vector3()
     const b = new THREE.Vector3()
     const nearest = new THREE.Vector3()
+    const end = new THREE.Vector3()
+    const sight = new THREE.Ray()
     return function (this: THREE.Object3D, raycaster: THREE.Raycaster, hits: THREE.Intersection[]): void {
       // A handle that is drawn for a film is a picture: no pointer finds it, so it is never lit and sets no cursor.
       if (canvasToolsFilmed(useUI.getState())) return
@@ -95,8 +106,19 @@ export function HitArea({ id, geometry, radius, drawn, priority, cursor, overBod
       const scale = worldPerPixel(camera, viewportHeight, nearest)
       const reachWorld = now.reach * scale
       if (!(reachWorld > 0) || !(distance <= reachWorld)) return
-      // Within the extra reach but not on the handle itself: that belongs to the shape where the shape is.
-      if (now.overBody && distance > now.tight * scale) {
+      // The pointer rests where a name was pressed: the second press of a double click is the name's.
+      const names = namesUnderHandles()
+      if (names.keepsPress(raycaster.ray, camera)) return
+      const named = names.on(raycaster.ray, camera)
+      const beside = distance > now.tight * scale
+      // Within the extra reach but not on the handle itself: that belongs to the name or the shape that is there.
+      if (named !== null && beside) return
+      if (named !== null && named === now.crosses?.nameOf && where.b) {
+        const back = Math.min(1, (now.crosses.headPx * scale) / a.distanceTo(b))
+        const clear = [0, back].every((share) => names.on(sight.set(end.lerpVectors(b, a, share), NOWHERE), camera) !== named)
+        if (clear) return
+      }
+      if (now.overBody && beside) {
         const { origin, direction } = raycaster.ray
         const ray = {
           origin: { x: origin.x, y: origin.y, z: origin.z },

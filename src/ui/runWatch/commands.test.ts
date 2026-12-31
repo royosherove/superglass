@@ -127,12 +127,12 @@ describe('the words that find them in the list of commands', () => {
     expect(found('debug window').slice(0, 2)).toEqual([WATCH_AWAY, WATCH])
   })
 
-  it('at a stop, with the window away and with it in sight, “window” and “stop” lead with what they led with before the two could step aside', () => {
+  it('at a stop, with the window away and with it in sight, “window” leads with what it led with before the two could step aside, and “stop” with the rows that have that word', () => {
     page.stands = true
     for (const inSight of [false, true]) {
       if (inSight) runCommand(WATCH)
       expect(found('window').slice(0, 3), String(inSight)).toEqual(['view.windowBack', 'focus.next', 'focus.previous'])
-      expect(found('stop').slice(0, 3), String(inSight)).toEqual(['agent.stop', 'settings.scrollPans', 'help.tutorial.story'])
+      expect(found('stop').slice(0, 2), String(inSight)).toEqual(['agent.stop', 'view.stopMoving'])
     }
   })
 

@@ -20,6 +20,10 @@ import { dotsAreLearned, onDotsLearned } from './dotsLearned'
  * every frame and says here what it decided (ConnectionDots.tsx): nothing here reckons a second time which dots
  * are offered. A store of its own, because `useVisuals` is written by the controller alone.
  *
+ * A dot whose middle lies on the plate that a name is read on is not drawn either, and a nearer view brings it too.
+ * A shape says so only where it offers no dot at all: names stand at the side of many shapes, and beside a dot that is
+ * offered the word would be on the stage at every rest.
+ *
  * Where none is held back the same line says how a connector is pulled out of a dot (otherwise
  * the dots come round a shape the moment the pointer is on it, and nothing said so), of a shape that is not
  * selected and until the person has learned it (dotsLearned.ts).
@@ -27,15 +31,18 @@ import { dotsAreLearned, onDotsLearned } from './dotsLearned'
 
 const dotOf = (nodeId: ID, side: DotSide): string => `${nodeId} ${side}`
 
-const useHeldBack = create<{ dots: ReadonlySet<string> }>()(() => ({ dots: new Set() }))
+/** Whether a dot is not offered: held back by one of the two rules, or under the name that is read there. */
+type Held = boolean | 'under a name'
+
+const useHeldBack = create<{ dots: ReadonlyMap<string, Held> }>()(() => ({ dots: new Map() }))
 
 /** A dot says whether it is held back: each time it is placed, and that it is not when it leaves the stage. */
-export function sayHeldBack(nodeId: ID, side: DotSide, held: boolean): void {
+export function sayHeldBack(nodeId: ID, side: DotSide, held: Held): void {
   const { dots } = useHeldBack.getState()
   const dot = dotOf(nodeId, side)
-  if (dots.has(dot) === held) return
-  const next = new Set(dots)
-  if (held) next.add(dot)
+  if ((dots.get(dot) ?? false) === held) return
+  const next = new Map(dots)
+  if (held) next.set(dot, held)
   else next.delete(dot)
   useHeldBack.setState({ dots: next })
 }
@@ -46,9 +53,9 @@ export function sayHeldBack(nodeId: ID, side: DotSide, held: boolean): void {
  */
 function saidOf(nodeId: ID): string | null {
   const { dots } = useHeldBack.getState()
-  const held = DOT_SIDES.filter((side) => dots.has(dotOf(nodeId, side))).length
-  if (held === 0) return null
-  return held === DOT_SIDES.length ? ZOOM_FOR_DOTS.all : ZOOM_FOR_DOTS.some
+  const held = DOT_SIDES.map((side) => dots.get(dotOf(nodeId, side)) ?? false)
+  if (!held.includes(false)) return ZOOM_FOR_DOTS.all
+  return held.includes(true) ? ZOOM_FOR_DOTS.some : null
 }
 
 /**

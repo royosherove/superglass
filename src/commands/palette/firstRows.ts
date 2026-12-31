@@ -131,8 +131,13 @@ const WALKS_GREYED_TOO = 'steps aside for the walk whether or not the walk can r
 /** The rule of ./order.ts for a command that takes something away, wherever a row holds it. */
 const TAKING_AWAY_IS_ASKED_FOR = 'a command that takes something away leads only where what was typed asks for it'
 
+/** A row that has what was typed whole leads over those that only have its letters (`aWholeWordBeforeLetters` of ./order.ts), and what led so stands under it. */
+const A_WHOLE_WORD_LEADS = 'the row that has the word whole leads: those that only have its letters stand under it'
+
 /** A row that steps aside for one other (`STEPS_ASIDE`): the start view, going to a shape, and going from layer to layer. */
 const STEPPING_ASIDE: FirstRows[] = [
+  { typed: 'leads', state: 'B0', first: [c('business-apps-crm'), 'whatIs.open'], greyed: ['whatIs.open'], rule: 'steps aside while it cannot run' },
+  { typed: 'leads', state: 'B1', first: ['whatIs.open', c('business-apps-crm')], rule: 'steps aside while it cannot run' },
   { typed: 'start view', state: 'B0', first: ['view.startView', 'view.startView.clear'], greyed: ['view.startView.clear'], rule: 'steps aside while it cannot run' },
   // With one set, “start view” still means setting one, here: the row that removes it led, and Enter removed it unasked.
   { typed: 'start view', state: 'SV', first: ['view.startView', 'view.startView.clear'], rule: TAKING_AWAY_IS_ASKED_FOR },
@@ -426,7 +431,7 @@ const BASIC: FirstRows[] = [
   { typed: 'agent', state: 'BASIC', first: ['agent.chat', 'agent.newChat', 'agent.stop', c('agent-loop'), c('agent-step')], greyed: ['agent.stop'], rule: AS_IT_WAS },
   // The list as any door but “/” opens it is for anything: “data” may mean the flow. After “/” the shape leads (./shapeBegun.test.ts).
   { typed: 'data', state: 'BASIC', first: ['flow.toggle', 'flow.faster', 'flow.slower', 'flow.stop', c('database')], rule: AS_IT_WAS },
-  { typed: 'ci', state: 'BASIC', first: [c('ci-fixer-agent'), c('ci-pipeline'), c('cicd-system'), c('gitlab-ci'), 'layer.sheetShape.circle', 'file.copyImage'], rule: AS_IT_WAS },
+  { typed: 'ci', state: 'BASIC', first: [c('ci-fixer-agent'), c('ci-pipeline'), c('cicd-system'), c('gitlab-ci'), 'layer.sheetShape.circle', c('abstract-ci-build')], rule: A_WHOLE_WORD_LEADS },
   { typed: 'pr', state: 'BASIC', first: ['factory.present', c('production'), c('product-person'), c('production-issue'), c('preview-environment')], rule: AS_IT_WAS },
   { typed: 'tool', state: 'BASIC', first: [c('tool-call'), c('tool-gateway'), c('mcp-server'), 'tool.hand', 'tool.select'], rule: AS_IT_WAS },
   { typed: 'chat', state: 'BASIC', first: [c('chat-message'), 'agent.chat', c('web-chat'), 'agent.history', 'agent.newChat'], rule: 'as it was, and the chat history where its title says the word' },
@@ -442,9 +447,8 @@ const BASIC: FirstRows[] = [
   {
     typed: 's3',
     state: 'BASIC',
-    first: ['view.saved.3', 'view.toggleMode', c('aws-simple-storage-service'), c('aws-s3-on-outposts'), c('aws-simple-storage-service-glacier')],
-    greyed: ['view.saved.3'],
-    rule: AS_IT_WAS,
+    first: [c('aws-simple-storage-service'), c('aws-s3-on-outposts'), c('aws-simple-storage-service-glacier')],
+    rule: A_WHOLE_WORD_LEADS,
   },
   { typed: 'backlog', state: 'BASIC', first: [c('work-queue')], listed: [c('task-board'), c('task-item')], rule: BY_ITS_PAGE },
   // The shape “Build station” stands third, by its label “Build”. The tutorial “Build a story” stands fifth, before Basic's own “Build a drawing”, and “Use the AI factory interface” seventh: both tutorials' titles begin
@@ -524,7 +528,7 @@ const REVERSE_A_CONNECTOR: FirstRows[] = [
     direction: 'style.reverse',
   }),
   { typed: 'flip', state: 'C1', first: ['view.toggleMode', 'style.reverse'], rule: AS_IT_WAS },
-  { typed: 'swap', state: 'C1', first: ['build.by.person', 'style.reverse'], greyed: ['build.by.person'], rule: AS_IT_WAS },
+  { typed: 'swap', state: 'C1', first: [c('abstract-gate-binding-change'), 'build.by.person', 'style.reverse'], greyed: ['build.by.person'], rule: A_WHOLE_WORD_LEADS },
   { typed: 'turn round', state: 'C1', first: ['style.shape.roundedBox', 'style.reverse'], greyed: ['style.shape.roundedBox'], rule: 'a greyed row stays where its name puts it' },
   // With nothing selected the command leads greyed and says why ("Select a connector first").
   { typed: 'reverse line direction on selected lines', state: 'B0', first: ['style.reverse'], greyed: ['style.reverse'], rule: 'a greyed row stays where its name puts it' },
@@ -975,8 +979,8 @@ const THE_SHAPES_COLOURS: FirstRows[] = [
 /**
  * The two commands of the live AWS, of AI factory alone. The one that says
  * what a shape stands for has no keywords: “stands for” leads with it (its title); “bind”, “arn” and “aws” are
- * wordings of ./alsoSaid.ts and find it RIGHT UNDER THE ROW THAT LED (the sheet of the keys, the lesson of the open
- * view, the shape of an AWS account: a pair of ./stepsAside.ts). The one that plays the recorded request leads for
+ * wordings of ./alsoSaid.ts. “arn” leads with it; “bind” and “aws” find it RIGHT UNDER THE ROW THAT LED (the sheet of
+ * the keys, the shape of an AWS account: a pair of ./stepsAside.ts). The one that plays the recorded request leads for
  * “recorded request”, “play recorded” and “play aws”; “replay” finds it right under the shape of that word. In
  * Basic neither is asked for: “aws” and “bind” give there what they gave.
  */
@@ -990,11 +994,11 @@ const THE_LIVE_AWS: FirstRows[] = [
   { typed: 'bind', state: 'OBSERVE', first: ['help.shortcuts', 'aws.standsFor'], greyed: ['aws.standsFor'], rule: UNDER_WHAT_LED_FOR_AWS },
   { typed: 'bind', state: 'BOTTLENECK', first: ['help.shortcuts', 'aws.standsFor'], greyed: ['aws.standsFor'], rule: UNDER_WHAT_LED_FOR_AWS },
   { typed: 'bind', state: 'B1', first: ['help.shortcuts', 'aws.standsFor'], rule: UNDER_WHAT_LED_FOR_AWS },
-  { typed: 'arn', state: 'B0', first: ['help.learnView', 'aws.standsFor'], greyed: ['aws.standsFor'], rule: UNDER_WHAT_LED_FOR_AWS },
-  { typed: 'arn', state: 'SIM', first: ['help.learnView', 'aws.standsFor'], greyed: ['aws.standsFor'], rule: UNDER_WHAT_LED_FOR_AWS },
-  { typed: 'arn', state: 'STORY', first: ['help.learnView', 'aws.standsFor'], greyed: ['aws.standsFor'], rule: UNDER_WHAT_LED_FOR_AWS },
-  { typed: 'arn', state: 'OBSERVE', first: ['help.learnView', 'aws.standsFor'], greyed: ['aws.standsFor'], rule: UNDER_WHAT_LED_FOR_AWS },
-  { typed: 'arn', state: 'BOTTLENECK', first: ['help.learnView', 'aws.standsFor'], greyed: ['aws.standsFor'], rule: UNDER_WHAT_LED_FOR_AWS },
+  { typed: 'arn', state: 'B0', first: ['aws.standsFor', c('abstract-station-learn'), 'help.learnView'], greyed: ['aws.standsFor'], rule: A_WHOLE_WORD_LEADS },
+  { typed: 'arn', state: 'SIM', first: ['aws.standsFor', c('abstract-station-learn'), 'help.learnView'], greyed: ['aws.standsFor'], rule: A_WHOLE_WORD_LEADS },
+  { typed: 'arn', state: 'STORY', first: ['aws.standsFor', c('abstract-station-learn'), 'help.learnView'], greyed: ['aws.standsFor'], rule: A_WHOLE_WORD_LEADS },
+  { typed: 'arn', state: 'OBSERVE', first: ['aws.standsFor', c('abstract-station-learn'), 'help.learnView'], greyed: ['aws.standsFor'], rule: A_WHOLE_WORD_LEADS },
+  { typed: 'arn', state: 'BOTTLENECK', first: ['aws.standsFor', c('abstract-station-learn'), 'help.learnView'], greyed: ['aws.standsFor'], rule: A_WHOLE_WORD_LEADS },
   { typed: 'aws', state: 'B0', first: [c('aws-context'), 'aws.standsFor'], greyed: ['aws.standsFor'], rule: UNDER_WHAT_LED_FOR_AWS },
   { typed: 'aws', state: 'SIM', first: [c('aws-context'), 'aws.standsFor'], greyed: ['aws.standsFor'], rule: UNDER_WHAT_LED_FOR_AWS },
   { typed: 'aws', state: 'STORY', first: [c('aws-context'), 'aws.standsFor'], greyed: ['aws.standsFor'], rule: UNDER_WHAT_LED_FOR_AWS },
@@ -1694,7 +1698,7 @@ const THE_CARD_OF_A_SHAPE: FirstRows[] = [
   { typed: 'card', state: 'B1', first: ['whatIs.open', 'settings.cardStay'], rule: UNDER_WHAT_LED_FOR_THE_CARD },
   { typed: 'card', state: 'SIM', first: ['simulate.try', 'settings.cardStay'], rule: UNDER_WHAT_LED_FOR_THE_CARD },
   { typed: 'card', state: 'BASIC', first: ['whatIs.open', 'settings.cardStay'], greyed: ['whatIs.open'], rule: UNDER_WHAT_LED_FOR_THE_CARD },
-  { typed: 'map', state: 'B0', first: ['build.status.planned', 'settings.cardStay'], greyed: ['build.status.planned'], rule: UNDER_WHAT_LED_FOR_THE_CARD },
+  { typed: 'map', state: 'B0', first: [c('aws-cloud-map'), 'build.status.planned', 'settings.cardStay'], greyed: ['build.status.planned'], rule: A_WHOLE_WORD_LEADS },
   { typed: 'map', state: 'BASIC', first: ['whatIs.open', 'settings.cardStay'], greyed: ['whatIs.open'], rule: UNDER_WHAT_LED_FOR_THE_CARD },
 ]
 
@@ -1954,10 +1958,12 @@ const THE_PHASES_VIEW: FirstRows[] = [
  *     “set phase”                  leads with the command of the first field; the row that puts a shape in every phase, which led, right under it.
  *     “shape phase”                the first field's command, then the second's, as the seat's own case holds it (src/ui/phases/found.test.ts).
  *   WHERE THE COMMANDS CANNOT RUN (a drawing with phases and nothing selected: PH0; a drawing with no phases: B0, B1, SIM): every one of those lists is what it was
- *     before, to the row: the row that says what the thing is leads the first four.
+ *     before, to the row: the row that says what the thing is leads the first four. Only “set phase”, which scattered letters find, leads with the command
+ *     that starts a phase or adds the first ones: it can run.
  */
 const THE_FIELDS_OWN_NAMES_LEAD = 'on a drawing with phases, with a shape selected, the name of a field of phases leads with its command'
 const WHERE_THE_FIELDS_CANNOT_BE_SET = 'where the commands of a shape’s phases cannot run the list is what it was'
+const FOUND_BY_LETTERS_ONE_THAT_CAN_RUN_LEADS = 'where only scattered letters found the rows, one that can run stands above those that cannot'
 const THE_FIELDS_OF_A_SHAPES_PHASES: FirstRows[] = [
   { typed: 'comes in with', state: 'PH1', first: ['phase.comesIn', 'whatIs.open'], rule: THE_FIELDS_OWN_NAMES_LEAD },
   { typed: 'comes in with', state: 'PH_SIM1', first: ['phase.comesIn', 'whatIs.open'], rule: THE_FIELDS_OWN_NAMES_LEAD },
@@ -1985,9 +1991,9 @@ const THE_FIELDS_OF_A_SHAPES_PHASES: FirstRows[] = [
   { typed: 'gone from', state: 'PH0', first: ['phase.leaves', 'phase.always'], greyed: ['phase.leaves', 'phase.always'], rule: WHERE_THE_FIELDS_CANNOT_BE_SET },
   { typed: 'gone from', state: 'B0', first: ['phase.leaves', 'phase.always'], greyed: ['phase.leaves', 'phase.always'], rule: WHERE_THE_FIELDS_CANNOT_BE_SET },
   { typed: 'gone', state: 'B0', first: ['phase.leaves', 'phase.always'], greyed: ['phase.leaves', 'phase.always'], rule: WHERE_THE_FIELDS_CANNOT_BE_SET },
-  { typed: 'set phase', state: 'PH0', first: ['phase.always', 'phase.start'], greyed: ['phase.always'], rule: WHERE_THE_FIELDS_CANNOT_BE_SET },
-  { typed: 'set phase', state: 'B0', first: ['phase.always', 'phase.comesIn'], greyed: ['phase.always', 'phase.comesIn'], rule: WHERE_THE_FIELDS_CANNOT_BE_SET },
-  { typed: 'set phase', state: 'B1', first: ['phase.always', 'phase.comesIn'], greyed: ['phase.always', 'phase.comesIn'], rule: WHERE_THE_FIELDS_CANNOT_BE_SET },
+  { typed: 'set phase', state: 'PH0', first: ['phase.start', 'phase.everything'], listed: ['phase.always'], rule: FOUND_BY_LETTERS_ONE_THAT_CAN_RUN_LEADS },
+  { typed: 'set phase', state: 'B0', first: ['phase.start'], rule: FOUND_BY_LETTERS_ONE_THAT_CAN_RUN_LEADS },
+  { typed: 'set phase', state: 'B1', first: ['phase.start'], rule: FOUND_BY_LETTERS_ONE_THAT_CAN_RUN_LEADS },
   { typed: 'shape phase', state: 'PH0', first: ['phase.comesIn', 'phase.leaves'], greyed: ['phase.comesIn', 'phase.leaves'], rule: WHERE_THE_FIELDS_CANNOT_BE_SET },
   { typed: 'shape phase', state: 'B0', first: ['phase.comesIn', 'phase.leaves'], greyed: ['phase.comesIn', 'phase.leaves'], rule: WHERE_THE_FIELDS_CANNOT_BE_SET },
 ]
@@ -2613,15 +2619,16 @@ const THE_ICON_SETS: FirstRows[] = [
 /*
  * THE SHAPES OF THE PACK OF ABSTRACT BINDINGS (builtin/abstract) are found by “abstract”. A word that is a shape's whole label leads with the shape: “intake” is
  * the Intake station, where the Triage agent led by an everyday word of its own, and stands right under it now. A word that is only part of a name takes no first
- * row: four gates of the pack have shorter names than “Approval gate” and “Learn station” a shorter title than “Learn this view”, and each steps aside for the
- * row under it (pairs of ./stepsAside.ts), so “gate” and “arn” lead with what they led with, the shapes of the pack right under those rows.
+ * row: four gates of the pack have shorter names than “Approval gate” and in Basic “Learn station” a shorter title than “Strands Harness”, and each steps aside for
+ * the row under it (pairs of ./stepsAside.ts), so “gate” and “arn” lead with what they led with, the shapes of the pack right under those rows. In AI factory
+ * “arn” leads with the command it is a word for.
  */
 const A_SHAPES_WHOLE_LABEL = 'a word that is the whole label of a shape leads with it'
 const UNDER_WHAT_LED_FOR_A_PART_OF_A_NAME = 'steps aside for the row under it: what led before the shapes of the pack of abstract bindings came leads'
 const THE_ABSTRACT_BINDINGS: FirstRows[] = [
   ...inStates(BUILDING, 'intake', [c('abstract-station-intake'), c('triage-agent')], A_SHAPES_WHOLE_LABEL),
   { typed: 'gate', state: 'B2', first: [c('approval-gate'), ...['spec', 'merge', 'deploy', 'binding-change'].map((gate) => c(`abstract-gate-${gate}`))], rule: UNDER_WHAT_LED_FOR_A_PART_OF_A_NAME },
-  { typed: 'arn', state: 'B1', first: ['help.learnView', 'aws.standsFor', c('abstract-station-learn')], rule: UNDER_WHAT_LED_FOR_A_PART_OF_A_NAME },
+  { typed: 'arn', state: 'B1', first: ['aws.standsFor', c('abstract-station-learn'), 'help.learnView'], rule: A_WHOLE_WORD_LEADS },
   { typed: 'bind', state: 'B2', first: ['help.shortcuts', 'aws.standsFor', c('abstract-gate-binding-change')], greyed: ['aws.standsFor'], rule: UNDER_WHAT_LED_FOR_A_PART_OF_A_NAME },
   { typed: 'gate', state: 'BASIC', first: [c('approval-gate'), ...['spec', 'merge', 'deploy', 'binding-change'].map((gate) => c(`abstract-gate-${gate}`))], rule: UNDER_WHAT_LED_FOR_A_PART_OF_A_NAME },
   { typed: 'arn', state: 'BASIC', first: [c('strands-harness'), c('abstract-station-learn')], rule: UNDER_WHAT_LED_FOR_A_PART_OF_A_NAME },
@@ -2765,11 +2772,11 @@ const THE_PARTS_OF_CONTINUUM: FirstRows[] = [
 
 /*
  * THE SHORT NAME OF A SERVICE OF AWS LEADS WITH IT THOUGH A SHAPE OF A CLOUD MAKER'S PACK IS NAMED WITH THE SAME WORD. “waf” is AWS WAF, as it was before
- * “Cloudflare WAF” came: a shape that stands behind is no reason for the short name to give way (`awsNameLeads` of ./order.ts), so the command that
- * starts a scenario, found by its letters, follows it, and the newer shape follows both. The rows of the next makers' packs stand here.
+ * “Cloudflare WAF” came: a shape that stands behind is no reason for the short name to give way (`awsNameLeads` of ./order.ts). The newer shape has the
+ * word too and follows it; the command that starts a scenario, found by its letters, follows both. The rows of the next makers' packs stand here.
  */
 const AWS_WAF_LEADS_AS_IT_DID = 'follows AWS WAF: the short name of a service of AWS leads with it though a shape that stands behind is named with the same word'
-const MAKER_PACKS: readonly FirstRows[] = [...inStates(['B0'], 'waf', [c('aws-waf'), 'scenario.new.day'], AWS_WAF_LEADS_AS_IT_DID)]
+const MAKER_PACKS: readonly FirstRows[] = [...inStates(['B0'], 'waf', [c('aws-waf'), c('cloudflare-waf')], AWS_WAF_LEADS_AS_IT_DID)]
 
 /*
  * RAISING A LAYER. “raise” is the title of “Raise layer” and leads to it; “let down” finds “Let layer down”. The words for a shape (“lift”) and for
@@ -2883,7 +2890,7 @@ const MEASURE_STEPS_ASIDE = 'steps aside for the command that led for its whole 
  * where the list is opened for anything, in Basic too, and the shape stands right under it. In AI factory no command led for “counter”.
  */
 const MEASURES_UNDER_A_COMMAND: readonly FirstRows[] = [
-  ...inStates(['B0', 'BASIC'], 'metric', ['view.iso', c('metric')], MEASURE_STEPS_ASIDE),
+  ...inStates(['B0', 'BASIC'], 'metric', [c('metric'), 'view.iso'], A_WHOLE_WORD_LEADS),
   ...inStates(['BASIC'], 'counter', ['flow.counters', c('counter')], MEASURE_STEPS_ASIDE),
   ...inStates(['B0'], 'rate', ['run.slower', c('rate')], MEASURE_STEPS_ASIDE),
   ...inStates(['BASIC'], 'rate', ['flow.slower', c('rate')], MEASURE_STEPS_ASIDE),
@@ -2923,7 +2930,7 @@ const DATA_PARTS_UNDER_A_COMMAND: readonly FirstRows[] = [
   ...inStates(['B0'], 'attribute', [c('aws-res-dynamodb-attribute'), c('data-parts-column')], DATA_PARTS_STEP_ASIDE),
   ...inStates(['B0', 'BASIC'], 'schema', ['theme.schematic', c('data-parts-schema')], MEASURE_STEPS_ASIDE),
   ...inStates(['B0', 'BASIC'], 'change stream', ['view.shell.lean', c('data-parts-change-stream')], DATA_PARTS_STEP_ASIDE),
-  ...inStates(['B0'], 'cdc', ['run.compare', c('event-stream'), c('data-parts-change-stream')], DATA_PARTS_STEP_ASIDE, { greyed: ['run.compare'] }),
+  ...inStates(['B0'], 'cdc', [c('event-stream'), c('data-parts-change-stream')], DATA_PARTS_STEP_ASIDE, { listed: ['run.compare'] }),
 ]
 
 /**
@@ -2980,7 +2987,7 @@ const DATA_PLATFORMS_UNDER_AN_OLDER_SHAPE: readonly FirstRows[] = [
   ...inStates(['B0', 'BASIC'], 'azure exp', [c('azure-data-explorer'), c('azure-expressroute')], DATA_PLATFORM_STEPS_ASIDE),
   ...inStates(['B0', 'BASIC'], 'azure expr', [c('azure-expressroute')], 'leads from the first letter that only its own name has'),
   ...inStates(['B0', 'BASIC'], 'asa', [...WAIT_FOR_ASA, c('mdf-recording'), c('azure-static-web-apps')], 'steps aside under rows that wait for the older shape that was the first row that could run for these letters, and stands right under it', { greyed: WAIT_FOR_ASA }),
-  ...inStates(['BASIC'], 'kms', ['insert.keepShape', c('aws-key-management-service'), c('gcp-cloud-kms')], 'steps aside under a row that waits for the older shape that was the first row that could run for this word, and stands right under it', { greyed: ['insert.keepShape'] }),
+  ...inStates(['BASIC'], 'kms', [c('aws-key-management-service'), c('gcp-cloud-kms')], DATA_PLATFORM_STEPS_ASIDE, { listed: ['insert.keepShape'] }),
   ...inStates(['B0', 'BASIC'], 'google cloud m', [c('gcp-memorystore'), c('gcp-cloud-monitoring')], DATA_PLATFORM_STEPS_ASIDE),
   ...inStates(['B0', 'BASIC'], 'sale', [c('everyday-till'), c('business-apps-salesforce')], DATA_PLATFORM_STEPS_ASIDE),
   ...inStates(['B0', 'BASIC'], 'google cloud lo', [c('gcp-cloud-load-balancing'), c('gcp-cloud-logging')], DATA_PLATFORM_STEPS_ASIDE),
@@ -2989,7 +2996,7 @@ const DATA_PLATFORMS_UNDER_AN_OLDER_SHAPE: readonly FirstRows[] = [
   ...inStates(['B0', 'BASIC'], 'ai platform', [c('edelbyte'), c('gcp-vertex-ai')], DATA_PLATFORM_STEPS_ASIDE),
   ...inStates(['B0', 'BASIC'], 'cloud vpc', [c('gcp-virtual-private-cloud'), c('aws-virtual-private-cloud')], 'leads for its whole label, and the service that led for those two words before it came stands right under it'),
   ...inStates(['B0', 'BASIC'], 'google cloud i', [c('gcp-cloud-interconnect'), c('gcp-identity-and-access-management')], DATA_PLATFORM_STEPS_ASIDE),
-  ...inStates(['B0', 'BASIC'], 'nat', [...WAIT_FOR_NAT, c('aws-res-vpc-nat-gateway'), c('gcp-cloud-nat')], 'steps aside under rows that wait for the older shape that was the first row that could run for these letters, and stands right under it', { greyed: WAIT_FOR_NAT }),
+  ...inStates(['B0', 'BASIC'], 'nat', [c('aws-res-vpc-nat-gateway'), c('gcp-cloud-nat'), ...WAIT_FOR_NAT], A_WHOLE_WORD_LEADS, { greyed: WAIT_FOR_NAT }),
   ...inStates(['B0', 'BASIC'], 'nat g', [...WAIT_FOR_NAT.slice(2), c('aws-res-vpc-nat-gateway'), c('gcp-cloud-nat')], 'steps aside under rows that wait for the older shape that was the first row that could run for these letters, and stands right under it', { greyed: WAIT_FOR_NAT.slice(2) }),
   ...inStates(['B0', 'BASIC'], 'google cloud n', [c('gcp-cloud-dns'), c('gcp-cloud-nat')], DATA_PLATFORM_STEPS_ASIDE),
   ...inStates(['B0', 'BASIC'], 'data factory', [c('azure-data-factory'), 'factory.interface.basic'], 'leads for its whole label, and the command that led for those two words before it came stands right under it'),
@@ -3106,14 +3113,14 @@ const SEVERAL_AT_ONCE: FirstRows[] = [
 
 /**
  * The command that holds what moves on the page still (“Stop pulsing and moving”) stands behind until “moving”, “pulsing” or a word of a glow is
- * typed (`STANDS_BEHIND` of ./stepsAside.ts), in both interfaces: “stop” and “sto” list under the command that stops the agent the rows that stood
- * there before it came, at a stop of a run too, and its own words lead with it.
+ * typed (`STANDS_BEHIND` of ./stepsAside.ts), in both interfaces: “stop” and “sto” lead with the command that stops the agent, as they did before it
+ * came, at a stop of a run too, and its own words lead with it. “stop” is a word of its title, so it stands above the rows that only have those letters.
  */
 const WHAT_MOVES_STANDS_BEHIND = 'the command that holds what moves on the page still stands behind until one of its own words is typed: what led before it came leads'
 const WHAT_MOVES_BY_ITS_OWN_WORD = 'the command that holds what moves on the page still leads once one of its own words is typed whole'
 const THE_SWITCH_OF_WHAT_MOVES: readonly FirstRows[] = [
-  ...inStates(['STOP', 'STOP_SEEN'], 'stop', ['agent.stop', 'observe.look.all', 'settings.scrollPans', 'help.tutorial.story'], WHAT_MOVES_STANDS_BEHIND, { greyed: ['agent.stop', 'observe.look.all'], listed: ['view.stopMoving'] }),
-  { typed: 'stop', state: 'BASIC', first: ['agent.stop', 'flow.stop', 'settings.scrollPans'], greyed: ['agent.stop'], listed: ['view.stopMoving'], rule: WHAT_MOVES_STANDS_BEHIND },
+  ...inStates(['STOP', 'STOP_SEEN'], 'stop', ['agent.stop', 'observe.look.all', 'view.stopMoving'], WHAT_MOVES_STANDS_BEHIND, { greyed: ['agent.stop', 'observe.look.all'], listed: ['debug.watch'] }),
+  { typed: 'stop', state: 'BASIC', first: ['agent.stop', 'flow.stop', 'view.stopMoving'], greyed: ['agent.stop'], rule: WHAT_MOVES_STANDS_BEHIND },
   ...inStates(['B0', 'STOP', 'BASIC'], 'stop moving', ['view.stopMoving'], WHAT_MOVES_BY_ITS_OWN_WORD, { whole: true }),
   ...inStates(['B0', 'BASIC'], 'stop pulsing and moving', ['view.stopMoving'], WHAT_MOVES_BY_ITS_OWN_WORD, { whole: true }),
   ...inStates(['B0', 'BASIC'], 'moving', ['view.stopMoving'], WHAT_MOVES_BY_ITS_OWN_WORD),

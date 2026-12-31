@@ -403,8 +403,8 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     aside: 'aws.standsFor',
     for: THE_ROW_UNDER_IT,
     when: 'whether or not the other can run',
-    upTo: ['say what th', 'what this shape s', 'stands f', 'stand for', 'in aws', 'bind', 'arn', 'aws'],
-    why: 'The two commands of the live AWS are of AI factory alone. The one that says what a shape stands for is asked for by "bind", "arn" and "aws" (wordings of ./alsoSaid.ts), which led with the sheet of the keys, the lesson of the open view and the shape of an AWS account; and by the words of its title it took the first row for "what this" from the row that says what the thing under the pointer is. Those rows lead again and the command stands right under them; its own phrase, typed further, leads with it.',
+    upTo: ['say what th', 'what this shape s', 'stands f', 'stand for', 'in aws', 'bind', 'ar', 'aws'],
+    why: 'The two commands of the live AWS are of AI factory alone. The one that says what a shape stands for is asked for by "bind", "arn" and "aws" (wordings of ./alsoSaid.ts); "bind" and "aws" led with the sheet of the keys and the shape of an AWS account; and by the words of its title it took the first row for "what this" from the row that says what the thing under the pointer is. Those rows lead again and the command stands right under them; its own phrase, typed further, leads with it.',
   },
   {
     aside: 'aws.playRecorded',
@@ -1002,7 +1002,7 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     when: 'whether or not the other can run',
     upTo: ['arn'],
     inBasicToo: true,
-    why: 'The letters "arn" stand inside "Learn station", a shorter title than those that led for them before the shape came: "Learn this view", with the command of the live AWS that "arn" also asks for right under it, and in Basic "Strands Harness". The shape steps aside and stands under them.',
+    why: 'The letters "arn" stand inside "Learn station", a shorter title than "Strands Harness", which led for them in Basic before the shape came. The shape steps aside and stands under it. In AI factory the command of the live AWS that "arn" is a word for leads.',
   },
   {
     aside: 'insert.concept.abstract-gate-binding-change',
@@ -1118,14 +1118,6 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     upTo: ['ta'],
     inBasicToo: true,
     why: 'The name "Table" begins with "ta" and is shorter than "Task item", which led for those two letters before the shape came, in Basic too. The shape steps aside for it and stands right under it. From the third letter on the typing is on its way to the shape or to the tabs: "tab" leads as it led, "tabl" and "table" lead to the shape.',
-  },
-  {
-    aside: 'insert.concept.metric',
-    for: 'view.iso',
-    when: 'whether or not the other can run',
-    upTo: ['metric'],
-    inBasicToo: true,
-    why: '"metric" is the end of a word of the title of the command that turns the view to the isometric one, which led for it before the shape Metric came, in Basic too, and it is the whole name of the shape. The command keeps its row: the shape steps aside for it and stands right under it. After "/" the shape leads.',
   },
   {
     aside: 'insert.concept.counter',
@@ -1339,6 +1331,13 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     upTo: ['sale'],
     inBasicToo: true,
     why: '"sale" is a word of the hint of the shape Till, which led for it before the shape Salesforce came, and it begins the name of Salesforce. The Till keeps its row: Salesforce stands right under it, and leads from "salesf" on.',
+  },
+  {
+    aside: 'whatIs.open',
+    for: 'insert.concept.business-apps-crm',
+    when: 'while it cannot run',
+    upTo: ['leads'],
+    why: '"leads" is a word that the command that says what a shape is is found by ("where it leads"), and an everyday word of the shape CRM. With no shape selected the command cannot run, and the shape leads; with one selected the command keeps its row.',
   },
   {
     aside: 'insert.concept.text-blocks-title',

@@ -64,7 +64,7 @@ describe('the list of commands in the simple UI', () => {
     expect(rows.find((row) => row.command.id === 'factory.lens.teams')?.enabled).toBe(false)
   })
 
-  it('leaves the classic UI’s list in Basic as it was', () => {
-    expect(first(rowsIn('full', 'BASIC', 's3'))).toEqual([SAVED_VIEW_3, false])
+  it('is led by the same service in the classic UI’s Basic, whose saved view only has the letters', () => {
+    expect(first(rowsIn('full', 'BASIC', 's3'))).toEqual(['insert.concept.aws-simple-storage-service', true])
   })
 })

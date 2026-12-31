@@ -70,6 +70,29 @@ describe('the answer to a large batch', () => {
     expect(linesOf(text).some((one) => /^251\. (arranged|left)/.test(one)), text).toBe(true)
   })
 
+  it('says what went with removed shapes and layers, counted, with the ids as ranges', async () => {
+    await made('Closed', { layers: ['Shop', 'Kitchen', 'Yard'], ops: [...shapes(300), ...line(300), { op: 'addShape', layer: 'Yard', kind: 'box', label: 'Oven', id: 'oven' }, { op: 'addShape', layer: 'Yard', kind: 'box', label: 'Bin', id: 'bin' }, { op: 'connect', from: 'oven', to: 'bin' }, { op: 'addLoop', home: 'bin', end: 'oven' }] })
+    const remove = (from: number, count: number) => Array.from({ length: count }, (_, at) => ({ op: 'removeShape', shape: `n${from + at}` }))
+    // The line of 300 is closed: 201 shapes beside one another end 202 connectors, e1 to e201 and the last.
+    const tried = await applied('apply_ops', { id: 'closed', dryRun: true, ops: remove(1, 201) })
+    expect(linesOf(tried)).toContain('- removeShape (201): with them went 202 connectors (e1 to e201, e300)')
+    const text = await applied('apply_ops', { id: 'closed', ops: [...remove(1, 201), { op: 'removeLayer', layer: 'Yard' }] })
+    expect(linesOf(text)).toContain('- removeShape (201): with them went 202 connectors (e1 to e201, e300)')
+    expect(linesOf(text)).toContain('- removeLayer (1): with it went 101 shapes (bin, n202 to n300, oven), 99 connectors (e202 to e299, e301) and 1 loop (h1)')
+  })
+
+  it('says nothing of what went where nothing did, and cuts ranges that are many or long', async () => {
+    await made('Alone', { ops: shapes(250) })
+    const every = (step: number) => Array.from({ length: 250 }, (_, at) => at + 1).filter((at) => at % step !== 0)
+    const alone = await applied('apply_ops', { id: 'alone', ops: every(6).map((at) => ({ op: 'removeShape', shape: `n${at}` })) })
+    expect(linesOf(alone)).toContain('- removeShape (209)')
+    await made('Apart', { ops: [...shapes(210), ...shapes(210, (at) => ({ id: `crumb-${at}` })), ...Array.from({ length: 210 }, (_, at) => ({ op: 'connect', from: `n${at + 1}`, to: `crumb-${at}`, id: `${'a'.repeat(30)}-${at}-to-crumb` }))] })
+    const apart = await applied('apply_ops', { id: 'apart', ops: Array.from({ length: 210 }, (_, at) => ({ op: 'removeShape', shape: `n${at + 1}` })) })
+    const said = linesOf(apart).find((one) => one.startsWith('- removeShape (210): with them went 210 connectors (')) ?? ''
+    expect(said).toMatch(/-0-to-crumb, .* and \d+ more\)$/)
+    expect(said.length).toBeLessThan(900)
+  })
+
   it('says each warning with the number of its operation, and which operations the layers took', async () => {
     const text = await made('Alike', { layers: ['Shop', 'Counter', 'Kitchen'], ops: shapes(300, (at) => (at < 100 || at === 200 ? { factory: { facts: { explanation: 'Rises for an hour' } } } : {})) })
     const warned = linesOf(text).slice(linesOf(text).findIndex((one) => one.startsWith('Warnings, by operation')))

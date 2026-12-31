@@ -23,7 +23,7 @@ export function isRun(positions: readonly number[]): boolean {
 
 /** What a name is written with between two words, and a person who types them as one leaves out. */
 const BETWEEN_WORDS = /[\s\-/.]/
-/** Fewer letters than these begin too many pairs of words to mean one of them. */
+/** Fewer letters than these begin too many pairs of words to mean one of them, where few names are read: in the Library and on a drawing. */
 const FEWEST_LETTERS_JOINED = 4
 
 /** Where the letters of `word` stand in `text` from `start` on, when only what stands between two words is passed over; null when any other letter would be. */
@@ -41,10 +41,11 @@ function joinedFrom(word: string, text: string, start: number): number[] | null 
 /**
  * Where the letters of `word` stand in `text` when they are two or more words of it typed as one, from the start of the first of them; null when they are not.
  * @param word what was typed, folded as `text` is
+ * @param fewest how many letters it takes: a reader of many names asks for more
  * @param written the text as it is written, letter for letter as long as `text`: its capitals say where a word begins inside another ("roundedBox")
  */
-export function typedAsOne(word: string, text: string, written: string = text): number[] | null {
-  if (word.length < FEWEST_LETTERS_JOINED) return null
+export function typedAsOne(word: string, text: string, written: string = text, fewest: number = FEWEST_LETTERS_JOINED): number[] | null {
+  if (word.length < fewest) return null
   for (let at = text.indexOf(word[0]); at >= 0; at = text.indexOf(word[0], at + 1)) {
     const positions = startsWord(written, at) ? joinedFrom(word, text, at) : null
     if (positions && !isRun(positions)) return positions

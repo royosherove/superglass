@@ -370,10 +370,7 @@ const NAMES: readonly string[] = [
  * drawing holds). A sentence is told by the first row whose words it has. A row here must still break the
  * rule: the case fails when it no longer does, and the row then leaves this list.
  */
-const KNOWN: ReadonlyArray<{ says: string; place: string; ops: readonly OpName[]; of: readonly string[] }> = [
-  // The layout carries the group of b and g as it stands, which leaves connector ab through g, and says the finding.
-  { says: 'runs through', place: 'src/api/checkShared.ts, nameConnector: the label of a connector in a finding', ops: ['layout'], of: ["the drawing's edges.{}.label"] },
-]
+const KNOWN: ReadonlyArray<{ says: string; place: string; ops: readonly OpName[]; of: readonly string[] }> = []
 
 describe('what an operation says of a text', () => {
   it('has examples here for every operation of the app\'s list', () => {

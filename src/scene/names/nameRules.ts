@@ -39,6 +39,8 @@ const SAME = 0.01
 export const NAME_LINE = 1.2
 /** The soft rim round a readable name's words, in pixels of the stage. */
 export const NAME_RIM = 3
+/** What a pixel of a shape's own connector under its name counts for, where one of another's counts for 1. */
+const OWN_LINE = 0.01
 /**
  * How much of that rim is the name's own box: what stands this near its words would strike through them. The
  * rest of the rim is soft and may lie on a neighbour's rim: two names 2 px apart have their words 4 px apart.
@@ -803,9 +805,10 @@ export interface NameStage {
   /**
    * In the 3D view the words of the connectors as they are seen. A name keeps the names' air from them, as from
    * another name. One that finds no place so lies where it covers least of them: a name is worth more than a letter
-   * of theirs. Left out in the flat view.
+   * of theirs. In a flat picture that is written the lines of the connectors, each with the shapes that it joins
+   * (`lineCounts`). Left out in the flat view itself.
    */
-  words?: readonly Box[]
+  words?: ReadonlyArray<Box & { joins?: readonly ID[] }>
   /** Row 3: every sign that is drawn, with its text. */
   signs: readonly NameSign[]
   /**
@@ -1112,9 +1115,24 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
   const withAir = (box: Box): Box => grown(box, air)
   /** For a name that a shape hides: the place meets a name that stays as it is drawn. */
   const onNameThatStays = ({ behind }: NameAsk, box: Box): boolean => behind === true && !!stay && stay.near(withAir(box)).some((words) => boxMeetsQuad(box, words, air))
-  const meetsWords = (box: Box): boolean => wordCells?.near(withAir(box)).some((words) => boxesMeet(box, words, air)) ?? false
   /** The names that nothing but the words of connectors kept from a place. */
   const offWords = new Set<ID>()
+  /**
+   * How much a line under a name counts against its place: that of another shape's connector in full, one of its own
+   * little, for the reader takes it for what it is. Not at all under the shape or on it, where its own lines begin,
+   * and for the title of a zone, which may lie on any.
+   */
+  const lineCounts = (ask: NameAsk, box: Box, joins: readonly ID[]): number => {
+    if (ask.lies === 'corner') return 0
+    if (!joins.includes(ask.id)) return 1
+    return box.y >= bottomOf(ask.shape) || overlapArea(box, ask.shape) > 0 ? 0 : OWN_LINE
+  }
+  /**
+   * A name may touch a line with its rim; it lies on it from there on. The lines of its own shape bar a place only
+   * to a name that has left the line of another's: for no other does it go anywhere.
+   */
+  const liesOnWords = (ask: NameAsk, box: Box, words: Box & { joins?: readonly ID[] }): boolean => (words.joins ? lineCounts(ask, box, words.joins) > (offWords.has(ask.id) ? 0 : OWN_LINE) && boxesMeet(box, words, -NAME_RIM) : boxesMeet(box, words, air))
+  const meetsWords = (ask: NameAsk, box: Box): boolean => wordCells?.near(withAir(box)).some((words) => liesOnWords(ask, box, words)) ?? false
   /** While a name looks for the place where it covers least of such words: that place so far. */
   let least: { covers: number; stand: (() => void) | null } | null = null
   /**
@@ -1123,11 +1141,11 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
    */
   const settles = (ask: NameAsk, box: Box, stand: () => void, holds = false): boolean => {
     if (least) {
-      const covers = wordCells?.near(box).reduce((sum, words) => sum + overlapArea(box, words), 0) ?? 0
+      const covers = wordCells?.near(box).reduce((sum, words) => sum + overlapArea(box, words) * (words.joins ? lineCounts(ask, box, words.joins) : 1), 0) ?? 0
       if (covers < least.covers) least = { covers, stand }
       return false
     }
-    if (!holds && meetsWords(box)) {
+    if (!holds && meetsWords(ask, box)) {
       offWords.add(ask.id)
       return false
     }
@@ -1169,9 +1187,9 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
   /** A floor hides the place: the name would lie on the sheet that hides what is under it. */
   const underFloor = (ask: NameAsk, box: Box): boolean => stage.covered !== undefined && stage.covered(ask.id, box)
   const nearest = (ask: NameAsk, box: Box): boolean => ask.lies === 'corner' || nearestItsShape(box, { id: ask.id, box: ask.shape }, cells.near(asFarAsItsShape(box, ask.shape)))
-  /** The shapes near the box that was asked about last: one place is asked about several times in a row. */
+  /** The shapes near the box that was asked about last: one place is asked about several times in a row, with other boxes asked about in between, so the list is a copy of its own. */
   let asked: { box: Box; shapes: ReturnType<typeof cells.near> } | null = null
-  const nearTo = (box: Box): ReturnType<typeof cells.near> => (asked?.box === box ? asked : (asked = { box, shapes: cells.near(box) })).shapes
+  const nearTo = (box: Box): ReturnType<typeof cells.near> => (asked?.box === box ? asked : (asked = { box, shapes: [...cells.near(box)] })).shapes
   /** No more than a third of another shape's picture, for this name and for all names together. */
   const coversLittle = (ask: NameAsk, box: Box): boolean => {
     for (const shape of nearTo(box)) {
@@ -1417,8 +1435,8 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
    * pointing at a shape moves no name.
    */
   const holds = (ask: NameAsk, place: NamePlace, out = 0): boolean => (opts.moving === true || opts.goHome === true) && place === ask.was && out === (ask.wasOut ?? 0)
-  /** A name in hand at one of its places. False where none is free. `under`: the signs' rooms it may lie under. */
-  const atItsPlace = (ask: NameAsk, clearOfLines: boolean, own: boolean, under: readonly Box[] = NO_ROOMS): boolean => (inDepth && atOneOf(ask, clearOfLines, own, under, true)) || atOneOf(ask, clearOfLines, own, under, false)
+  /** A name in hand at one of its places: at one on no other shape, else at any. False where none is free. `under`: the signs' rooms it may lie under. */
+  const atItsPlace = (ask: NameAsk, clearOfLines: boolean, own: boolean, under: readonly Box[] = NO_ROOMS): boolean => atOneOf(ask, clearOfLines, own, under, true) || atOneOf(ask, clearOfLines, own, under, false)
   /** `apart`: at none that lies on another shape, but for the one it holds. */
   const atOneOf = (ask: NameAsk, clearOfLines: boolean, own: boolean, under: readonly Box[], apart: boolean): boolean => {
     for (const { place, box, out } of placesOf(ask)) {
@@ -1664,7 +1682,7 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
   /** The names that stand on another shape, on words, further out or, a title, out of its corner, since they stood there. */
   const uneasy: NameAsk[] = []
   /** How far a place is from a free one at the shape itself: further out, on another shape, on words. A title out of its corner is a little amiss. */
-  const amiss = (ask: NameAsk, { place, box, out = 0 }: NamePut): number => (meetsWords(box) ? 3 * NAME_FAR : touchesOther(ask, box) ? 2 * NAME_FAR : out) + (outOfCorner(ask, place) ? 0.5 : 0)
+  const amiss = (ask: NameAsk, { place, box, out = 0 }: NamePut): number => (meetsWords(ask, box) ? 3 * NAME_FAR : touchesOther(ask, box) ? 2 * NAME_FAR : out) + (outOfCorner(ask, place) ? 0.5 : 0)
   const takeOff = (name: NamePut): void => {
     take(name)
     if (name.line) unhang(name.id)

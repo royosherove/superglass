@@ -4,8 +4,8 @@ import { drag, nodePosition, openApp, viewAtRest } from './helpers.ts'
 
 /**
  * The flag on a shape that somebody else changed, in a real browser: it comes with the change, stands on its
- * shape at the first of its places that is free (clear of the count of changes and of the sign of a
- * breakpoint), goes when the person clicks the shape or clears the flags, and all flags are drawn at the cost
+ * shape at the first of its places that is free (clear of the count of changes, of the names and of the sign of
+ * a breakpoint) or, where something stands on each of them, at the one that covers least, goes when the person clicks the shape or clears the flags, and all flags are drawn at the cost
  * of one. No server stands behind these cases: a change is laid as the link to the workspace
  * lays it, the two versions of the drawing through the page's door for changes of others
  * (`window.__app.changeFlags`), by the name of an agent, and the newer one onto the stage.
@@ -101,6 +101,9 @@ const footOf = (flag: Drawn): { x: number; y: number } => ({ x: flag.box!.x + PO
 
 type Box = NonNullable<Drawn['box']>
 const meet = (a: Box, b: Box): boolean => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+/** How much of a box others lie on, in square pixels. */
+const covers = (box: Box, others: readonly Box[]): number =>
+  others.filter((other) => meet(box, other)).reduce((sum, other) => sum + (Math.min(box.x + box.width, other.x + other.width) - Math.max(box.x, other.x)) * (Math.min(box.y + box.height, other.y + other.height) - Math.max(box.y, other.y)), 0)
 
 /**
  * What stands on the stage that a flag keeps clear of, in pixels of the stage: the count of changes (read from
@@ -125,7 +128,7 @@ for (const mode of ['2d', '3d'] as const) {
     await page.setViewportSize({ width: 1280, height: 800 })
     const errors = await openApp(page, `sample=agent-platform-2027&mode=${mode}`)
     const byLabel = new Map((await shapes(page)).map((shape) => [shape.label, shape]))
-    const [renamed, dragged, second, third] = ['Inbox', 'Kill switch', 'Partner', 'Agent console'].map((label) => byLabel.get(label)!)
+    const [renamed, dragged, second, third] = ['Tool gateway', 'Kill switch', 'Partner', 'Agent console'].map((label) => byLabel.get(label)!)
     expect(await flagsOnStage(page)).toBeNull()
 
     // A shape is renamed from outside: one flag, of that shape, clear of the count of changes and of every name.
@@ -133,7 +136,6 @@ for (const mode of ['2d', '3d'] as const) {
     await expect.poll(() => flagged(page)).toEqual([renamed.id])
     const [flag] = (await flagsOnStage(page))!
     expect([flag.box!.width, flag.box!.height]).toEqual([ROOM.width, ROOM.height])
-    // The shapes of this layer stand at one height: the middle of a shape's top is where a pointer meets it, in both views.
     // The room is true to the drawing: the foot of the pole is seen where the flag is pinned, to 2 px.
     const pin = await pinnedAt(page, 0)
     const pinned = (await seenAt(page, pin)).stage
@@ -147,8 +149,7 @@ for (const mode of ['2d', '3d'] as const) {
     expect({ north: pin.z < position.z, west: pin.x < position.x }).toEqual({ north: flag.place === 'north', west: flag.place !== 'south-east' })
     const { count, marks } = await standing(page)
     expect([count!, ...marks.filter((mark) => mark.name.startsWith('name:')).map((mark) => mark.box)].filter((box) => meet(flag.box!, box))).toEqual([])
-    // The shapes of this layer stand at one height: the middle of a shape's top is where a pointer meets it, in both views.
-    const middleOf = async (shape: Shape) => (await seenAt(page, { ...(await nodePosition(page, shape.id)), y: pin.y })).page
+    // The middle of the shape's top is where a pointer meets it, in both views.
     const middle = await seenAt(page, { ...position, y: pin.y })
     expect(foot.y < middle.stage.y).toBe(flag.place === 'north')
     if (mode === '2d') expect(foot.x < middle.stage.x).toBe(flag.place !== 'south-east')
@@ -162,7 +163,9 @@ for (const mode of ['2d', '3d'] as const) {
 
     // What the person changes with their own hand wears no flag: a shape dragged by a real pointer.
     const stood = await nodePosition(page, dragged.id)
-    const grab = await middleOf(dragged)
+    // It is taken at half its height, on the layer it stands on.
+    const halfWayUp = await page.evaluate((id) => (window.__app.bridge.root!.scene.getObjectByName(`node:${id}`).position.y as number) + (window.__app.useDoc.getState().doc.nodes[id].size.height as number) / 2, dragged.id)
+    const grab = (await seenAt(page, { ...stood, y: halfWayUp })).page
     await drag(page, grab, { x: grab.x + 40, y: grab.y + 30 })
     const moved = await nodePosition(page, dragged.id)
     expect(Math.hypot(moved.x - stood.x, moved.z - stood.z)).toBeGreaterThan(5)
@@ -179,6 +182,49 @@ for (const mode of ['2d', '3d'] as const) {
     expect(errors).toEqual([])
   })
 }
+
+/** Where the foot of a flag's pole would stand at each of its places on a shape, from the shape's middle, by the box of the shape. */
+const FEET: Record<Drawn['place'], (size: Shape['size']) => { x: number; z: number }> = {
+  north: ({ width, depth }) => ({ x: -width / 4, z: -depth / 2 }),
+  'south-east': ({ width, depth }) => ({ x: width / 2, z: depth / 2 }),
+  'south-west': ({ width, depth }) => ({ x: -width / 2, z: depth / 2 }),
+}
+/** What is drawn of a shape ends less than this many px inside its box: a room by the box is as true as that, along its longer side. */
+const INSIDE_THE_BOX = 1
+
+test('a shape with a name read across each of the places of its flag wears the flag all the same, at the place that covers least, and no name moves for it (3d)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const errors = await openApp(page, 'sample=agent-platform-2027&mode=3d')
+  const shape = (await shapes(page)).find(({ label }) => label === 'Inbox')!
+  await viewAtRest(page)
+
+  await changedOutside(page, { rename: [shape.id] })
+  await expect.poll(() => flagged(page)).toEqual([shape.id])
+  const [flag] = (await flagsOnStage(page))!
+  const { stage, count, marks } = await standing(page)
+  const kept = [count!, ...marks.map(({ box }) => box)]
+  expect(flag.box!.x >= 0 && flag.box!.y >= 0 && flag.box!.x + ROOM.width <= stage.width && flag.box!.y + ROOM.height <= stage.height).toBe(true)
+
+  const pin = await pinnedAt(page, 0)
+  const lies: Partial<Record<Drawn['place'], number>> = {}
+  for (const [place, from] of Object.entries(FEET) as Array<[Drawn['place'], (typeof FEET)['north']]>) {
+    const { x, z } = from(shape.size)
+    const foot = (await seenAt(page, { x: shape.position.x + x, y: pin.y, z: shape.position.z + z })).stage
+    lies[place] = covers({ x: foot.x - POLE_FOOT.x, y: foot.y - POLE_FOOT.y, ...ROOM }, kept)
+  }
+  const slack = INSIDE_THE_BOX * ROOM.height
+  for (const [place, least] of Object.entries(lies)) {
+    expect(least, `something stands ${place}`).toBeGreaterThan(0)
+    expect(covers(flag.box!, kept), `no more is covered than ${place}`).toBeLessThanOrEqual(least + slack)
+  }
+
+  // The names stand where they stand without the flag.
+  const names = marks.filter(({ name }) => name.startsWith('name:'))
+  await page.evaluate(() => window.__app.runCommand('flags.clear'))
+  await expect.poll(() => flagsOnStage(page)).toBeNull()
+  expect((await standing(page)).marks.filter(({ name }) => name.startsWith('name:'))).toEqual(names)
+  expect(errors).toEqual([])
+})
 
 test('seventy changed shapes wear sixty flags, and sixty flags take the draw calls of one', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })

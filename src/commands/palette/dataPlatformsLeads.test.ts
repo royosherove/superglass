@@ -115,7 +115,8 @@ const STILL_LEADS: Readonly<Record<string, string>> = {
   query: c('data-parts-query'),
   kafka: 'insert.pipe',
   airflow: c('aws-managed-workflows-for-apache-airflow'),
-  etl: 'select.layer',
+  // An everyday word of the Ingestion job: “Select layer” only has the letters.
+  etl: c('ingestion-job'),
 }
 
 describe.each(STATES)('the list of commands of the %s UI in the state %s, with the pack “Data platforms”', (shell, state) => {

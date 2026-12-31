@@ -4,8 +4,8 @@ import { isRecord } from '../src/api/fields'
 
 /**
  * What a batch of operations is told by. Up to `TOLD_WHOLE` operations: a line for each. A larger one is told in short,
- * since a line for each would fill what its reader can hold: how many of each kind, the ids that the app gave, every
- * warning, and the lines of the operations that say more than that they were done.
+ * since a line for each would fill what its reader can hold: how many of each kind, the ids that the app gave, what went
+ * with the things that were removed, every warning, and the lines of the operations that say more than that they were done.
  */
 
 type Results = AppliedOps['results']
@@ -21,6 +21,8 @@ const A_FEW = 5
 const LINES_MOST = 40
 /** The most ranges of ids that one kind says. */
 const RANGES_MOST = 20
+/** The most letters of those ranges: an id that a caller gave may be long. */
+const RANGES_LETTERS = 800
 
 const thousands = (count: number): string => count.toLocaleString('en-US')
 
@@ -83,7 +85,30 @@ function idRanges(ids: readonly string[]): string[] {
   return found.map(({ first, last }) => (first === last ? first : `${first} to ${last}`))
 }
 
-/** How many operations of a kind there were, and the ids that the app gave. */
+/** Ids in the order that people count them: "e9" before "e10". */
+const COUNTED = new Intl.Collator('en', { numeric: true })
+
+/** Ids as ranges in one text, cut after `RANGES_MOST` of them or `RANGES_LETTERS`. */
+function rangesSaid(ids: readonly string[]): string {
+  const { shown, left } = fitting(idRanges(ids), RANGES_LETTERS, RANGES_MOST)
+  return `${shown.join(', ')}${left > 0 ? `${shown.length > 0 ? ' and ' : ''}${thousands(left)} more` : ''}`
+}
+
+/** What operations took out of the drawing beside the thing that they name: "with them went 469 connectors (e1 to e469)". None where nothing went. */
+function wentWith(done: ReadonlyArray<{ result: Result }>): string[] {
+  const gone = [
+    // The bars of a removed Sankey are shapes: its answer has them as its own ids.
+    { thing: 'shape', ids: done.flatMap(({ result }) => (result.op === 'removeSankey' ? result.ids : result.removedShapes) ?? []) },
+    { thing: 'connector', ids: done.flatMap(({ result }) => result.removedConnectors ?? []) },
+    { thing: 'loop', ids: done.flatMap(({ result }) => result.removedLoops ?? []) },
+  ].filter(({ ids }) => ids.length > 0)
+  const said = gone.map(({ thing, ids }) => `${thousands(ids.length)} ${thing}${ids.length === 1 ? '' : 's'} (${rangesSaid(ids.toSorted(COUNTED.compare))})`)
+  if (said.length === 0) return []
+  const last = said.pop()
+  return [`with ${done.length === 1 ? 'it' : 'them'} went ${said.length > 0 ? `${said.join(', ')} and ${last}` : last}`]
+}
+
+/** How many operations of a kind there were, the ids that the app gave, and what went with them. */
 function kindLine(op: string, done: ReadonlyArray<{ result: Result; sent: unknown }>): string {
   let given = 0
   const made: string[] = []
@@ -93,11 +118,10 @@ function kindLine(op: string, done: ReadonlyArray<{ result: Result; sent: unknow
     if (gave !== undefined && ids.includes(gave)) given++
     made.push(...ids.filter((id) => id !== gave))
   }
-  const all = idRanges(made)
-  const more = all.length - RANGES_MOST
   const said = [
     ...(given === 0 ? [] : [given === done.length ? 'each with the id you gave it' : `${thousands(given)} with the id you gave it`]),
-    ...(all.length === 0 ? [] : [`made ${all.slice(0, RANGES_MOST).join(', ')}${more > 0 ? ` and ${thousands(more)} more` : ''}, in the order of the batch`]),
+    ...(made.length === 0 ? [] : [`made ${rangesSaid(made)}, in the order of the batch`]),
+    ...wentWith(done),
   ]
   return `- ${op} (${thousands(done.length)})${said.length > 0 ? `: ${said.join('; ')}` : ''}`
 }

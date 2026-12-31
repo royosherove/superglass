@@ -12,8 +12,9 @@ import type { EdgeFade } from './fade'
 import { GLOW_WIDEN, HALO_OPACITY, haloWidth } from './glow'
 import type { LineRamp } from './layout'
 import type { EdgeLineObject } from './lineMaterial'
-import { dashPattern, leastLinePx, MIN_LINE_PX, THIN_LINE_PX } from './look'
-import type { DashPattern } from './look'
+import { dashPattern, eachOfTwo, leastLinePx, MIN_LINE_PX, THIN_LINE_PX } from './look'
+import type { DashPattern, TwoLines } from './look'
+import { drawsStageAt } from './pictureLine'
 import { worldPerPixel } from './screen'
 
 /**
@@ -92,6 +93,8 @@ interface Given {
   dashOffset?: number
   /** The route the line follows: the one every other row draws unless told. */
   segments?: typeof SEGMENTS
+  /** The pair it is drawn as: a connector that means trust. */
+  two?: TwoLines
   /** What else makes the connector faint: its style, or being out of focus. */
   faint?: Partial<Pick<EdgeFade, 'faintByStyle' | 'opacity'>>
 }
@@ -116,6 +119,7 @@ function mount(halo: Color | null, color: Color = INK, glowColor: Color | null =
         least={leastLinePx(given.own ?? given.width ?? 2.5, given.factory ?? false)}
         ramp={given.ramp}
         dashOffset={given.dashOffset}
+        two={given.two}
       />,
     )
   })
@@ -594,6 +598,63 @@ describe('the width of a line on the screen', () => {
     frame()
     expect(line.material.linewidth).toBeCloseTo(rest * (1 + GLOW_WIDEN), 9)
     expect(halo.material.linewidth).toBeCloseTo(haloWidth(rest * (1 + GLOW_WIDEN), rest, pixel), 9)
+  })
+})
+
+describe('a line in a picture that is smaller than the stage', () => {
+  /** How wide the line is in pixels of a picture that draws the stage at that scale, on a stage zoomed far out. */
+  function inPicture(line: EdgeLineObject, scale: number): number {
+    drawsStageAt({ scale, stageHeight: state().size.height })
+    frame()
+    return widthOnScreen(line) * scale
+  }
+  afterEach(() => drawsStageAt(null))
+
+  it('is one pixel of that picture wide, and as wide as on the stage again when the picture is made', () => {
+    mount(null)
+    const [line] = lines()
+    zoom(0.25)
+    const onStage = line.material.linewidth
+    expect(inPicture(line, 0.5)).toBeCloseTo(1, 9)
+    expect(inPicture(line, 0.2)).toBeCloseTo(1, 9)
+    drawsStageAt(null)
+    frame()
+    expect(line.material.linewidth).toBe(onStage)
+  })
+
+  it('stays to the number as it is where the picture draws it wide enough', () => {
+    mount(null, INK, null, { dash: dashPattern('dashed', 2.5, 100) })
+    const [line] = lines()
+    zoom(0.4)
+    const drawn = () => [line.material.linewidth, line.material.dashSize, line.material.gapSize]
+    const onStage = drawn()
+    for (const scale of [0.9, 1, 2]) {
+      inPicture(line, scale)
+      expect(drawn()).toEqual(onStage)
+    }
+  })
+
+  it('keeps its dashes apart by two pixels of the picture', () => {
+    const dash = dashPattern('dashed', 2.5, 100)!
+    mount(null, INK, null, { dash })
+    const [line] = lines()
+    zoom(0.25)
+    inPicture(line, 0.5)
+    const pixel = worldPerPixel(state().camera, state().size.height, ANCHOR) / 0.5
+    expect(line.material.gapSize / pixel).toBeCloseTo(2, 9)
+    expect(line.material.dashSize / line.material.gapSize).toBeCloseTo(dash.dash / dash.gap, 9)
+  })
+
+  it('drawn as two lines, each of the two is a pixel wide at the least while there is room for two', () => {
+    mount(null, INK, null, { two: { whole: 4.5, gap: 2 } })
+    const [line] = lines()
+    zoom(0.8)
+    drawsStageAt({ scale: 0.5, stageHeight: state().size.height })
+    frame()
+    const pixel = worldPerPixel(state().camera, state().size.height, ANCHOR) / 0.5
+    const gap = (line.material.uniforms.edgeTwo as { value: number }).value
+    expect(gap).toBeGreaterThan(0)
+    expect(eachOfTwo({ width: line.material.linewidth, gap }) / pixel).toBeGreaterThanOrEqual(1)
   })
 })
 

@@ -34,10 +34,13 @@ afterEach(() => chooseShell('full'))
 const c = (shape: string) => `insert.concept.${shape}`
 const MEASURES: readonly string[] = ['gauge', 'metric', 'counter', 'rate', 'threshold']
 const nameOf = (shape: string): string => conceptById(shape)!.name.toLowerCase()
-/** The command that led for a whole name before its shape came, in AI factory and in Basic; none where nothing led. */
+/**
+ * The command that led for a whole name before its shape came, in AI factory and in Basic; none where nothing led, or only a command that has the letters inside
+ * a word (“metric” of “Isometric view”): the shape stands above it.
+ */
 const COMMAND_KEEPS: readonly [shape: string, inAiFactory: string | undefined, inBasic: string | undefined][] = [
   ['gauge', undefined, undefined],
-  ['metric', 'view.iso', 'view.iso'],
+  ['metric', undefined, undefined],
   ['counter', undefined, 'flow.counters'],
   ['rate', 'run.slower', 'flow.slower'],
   ['threshold', undefined, undefined],

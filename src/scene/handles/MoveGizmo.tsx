@@ -127,6 +127,7 @@ export function MoveGizmo({ nodeIds, anchor, offset, axes, lifts = true, single,
           cursor={() => axisCursor(anchor, AXIS_Y)}
           usable={upright}
           overBody={overBody}
+          nameOf={single?.id}
           onPress={(e) => startLift(e, nodeIds, stand(), axisCursor(anchor, AXIS_Y))}
         />
       )}
@@ -144,6 +145,7 @@ export function MoveGizmo({ nodeIds, anchor, offset, axes, lifts = true, single,
             cursor={() => axisCursor(anchor, AXIS_X)}
             usable={alongX}
             overBody={overBody}
+            nameOf={single?.id}
             onPress={(e) => startAxisMove(e, nodeIds, stand(), 'x', axisCursor(anchor, AXIS_X))}
           />
           <Arrow
@@ -158,6 +160,7 @@ export function MoveGizmo({ nodeIds, anchor, offset, axes, lifts = true, single,
             cursor={() => axisCursor(anchor, AXIS_Z)}
             usable={alongZ}
             overBody={overBody}
+            nameOf={single?.id}
             onPress={(e) => startAxisMove(e, nodeIds, stand(), 'z', axisCursor(anchor, AXIS_Z))}
           />
           <PlaneSquare nodeIds={nodeIds} anchor={anchor} offset={offset} overBody={overBody} />

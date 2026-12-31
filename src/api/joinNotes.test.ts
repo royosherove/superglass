@@ -88,6 +88,37 @@ describe('the note of a connector that arrives where another leaves', () => {
   })
 })
 
+describe('the note of a connector that comes along the line on which another leaves', () => {
+  it('names both and how far they go so, and its operation leads them apart', () => {
+    const doc = made([
+      box('oven', 'Oven', 0, 0),
+      box('counter', 'Counter', 400, 0),
+      box('bin', 'Bin', 120, 300),
+      { op: 'connect', id: 'e1', from: 'oven', to: 'counter', fromSide: 'e', toSide: 'w' },
+      { op: 'connect', id: 'e2', from: 'counter', to: 'bin', fromSide: 's', toSide: 'n', waypoints: [{ x: 400, z: 90 }, { x: 260, z: 90 }, { x: 260, z: 0 }, { x: 120, z: 0 }] },
+    ])
+    const [note, ...others] = notes(doc)
+    expect(others).toEqual([])
+    expect(note).toMatchObject({ kind: 'joined-at-end', connectors: ['e1', 'e2'], shapes: ['counter'] })
+    expect(note.message).toMatch(/^Connector e1 \(.*\) comes to "Counter" \(counter\) along the line on which e2 \(.*\) leaves it, for 140 units, so the two read as one\. Send /)
+    expect(notes(send(doc, [said(note)!]))).toEqual([])
+    // Without its arrowhead it is one of two lines that share a stretch from the counter.
+    expect(notes(send(doc, [{ op: 'updateConnector', connector: 'e1', style: { arrowEnd: 'none' } }]))).toEqual([])
+  })
+
+  it('is what no other cure brings about: the turn that is said lays neither along the line of a third', () => {
+    const doc = made([
+      ...crumbs(),
+      box('shelf', 'Shelf', 100, -400),
+      { op: 'connect', id: 'e3', from: 'counter', to: 'shelf', fromSide: 'e', toSide: 's', waypoints: [{ x: 480, z: 0 }, { x: 480, z: -68 }, { x: 100, z: -68 }] },
+    ])
+    const [note] = notes(doc)
+    expect(note).toMatchObject({ kind: 'joined-at-end', connectors: ['e1', 'e2'] })
+    expect(notes(send(doc, [said(note)!]))).toEqual([])
+    expect(notes(send(doc, [{ op: 'updateConnector', connector: 'e1', toSide: 'n' }]))).toMatchObject([{ kind: 'joined-at-end', connectors: ['e1', 'e3'] }])
+  })
+})
+
 it('is nothing to fix: it stands among what is noted, and the check counts no finding for it', () => {
   const doc = made(crumbs())
   const report = checkReport(doc)

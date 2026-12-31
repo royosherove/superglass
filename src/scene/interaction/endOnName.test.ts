@@ -112,6 +112,17 @@ describe('a connector of the Connector tool', () => {
     expect(lines()).toEqual(['till>workshop'])
   })
 
+  it('joins the selected shape by its name that has moved, where no other shape is under that name', () => {
+    came = ['repairs']
+    useUI.setState({ selection: { nodeIds: ['repairs'], edgeIds: [] } })
+    draw(PLATES.repairs)
+    expect(lines()).toEqual(['till>repairs'])
+    takeBack()
+    takeBack = sayNamesUnderPoint((_, answers) => (answers('repairs', true) ? 'repairs' : null))
+    draw([420, 200])
+    expect(lines()).toEqual(['till>repairs', 'till>parts'])
+  })
+
   it('joins the shape whose name lies under it on the layer', () => {
     takeBack()
     draw(lyingName('repairs'))

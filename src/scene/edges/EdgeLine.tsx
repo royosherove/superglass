@@ -10,9 +10,10 @@ import { glowPaint, glowWidth, haloPaint, haloStrength, haloWidth, paintGlow, pa
 import type { LineRamp } from './layout'
 import { setChevrons, setPiecesAfter, setPiecesBefore, setPixelSize, setRamp, setRoundDots, setSquareJoints, setTwoLines, tuneLineMaterial } from './lineMaterial'
 import type { EdgeLineMaterial, EdgeLineObject } from './lineMaterial'
-import { drawnDashes, TIE_BAR, TIE_CHEVRON, TIE_DOT, TIE_HEAD, TIE_PX, tieDashes, tieEndRoom, tieWidth, twoLinesNow } from './look'
+import { drawnDashes, eachOfTwo, TIE_BAR, TIE_CHEVRON, TIE_DOT, TIE_HEAD, TIE_PX, tieDashes, tieEndRoom, tieWidth, twoLinesNow } from './look'
 import type { DashPattern, TwoLines } from './look'
 import { marchedInto } from './march'
+import { dashesInPicture, pictureDot, widthInPicture } from './pictureLine'
 import { legsOfWay, linesGlow, noteTieLegs, shortLastLeg } from './run'
 import type { EdgeTie } from './run'
 import { worldPerPixel } from './screen'
@@ -735,9 +736,15 @@ export function EdgeLine({
     const lit = glow()
     if (!paintTint(object.material, paint.base, tint())) paintGlow(object.material, paint, lit)
     const pixel = worldPerPixel(camera, size.height, anchor)
-    const one = Math.max(width, least * pixel)
+    const onStage = Math.max(width, least * pixel)
+    // In a picture that draws the stage smaller the line is at the least one pixel of that picture (pictureLine.ts).
+    const dot = pictureDot(camera, () => segments)
+    const one = widthInPicture(onStage, dot)
     // Two lines are one line as wide as the pair with its middle left out; lit, the gap grows with the line.
-    const pairNow = pair && twoLinesNow(pair, one, pixel)
+    const pairOnStage = pair && twoLinesNow(pair, one, pixel)
+    const held = one > onStage || (pairOnStage !== null && eachOfTwo(pairOnStage) < dot)
+    const seenAt = held ? dot : pixel
+    const pairNow = pair && held ? twoLinesNow(pair, one, dot) : pairOnStage
     const resting = pairNow ? pairNow.width : one
     const shown = glowWidth(resting, lit)
     object.material.linewidth = shown
@@ -759,10 +766,11 @@ export function EdgeLine({
         under.material.linewidth = haloWidth(shown, resting, pixel)
       }
     }
-    if (dash || pairNow) setPixelSize(object.material, pixel)
+    if (dash || pairNow) setPixelSize(object.material, seenAt)
     if (!dash) return
     // The marks of a pair are as long and as far apart as those of its one line.
-    const drawn = drawnDashes(dash, one, glowWidth(one, lit))
+    const laid = drawnDashes(dash, one, glowWidth(one, lit))
+    const drawn = held ? dashesInPicture(laid, dot) : laid
     object.material.dashSize = drawn.dash
     object.material.gapSize = drawn.gap
     // A pattern that begins further back is seen further on. A picture and a film, whose frames are stepped by

@@ -5,7 +5,7 @@ import { cfnTypesByName, cfnTypesByWords, namesCfnType, soughtCfnTypes } from '.
 import { AWS_CATEGORIES, AWS_CONCEPTS, AWS_RESOURCE_CONCEPTS, conceptById, conceptLook } from '../../model/defaults'
 import type { ConceptSpec } from '../../model/defaults'
 import { everydayWords, isPassedOver, keepsTheLead, searchLibrary } from './library'
-import type { IndexEntry, LibraryEntry, LibrarySearch } from './library'
+import type { BestBy, IndexEntry, LibraryEntry, LibrarySearch } from './library'
 import type { PickEntry } from './pick'
 
 /**
@@ -203,9 +203,12 @@ export function searchAws<T extends LibraryEntry>(entries: readonly T[], query: 
   if (services.length === entries.length || !saysMore(query)) return found
   const parts = searchEntries(entries.filter((entry) => resources.has(entry.id)), query)
   const all = [...found.entries, ...parts.entries]
-  if (parts.best < 0 || (found.entries.length > 0 && (!found.bestAsOne || parts.bestAsOne))) return { ...found, entries: all }
-  return { entries: all, best: found.entries.length + parts.best, bestAsOne: parts.bestAsOne }
+  if (parts.best < 0 || (found.entries.length > 0 && (!isAsOne(found.bestBy) || isAsOne(parts.bestBy)))) return { ...found, entries: all }
+  return { ...parts, entries: all, best: found.entries.length + parts.best }
 }
+
+/** Whether a closest match was found by words of its name typed as one. */
+const isAsOne = (by: BestBy | undefined): boolean => by === 'begun as one' || by === 'ended as one'
 
 /** What an entry is found by as its name: for a service that AWS renamed, the name it had and then its name of today, so the old name finds it as its name did. */
 function withNameBefore(entry: LibraryEntry): string {
@@ -232,7 +235,7 @@ function searchEntries<T extends LibraryEntry>(entries: readonly T[], query: str
   const matches = found.entries.flatMap((entry) => byId.get(entry.id) ?? [])
   // A short word, a label or a name typed whole beats every other match ("amazon q" is AWS Q, not AWS Q Developer).
   const exact = typedWhole(matches, query)
-  return exact >= 0 ? { entries: matches, best: exact } : { entries: matches, best: found.best, bestAsOne: found.bestAsOne }
+  return exact >= 0 ? { entries: matches, best: exact } : { ...found, entries: matches }
 }
 
 /** Position in `entries` of the AWS entry whose short word, label, name or name before AWS renamed it was typed whole, ignoring case and a leading "Amazon" or "AWS"; −1 when there is none. */
@@ -266,7 +269,8 @@ export function typedWhole(entries: readonly LibraryEntry[], query: string): num
  * nothing for rule 1 either: "kms" is the Key Management Service of AWS, though the name of Google Cloud KMS holds the word.
  *
  * A name whose words were typed as one, on either side, leads before no match that is found without that: "agentc" is Bedrock AgentCore, though it
- * begins Agent console typed as one.
+ * begins Agent console typed as one. Typed to its end it leads before one that is only called so: "autoscaling" is Auto Scaling, though people call
+ * Reliable endpoint so (`keepsTheLead` of ./library.ts).
  *
  * With nothing typed it is the catalogue alone.
  */
@@ -283,13 +287,13 @@ export function searchWithAws(catalogue: readonly LibraryEntry[], aws: readonly 
     const name = words(entry.name)
     return terms.every((term) => name.some((word) => word.startsWith(term)))
   })
-  const waits = own.best >= 0 && more.best >= 0 && ((!more.bestAsOne && isPassedOver(own.entries[own.best], typedAs)) || !keepsTheLead(own, more))
+  const waits = own.best >= 0 && more.best >= 0 && ((more.bestBy !== 'begun as one' && isPassedOver(own.entries[own.best], typedAs)) || !keepsTheLead(own, more))
   if (named && !waits) return { entries, best: own.best }
   // A resource icon typed whole takes no lead: the services stand first among AWS's matches, in the same order.
   const typed = typedWhole(more.entries.filter((entry) => !resources.has(entry.id)), query)
   if (typed >= 0) return { entries, best: after + typed }
-  if (own.best >= 0 && !waits) return { entries, best: own.best, bestAsOne: own.bestAsOne }
-  return more.best >= 0 ? { entries, best: after + more.best, bestAsOne: more.bestAsOne } : { entries, best: -1 }
+  if (own.best >= 0 && !waits) return { ...own, entries }
+  return more.best >= 0 ? { ...more, entries, best: after + more.best } : { entries, best: -1 }
 }
 
 /** How many resource types of AWS CloudFormation one search draws: a typing that finds more is told how many it left out. */
@@ -343,11 +347,11 @@ export function moreTypesLine(more: number): string {
 /**
  * A search's matches with the resource types the same typing found, which stand after them, and how many types
  * more it found. Whatever led keeps its lead: the first type leads only where nothing else was found, or nothing but
- * a name whose words were typed as one, and where AWS's own name of a type was typed, as in the list of commands.
+ * a name whose words were typed as one and only begun, and where AWS's own name of a type was typed, as in the list of commands.
  */
 export function withTypes<T extends LibraryEntry>(found: LibrarySearch<T>, types: TypesFound): LibrarySearch<T | AwsEntry> & { moreTypes: number } {
   if (types.entries.length === 0) return { ...found, moreTypes: 0 }
-  const leads = types.named || found.best < 0 || found.bestAsOne
+  const leads = types.named || found.best < 0 || found.bestBy === 'begun as one'
   return { entries: [...found.entries, ...types.entries], best: leads ? found.entries.length : found.best, moreTypes: types.more }
 }
 

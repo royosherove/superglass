@@ -300,6 +300,29 @@ describe('the commands "Arrange the shapes"', () => {
     expect(toasts()).toContain(ARRANGE_ALREADY)
   })
 
+  it('tidy the connectors of shapes that stand arranged, in one undo step, and leave the camera; the next press writes nothing', () => {
+    expect(runCommand(RIGHT)).toBe(true)
+    const { x, z } = position('c')!
+    // Over the far side of c and back: it runs through the shape.
+    useDoc.getState().apply((d) => {
+      d.edges.bc.waypoints = [{ x: x + 240, z }, { x: x + 240, z: z - 200 }]
+    })
+    const was = structuredClone(doc())
+    const [before, said, seen] = [steps(), toasts().length, camera.calls.length]
+    expect(runCommand(RIGHT)).toBe(true)
+    expect(steps()).toBe(before + 1)
+    expect(doc().nodes).toEqual(was.nodes)
+    expect(edge('bc').waypoints).toBeUndefined()
+    expect(toasts().slice(said)).toContain(`${ARRANGE_ALREADY} ${tidiedToast(1, 1, undo)}`)
+    expect(camera.calls.length).toBe(seen)
+
+    runCommand(RIGHT)
+    expect(steps()).toBe(before + 1)
+    expect(toasts().at(-1)).toBe(ARRANGE_ALREADY)
+    useDoc.getState().undo()
+    expect(doc()).toEqual(was)
+  })
+
   it('say what stays where fewer than two of the selected shapes can move, and write nothing', () => {
     useDoc.getState().apply((d) => {
       d.nodes.a.locked = true

@@ -12,7 +12,7 @@ const lit = (typed: string): string | undefined => {
   return found.entries[found.best]?.id
 }
 /** Whether what was typed finds the entry by more than the words of its name typed as one: such a match is lit before no other. */
-const isFoundAsItStands = (entry: LibraryEntry, typed: string): boolean => !searchLibrary([entry], typed).bestAsOne
+const isFoundAsItStands = (entry: LibraryEntry, typed: string): boolean => searchLibrary([entry], typed).bestBy?.endsWith('as one') !== true
 
 describe('a shape that came to a pack after the first set of that pack, in the Library', () => {
   it('is never lit where another shape that is not passed over matches, for every typing short of its whole name, its whole label and the word of its pack', () => {

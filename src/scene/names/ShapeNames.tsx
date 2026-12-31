@@ -18,7 +18,7 @@ import type { WorkspaceNames } from '../../model/linkedDiagram'
 import { shapeFacePicture } from '../../model/pictureFill'
 import { cornerDrawn, radiusDrawn } from '../../model/radiusWord'
 import { readSankeys } from '../../model/sankey'
-import type { ArchDocument, ID, NodeItem, ShapeFont, Size3 } from '../../model/types'
+import type { ArchDocument, ID, NodeItem, ShapeFont, Size3, Vec3 } from '../../model/types'
 import { wordsAreAll } from '../../model/wordsAreAll'
 import { titleOnTab, zoneFrame } from '../../model/zoneWords'
 import { selectionDrawn, shapeDrawnHovered, shapeDrawnSelected } from '../../store/canvasToolsHidden'
@@ -59,8 +59,8 @@ import { nodeThroughSheets, pointUnderFloor, underFloorOf } from '../stage/sheet
 import { surfacesKey } from '../stage/sheets/surface'
 import type { SheetsUI } from '../stage/sheets/surface'
 import { useGraphicsEpoch } from '../stageSurface'
-import { barTopSeen } from './barTop'
-import { connectorWords, hidingBodies } from './behindOnStage'
+import { barTopSeen, boxRound } from './barTop'
+import { connectorLines, connectorWords, hidingBodies } from './behindOnStage'
 import { nameAsDrawn, nameCounts, namesBegun, namesForEverything, namesOpeningHeld, namesOpeningOver, NOTHING_SAID, noteLines, noteNamesUnder, sayNamesArriving, sayNamesOnPlates, sayNamesUnderPoint, smallName, smallNames, smallNamesEpoch, stackAsked } from './index'
 import { lineHangs, namesComeFirst, NO_LINES_PLACED, placeLines } from './linesAfter'
 import type { LineAsk, LinesPlaced } from './linesAfter'
@@ -69,7 +69,8 @@ import { barredPlaces, barsAfter, barsAsLinesStand, barsBefore, drawingBegins, d
 import type { NameBars, StageStood } from './nameBars'
 import { readableName } from './firstLine'
 import { penSeedOfName } from './nameByPen'
-import { backAsSeen, barsByHand, sidesAsLaid } from './sideAsLaid'
+import { barsByHand, sidesAsLaid } from './sideAsLaid'
+import type { BarAsLaid } from './sideAsLaid'
 import { lineInRoom, lineUnderSaid, measuredLine, nameBlocks } from './nameLink'
 import type { MeasuredLine } from './nameLink'
 import { brandFontFor, loadNameFonts, measureName, monoFontsFor, pageHasMonoFace, paintName, plateOffset, plateOver, tabKey, tabReach } from './namePaint'
@@ -236,6 +237,8 @@ interface Named {
   behind: boolean
   /** It was small in the last drawing it was measured in: while the camera moves it turns back only from its floor and a quarter. */
   small: boolean
+  /** How high its letters are seen where it lies in its drawing, in pixels, as they were last measured; null before. */
+  own: number | null
   /** When it last lost its place, on the names' clock: it does not come again at the next fresh layout of that move. */
   leftAt: number
   /** The places it does not try again until the stage changes (`nameBars.ts`). */
@@ -580,6 +583,7 @@ function gather(doc: ArchDocument, links: WorkspaceNames, before: ReadonlyMap<ID
       size: 0,
       behind: was?.behind ?? false,
       small: was?.small ?? false,
+      own: null,
       leftAt: was?.leftAt ?? Number.NEGATIVE_INFINITY,
       bars: was?.bars ?? NO_BARS,
     })
@@ -932,14 +936,14 @@ function Names() {
       const named = namedRef.current.get(id)
       const put = named?.shown.put
       return named && put && named.shown.shown > 0 ? { place: put.place, box: put.box, size: named.size } : null
-    })
+    }, () => [...namedRef.current.values()].flatMap((named) => (named.own === null ? [] : [{ id: named.id, onPlate: named.shown.put !== null && named.shown.shown > 0, high: named.shown.put !== null && named.shown.shown > 0 ? named.size : named.own }])))
     const takeBackUnder = sayNamesUnderPoint((at, answers) => {
       let found: Named | null = null
       for (const named of namedRef.current.values()) {
         const { plate, words, shown } = named
         if (!plate?.mesh.visible || !words || !shown.put || !(shown.shown > 0) || !(plate.mesh.userData.strength > 0)) continue
         // Of two plates that meet, the one that is drawn over the other.
-        if ((!found || named.index > found.index) && onPlate(at, shown.put.box, words) && answers(named.id, shown.put.hand && shown.put.place !== named.home && !useUI.getState().selection.nodeIds.includes(named.id))) found = named
+        if ((!found || named.index > found.index) && onPlate(at, shown.put.box, words) && answers(named.id, shown.put.hand && shown.put.place !== named.home)) found = named
       }
       return found?.id ?? null
     })
@@ -1193,9 +1197,9 @@ function Names() {
     const ranks: Array<NameRank & { ask: NameAsk }> = []
     /** In a picture: the names that are large enough on their tags, each with what it is asked with should its tag give way. */
     const onTags: Array<{ id: ID; shape: Box; tag: Box; rank: NameRank & { ask: NameAsk } }> = []
-    // The bars of a Sankey that stand by hand, and how far from each the layout lays it, as it is seen.
+    // The bars of a Sankey that stand by hand, and each as it would be seen where the layout lays it.
     const byHand = barsByHand(doc)
-    const back = new Map<ID, Pt>()
+    const barsLaid = new Map<ID, BarAsLaid>()
     const waits: Array<{ id: ID; sign: NonNullable<ReturnType<typeof stationLook>['wait']> }> = []
     const signs: NameSign[] = []
     const lines: Array<{ id: ID | null; box: Box }> = []
@@ -1219,6 +1223,29 @@ function Names() {
       other.setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(Math.hypot(root.matrixWorld.elements[0], root.matrixWorld.elements[1], root.matrixWorld.elements[2]))
       point.add(other).project(camera)
       return Math.hypot((point.x * 0.5 + 0.5) * width - at.x, (0.5 - point.y * 0.5) * height - at.y)
+    }
+    /** The block that a shape fills from `base` to `top`, as it is seen where it stands at `at`: its box, its corners on the ground and those at its top. Null where a corner is behind the camera. */
+    const bodySeen = (node: NodeItem, at: { x: number; z: number }, base: number, top: number): { box: Box; corners: Pt[]; crown: Pt[] } | null => {
+      const halfWide = node.size.width / 2
+      const halfDeep = node.size.depth / 2
+      const corners: Pt[] = []
+      const crown: Pt[] = []
+      // North-west, north-east, south-east, south-west: on the ground, then raised to its standing height.
+      for (const y of top > base ? [base, top] : [base]) {
+        for (const [dx, dz] of [
+          [-halfWide, -halfDeep],
+          [halfWide, -halfDeep],
+          [halfWide, halfDeep],
+          [-halfWide, halfDeep],
+        ]) {
+          const turned = rotateLocal(node, dx, dz)
+          const corner = seenAt(point.set(at.x + turned.x, y, at.z + turned.z), root, camera, width, height)
+          if (!corner) return null
+          if (y === base) corners.push(corner)
+          if (y === top) crown.push(corner)
+        }
+      }
+      return { box: boxRound([...corners, ...crown]), corners, crown }
     }
     /** The mark of a zone that opens a diagram as it is drawn at the height `y` and seen: grown where the view is far out. Undefined where it is behind the camera. */
     const markSeen = (node: NodeItem, y: number): Box | undefined => {
@@ -1275,47 +1302,19 @@ function Names() {
       const base = drawnBaseY(doc, node, wallAt.current)
       bases.set(id, base)
       const top = base + nodeStandingHeight(node)
-      const halfWide = node.size.width / 2
-      const halfDeep = node.size.depth / 2
-      let minX = Number.POSITIVE_INFINITY
-      let maxX = Number.NEGATIVE_INFINITY
-      let minY = Number.POSITIVE_INFINITY
-      let maxY = Number.NEGATIVE_INFINITY
-      let behind = false
-      const corners: Pt[] = []
-      const crown: Pt[] = []
-      // North-west, north-east, south-east, south-west: on the ground, then raised to its standing height.
-      for (const y of top > base ? [base, top] : [base]) {
-        for (const [dx, dz] of [
-          [-halfWide, -halfDeep],
-          [halfWide, -halfDeep],
-          [halfWide, halfDeep],
-          [-halfWide, halfDeep],
-        ]) {
-          const turned = rotateLocal(node, dx, dz)
-          const at = seenAt(point.set(node.position.x + turned.x, y, node.position.z + turned.z), root, camera, width, height)
-          if (!at) {
-            behind = true
-            continue
-          }
-          if (y === base) corners.push(at)
-          if (y === top) crown.push(at)
-          minX = Math.min(minX, at.x)
-          maxX = Math.max(maxX, at.x)
-          minY = Math.min(minY, at.y)
-          maxY = Math.max(maxY, at.y)
-        }
-      }
-      if (behind) continue
-      const box: Box = { x: minX, y: minY, width: maxX - minX, height: maxY - minY }
+      const body = bodySeen(node, node.position, base, top)
+      if (!body) continue
+      const { box, corners, crown } = body
       const zone = node.kind === 'zone'
       if (!zone) shapes.push({ id, box, body: in3d && node.kind !== 'text' ? [...corners, ...crown] : undefined })
       const block = wordsStanding(node, labelsOf(node))
       const stood = block && standingSeen(point.set(node.position.x, base + block.foot, node.position.z), block, root, camera, width, height)
       if (stood) wordsStand.set(id, stood)
-      const laidBack = byHand.back.get(id)
-      const seenBack = laidBack && backAsSeen(node.position, laidBack, (x, z) => seenAt(point.set(x, base, z), root, camera, width, height))
-      if (seenBack) back.set(id, seenBack)
+      const back = byHand.back.get(id)
+      const laidAt = back && { x: node.position.x + back.x, z: node.position.z + back.z }
+      const bodyLaid = laidAt && bodySeen(node, laidAt, base, top)
+      const barLaid: BarAsLaid | null | undefined = bodyLaid && { box: bodyLaid.box, body: in3d ? [...bodyLaid.corners, ...bodyLaid.crown] : undefined, shape: barTopSeen(sankeys, id, bodyLaid.crown) ?? bodyLaid.box }
+      if (barLaid) barsLaid.set(id, barLaid)
       if (look.wait) {
         waits.push({ id, sign: look.wait })
         const sign = signPlace(id)
@@ -1350,6 +1349,7 @@ function Names() {
       const own = ownSize(small.drawnAt, { facing, seen: small.lies ? across : facing })
       // At rest the plain test. While the camera moves a name turns small only a quarter of a pixel under its
       // floor and turns back only a quarter over it: no flutter at the edge.
+      named.own = own
       named.small = isSmall(own, small.drawnAt, seen.moving ? { was: named.small } : undefined)
       // A single picture has no other view to read a text or a note in: a name that is large enough on its tag is
       // held ready there, to be asked as a small one is where the tag would cover such words (`tagsOverWords`, below).
@@ -1420,6 +1420,7 @@ function Names() {
         onTwoLines: named.two ? { width: named.two.width, height: named.two.height, stands: named.onTwo && !byTheOrder ? named.place : null, home: named.homeOnTwo } : undefined,
         left: seen.moving && now - named.leftAt < NAME_REFRESH,
       }
+      if (barLaid && laidAt && ask.top !== undefined) barLaid.top = seenAt(point.set(laidAt.x + lying.x, lyingY, laidAt.z + lying.z), root, camera, width, height)?.y
       named.spot = seenAt(point.set(node.position.x, base, node.position.z), root, camera, width, height)
       // A sheet made three quarters solid shows the shapes under it at a quarter of their strength: their names too.
       named.through = nodeThroughSheets(doc, node)
@@ -1445,7 +1446,9 @@ function Names() {
     const anyBehind = ranks.some((rank) => rank.ask.behind)
     // In 3D a name keeps clear of the words of the connectors, at rest and where one comes: one that stands keeps its place while the view turns.
     const looking = ranks.length > 0 && (!seen.moving || seen.refresh)
-    const words = in3d && looking ? connectorWords(doc, (at) => seenAt(point.set(at.x, at.y, at.z), root, camera, width, height), unitSeen) : undefined
+    // In a flat picture it keeps clear of their lines: there it may stand beside its shape, where another shape's connector runs.
+    const seenOnStage = (at: Vec3) => seenAt(point.set(at.x, at.y, at.z), root, camera, width, height)
+    const words = !looking ? undefined : in3d ? connectorWords(doc, seenOnStage, unitSeen) : picture ? connectorLines(doc, seenOnStage) : undefined
     // Every text and note that this drawing shows: a name laid over one would hide its words. The name of a shape that stands on one may lie on it.
     const notes = textAndNoteBoxes(shapes, doc.nodes, wordsStand)
     // And so would a tag: the names whose tag meets such words are asked with the small ones, and where one finds
@@ -1592,8 +1595,8 @@ function Names() {
     for (const id of lentBefore) lent.add(id)
     // A bar of a Sankey stands by hand: the names of its Sankey begin with the side they have in the drawing as
     // laid. Not while the camera moves, where no name comes; in a long move the names that come are laid so too.
-    if (back.size > 0 && (!seen.moving || seen.refresh)) {
-      const sides = sidesAsLaid(ranks, stage, back, byHand.bars, { beats, stack, lent })
+    if (barsLaid.size > 0 && (!seen.moving || seen.refresh)) {
+      const sides = sidesAsLaid(ranks, stage, barsLaid, byHand.bars, { beats, stack, lent })
       for (const ask of asks) ask.asLaid = sides.get(ask.id)
     }
     // Nothing is kept and a person has a shape or a connector in hand (the interface was changed, or a diagram

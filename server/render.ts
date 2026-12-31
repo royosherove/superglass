@@ -6,8 +6,8 @@ import { CLEAREST } from '../src/api/clearestView'
 import { placeInLine, REQUEST_SECONDS } from '../src/api/inTurn'
 import { PICTURE_MOST } from '../src/api/pictureNames'
 import { poseOfCamera } from '../src/api/fittedScale'
-import { smallNamesSaid } from '../src/api/smallNames'
-import type { NamesPictured } from '../src/api/smallNames'
+import { everyNameSmallSaid, namesDrawn, smallNamesSaid, withoutPlated } from '../src/api/smallNames'
+import type { NameDrawnHigh, NamesPictured } from '../src/api/smallNames'
 import { smallWordsSaid } from '../src/api/smallWords'
 import { definitionFileOf, saidWithFile } from '../src/api/definitionFile'
 import { AskedError, insideAsked, insideNamed, MAIN_DIAGRAM } from '../src/api/asked'
@@ -63,7 +63,7 @@ import { cameraTaken } from './clearestCamera'
 import { cameraRead, inTheWordsSent } from './cameraRead'
 import type { CameraTaken } from './clearestCamera'
 import { optionsUnused, pictureOptionsUnused } from './optionsUnused'
-import { cameraDrawsFile, drawnFlat, isFlatView, isLabelsAsked, isProjection, layerNamesForPage, LAYERS_APART_IS_FLAT, namesForPage, PROJECTION_NEEDS_A_CAMERA, projectionForPage, withLabelsAsked, withLayersApart } from './pictureNames'
+import { cameraDrawsFile, drawnFlat, isFlatView, isLabelsAsked, isProjection, layerNamesDrawn, layerNamesForPage, LAYERS_APART_IS_FLAT, namesForPage, PROJECTION_NEEDS_A_CAMERA, projectionForPage, withLabelsAsked, withLayersApart } from './pictureNames'
 import type { LabelsAsked } from './pictureNames'
 import { DOCUMENT_VISITS_AT_MOST, documentRefused, OUTGREW } from '../src/api/document/asks'
 import { designDocument } from '../src/api/document/build'
@@ -1420,8 +1420,11 @@ function viewAsked(root: ArchDocument, options: ExportRequestOptions): Parameter
 export const PARTS_OF_A_PICTURE = '"options.shapes" or "options.layer"'
 
 /** The size of a picture that is fitted to what it shows, and the stage that it is taken of; null for any other file. */
-function sizeOfFitted(format: ExportFormat, options: ExportRequestOptions, bytes: Uint8Array): NamesPictured | null {
-  const size = PICTURES.includes(format) && (options.framing ?? 'fit') === 'fit' ? pictureSize(bytes) : null
+const sizeOfFitted = (format: ExportFormat, options: ExportRequestOptions, bytes: Uint8Array): NamesPictured | null => ((options.framing ?? 'fit') === 'fit' ? sizeOfPicture(format, options, bytes) : null)
+
+/** The same of a picture in any frame. */
+function sizeOfPicture(format: ExportFormat, options: ExportRequestOptions, bytes: Uint8Array): NamesPictured | null {
+  const size = PICTURES.includes(format) ? pictureSize(bytes) : null
   return size && { ...size, most: STAGE_SIZE.most, stage: stageSize(options.viewport), layerNames: options.layerNames !== false, parts: PARTS_OF_A_PICTURE }
 }
 
@@ -1443,10 +1446,17 @@ function smallWordsIn(doc: ArchDocument, format: ExportFormat, options: ExportRe
   return smallWordsSaid(view, { ...size, flat, ...(pose ? { pose } : {}) })
 }
 
-/** What is said of the names of shapes that a 3D picture of the whole diagram draws too small to read, or null: those that were found from where its camera stands. */
-function smallNamesOf(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, bytes: Uint8Array, names: CameraTaken['names']): string | null {
-  const size = names && sizeOfFitted(format, options, bytes)
-  return names && size ? (smallNamesSaid(doc, names, size)?.message ?? null) : null
+/**
+ * What is said of the names of shapes that a picture draws too small to read, or null. Where all of them are, flat or in
+ * 3D, that alone. Else in 3D those that were found from where its camera stands, less those that the page has on a plate
+ * (`drawn`): it lays the names out in the frame of the file, and what was reckoned has the frame of its stage.
+ */
+function smallNamesOf(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, bytes: Uint8Array, names: CameraTaken['names'], drawn: readonly NameDrawnHigh[] | null): string | null {
+  const picture = drawn && sizeOfPicture(format, options, bytes)
+  const every = drawn && picture && everyNameSmallSaid(drawn, picture)
+  if (every || !names) return every
+  const size = sizeOfFitted(format, options, bytes)
+  return size && (smallNamesSaid(doc, drawn ? withoutPlated(names, drawn) : names, size)?.message ?? null)
 }
 
 /** The drawing with its layers apart in this file, or not, as `options.layersApart` asks; as it says itself where nothing is asked. @throws ExportError where that is no word of the two, or the file is not flat */
@@ -1640,9 +1650,17 @@ interface PageApp {
     filmOfKeptRecording?: { (take: string, kind: string): Promise<Blob>; (take: string, kind: string, ticks: readonly string[]): Promise<{ film: Blob; notRecorded: unknown }> }
     /** The ticks that the film of a kept recording takes: there in a build that takes ticks. */
     FILM_TICKS?: unknown
+    /** How high the names of the picture that was taken last are, each with whether a plate shows it: there in a build that says it. */
+    namesInPicture?: () => unknown
     /** The film of a script that the page acts itself, step by step: there in a build that films one. */
     filmOfScript?: (script: TakeScript, kind: string) => Promise<Blob>
   }
+}
+
+/** What the page says of a file besides its bytes. */
+interface PageSaid {
+  /** The names of a picture; null where the file is none, or a build from before it did not say. */
+  names: NameDrawnHigh[] | null
 }
 
 interface PageJob {
@@ -1683,7 +1701,7 @@ interface PageJob {
  * Runs inside the page. Self-contained on purpose: Playwright sends this function to the browser as text, so
  * it can use nothing from this module.
  */
-async function exportInPage(job: PageJob): Promise<{ base64: string; waitedOut: boolean; notRecorded?: unknown } | { refused: PageRefusal }> {
+async function exportInPage(job: PageJob): Promise<{ base64: string; waitedOut: boolean; notRecorded?: unknown; names?: unknown } | { refused: PageRefusal }> {
   // The app's handle: a page of an older build has it under its earlier name only.
   const held = window as unknown as Record<string, PageApp | undefined>
   const app = (held.__app ?? held.__arch3d)!
@@ -1812,7 +1830,11 @@ async function exportInPage(job: PageJob): Promise<{ base64: string; waitedOut: 
   const taken = ticks === undefined ? [] : ticksTaken()
   const takesTick = (tick: string): boolean => taken.includes(tick)
   let notRecorded: unknown
-  if (take === undefined && script === undefined) blob = (await exportApi.exportDiagram(job.format, job.options)).blob
+  let names: unknown
+  if (take === undefined && script === undefined) {
+    blob = (await exportApi.exportDiagram(job.format, job.options)).blob
+    names = exportApi.namesInPicture?.()
+  }
   else {
     // A build from before the film that is asked would hand back the clip of the diagram, and nobody would be told.
     if (script !== undefined && !exportApi.filmOfScript) throw old('film a script')
@@ -1835,7 +1857,7 @@ async function exportInPage(job: PageJob): Promise<{ base64: string; waitedOut: 
   const bytes = new Uint8Array(await blob.arrayBuffer())
   let binary = ''
   for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  return { base64: btoa(binary), waitedOut, notRecorded }
+  return { base64: btoa(binary), waitedOut, notRecorded, names }
 }
 
 export interface ExporterOptions {
@@ -2043,10 +2065,11 @@ export class Exporter {
       const bytes = await this.inNode(doc, format, options, ready.apartTook)
       return { bytes, mime, filename, renderer: 'node', ...saying(toldWith) }
     }
-    const rendered = await this.inBrowser(doc, format, options, focus.size > 0 ? [...focus] : null, run, only?.ids ?? null, recording ?? null, gone)
+    const page: PageSaid = { names: null }
+    const rendered = await this.inBrowser(doc, format, options, focus.size > 0 ? [...focus] : null, run, only?.ids ?? null, recording ?? null, page, gone)
     // What the film does not show of what was asked is known only once the page has read the recording: its sentence stands last.
     const notShown = recording && 'take' in recording ? notInVideo(recording.notRecorded) : []
-    const small = what === 'diagram' && given === undefined ? [smallNamesOf(doc, format, options, rendered, camera.names), smallWordsIn(doc, format, options, rendered, only?.ids)].filter((one) => one !== null) : []
+    const small = what === 'diagram' && given === undefined ? [smallNamesOf(doc, format, options, rendered, camera.names, page.names), smallWordsIn(doc, format, options, rendered, only?.ids)].filter((one) => one !== null) : []
     return { bytes: rendered, mime, filename, renderer: 'browser', ...saying([...toldWith, ...notShown, ...small]), ...(only ? { only: only.shown } : {}), ...(camera.said === undefined ? {} : { camera: camera.said }), ...(camera.seenFrom === undefined ? {} : { seenFrom: camera.seenFrom }) }
   }
 
@@ -2229,15 +2252,15 @@ export class Exporter {
     await started.then((browser) => browser.close()).catch(() => undefined)
   }
 
-  private inBrowser(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, focus: string[] | null, run: PageJob['run'], only: string[] | null, recording: RecordingFilmed | null, gone?: () => boolean): Promise<Uint8Array> {
+  private inBrowser(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, focus: string[] | null, run: PageJob['run'], only: string[] | null, recording: RecordingFilmed | null, said: PageSaid, gone?: () => boolean): Promise<Uint8Array> {
     return this.line.run(PICTURES.includes(format) && !isSlow(format, options), () =>
-      this.render(doc, format, options, focus, run, only, recording, gone).catch((error: unknown) => {
+      this.render(doc, format, options, focus, run, only, recording, said, gone).catch((error: unknown) => {
         throw isClosed(error) ? browserClosed(format, doc.name) : error
       }),
     )
   }
 
-  private async render(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, focus: string[] | null, run: PageJob['run'], only: string[] | null, recording: RecordingFilmed | null, gone?: () => boolean): Promise<Uint8Array> {
+  private async render(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, focus: string[] | null, run: PageJob['run'], only: string[] | null, recording: RecordingFilmed | null, said: PageSaid, gone?: () => boolean): Promise<Uint8Array> {
     const appUrl = this.appUrl()
     if (!appUrl) {
       throw new ExportError(`A ${format} export is rendered by the web app, which has not been built yet. Run "npm run build" and try again.`, 503)
@@ -2264,7 +2287,9 @@ export class Exporter {
     // The ticks of the film of a kept recording go to the page in the job as well.
     const besideTicks = Object.fromEntries(Object.entries(passed).filter(([key]) => !FILM_TICK_NAMES.some((tick) => tick === key)))
     const kept = recording && 'take' in recording ? recording : null
-    const exportOptions: Record<string, unknown> = { framing: focus ? 'view' : 'fit', ...(recording === null ? passed : 'script' in recording ? besideScript : besideTicks), ...frame, layerIds: layersAsked(doc, options) }
+    // One of a layer is fitted to all that it has where the name of the layer is drawn: the name stands beside the shapes, and the camera looks at those alone.
+    const named = options.layer !== undefined && options.shapes === undefined && [...PICTURES, 'pdf', 'pptx'].includes(format) && layerNamesDrawn(options.layerNames, { mode, camera: view, views: doc.views }, doc)
+    const exportOptions: Record<string, unknown> = { framing: focus && !named ? 'view' : 'fit', ...(recording === null ? passed : 'script' in recording ? besideScript : besideTicks), ...frame, layerIds: layersAsked(doc, options) }
 
     // Its asker went while it waited its turn: no browser, no context and no page for it.
     if (gone?.()) throw askerGone()
@@ -2321,6 +2346,7 @@ export class Exporter {
         if ('refused' in result) throw refusedByPage(format, result.refused)
         if (result.waitedOut) console.error(waitedOutSaid(format))
         if (kept?.ticks) kept.notRecorded = ticksNotRecorded(kept.ticks, result.notRecorded)
+        said.names = namesDrawn(result.names)
         return new Uint8Array(Buffer.from(result.base64, 'base64'))
       } catch (error) {
         if (error instanceof ExportError || isClosed(error)) throw error

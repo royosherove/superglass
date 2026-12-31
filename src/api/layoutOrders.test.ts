@@ -178,7 +178,7 @@ describe('the search for fewer crossings', () => {
    * A layout of one line of units whose count is made up: `of` says it of the line as it then stands. What is laid
    * out again stands. `stays`: the drawing stands as a layout left it, with its units from last to first.
    */
-  function search(line: readonly ID[], of: (line: string) => { crossings: number; toFix?: number }, workAtMost = ORDERS_WORK_AT_MOST, stays = false) {
+  function search(line: readonly ID[], of: (line: string) => { crossings: number; toFix?: number }, workAtMost = ORDERS_WORK_AT_MOST, stays = false, goesOn?: boolean) {
     const counted: string[] = []
     let told = 0
     const best = fewestCrossings(
@@ -200,6 +200,7 @@ describe('the search for fewer crossings', () => {
           return of(now).crossings
         },
         toFix: (arranged) => of((arranged as ArchDocument).name).toFix ?? 0,
+        ...(goesOn !== undefined && { goesOn: () => goesOn }),
       },
     )
     return { counted, told, end: (best.content as ArchDocument).name }
@@ -230,6 +231,19 @@ describe('the search for fewer crossings', () => {
     const { counted, told } = search([...'zyxwvut'], (line) => ({ crossings: 1 + against(line) }), 500_000)
     expect(counted.length).toBeLessThanOrEqual(6)
     expect(told).toBe(counted.length * 100_000)
+  })
+
+  it('gets further within the same bound where it goes on behind a gain, and comes to the first pairs again', () => {
+    const of = (line: string) => ({ crossings: against(line) })
+    const [anew, on] = [false, true].map((goesOn) => search([...'badcfehg'], of, 3_500_000, false, goesOn))
+    expect(against(on.end)).toBeLessThan(against(anew.end))
+    expect(search([...'cab'], of, undefined, false, true).end).toBe('abc')
+  })
+
+  it('begins at the order that stands where that crosses less, in a drawing whose tries go on behind a gain', () => {
+    const of = (line: string) => ({ crossings: 1 + against(line) })
+    expect(search([...'hgfedcba'], of, 300_000, false, true).end).toBe('abcdefgh')
+    expect(search([...'hgfedcba'], of, 300_000).end).not.toBe('abcdefgh')
   })
 
   it('counts nothing where the bound has no room for two counts of the drawing', () => {

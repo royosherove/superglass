@@ -93,7 +93,8 @@ const STILL_LEADS: Readonly<Record<string, string>> = {
   counts: c('cloudflare-ai-gateway'),
   version: 'file.saveAs',
   attribute: c('aws-res-dynamodb-attribute'),
-  structure: c('aws-infrastructure-composer'),
+  // An everyday word of the Schema: it stands above a service that only has the letters, inside “infrastructure”.
+  structure: c('data-parts-schema'),
   definition: c('abstract-definition'),
   scan: c('security-scan'),
   ttl: 'layer.tick',

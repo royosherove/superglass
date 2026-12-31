@@ -158,21 +158,21 @@ const WHOLE_NAMES = [
 // “load balancer”: API gateway led by its everyday words, and in Basic of the classic UI Azure Load Balancer, whose label it is.
 const LOAD_BALANCER = moved('load balancer', c('gateway'), 'load-balancer')
 const LOAD_BALANCER_IN_BASIC = moved('load balancer', c('azure-load-balancer'), 'load-balancer')
-// “rack”: its letters inside “trackpad” found a setting of the pointer. After “/” the begun name takes the row from a command, so no line says it there.
-const RACK = moved('rack', 'settings.scrollByDevice', 'rack')
+// “rack” is a word of the name AWS Outposts rack, which led for it.
+const RACK = moved('rack', c('aws-outposts-rack'), 'rack')
 // ON THE WAY TO “load balancer”, in Basic alone: Azure Load Balancer led for “load ba”, and the shape of the pack, whose name begins so, stands before it.
 const LOAD_BA = moved('load ba', c('azure-load-balancer'), 'load-balancer')
 
 /** What is said of each of the eight lists, in the order of `LISTS`. */
 const SAID_OF: readonly (readonly string[])[] = [
   [...WHOLE_NAMES, LOAD_BALANCER, RACK],
-  [...WHOLE_NAMES, LOAD_BALANCER],
-  [...WHOLE_NAMES, LOAD_BALANCER_IN_BASIC, RACK, LOAD_BA],
-  [...WHOLE_NAMES, LOAD_BALANCER_IN_BASIC],
   [...WHOLE_NAMES, LOAD_BALANCER, RACK],
-  [...WHOLE_NAMES, LOAD_BALANCER],
+  [...WHOLE_NAMES, LOAD_BALANCER_IN_BASIC, RACK, LOAD_BA],
+  [...WHOLE_NAMES, LOAD_BALANCER_IN_BASIC, RACK],
+  [...WHOLE_NAMES, LOAD_BALANCER, RACK],
+  [...WHOLE_NAMES, LOAD_BALANCER, RACK],
   [...WHOLE_NAMES, LOAD_BALANCER, RACK, LOAD_BA],
-  [...WHOLE_NAMES, LOAD_BALANCER, LOAD_BA],
+  [...WHOLE_NAMES, LOAD_BALANCER, RACK, LOAD_BA],
 ]
 
 describe('the list of commands with the pack “Network”', () => {

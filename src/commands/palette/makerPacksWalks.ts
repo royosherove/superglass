@@ -102,7 +102,9 @@ const PRIVATE_L = `private l: ${c('cloud-virtual-network')} -> ${c('azure-privat
 /** ON THE WAY TO “private link”, where AWS PrivateLink led, found by its begun name and letters inside it; the whole label leads to AWS PrivateLink as before. */
 const PRIVATE_LI = `private li: ${c('aws-privatelink')} -> ${c('azure-private-link')}`
 /** ON THE WAY TO “entra id”, where AWS Partner Central led, found by letters inside a word. */
-const ENTRA = ['entra', 'entra i'].map((typed) => `${typed}: ${c('aws-partner-central')} -> ${c('azure-entra-id')}`)
+const ENTRA = [`entra i: ${c('aws-partner-central')} -> ${c('azure-entra-id')}`]
+/** The last word of the name Google Cloud IAM, in Basic of the classic UI, which does not read the short name of a service of AWS as its name. */
+const IAM_IN_BASIC = `iam: ${c('aws-identity-and-access-management')} -> ${c('gcp-identity-and-access-management')}`
 /** ON THE WAY TO “foundry”, where Amazon Nova led, found by a begun word of its hint; “fo” leads as it did. */
 const FOU = ['fou', 'foun'].map((typed) => `${typed}: ${c('aws-nova')} -> ${c('azure-foundry')}`)
 /** ON THE WAY TO “foundry”, where AWS Continuum web app led, found by a word of its hint. */
@@ -113,7 +115,7 @@ const APPL = `appl: ${c('aws-application-auto-scaling')} -> ${c('azure-applicati
 /** What is said of each list, opened by “/” or by any other door: the typings that lead to a shape of a maker's pack where another row led, each with what led. */
 const SAID_OF: Record<string, readonly string[]> = {
   'full B0': [APPL, ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, CLOUD_VPC, DATA_FACTORY, DATABASE_FOR_P, DDO, DN, ...ENTRA, ...FOU, FOUND, KU, KUBERNETES_EN, NETWORK_INT, PRIVATE_L, PRIVATE_LI, SPECT, ...VPN_GATEWAY, WAN, WORKERS, WORKERS_A],
-  'full BASIC': [APPL, ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, CLOUD_VPC, DATA_FACTORY, DATABASE_FOR_P_IN_BASIC, DDO, DN, ...ENTRA, ...FOU, FOUND, LOAD_BA, ...LOAD_BALANCER, NETWORK_INT, PRIVATE_L, PRIVATE_LI, SPECT, ...VPN_GATEWAY, WAN],
+  'full BASIC': [APPL, ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, CLOUD_VPC, DATA_FACTORY, DATABASE_FOR_P_IN_BASIC, DDO, DN, ...ENTRA, ...FOU, FOUND, IAM_IN_BASIC, LOAD_BA, ...LOAD_BALANCER, NETWORK_INT, PRIVATE_L, PRIVATE_LI, SPECT, ...VPN_GATEWAY, WAN],
   'lean B0': [APPL, ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, CLOUD_VPC, DATA_FACTORY, DATABASE_FOR_P, DDO, DN, ...ENTRA, ...FOU, FOUND, KU, KUBERNETES_EN, NETWORK_INT, PRIVATE_L, PRIVATE_LI, SPECT, ...VPN_GATEWAY, WAN, WORKERS, WORKERS_A],
   'lean BASIC': [APPL, ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, CLOUD_VPC, DATA_FACTORY, DATABASE_FOR_P, DDO, DN, ...ENTRA, ...FOU, FOUND, KUBERNETES_EN, LOAD_BA, NETWORK_INT, PRIVATE_L, PRIVATE_LI, SPECT, ...VPN_GATEWAY, WAN, WORKERS, WORKERS_A],
 }
@@ -130,7 +132,8 @@ const STILL_LEADS: Record<string, string> = {
   function: c('function'),
   lambda: c('aws-lambda'),
   gateway: c('llm-gateway'),
-  kv: c('kiro-vscode'),
+  // The last word of the name Cloudflare KV: it stands above “Kiro for VS Code”, which only has the letters.
+  kv: c('cloudflare-kv'),
   tunnel: c('aws-site-to-site-vpn'),
   'load balancing': c('aws-elastic-load-balancing'),
   service: c('service'),
@@ -152,10 +155,12 @@ const STILL_LEADS: Record<string, string> = {
   machine: c('computer'),
   bots: c('aws-lex'),
   management: c('aws-management-console'),
-  'bot management': c('aws-chatbot'),
+  'bot management': c('cloudflare-bot-management'),
   shield: c('aws-shield'),
-  ssl: 'select.left',
-  tls: 'layer.sheetSolid',
+  // The words of a name stand above commands and shapes that only have their letters.
+  s3: c('aws-simple-storage-service'),
+  ssl: c('cloudflare-ssl-tls'),
+  tls: c('cloudflare-ssl-tls'),
   magic: 'settings.scrollZooms',
   transit: c('aws-transit-gateway'),
   network: c('boundary'),
@@ -174,7 +179,7 @@ const STILL_LEADS: Record<string, string> = {
   answers: c('ci-fixer-agent'),
   browser: c('client'),
   email: c('email'),
-  mail: c('email'),
+  mail: c('aws-workmail'),
   inbox: c('inbox'),
   security: c('security-scan'),
   client: c('client'),
@@ -321,7 +326,7 @@ const STILL_LEADS: Record<string, string> = {
   metrics: c('monitoring'),
   directory: c('folder'),
   agents: 'agent.chat',
-  tools: 'layer.sheetOutline',
+  tools: c('aws-tools-and-sdks'),
   documents: c('context-graph'),
   schedule: c('schedule'),
   queries: c('aws-athena'),
@@ -347,7 +352,6 @@ const STILL_LEADS: Record<string, string> = {
  * Balancer in the classic UI's list of Basic, where a resource of AWS that is named with the same words gives way to it.
  */
 const STILL_LEADS_BY_LIST: Record<string, { fullBasic: string | null; leanBasic?: string; elsewhere: string }> = {
-  s3: { fullBasic: 'view.toggleMode', elsewhere: c('aws-simple-storage-service') },
   bucket: { fullBasic: c('aws-simple-storage-service'), elsewhere: c('storage') },
   sql: { fullBasic: c('aws-athena'), elsewhere: c('database') },
   db: { fullBasic: c('rag-db'), elsewhere: c('database') },
@@ -429,7 +433,7 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
     'cloudflare-kv': ['cloudflare a', 'cloudflare v'],
     'cloudflare-durable-objects': ['cloudflare co'],
     'cloudflare-d1': ['cloud sq', 'cloud sql'],
-    'cloudflare-dns': ['cloud dn', 'cloud dns', 'cloudflare s', 'dn'],
+    'cloudflare-dns': ['cloud dn', 'cloud dns', 'dn'],
     // “cloud cdn” is the whole label of Google Cloud CDN: it leads to its own shape, where Cloudflare CDN led by the word that is its own.
     'cloudflare-cdn': ['cloud cdn'],
     'cloudflare-load-balancing': [
@@ -446,7 +450,6 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
     'cloudflare-gateway': ['cloudflare network fi'],
     'cloudflare-ddos-protection': ['cloudflare sp'],
     // On the way to “cloudflare ai gateway”, a name of the fourth set.
-    'cloudflare-containers': ['cloudflare ai'],
     // On the way to “cloudflare email security”, a name of the fifth set, where Cloudflare Bot Management led, found by scattered letters.
     // “cloud gem” is on the way to “google cloud gemini platform”, a name of the fourth set of Google Cloud services, where Cloudflare Bot Management led, found by letters inside a word.
     'cloudflare-bot-management': ['cloud gem', 'cloudflare em'],

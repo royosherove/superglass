@@ -74,4 +74,4 @@ export function smallWordsSaid(view: ArchDocument, picture: PictureTaken): strin
 }
 
 /** What is said of small names and small words out of all that is said with a picture, where it stands last; null where it is not there. For a tool that says the rest in its own words. */
-export const smallWordsAmong = (said: string | undefined): string | null => /The (?:(?:names? of \d+ shapes? (?:is|are)|words of \d+ connectors? are) too small to read in this picture \(about \d+ px high\)|names? of \d+ shapes? (?:is|are) partly hidden in this picture by the shapes before them): .*$/.exec(said ?? '')?.[0] ?? null
+export const smallWordsAmong = (said: string | undefined): string | null => /The (?:(?:names? of (?:all )?\d+ shapes? (?:is|are)|words of \d+ connectors? are) too small to read in this picture \(about \d+ px high\)|names? of \d+ shapes? (?:is|are) partly hidden in this picture by the shapes before them): .*$/.exec(said ?? '')?.[0] ?? null

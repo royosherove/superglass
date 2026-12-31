@@ -6,7 +6,7 @@
   "like": "service",
   "glyph": "hand-helping",
   "style": { "fill": "#8a3f5c" },
-  "words": "hr payroll hiring personnel",
+  "words": "hr payroll hiring personnel recruiting human resources",
   "run": { "by": "system", "takes": 0.02 },
   "order": 5704
 }

@@ -49,14 +49,17 @@ const undoSteps = (page: Page) => page.evaluate(() => window.__app.useDoc.getSta
 /** The camera's pose, as one text. */
 const pose = (page: Page) => page.evaluate(() => JSON.stringify(window.__app.bridge.camera.getPose())) as Promise<string>
 
-/** From now on every message that the app says is kept on the page, for `said`. */
+/** How long a plan may take that is worked out beside the page: from a server of a checkout its worker loads one module at a time. */
+const PLANNED = { timeout: 30_000 }
+
+/** From now on every message that the app says is kept on the page, for `said`: not the line that stands while a plan is under way, which only a larger drawing has. */
 const listenForMessages = (page: Page) =>
   page.evaluate(() => {
     const kept: string[] = []
     ;(window as unknown as { saidSince: string[] }).saidSince = kept
-    const store = window.__app.useUI as unknown as { subscribe: (heard: (now: { toasts: Array<{ message: string }> }, was: { toasts: unknown[] }) => void) => void }
+    const store = window.__app.useUI as unknown as { subscribe: (heard: (now: { toasts: Array<{ message: string; action?: string }> }, was: { toasts: unknown[] }) => void) => void }
     store.subscribe((now, was) => {
-      for (const toast of now.toasts) if (!was.toasts.includes(toast)) kept.push(toast.message)
+      for (const toast of now.toasts) if (!was.toasts.includes(toast) && toast.action !== 'arrange.stop') kept.push(toast.message)
     })
   })
 const said = (page: Page) => page.evaluate(() => (window as unknown as { saidSince: string[] }).saidSince)
@@ -218,7 +221,7 @@ for (const [name, shell] of [
     // (a) Nothing selected: every layer is arranged, and the message counts the shapes.
     expect((await selection(page)).nodeIds).toEqual([])
     await arrange('Left to right', 'Arrange the shapes left to right')
-    await expect.poll(async () => new Set((await movedSince(page, shapes, start)).map((shape) => shape.layer)).size).toBeGreaterThan(1)
+    await expect.poll(async () => new Set((await movedSince(page, shapes, start)).map((shape) => shape.layer)).size, PLANNED).toBeGreaterThan(1)
     await viewAtRest(page)
     const everything = await movedSince(page, shapes, start)
     expect(await said(page)).toContainEqual(expect.stringMatching(new RegExp(`^Arranged ${everything.length} shapes on ${new Set(everything.map((shape) => shape.layer)).size} layers, left to right\\.`)))
@@ -237,7 +240,7 @@ for (const [name, shell] of [
     await expect.poll(async () => (await selection(page)).nodeIds.sort()).toEqual(pair.map((shape) => shape.id).sort())
     await page.mouse.click(second.x, second.y, { button: 'right' })
     await choose(page, ['More', 'Arrange these shapes', 'Left to right'])
-    await expect.poll(async () => (await movedSince(page, shapes, start)).length).toBeGreaterThan(0)
+    await expect.poll(async () => (await movedSince(page, shapes, start)).length, PLANNED).toBeGreaterThan(0)
     for (const shape of await movedSince(page, shapes, start)) expect(pair, shape.label).toContainEqual(shape)
     await undoPutsBack()
 
@@ -255,7 +258,7 @@ for (const [name, shell] of [
     ] as const) {
       const heard = (await said(page)).length
       await arrange(inMenuBar, onRightClick)
-      await expect.poll(async () => (await movedSince(page, shapes, start)).length).toBeGreaterThan(0)
+      await expect.poll(async () => (await movedSince(page, shapes, start)).length, PLANNED).toBeGreaterThan(0)
       const moved = await movedSince(page, shapes, start)
       // Every shape of the two other layers stands where it stood, to the unit.
       expect(moved.filter((shape) => shape.layer !== middle)).toEqual([])
@@ -287,7 +290,7 @@ for (const [name, shell] of [
     /** "This layer, left to right", until its shapes are written and the view rests. */
     const leftToRight = async (shapes: readonly Shape[], start: Record<string, Place>): Promise<void> => {
       await press(page, name, shapes, 'This layer, left to right', 'Arrange this layer left to right')
-      await expect.poll(async () => (await movedSince(page, shapes, start)).length).toBeGreaterThan(0)
+      await expect.poll(async () => (await movedSince(page, shapes, start)).length, PLANNED).toBeGreaterThan(0)
       await viewAtRest(page)
     }
 
@@ -360,13 +363,13 @@ for (const [name, shell] of [
     await listenForMessages(page)
 
     await press(page, name, shapes, 'Left to right', 'Arrange the shapes left to right')
-    await expect.poll(() => said(page)).toEqual([OUTSIDE])
+    await expect.poll(() => said(page), PLANNED).toEqual([OUTSIDE])
     expect(await movedSince(page, shapes, start)).toEqual([])
     expect(await undoSteps(page)).toBe(steps)
 
     await expect.poll(messagesUp, { timeout: 15_000 }).toBe(0)
     await press(page, name, shapes, 'This layer, left to right', 'Arrange this layer left to right')
-    await expect.poll(() => said(page)).toEqual([OUTSIDE, OUTSIDE])
+    await expect.poll(() => said(page), PLANNED).toEqual([OUTSIDE, OUTSIDE])
     expect(await movedSince(page, shapes, start)).toEqual([])
     expect(await undoSteps(page)).toBe(steps)
     expect(errors).toEqual([])

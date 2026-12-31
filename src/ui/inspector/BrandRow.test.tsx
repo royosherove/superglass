@@ -10,6 +10,7 @@ import { CRUMB, SPOKE } from '../../look/testing/brandsMadeUp'
 import { createDocument } from '../../model/defaults'
 import { brandShelf, noShelf } from '../../remote/brandShelfTestkit'
 import { askBrands } from '../../remote/brandsKept'
+import { useRemote } from '../../remote/status'
 import { useDoc } from '../../store/docStore'
 import { BrandRow } from './BrandRow'
 
@@ -81,6 +82,42 @@ describe('the row "Brand" of the settings', () => {
     const { asked } = brandShelf({ crumb: CRUMB })
     await vi.waitFor(() => expect(host.textContent).toContain('Brand'), SOON)
     expect(asked).toEqual(['GET /api/brands'])
+  })
+
+  it('asks no second time while the page knows them, and once for the next diagram that the page is linked to', async () => {
+    const { asked } = brandShelf({ crumb: CRUMB })
+    stop = followBrands()
+    await vi.waitFor(() => expect(host.textContent).toContain('Brand'), SOON)
+    act(() => root.render(null))
+    act(() => root.render(<BrandRow />))
+    expect(shown()).toBe('None')
+    expect(asked).toEqual(['GET /api/brands'])
+    act(() => useRemote.setState({ state: 'loading' }))
+    expect(shown()).toBe('None')
+    await act(async () => useRemote.setState({ state: 'saved' }))
+    act(() => root.render(null))
+    act(() => root.render(<BrandRow />))
+    expect(asked).toEqual(['GET /api/brands', 'GET /api/brands'])
+  })
+
+  it('asks once for the diagram that is opened, whether the row is shown or the drawing comes first', async () => {
+    const { asked } = brandShelf({ crumb: CRUMB })
+    stop = followBrands()
+    act(() => useRemote.setState({ state: 'loading' }))
+    await act(async () => useRemote.setState({ state: 'saved' }))
+    await vi.waitFor(() => expect(host.textContent).toContain('Brand'), SOON)
+    expect(asked).toEqual(['GET /api/brands'])
+  })
+
+  it('asks anew once the workspace answers again after it was gone', async () => {
+    const { asked } = brandShelf({ crumb: CRUMB })
+    stop = followBrands()
+    await vi.waitFor(() => expect(host.textContent).toContain('Brand'), SOON)
+    act(() => useRemote.setState({ connected: false }))
+    expect(host.textContent).toBe('')
+    act(() => useRemote.setState({ connected: true }))
+    await vi.waitFor(() => expect(host.textContent).toContain('Brand'), SOON)
+    expect(asked).toEqual(['GET /api/brands', 'GET /api/brands'])
   })
 
   it('names the brand of the drawing on a page that no server answers', async () => {

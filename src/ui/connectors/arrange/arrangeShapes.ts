@@ -1,5 +1,5 @@
 import { leftToFixIn, ordersIn } from '../../../api/arrangedLeaves'
-import { connectorsThrough, planTidy, TIDY_WEIGHTS, TIDY_WORK_AT_MOST, tidied } from '../../../api/connectorTidy'
+import { connectorsThrough, leastWorkOf, planTidy, TIDY_WEIGHTS, TIDY_WORK_AT_MOST, tidied } from '../../../api/connectorTidy'
 import type { TidyPlan } from '../../../api/connectorTidy'
 import { layoutDiagram, pastAFile, ZonesTooDeep } from '../../../api/layout'
 import type { LayoutDirection, LeftToFix, PastAFile } from '../../../api/layout'
@@ -39,6 +39,8 @@ import type { ArchDocument, DiagramContent, EdgeItem, ID, NodeItem } from '../..
  * old arrangement) and tidied as a selection is (api/connectorTidy.ts). Connectors between shapes that did not move keep
  * every hand-made thing, also where a moved shape now stands on their line: the plan counts every connector of
  * the drawing that runs through a shape afterwards and did not before, so that the press can say so.
+ * Where no shape moves, the connectors of the shapes that were asked for are tidied with care, as with nothing
+ * selected, and only where the drawing is clearer by it (`clearedUp`): the next press then changes nothing.
  * Nothing is planned where a shape would stand outside the drawing or a zone would be fitted too large
  * (`pastAFile`, api/layout.ts): a drawing file holds neither.
  */
@@ -56,6 +58,8 @@ export interface ArrangeRequest {
   movable: ReadonlySet<ID>
   /** The connectors a person can reach. */
   reach: ReadonlySet<ID>
+  /** The connectors of a drawing at rest stay as they are: a later phase draws them, and their routes are of every phase. */
+  shapesAlone?: boolean
 }
 
 export type ArrangeRefusal =
@@ -102,8 +106,16 @@ export interface ArrangePlan {
   stayed: number
   /** Shapes that could move and stay with their zone: it holds a shape that stays, and is carried whole or not at all. */
   held: number
+  /** Where no shape moves: how the connectors of the shapes that were asked for are led better, and which were asked. */
+  atRest?: { tidy: TidyPlan; ids: ID[] }
   /** Why nothing is planned, where that is so. */
   refusal?: ArrangeRefusal
+}
+
+/** The shapes that were asked for and can move. */
+export function shapesToArrange(doc: ArchDocument, { selection, layer, movable }: ArrangeRequest): ID[] {
+  const asked = selection ?? Object.keys(doc.nodes).filter((id) => layer === undefined || doc.nodes[id].layerId === layer)
+  return asked.filter((id) => movable.has(id))
 }
 
 function nothing(stayed: number, refusal?: ArrangeRefusal, held = 0): ArrangePlan {
@@ -144,6 +156,35 @@ function tidiedWith(doc: ArchDocument, nodes: Record<ID, NodeItem>, reach: Reado
   return { arranged, carried, tidy: planTidy(arranged, touched, true, TIDY_WEIGHTS, told, workAtMost) }
 }
 
+/** Whether a tidy leaves less for the check to find, fewer crossings or more room for arrowheads. One made with care leaves no more of the first two. */
+const clearer = ({ before, after }: TidyPlan): boolean => after.cost < before.cost || (after.cost === before.cost && after.cramped < before.cramped)
+
+/**
+ * The connectors `ids` of a drawing tidied with care, as with nothing selected: null where the drawing is no clearer by
+ * it, and where that takes more work than the tidy of one arrangement may.
+ */
+function clearedUp(doc: ArchDocument, ids: readonly ID[]): TidyPlan | null {
+  if (leastWorkOf(Object.keys(doc.edges).length, 1) >= TIDY_WORK_AT_MOST) return null
+  let work = 0
+  const tidy = planTidy(doc, ids, false, TIDY_WEIGHTS, (units) => (work += units), TIDY_WORK_AT_MOST)
+  if (work >= TIDY_WORK_AT_MOST || !clearer(tidy)) return null
+  // Until a tidy finds nothing more, for that is where the next press begins.
+  const more = clearedUp(tidied(doc, tidy), ids)
+  return more ? { ...more, edges: { ...tidy.edges, ...more.edges }, before: tidy.before, handMadeGone: tidy.handMadeGone + more.handMadeGone, freedOnly: tidy.freedOnly + more.freedOnly } : tidy
+}
+
+/** The plan of a press that moves no shape. */
+function atRest(doc: ArchDocument, request: ArrangeRequest, stayed: number, held: number): ArrangePlan {
+  const plan = nothing(stayed, undefined, held)
+  if (request.shapesAlone) return plan
+  const asked = new Set(shapesToArrange(doc, request))
+  const ids = Object.values(doc.edges)
+    .filter(({ id, source, target }) => request.reach.has(id) && (asked.has(source.nodeId) || asked.has(target.nodeId)))
+    .map(({ id }) => id)
+  const tidy = clearedUp(doc, ids)
+  return tidy ? { ...plan, atRest: { tidy, ids } } : plan
+}
+
 /** What a press has tidied, by the places of the shapes: the arrangement that it takes is not tidied again. */
 type Tidies = Map<string, Tidied>
 
@@ -172,7 +213,7 @@ function finishedIn(doc: ArchDocument, reach: ReadonlySet<ID>, tidies?: Tidies):
  */
 function withConnectors(doc: ArchDocument, nodes: Record<ID, NodeItem>, request: ArrangeRequest, stayed: number, held = 0, tidies?: Tidies): ArrangePlan {
   const moved = Object.keys(nodes)
-  if (moved.length === 0) return nothing(stayed, undefined, held)
+  if (moved.length === 0) return atRest(doc, request, stayed, held)
   const past = pastAFile(Object.values(nodes))
   if (past.shapes + past.zones > 0) return nothing(stayed, { kind: 'outside', ...past }, held)
   const { arranged, carried, tidy } = tidies?.get(placesOf(nodes)) ?? tidiedWith(doc, nodes, request.reach)
@@ -290,4 +331,21 @@ export function planArrangement(doc: ArchDocument, request: ArrangeRequest): Arr
     if (error instanceof ZonesTooDeep) return nothing(0, { kind: 'too-deep' })
     throw error
   }
+}
+
+/** The plan of a press, and whether it is of every shape that was asked for or of the shapes `instead`. */
+export interface PressPlan {
+  plan: ArrangePlan
+  asAsked: boolean
+}
+
+/**
+ * The plan of a press that may take another way: where everything is refused, the shapes `instead` are arranged among
+ * themselves, clear of what stays. Not where the arrangement is one that a drawing file cannot hold: those shapes
+ * would be set down as far out.
+ */
+export function planPress(doc: ArchDocument, request: ArrangeRequest, instead: readonly ID[] | null): PressPlan {
+  const plan = planArrangement(doc, request)
+  if (instead === null || !plan.refusal || plan.refusal.kind === 'outside') return { plan, asAsked: true }
+  return { plan: planArrangement(doc, { ...request, selection: instead }), asAsked: false }
 }

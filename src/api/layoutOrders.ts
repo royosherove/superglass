@@ -47,6 +47,12 @@ export interface OrdersAsked {
    * Null where that takes more work than one such count may. Absent where nothing follows the sides.
    */
   finished?: (content: DiagramContent, moved: readonly ID[], arranged: ReadonlySet<ID>) => Finished | null
+  /**
+   * Whether the tries of a drawing go on after a gain from the pair behind it, and come to the first pair again at the
+   * end. Absent, or for a drawing that it does not hold of, they begin anew at the first pair: in a drawing of many
+   * units the bound would end them among the pairs that they asked before.
+   */
+  goesOn?: (drawing: DiagramContent) => boolean
   /** The tries of this layout end once they have told this much work, in the unit of `checkWork` (./check.ts). */
   workAtMost: number
   /** What the route of one connector is told as (`ROUTE_WORK`, ./check.ts). It is handed over, so that this file loads no check. */
@@ -92,6 +98,17 @@ function* stepsFrom(lines: Lines): Generator<Swaps> {
     const mirrored = ranks.flatMap((line) => line.slice(0, line.length >> 1).map((unit, k) => [unit, line[line.length - 1 - k]] as const))
     // One pair alone is a step of its own already.
     if (mirrored.length > 1) yield mirrored
+  }
+}
+
+/** Those steps with their numbers, from the one numbered `first` on and then those before it. */
+function* stepsInTurn(lines: Lines, first: number): Generator<[number, Swaps]> {
+  let number = 0
+  for (const step of stepsFrom(lines)) if (number++ >= first) yield [number - 1, step]
+  number = 0
+  for (const step of stepsFrom(lines)) {
+    if (number >= first) return
+    yield [number++, step]
   }
 }
 
@@ -144,25 +161,28 @@ export function fewestCrossings(drawing: DiagramContent, lay: (drawing: DiagramC
     return crossings === null ? null : { ...tried, crossings, toFix: () => (toFix ??= asked.toFix(tried.content, told)) }
   }
 
-  /** The best arrangement of `from` that is found on the way from its own, `start`. */
-  const search = (from: DiagramContent, start: Counted): Counted => {
+  /** The best arrangement of `from` that is found on the way from `start`, its own or the one in the order that its shapes stand in. */
+  const search = (from: DiagramContent, start: Counted, asTheyStand = false): Counted => {
     let best = start
     // Orders that leave as much as the best one: in a small drawing the search goes on from them where no step leaves less.
     let level: Array<{ swaps: Swaps; tried: Counted }> = [{ swaps: [], tried: start }]
     const seen = new Set([JSON.stringify(start.lines)])
+    const goesOn = asked.goesOn?.(from) === true
+    let next = 0
     for (let at = level.shift(); at && best.crossings > 0; at = left > LEVEL_WHILE_LEFT || level[0]?.tried === best ? level.shift() : undefined) {
-      for (const step of stepsFrom(at.tried.lines)) {
+      for (const [number, step] of stepsInTurn(at.tried.lines, next)) {
         if (left <= 0) return best
         const swaps = [...at.swaps, ...step]
-        const next = count(lay(from, { asTheyStand: false, swaps }))
-        if (!next || seen.has(JSON.stringify(next.lines)) || !noWorse(next, best)) continue
-        seen.add(JSON.stringify(next.lines))
-        if (noWorse(best, next)) {
-          level.push({ swaps, tried: next })
+        const tried = count(lay(from, { asTheyStand, swaps }))
+        if (!tried || seen.has(JSON.stringify(tried.lines)) || !noWorse(tried, best)) continue
+        seen.add(JSON.stringify(tried.lines))
+        if (noWorse(best, tried)) {
+          level.push({ swaps, tried })
           continue
         }
-        best = next
-        level = [{ swaps, tried: next }]
+        best = tried
+        level = [{ swaps, tried }]
+        if (goesOn) next = number + 1
         break
       }
     }
@@ -181,7 +201,9 @@ export function fewestCrossings(drawing: DiagramContent, lay: (drawing: DiagramC
   if (stood && chosen && chosen.crossings <= first.crossings) return stood
 
   // The best one is laid out again from where its shapes stand, until that moves nothing or leaves no less.
-  for (let best = search(drawing, first); best !== first; ) {
+  // Where the bound ends the tries they begin at the order that is nearer to a good one: at times that is the one of the drawing.
+  const begun = asked.goesOn?.(drawing) ? (stood ?? count(stands)) : null
+  for (let best = begun && better(begun, first) ? search(drawing, begun, true) : search(drawing, first); best !== first; ) {
     const again = lay(best.content, FOUND_ORDER)
     if (stays(again)) return best
     // A second layout would give their sides again to the connectors of the shapes that it moves, and to no other.

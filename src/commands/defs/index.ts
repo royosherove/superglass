@@ -79,6 +79,7 @@ import { whatIsCommands } from '../../ui/whatIs/commands'
 import { traceCommands } from '../../ui/factory/traces/commands'
 import { factoryFolderCommands } from '../../ui/openFactory/factoryFolderCommands'
 import { lucksCommands } from '../../ui/factory/lucks/commands'
+import { stopArrangingCommands } from '../../ui/connectors/arrange/besidePage'
 import { connectorArrangeCommands } from '../../ui/connectors/arrange/commands'
 import { connectorHandlingCommands, connectorKeyCommands } from '../../ui/connectors/handling/commands'
 import { extendCommands } from '../../ui/extend/commands'
@@ -111,6 +112,8 @@ export function commandDefs(): CommandDef[] {
     // Heard first: Esc goes out of a shape's diagram or ends presenting, and the clicker's keys step
     // (`presentCommands` of ../present.ts).
     ...presentingBlock(),
+    // Before the tools, whose Esc lets go of the selection: while a drawing is arranged Esc stops that.
+    ...stopArrangingCommands(),
     ...toolCommands(),
     ...insertCommands(),
     // “Add a Sankey”: of the table on the clipboard, else a starter.

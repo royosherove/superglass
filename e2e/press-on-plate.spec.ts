@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { nodeCount, viewAtRest } from './helpers.ts'
+import { nodeCount, openApp, viewAtRest } from './helpers.ts'
 import { bakery, middle, plateOf } from './namePlateOnStage.ts'
 
 /*
@@ -170,3 +170,67 @@ for (const view of ['3d', 'flat'] as const) {
     await expect.poll(() => joined(page)).toEqual(['Baker > Oven'])
   })
 }
+
+/** How high a shape stands. */
+const heightOf = (page: Page, label: string) =>
+  page.evaluate((label) => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ label: string; size: { height: number } }>).find((node) => node.label === label)!.size.height, label)
+
+/** Where the middle of a handle of the selected shape is, in pixels of the page. */
+const handleAt = (page: Page, id: string) =>
+  page.evaluate((id) => (window as unknown as { __appHandles: { list(): Array<{ id: string; x: number; y: number }> } }).__appHandles.list().find((handle) => handle.id === id)!, id)
+
+test.describe('a name that stands where the handle for the height of its shape comes up', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+  // In this example "Conversation" is read to the right of its shape, at the corner where that handle stands.
+  const NAME = 'Conversation'
+  const open = async (page: Page) => {
+    await openApp(page, 'sample=agent-platform-2027&mode=3d&shell=full&app=basic')
+    await viewAtRest(page)
+    await plateIsUp(page, NAME)
+  }
+
+  test('two clicks on it open the options of the shape', async ({ page }) => {
+    await open(page)
+    const at = await onto(page, NAME)
+    await page.mouse.click(at.x, at.y)
+    // The handles are up before the second click comes.
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __appHandles: { list(): unknown[] } }).__appHandles.list().length)).toBeGreaterThan(0)
+    await page.mouse.dblclick(at.x, at.y)
+    await expect(page.getByRole('dialog', { name: `${NAME}: options` })).toBeVisible()
+  })
+
+  test('two clicks open the options of a shape whose name steps aside at the first and leaves the place to a connection dot', async ({ page }) => {
+    const LEAVES = 'Is it still going on?'
+    await openApp(page, 'sample=ransomware-in-a-cloud-account&mode=3d&shell=full&app=basic')
+    await viewAtRest(page)
+    await plateIsUp(page, LEAVES)
+    const [at, shapes] = [await onto(page, LEAVES), await nodeCount(page)]
+    await page.mouse.dblclick(at.x, at.y)
+    await expect(page.getByRole('dialog', { name: `${LEAVES}: options` })).toBeVisible()
+    expect(await nodeCount(page)).toBe(shapes)
+  })
+
+  test('with the shape selected a drag of it moves the shape, and the handle beside it still changes the height', async ({ page }) => {
+    await open(page)
+    let at = await onto(page, NAME)
+    await page.mouse.click(at.x, at.y)
+    await page.mouse.move(20, 600)
+    const [stood, tall] = [await placeOf(page, NAME), await heightOf(page, NAME)]
+    at = await onto(page, NAME)
+    await page.mouse.down()
+    await page.mouse.move(at.x - 20, at.y + 30, { steps: 4 })
+    await page.mouse.up()
+    const now = await placeOf(page, NAME)
+    expect(Math.hypot(now.x - stood.x, now.z - stood.z)).toBeGreaterThan(10)
+    expect(await heightOf(page, NAME)).toBe(tall)
+
+    await viewAtRest(page)
+    const grip = await handleAt(page, 'height')
+    await page.mouse.move(grip.x - 1, grip.y)
+    await page.mouse.move(grip.x, grip.y)
+    await page.mouse.down()
+    await page.mouse.move(grip.x, grip.y - 40, { steps: 4 })
+    await page.mouse.up()
+    expect(await heightOf(page, NAME)).toBeGreaterThan(tall)
+  })
+})

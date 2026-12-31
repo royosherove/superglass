@@ -1,4 +1,5 @@
-import { connectorsThrough, isHandMade, planTidy, writeRoute } from '../../../api/connectorTidy'
+import { connectorsThrough, isHandMade, writeRoute } from '../../../api/connectorTidy'
+import type { TidyPlan } from '../../../api/connectorTidy'
 import type { LayoutDirection } from '../../../api/layout'
 import { currentDoc, phaseForNew, reachableEdges, reachableNodes, toast } from '../../../commands/context'
 import type { CommandDef } from '../../../commands/meta'
@@ -14,12 +15,15 @@ import { useDoc } from '../../../store/docStore'
 import { isNodeShown } from '../../../store/selectors'
 import { useUI } from '../../../store/uiStore'
 import { NAME_ROOM_ALONE, shortName } from '../../phases/words'
-import { planArrangement } from './arrangeShapes'
 import type { ArrangePlan, ArrangeRefusal } from './arrangeShapes'
+import { whenPlanned } from './besidePage'
 import { pictureCheckCommands } from './checkCommands'
+import { shapesAsked } from './planAsked'
+import type { ArrangementAsked } from './planAsked'
 import { sayOfStep } from './saidOfStep'
 import {
   ARRANGE_ALREADY,
+  ARRANGE_CHANGED,
   ARRANGE_DOWN_TITLE,
   ARRANGE_HINT,
   ARRANGE_LAYER_DOWN_TITLE,
@@ -37,17 +41,20 @@ import {
   arrangedLayerToast,
   arrangedShownToast,
   arrangedToast,
+  arrangingNow,
   inTheWay,
   leftConnectors,
   noRoom,
   pastTheDrawing,
   TIDY_ALREADY,
+  TIDY_CHANGED,
   TIDY_HINT,
   TIDY_LOOPS_STAY,
   TIDY_TITLE,
   TIDY_UNAVAILABLE,
   tidiedFacts,
   tidiedToast,
+  tidyingNow,
   tooLong,
 } from './sentences'
 import type { ArrangeFacts, HeldBy } from './sentences'
@@ -57,7 +64,8 @@ import type { ArrangeFacts, HeldBy } from './sentences'
  * arranged all of them, a selection among themselves, or those of the layer in hand ("Arrange this layer"). None
  * ever runs by itself; each is one undo step, says what it did and names the way back, and Undo takes what it said
  * off the page (./saidOfStep.ts). The plans are pure (api/connectorTidy.ts,
- * ./arrangeShapes.ts); this file asks what a person can reach, writes the plan in one step and says the toasts.
+ * ./arrangeShapes.ts), and one that may take long is reckoned beside the page (./besidePage.ts); this file asks what a
+ * person can reach, writes the plan in one step and says the toasts.
  * It is the same in the flat view and in 3D, in Basic and in AI factory.
  *
  * With a later phase in hand the shapes are arranged as that phase draws them and stand so from that phase on
@@ -80,7 +88,7 @@ function tidySet(): { ids: ID[]; whole: boolean; left: number } {
   return { ids, whole, left: asked.length - ids.length }
 }
 
-export function tidyConnectors(): void {
+export function tidyConnectors(): void | Promise<void> {
   const { ids, whole, left } = tidySet()
   if (ids.length === 0) return
   // The plan is made on the routes of the file and is written for every phase: nothing is tidied where the stage draws one of them on another route.
@@ -89,8 +97,15 @@ export function tidyConnectors(): void {
     toast(tidyRefusedSays(aside))
     return
   }
+  return whenPlanned({ of: 'tidy', doc: currentDoc(), ids, whole }, { underWay: tidyingNow(ids.length), changed: TIDY_CHANGED }, (plan) => writeTidy(plan, ids, left))
+}
+
+/**
+ * Writes the plan of a tidy in one step and says what it did. `ids`: the connectors that were asked for, and `left` how
+ * many of them are out of reach. `first` and `last`: what is said of the shapes where an arrangement moved none.
+ */
+function writeTidy(plan: TidyPlan, ids: readonly ID[], left: number, first = '', last = ''): void {
   const doc = currentDoc()
-  const plan = planTidy(doc, ids, whole)
   const changed = Object.values(plan.edges)
   if (changed.length === 0) {
     // Nothing is put on the undo stack: this is what a second press meets.
@@ -104,7 +119,7 @@ export function tidyConnectors(): void {
   // The store kept none of it and said why.
   if (currentDoc() === doc) return
   const facts = tidiedFacts({ kept: plan.handMadeKept, crossings: plan.after.crossings, crossingsBefore: plan.before.crossings, through: plan.through, freedOnly: plan.freedOnly, left })
-  sayOfStep([tidiedToast(changed.length, plan.handMadeGone, shortcutLabel('edit.undo')), 'success'], [facts])
+  sayOfStep([`${first}${tidiedToast(changed.length, plan.handMadeGone, shortcutLabel('edit.undo'))}`, 'success'], [facts || last])
 }
 
 /* ------------------------------------------------------------------- arrange */
@@ -156,7 +171,14 @@ function arranging(): Arranging {
   return { fromPhaseOn, doc: fromPhaseOn ? moveStartsIn(true) : currentDoc() }
 }
 
-export function arrangeShapes(direction: LayoutDirection): void {
+/** Plans an arrangement and hands the plan to `write`; one that may take long says how many shapes it arranges. */
+function arranged(asked: Omit<ArrangementAsked, 'of'>, write: (plan: ArrangePlan, asAsked: boolean) => void): void | Promise<void> {
+  const request = laterPhaseInHand() ? { ...asked.request, shapesAlone: true } : asked.request
+  const whole: ArrangementAsked = { of: 'arrangement', ...asked, request }
+  return whenPlanned(whole, { underWay: arrangingNow(shapesAsked(whole)), changed: ARRANGE_CHANGED }, ({ plan, asAsked }) => write(plan, asAsked))
+}
+
+export function arrangeShapes(direction: LayoutDirection): void | Promise<void> {
   if (whyNotArrange()) return
   const at = arranging()
   const { doc } = at
@@ -188,21 +210,18 @@ export function arrangeShapes(direction: LayoutDirection): void {
   }
   // Everything is every shape a person can reach; a selection, and what "Show only" shows, is those shapes.
   const reach = new Set(reachableEdges().map((edge) => edge.id))
-  let whole = everything && !shownOnly
-  let plan = planArrangement(doc, { direction, selection: whole ? null : asked, movable, reach })
+  const whole = everything && !shownOnly
   // Where a shape that stays stands in the way of everything, the refusal's way out is to arrange a selection.
   // Somebody who then pressed "Select all" has taken it: those shapes are arranged among themselves, clear of
   // what stays, as any selection is, and the camera is left alone. (So too where everything is refused for
-  // its zones, or for zones that stand too deep inside one another: the selection moves no zone.) Not where the arrangement is one that a drawing file cannot hold:
-  // the selection would set the same shapes down as far out.
-  if (whole && holdsAll && plan.refusal && plan.refusal.kind !== 'outside') {
-    whole = false
-    plan = planArrangement(doc, { direction, selection: selected, movable, reach })
-  }
-  const undo = shortcutLabel('edit.undo')
-  const moved = carryOut(plan, at, (shapes) => (shownOnly ? arrangedShownToast(free, direction, undo) : arrangedToast(shapes, plan.layers, direction, undo)))
-  // The arranged drawing may be far larger than the old one: when everything moved, show all of it.
-  if (moved && whole) runCommand('view.fit')
+  // its zones, or for zones that stand too deep inside one another: the selection moves no zone.)
+  const instead = whole && holdsAll ? selected : null
+  return arranged({ doc, request: { direction, selection: whole ? null : asked, movable, reach }, instead }, (plan, asAsked) => {
+    const undo = shortcutLabel('edit.undo')
+    const moved = carryOut(plan, at, (shapes) => (shownOnly ? arrangedShownToast(free, direction, undo) : arrangedToast(shapes, plan.layers, direction, undo)))
+    // The arranged drawing may be far larger than the old one: when everything moved, show all of it.
+    if (moved && whole && asAsked) runCommand('view.fit')
+  })
 }
 
 /** Why nothing was arranged, and what to do. */
@@ -291,7 +310,8 @@ function writeFromPhaseOn(plan: ArrangePlan, was: ArchDocument): RouteFacts {
 
 /**
  * What a press does with its plan. Where nothing is planned it says why, or that the shapes are arranged
- * already, and writes nothing: nothing is put on the undo stack. Else it writes the plan in one undo step, for
+ * already, and writes nothing: nothing is put on the undo stack. Where the shapes stand and their connectors can be
+ * led better, those alone are written. Else it writes the plan in one undo step, for
  * every phase or from the phase in hand on (`at`), says what was done (`done`, told how many shapes moved) and
  * what is so afterwards. True where shapes moved.
  */
@@ -303,8 +323,12 @@ function carryOut(plan: ArrangePlan, at: Arranging, done: (shapes: number) => st
   }
   const moved = Object.values(plan.nodes)
   if (moved.length === 0) {
-    toast(ARRANGE_ALREADY)
     const stayed = arrangedFacts({ handMade: 0, through: 0, stayed: plan.stayed, held: plan.held })
+    if (plan.atRest) {
+      writeTidy(plan.atRest.tidy, plan.atRest.ids, 0, `${ARRANGE_ALREADY} `, stayed)
+      return false
+    }
+    toast(ARRANGE_ALREADY)
     if (stayed) toast(stayed)
     return false
   }
@@ -319,10 +343,9 @@ function carryOut(plan: ArrangePlan, at: Arranging, done: (shapes: number) => st
 
 /* ----------------------------------------------------------------- one layer */
 
-/** Those of `nodes` that are on the layer in hand, which "Select everything on this layer" reads in the same place. */
-function onLayerInHand(nodes: readonly NodeItem[]): NodeItem[] {
-  const { activeLayerId } = useUI.getState()
-  return nodes.filter((node) => node.layerId === activeLayerId)
+/** Those of `nodes` that are on a layer: the one in hand unless another is named, which "Select everything on this layer" reads in the same place. */
+function onLayerInHand(nodes: readonly NodeItem[], layerId = useUI.getState().activeLayerId): NodeItem[] {
+  return nodes.filter((node) => node.layerId === layerId)
 }
 
 /** Why the layer in hand cannot be arranged right now, or null when it can: one shape that can move is enough. */
@@ -338,11 +361,11 @@ function whyNotArrangeLayer(): string | null {
  * it, once; where every one is, and where there is no stage to measure, the view stays exactly where it is.
  * The shapes are asked for where the stage draws them.
  */
-function keepLayerInSight(): void {
+function keepLayerInSight(layerId: ID): void {
   const stage = stageSeen()
   if (!stage) return
   const { doc } = arranging()
-  const onStage = onLayerInHand(Object.values(doc.nodes))
+  const onStage = onLayerInHand(Object.values(doc.nodes), layerId)
     .filter((node) => isNodeShown(node.id))
     .map((node) => node.id)
   if (!landedInView(doc, onStage, stage)) runCommand('view.fit')
@@ -353,7 +376,7 @@ function keepLayerInSight(): void {
  * connect to on the other layers, which stay where they are. The selection is left alone, and so is the camera
  * while the layer can be seen whole (`keepLayerInSight`).
  */
-export function arrangeLayer(direction: LayoutDirection): void {
+export function arrangeLayer(direction: LayoutDirection): void | Promise<void> {
   if (whyNotArrangeLayer()) return
   const at = arranging()
   const { doc } = at
@@ -368,11 +391,12 @@ export function arrangeLayer(direction: LayoutDirection): void {
       : onLayerInHand(Object.values(doc.nodes))
           .filter((node) => node.kind !== 'zone' && isNodeShown(node.id))
           .map((node) => node.id)
-  const plan = planArrangement(doc, { direction, selection: shown, layer: activeLayerId, movable, reach })
   const name = shortName((layerById(doc, activeLayerId)?.name ?? '').trim(), NAME_ROOM_ALONE)
-  const undo = shortcutLabel('edit.undo')
-  const moved = carryOut(plan, at, (shapes) => arrangedLayerToast(shown ? shown.filter((id) => movable.has(id)).length : shapes, name, direction, undo, shown !== null))
-  if (moved) keepLayerInSight()
+  return arranged({ doc, request: { direction, selection: shown, layer: activeLayerId, movable, reach }, instead: null }, (plan) => {
+    const undo = shortcutLabel('edit.undo')
+    const moved = carryOut(plan, at, (shapes) => arrangedLayerToast(shown ? shown.filter((id) => movable.has(id)).length : shapes, name, direction, undo, shown !== null))
+    if (moved) keepLayerInSight(activeLayerId)
+  })
 }
 
 /* ------------------------------------------------------------------ commands */
@@ -382,7 +406,7 @@ const FOUND_BY = 'auto arrange layout untangle clean up reroute organise organiz
 /** What is arranged by a press: its hint, the press, why it cannot run, and the words that find it beside the shared ones. */
 interface Arranged {
   hint: string
-  run: (direction: LayoutDirection) => void
+  run: (direction: LayoutDirection) => void | Promise<void>
   why: () => string | null
   words: string
 }

@@ -80,17 +80,17 @@ describe('matchWord', () => {
     expect(matchWord('breadandbutter', 'Bread and butter')?.loose).toBe(false)
   })
 
-  it('takes letters for words typed as one only from the start of a word, with no letter left out, and from four letters on', () => {
+  it('takes letters for words typed as one only from the start of a word, with no letter left out, and from five letters on', () => {
     expect(matchWord('lourmill', 'Flour mill')?.loose).toBe(true)
     expect(matchWord('flourill', 'Flour mill')?.loose).toBe(true)
     expect(matchWord('flourmill', 'Flour: mill')?.loose).toBe(true)
-    expect(matchWord('amil', 'A mill')?.loose).toBe(false)
-    expect(matchWord('ami', 'A mill')?.loose).toBe(true)
+    expect(matchWord('amill', 'A mill')?.loose).toBe(false)
+    expect(matchWord('amil', 'A mill')?.loose).toBe(true)
   })
 
   it('ranks words typed as one below the start of a later word, and above initials and letters inside a word', () => {
     expect(rank('teapot', ['Tea pot', 'Large teapots'])).toEqual(['Large teapots', 'Tea pot'])
-    expect(rank('teap', ['Tall elm and pine', 'Steaps', 'Tea pot'])).toEqual(['Tea pot', 'Tall elm and pine', 'Steaps'])
+    expect(rank('teapo', ['Tall elm and pine oak', 'Steapots', 'Tea pot'])).toEqual(['Tea pot', 'Tall elm and pine oak', 'Steapots'])
   })
 
   it('says where the words begin that are typed as one', () => {

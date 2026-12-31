@@ -98,7 +98,9 @@ describe('the examples', () => {
       })
     })
     expect(said.filter(({ message }) => message.startsWith('The labels'))).toEqual([])
-    expect(said.filter(({ stands }) => stands !== false)).toEqual([])
+    expect(said.filter(({ stands }) => stands === true)).toEqual([])
+    // The words that go to the data and those that come back: no other place on either line is clear of the shapes and of the other words.
+    expect(said.filter(({ stands }) => stands === undefined).map(({ id, message }) => [id, /e_rentals_to_data .* and e_data_to_rentals .*More room between their shapes/.test(message)])).toEqual([['ride-request', true]])
     // Pairs of a request and its reply, whose lines run side by side away from the eye.
     expect(said.map(({ id }) => id)).toEqual(['built-the-fast-lane', 'ride-request', 'ride-request', 'ride-request', 'ride-request'])
   }, 60_000)

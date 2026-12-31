@@ -401,8 +401,9 @@ const CARD_AT_REST = [
   // In 3D the drawing stands higher on the stage. Beside the window as it stood until 5 December (108 px tall) the nearest shape was
   // “Deploy pipeline” and 242 x 68 px of its card opened down onto the window; beside the window at the app's sizes (98 px tall) it is
   // “Manual deploy”, and its card was clear. Under the row of the diagrams' tabs the stage is 30 px lower and the drawing stands
-  // smaller on it: the nearest shape is “Deploy pipeline” again, and 233 x 76 px of its card open down onto the window.
-  { mode: '3d', says: '“Deploy pipeline”: 233 x 76 px of the card on the window' },
+  // smaller on it: the nearest shape is “Deploy pipeline” again, and its card opens down onto the window. A card stands beside its shape and
+  // the shape's name together: in 3D that name stands over the shape, clear of the window, so 233 x 61 px of the card lie on it.
+  { mode: '3d', says: '“Deploy pipeline”: 233 x 61 px of the card on the window' },
 ] as const
 
 for (const { mode, says } of CARD_AT_REST) {

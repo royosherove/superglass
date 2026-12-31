@@ -36,6 +36,16 @@ function count(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`
 }
 
+/** The command that ends a plan under way: the button beside the line that says so. */
+export const STOP_TITLE = 'Stop'
+/** The line while a plan is reckoned, and once a person stopped it: a plan writes nothing before it is whole. */
+export const arrangingNow = (shapes: number): string => `Arranging ${count(shapes, 'shape', 'shapes')}…`
+export const tidyingNow = (connectors: number): string => `Tidying ${count(connectors, 'connector', 'connectors')}…`
+export const STOPPED = 'Stopped. Nothing was changed.'
+/** Where the drawing was changed while a plan of it was reckoned: it is not written over what is new. */
+export const ARRANGE_CHANGED = 'The drawing changed meanwhile, so nothing was arranged.'
+export const TIDY_CHANGED = 'The drawing changed meanwhile, so nothing was tidied.'
+
 /** "Ctrl+Z", or the plain word where the chord is not known. */
 function undoWord(undo: string | undefined): string {
   return undo || 'Undo'

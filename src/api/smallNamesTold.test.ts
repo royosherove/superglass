@@ -5,7 +5,8 @@ import { loadSample } from '../samples'
 import { checkAnswered } from './check'
 import { clearestView, readFrom } from './clearestView'
 import { opened, PICTURE_MOST, PICTURE_SIZE } from './pictureNames'
-import { smallNamesSaid } from './smallNames'
+import { everyNameSmallSaid, namesDrawn, smallNamesSaid, withoutPlated } from './smallNames'
+import { smallWordsAmong } from './smallWords'
 
 /** The names of shapes that a 3D picture draws too small to read, and no plate shows. The bakery is made up. */
 
@@ -111,5 +112,42 @@ describe('the names of shapes that are too small to read in a 3D picture', () =>
 
   it('send no drawing of more than 200 shapes and connectors with nothing hidden to the other views', () => {
     expect(clearestView(shelves(15, 160, 260), PICTURE_SIZE)!.look).toMatchObject({ round: 35, up: 35 })
+  })
+})
+
+describe('the names of a picture as the page drew them', () => {
+  const on = (high: number, id = 'a') => ({ id, high, onPlate: true })
+  const lies = (high: number, id = 'b') => ({ id, high, onPlate: false })
+  const SMALL = { ...USUAL, width: 800, height: 500 }
+
+  it('take a name out of those that were reckoned small where a plate shows it after all', () => {
+    const doc = shelves(10, 150, 80)
+    const taken = from(doc)
+    const [first, second] = taken.small.map(({ node }) => node.id)
+    const left = withoutPlated(taken, [on(11, first), lies(5, second)])
+    expect(left.small.map(({ node }) => node.id)).toEqual(taken.small.map(({ node }) => node.id).filter((id) => id !== first))
+    expect(smallNamesSaid(doc, withoutPlated(taken, taken.small.map(({ node }) => on(11, node.id))), USUAL)).toBeNull()
+  })
+
+  it('are told all at once where none of them can be read, with the size that draws as large as they are drawn again', () => {
+    expect(everyNameSmallSaid([on(5.5), on(5.5, 'c')], SMALL)).toBe('The names of all 2 shapes are too small to read in this picture (about 5 px high): a picture of 1600 x 1000 px makes them 11 px.')
+    expect(everyNameSmallSaid([on(5.5), on(5.5, 'c'), lies(2)], SMALL)).toBe('The names of all 3 shapes are too small to read in this picture (about 5 px high): a picture of 1600 x 1000 px makes 2 of them 11 px.')
+    expect(everyNameSmallSaid([lies(5.5)], SMALL)).toBe('The name of 1 shape is too small to read in this picture (about 5 px high): a picture of 1600 x 1000 px makes it 11 px.')
+    expect(everyNameSmallSaid([on(7.99)], SMALL)).toContain('(about 7 px high)')
+  })
+
+  it('are not told where one of them can be read, and where there is none', () => {
+    expect(everyNameSmallSaid([on(5.5), lies(8)], SMALL)).toBeNull()
+    expect(everyNameSmallSaid([], SMALL)).toBeNull()
+  })
+
+  it('are found again among all that is said with the picture', () => {
+    const said = everyNameSmallSaid([on(5.5), on(5.5, 'c')], SMALL)!
+    expect(smallWordsAmong(`Two stored pictures are not here. ${said}`)).toBe(said)
+  })
+
+  it('are read only from a list that says each by its id, its height and its plate', () => {
+    expect(namesDrawn([on(5.5), lies(2)])).toEqual([on(5.5), lies(2)])
+    for (const said of [undefined, null, 'names', {}, [null], [{ id: 'a', high: 5 }], [on(Number.NaN)], [on(0)], [{ ...on(5), id: 7 }]]) expect(namesDrawn(said)).toBeNull()
   })
 })

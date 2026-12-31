@@ -13,7 +13,7 @@ import type { ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { useVisuals } from '../interaction/visuals'
-import { sayNamesUnderPoint } from './index'
+import { namesUnderHandles, sayNamesUnderPoint } from './index'
 import type { NameWords } from './namePaint'
 import { nameBlock } from './nameRules'
 import type { Pt } from './nameRules'
@@ -151,7 +151,32 @@ describe('the plates before the ray of the pointer', () => {
     expect({ x, z }).toEqual(FIXTURE_MOVED.later[0].position)
   })
 
-  it('leave the pointer to another shape behind a name that came only because its shape is pointed at', () => {
+  it('keep the pointer where a name was pressed for as long as it rests there, whatever has come up over it since', () => {
+    const { camera } = store.getState()
+    const at = { x: 210, y: 104 }
+    const rayAt = ({ x, y }: Pt): THREE.Ray => {
+      const raycaster = new THREE.Raycaster()
+      raycaster.setFromCamera(new THREE.Vector2((x / 800) * 2 - 1, -(y / 600) * 2 + 1), camera)
+      return raycaster.ray
+    }
+    /** Whether a handle that came up at that point of the stage steps aside. */
+    const keeps = (point: Pt): boolean => namesUnderHandles().keepsPress(rayAt(point), camera)
+    expect(keeps(at)).toBe(false)
+    // The Hand tool takes no shape in hand: what is asked here is the pointer's place alone.
+    act(() => useUI.setState({ tool: 'hand' }))
+    hears.onPointerDown(event(met(at)[0], 'pointerdown'))
+    expect(keeps(at)).toBe(true)
+    expect(keeps({ x: 211, y: 105 })).toBe(true)
+    // The name of the first click has the second, also where it has stepped off and another stands there now.
+    plates = { counter: { x: 210, y: 104 } }
+    expect(met(at)[0].object.name).toBe('name:oven')
+    // Once the pointer has gone on, coming back is a new press.
+    expect(keeps({ x: 216, y: 104 })).toBe(false)
+    expect(keeps(at)).toBe(false)
+    expect(met(at)[0].object.name).toBe('name:counter')
+  })
+
+  it('leave the pointer to another shape behind a name that came or moved because its shape is pointed at or selected', () => {
     const { camera } = store.getState()
     camera.updateMatrixWorld()
     const seen = new THREE.Vector3(300, 0, 40).project(camera)

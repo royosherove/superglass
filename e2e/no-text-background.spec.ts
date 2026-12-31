@@ -32,7 +32,7 @@ const lines = (page: Page) => page.evaluate(() => window.__app.useDoc.getState()
 const word = async (page: Page, id: string) => (await lines(page))[id].style.textPlate ?? null
 const undoSteps = (page: Page) => page.evaluate(() => window.__app.useDoc.getState().past.length)
 
-/** How many plates the stage draws behind the words of a connector, once the view rests and the count of what a frame draws stands still. */
+/** How many plates the stage draws behind the words of a connector, null while it draws no words, once the view rests and the count of what a frame draws stands still. */
 async function platesOnStage(page: Page, id: string): Promise<number | null> {
   await viewAtRest(page)
   return page.evaluate(async (line) => {
@@ -45,14 +45,15 @@ async function platesOnStage(page: Page, id: string): Promise<number | null> {
       await frame()
       counts.push(root.gl.info.render.calls)
     }
-    let plates: number | null = null
-    root.scene.getObjectByName(`edge:${line}`)?.traverse((object: Object3D) => {
-      const words = object as Object3D & { text?: unknown; textRenderInfo?: unknown }
-      if (typeof words.text !== 'string' || !words.textRenderInfo || !object.parent) return
-      // The plate is the flat shape that stands in the group of the words.
-      plates = object.parent.children.filter((child) => (child as Object3D & { geometry?: { type?: string } }).geometry?.type === 'ShapeGeometry').length
+    let words = 0
+    let plates = 0
+    // However deep the words stand in the connector, its plate is the one flat shape that the connector draws.
+    root.scene.getObjectByName(`edge:${line}`)?.traverseVisible((object: Object3D) => {
+      const part = object as Object3D & { text?: unknown; textRenderInfo?: unknown; geometry?: { type?: string }; material?: { visible?: boolean } }
+      if (typeof part.text === 'string' && part.textRenderInfo) words += 1
+      if (part.geometry?.type === 'ShapeGeometry' && part.material?.visible) plates += 1
     })
-    return plates
+    return words === 0 ? null : plates
   }, id)
 }
 

@@ -171,9 +171,9 @@ describe('a service of AWS typed by its own name', () => {
     expect(found([savedView, s3], 's3')).toEqual(['insert.concept.aws-simple-storage-service', 'view.saved.3'])
   })
 
-  it('gives way to every command that is none in Basic, as it always did', () => {
+  it('stands above a command that only has its letters in Basic too', () => {
     inBasic()
-    expect(found([savedView, s3], 's3')).toEqual(['view.saved.3', 'insert.concept.aws-simple-storage-service'])
+    expect(found([savedView, s3], 's3')).toEqual(['insert.concept.aws-simple-storage-service', 'view.saved.3'])
   })
 
   it('gives way to a row that is named with the word: by another name, or by a whole word of its title', () => {

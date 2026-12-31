@@ -41,7 +41,7 @@ beforeEach(() => {
 describe('the commands that are heard first while presenting', () => {
   it('are four hidden commands at the head of the registry, with titles of their own', () => {
     expect(presentCommands().map((def) => def.id)).toEqual(FIRST)
-    expect(allCommands().slice(0, 5).map((command) => command.id)).toEqual([...FIRST, 'tool.select'])
+    expect(allCommands().slice(0, 5).map((command) => command.id)).toEqual([...FIRST, 'arrange.stop'])
     expect(FIRST.map((id) => getCommand(id)!.keys)).toEqual([
       ['Escape'],
       ['ArrowRight', 'ArrowDown', 'Enter', 'PageDown'],
@@ -62,7 +62,7 @@ describe('the commands that are heard first while presenting', () => {
   })
 
   it('stand before every other command on their chords', () => {
-    expect(commandsForChord('Escape').map((c) => c.id)).toEqual(['factory.present.end', 'tool.cancel'])
+    expect(commandsForChord('Escape').map((c) => c.id)).toEqual(['factory.present.end', 'arrange.stop', 'tool.cancel'])
     expect(commandsForChord('ArrowRight').map((c) => c.id)).toEqual(['run.stepForward.present', 'sankey.bend.nudge.right', 'edit.homeLoop.point.nudge.right', 'view.panPressed.right', 'edit.nudge.right', 'view.pan.right'])
     expect(commandsForChord('ArrowDown').map((c) => c.id)).toEqual(['run.stepForward.present', 'sankey.bend.nudge.down', 'edit.homeLoop.point.nudge.down', 'view.panPressed.down', 'edit.nudge.down', 'view.pan.down'])
     expect(commandsForChord('Enter').map((c) => c.id)).toEqual(['run.stepForward.present', 'edit.drop', 'edit.amount', 'edit.name', 'edit.options', 'edit.options.several'])

@@ -78,6 +78,10 @@ export function layerNamesForPage(asked: boolean | undefined, picture: Pictured,
   return asked === false && (!isFlatView(picture) || liesApart(doc)) ? { layerNames: false } : {}
 }
 
+/** Whether a picture has the names of its layers: in 3D, and flat where several of them lie apart, unless they were asked out of it. */
+export const layerNamesDrawn = (asked: boolean | undefined, picture: Pictured, doc: ArchDocument): boolean =>
+  asked !== false && (!isFlatView(picture) || (liesApart(doc) && doc.layers.filter(({ visible }) => visible).length > 1))
+
 /** Whether a caller asked for one of the two projections of a 3D picture. */
 export function isProjection(value: unknown): value is Projection {
   return PROJECTIONS.some((one) => one === value)

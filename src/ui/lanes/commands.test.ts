@@ -163,7 +163,7 @@ describe('“Arrange in lanes by team”', () => {
     const was = position('c')
     press()
     expect(position('c')).toEqual(was)
-    expect(toasts()).toContain(arrangedFacts({ handMade: 0, through: 1, stayed: 1 }))
+    expect(toasts()).toContain(arrangedFacts({ handMade: 0, through: 0, stayed: 1 }))
   })
 
   it('counts the shapes that stayed and not the zone that stayed with them', () => {
@@ -175,7 +175,7 @@ describe('“Arrange in lanes by team”', () => {
     const was = position('zone')
     press()
     expect(position('zone')).toEqual(was)
-    expect(toasts()).toContain(arrangedFacts({ handMade: 0, through: 1, stayed: 1 }))
+    expect(toasts()).toContain(arrangedFacts({ handMade: 0, through: 0, stayed: 1 }))
   })
 })
 

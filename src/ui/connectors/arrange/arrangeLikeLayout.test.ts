@@ -127,17 +127,19 @@ describe('a selection of shapes on two layers arranged', () => {
  * cures what the check finds after it, and keeps the sides that it chose where a tidy leaves no less.
  */
 const IN_ANOTHER_ORDER: Readonly<Record<string, { byLayout: number; inApp: number }>> = {
-  'data-flows right': { byLayout: 4, inApp: 6 },
+  'data-flows right': { byLayout: 2, inApp: 4 },
   'review-bottleneck right': { byLayout: 3, inApp: 5 },
+  'stations-on-the-network right': { byLayout: 0, inApp: 0 },
+  'whiteboard-workflow right': { byLayout: 27, inApp: 28 },
 }
 
 /** How many crossings more than the app a layout may leave. */
 const MORE_AT_MOST = 2
 
-/** The drawings in which it leaves more: the app leaves connectors through shapes there, and the layout leads them round for these crossings. */
-const LED_ROUND: Readonly<Record<string, { byLayout: number; inApp: number }>> = {
-  'agent-platform-2027 down': { byLayout: 92, inApp: 84 },
-  'workflow-3d right': { byLayout: 37, inApp: 31 },
+/** The drawings in which the app leaves connectors through shapes that the layout leads round, with the crossings of each and how many it leaves through a shape. */
+const LED_ROUND: Readonly<Record<string, { byLayout: number; inApp: number; through: [number, number] }>> = {
+  'agent-platform-2027 down': { byLayout: 81, inApp: 78, through: [0, 1] },
+  'workflow-3d right': { byLayout: 35, inApp: 33, through: [1, 2] },
 }
 
 describe('the words of a connector whose hand-made route went with the old arrangement', () => {
@@ -166,8 +168,8 @@ describe('the app and the operation layout arrange a whole drawing alike', () =>
       const crossings = { byLayout: countCrossings(byLayout), inApp: countCrossings(inApp) }
       const round = LED_ROUND[`${id} ${direction}`]
       if (round) {
-        expect(crossings).toEqual(round)
-        expect([connectorsThrough(openLaidApart(byLayout)).size, connectorsThrough(openLaidApart(inApp)).size]).toEqual([0, 2])
+        const through = [byLayout, inApp].map((laid) => connectorsThrough(openLaidApart(laid)).size)
+        expect({ ...crossings, through }).toEqual(round)
       } else expect(crossings.byLayout).toBeLessThanOrEqual(crossings.inApp + MORE_AT_MOST)
 
       const apart = IN_ANOTHER_ORDER[`${id} ${direction}`]

@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { BRAND, BRAND_OFF_COMMAND, BRAND_SAYS, brandRows, layBrandCommand, NONE_ROW, OWN_BRAND } from '../../commands/defs/brandWords'
 import { runCommand } from '../../commands/registry'
-import { askBrands, useBrands } from '../../remote/brandsKept'
+import { askBrandsOnce, useBrands } from '../../remote/brandsKept'
 import { useRemote } from '../../remote/status'
 import { useDoc } from '../../store/docStore'
 import { Field, Select } from '../kit'
@@ -12,7 +12,7 @@ export function BrandRow() {
   const brands = useBrands((s) => s.brands)
   const connected = useRemote((s) => s.connected)
   useEffect(() => {
-    if (connected) void askBrands()
+    if (connected) void askBrandsOnce()
   }, [connected])
   const brand = useMemo(() => brandRows(kept, brands), [kept, brands])
   if (!brand) return null

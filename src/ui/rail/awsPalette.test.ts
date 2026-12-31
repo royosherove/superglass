@@ -154,14 +154,14 @@ describe('AWS’s services in the palette', () => {
     expect(firstConcept('codepipeline')).toBe('insert.concept.codepipeline')
   })
 
-  it('lets a service of AWS typed by its own name lead, unless a row is named with the word or a command of the app holds it; every other service gives way to every command that is none, but for a shape that leads only where it is named', () => {
+  it('lets a service of AWS typed by its own name lead, unless a row is named with the word or a command of the app holds it; every service that has no word of what is typed gives way to every command that is none, but for a shape that leads only where it is named', () => {
     expect(rows('s3')[0]?.command.id).toBe('insert.concept.aws-simple-storage-service')
     expect(rows('inspector')[0]?.command.id).toBe('view.panel.inspector')
     for (const query of ['connect', 'sms', 'interface', 'queue', 'storage', 'agent', 'ai', 'a']) {
       const found = rows(query)
-      const first = found.findIndex((row) => AWS_COMMAND.test(row.command.id))
+      const first = found.findIndex((row) => AWS_COMMAND.test(row.command.id) && !row.wholeWord)
       if (first < 0) continue
-      // After the first service of AWS comes nothing that is none of AWS's and could run here, but for a shape past the first set of its pack: unnamed, it stands behind every row.
+      // A service with the word whole in its name stands above the rows that only have its letters. After the first other one comes nothing that is none of AWS's and could run here, but for a shape past the first set of its pack: unnamed, it stands behind every row.
       const after = found.slice(first).filter((row) => !AWS_COMMAND.test(row.command.id) && row.enabled && !shapesPastFirstSets().has(row.command.id.replace('insert.concept.', '')))
       expect(after.map((row) => row.command.id), query).toEqual([])
     }

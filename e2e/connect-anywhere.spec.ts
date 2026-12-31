@@ -480,14 +480,14 @@ test.describe('a press on a shape beside a lit dot of its neighbour', () => {
       return { dev, onDev, onStaging }
     }
 
-    test('with "Dev" in hand no dot is drawn on "Staging" under it or on "Deploy pipeline" beside it: its two dots that stand clear are', async ({ page }) => {
+    test('with "Dev" in hand no dot is drawn on "Staging" under it or on "Deploy pipeline" beside it, nor on its own name: the dot that stands clear is', async ({ page }) => {
       const errors = await openDelivery(page)
       const { onDev, onStaging } = await devInHand(page)
       const dots = await dotsDrawn(page)
 
       expect(dots.filter((dot) => apart(dot, onStaging) < 10)).toEqual([])
-      // North of it and east of it nothing stands close.
-      expect(dots.map((dot) => (dot.y < onDev.y - 10 ? 'n' : dot.x > onDev.x + 10 ? 'e' : 'another')).sort()).toEqual(['e', 'n'])
+      // North of it nothing stands close. Its name is read to the right of it, where the east dot would lie: a dot under a name is not shown until the person zooms in.
+      expect(dots.map((dot) => (dot.y < onDev.y - 10 ? 'n' : dot.x > onDev.x + 10 ? 'e' : 'another')).sort()).toEqual(['n'])
       expect(errors).toEqual([])
     })
 
@@ -851,9 +851,9 @@ test.describe('a press on a shape beside a lit dot of its neighbour', () => {
       expect(enough((await dotsDrawn(page)).length), `the dots drawn after the wheel: ${(await dotsDrawn(page)).length}`).toBe(true)
     }
 
-    test('"Deploy pipeline" offers some of its dots in the flat view: its card’s foot and the status line say the sentence while the pointer rests on it, it leaves with the pointer, and is gone from both when the wheel has brought every dot', async ({ page }) => {
+    test('"CI pipeline" offers some of its dots in the flat view: its card’s foot and the status line say the sentence while the pointer rests on it, it leaves with the pointer, and is gone from both when the wheel has brought every dot', async ({ page }) => {
       const errors = await openDelivery(page)
-      const pipeline = await shapeNamed(page, 'Deploy pipeline')
+      const pipeline = await shapeNamed(page, 'CI pipeline')
       await restOn(page, pipeline)
       expect([1, 2, 3]).toContain((await dotsDrawn(page)).length)
       await expect(cardLine(page)).toHaveText(SOME)
@@ -873,6 +873,19 @@ test.describe('a press on a shape beside a lit dot of its neighbour', () => {
       await expect(page.locator('.whatis')).toBeVisible()
       await expect(cardLine(page)).toHaveCount(0)
       await expect(hint(page)).not.toContainText('Zoom in to connect')
+      expect(errors).toEqual([])
+    })
+
+    test('"Deploy pipeline" offers no dot in the flat view, three lying on its neighbours and one under its own name: its card’s foot and the status line say to zoom in to connect from the shape, and a turn of the wheel brings its dots', async ({ page }) => {
+      const errors = await openDelivery(page)
+      const pipeline = await shapeNamed(page, 'Deploy pipeline')
+      await restOn(page, pipeline)
+      expect(await dotsDrawn(page)).toEqual([])
+      await expect(cardLine(page)).toHaveText(ALL)
+      await expect(hint(page)).toHaveText(ALL)
+
+      await wheelUntil(page, pipeline, -100, (dots) => dots > 0)
+      await expect(hint(page)).not.toHaveText(ALL)
       expect(errors).toEqual([])
     })
 
@@ -903,7 +916,7 @@ test.describe('a press on a shape beside a lit dot of its neighbour', () => {
       const errors = await openDelivery(page)
       const pipeline = await shapeNamed(page, 'Deploy pipeline')
       await restOn(page, pipeline)
-      await expect(hint(page)).toHaveText(SOME)
+      await expect(hint(page)).toHaveText(ALL)
       await clickAndStay(page, pipeline)
       await expect(hint(page)).toHaveText('/ adds the next shape, joined to this one. Enter opens its options. Shift+Q edits what it does in a run.')
 
@@ -1035,9 +1048,9 @@ test.describe('a press on a shape beside a lit dot of its neighbour', () => {
       // shape may hold the pointer where it would come onto the next.
       expect(crossed.filter((id) => seen.on.includes(id)).length).toBeGreaterThanOrEqual(2)
       expect(seen.said).toEqual([atRest])
-      // At rest on the first the word comes, as that shape holds a dot back: the watch was of a crossing, not of shapes with nothing to say.
+      // At rest on the first the word comes, as that shape offers no dot: the watch was of a crossing, not of shapes with nothing to say.
       await restOn(page, crossed[0])
-      await expect(hint(page)).toHaveText(SOME)
+      await expect(hint(page)).toHaveText(ALL)
       expect(errors).toEqual([])
     })
 

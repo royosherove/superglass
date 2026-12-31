@@ -6,7 +6,7 @@
   "like": "service",
   "glyph": "message-circle",
   "style": { "fill": "#2f6f73" },
-  "words": "helpdesk freshdesk",
+  "words": "helpdesk freshdesk support ticketing service",
   "run": { "by": "system", "takes": 0.02 },
   "order": 5702
 }

@@ -275,6 +275,18 @@ function standInId(concept: string): string {
   return `${TILES_THEME}/${concept}`
 }
 
+/** The pictures that a thread with none of its own was handed (`layHandedPictures`). */
+let handed: ReadonlyMap<string, Artwork | null> = new Map()
+
+/**
+ * Lays the pictures of a drawing, by the ids that its shapes name, for a thread whose build holds none (the workers':
+ * vite.config.ts): they are read before anything here is asked, so that a shape has the outline there that it has on
+ * the page. The page itself is handed none.
+ */
+export function layHandedPictures(pictures: ReadonlyMap<string, Artwork | null>): void {
+  handed = pictures
+}
+
 /**
  * The artwork text behind an id: the official picture of its concept where it has one (before the theme's own
  * file is looked at: the one rule of the head of this file); else the picture of a pack's own that goes by the
@@ -646,6 +658,8 @@ export { loadOfficialArt, OFFICIAL_ART_FAILED, officialArtVersion, officialArtwo
  */
 export function packArtwork(id: string | undefined | null): Artwork | null {
   if (!id) return null
+  const laid = handed.get(id)
+  if (laid !== undefined) return laid
   const official = officialPicture(id)
   if (official !== undefined) return officialArtwork(official)
   // An id of a set from outside that nothing of the set answers is drawn with the very object the `tiles` id of

@@ -134,10 +134,11 @@ export function withLast<Found extends { entries: LibraryEntry[]; best: number }
 /**
  * A search's matches with those among the shapes of installed packs (`theirs`) after them all. The closest match
  * stays the one of the app wherever the app has one, whatever a pack's shape is called: a shape of a pack is the
- * closest only where nothing of the app was found, or nothing but a name whose words were typed as one.
+ * closest only where nothing of the app was found, or nothing but a name whose words were typed as one: begun, or whole where the pack's shape says the word itself.
  */
 export function withInstalled<Found extends LibrarySearch>(found: Found, theirs: LibrarySearch): Found {
-  const best = keepsTheLead(found, theirs) ? found.best : found.entries.length + theirs.best
+  const keeps = found.best >= 0 && found.bestBy?.endsWith('as one') !== true
+  const best = keeps || keepsTheLead(found, theirs) ? found.best : found.entries.length + theirs.best
   return { ...found, entries: [...found.entries, ...theirs.entries], best }
 }
 
@@ -247,6 +248,13 @@ function isWholeNameAsOne(entry: LibraryEntry, typed: string): boolean {
   return letters?.at(0) === 0 && letters.at(-1) === entry.name.length - 1
 }
 
+/** Whether each typed word begins a word of the entry's name, of its label or of its hint: more than an everyday word of it, or the name of its section. */
+function saysItself(entry: LibraryEntry, terms: readonly string[]): boolean {
+  const concept = conceptById(entry.id)
+  const own = [entry.name, concept?.name ?? '', concept?.label ?? '', entry.hint]
+  return terms.every((term) => own.some((text) => beginsAWord(text, term)))
+}
+
 /** How an entry fits what was typed: whether only by the title it stands under, how well, and where it stands by category. */
 interface Fit {
   byTitle: boolean
@@ -335,15 +343,28 @@ export interface LibrarySearch<Entry extends LibraryEntry = LibraryEntry> {
   entries: Entry[]
   /** Index into `entries` of the closest match: the row Enter should pick. −1 when nothing matches. */
   best: number
-  /** Set where the closest match is found by nothing but words typed as one: a row of another list that is found without that leads before it. */
-  bestAsOne?: boolean
+  /** Set where the closest match does not say what was typed itself (`BestBy`). */
+  bestBy?: BestBy
 }
 
-type Lead = Pick<LibrarySearch, 'best' | 'bestAsOne'>
+/**
+ * What found a closest match that does not say what was typed itself: words of its name typed as one, begun or all of them to the end of the name, or only a
+ * word that it is also called by.
+ */
+export type BestBy = 'begun as one' | 'ended as one' | 'also called'
 
-/** Whether the closest match of a search stays the closest with the matches of `after` behind it. */
-export const keepsTheLead = (found: Lead, after: Lead): boolean =>
-  after.best < 0 || (found.best >= 0 && (!found.bestAsOne || after.bestAsOne === true))
+type Lead = Pick<LibrarySearch, 'best' | 'bestBy'>
+
+/**
+ * Whether the closest match of a search stays the closest with the matches of `after` behind it. A name whose words were typed as one gives way to every match
+ * found without that; one that was typed to its end only to a match that says what was typed itself, and it leads before one that is only called so.
+ */
+export function keepsTheLead(found: Lead, after: Lead): boolean {
+  if (after.best < 0 || found.best < 0) return after.best < 0
+  if (after.bestBy === 'begun as one') return true
+  if (after.bestBy === 'ended as one') return found.bestBy === undefined || found.bestBy === 'ended as one'
+  return found.bestBy !== 'begun as one' && (found.bestBy !== 'ended as one' || after.bestBy === 'also called')
+}
 
 /**
  * Filters the library by a typed query. Every word of the query has to fit the entry somewhere.
@@ -375,7 +396,8 @@ export const keepsTheLead = (found: Lead, after: Lead): boolean =>
  * Center came.
  *
  * A name of one word that was typed with a space in it (`isNamedApart`), and a name of several that was typed as one (`isNamedAsOne`), is listed too, and lit
- * where nothing else is found.
+ * where nothing else is found. One that was typed as one to its end is lit too where the others are only called so, as in the list of commands: "killswitch"
+ * is Kill switch, though people call Feature flag service so.
  *
  * In a list by pack a row found only by its pack's name stands behind every row found without it, and rows
  * that fit alike go by their place by category: so the closest match is the row that the list by category
@@ -391,6 +413,9 @@ export function searchLibrary(entries: readonly LibraryEntry[], query: string): 
   /** The matches that are found by nothing but their name typed apart, and those found by nothing but its words typed as one, each by its place. */
   const apart = new Set<number>()
   const asOne = new Set<number>()
+  /** Those among them whose name was typed as one to its end, and the matches that say what was typed themselves. */
+  const ended = new Set<number>()
+  const saying = new Set<number>()
   for (const entry of entries) {
     let score = 0
     let named = true
@@ -406,9 +431,11 @@ export function searchLibrary(entries: readonly LibraryEntry[], query: string): 
     if (score === NO_MATCH) {
       const isApart = isNamedApart(entry, terms)
       if (!isApart && !isNamedAsOne(entry, terms)) continue
-      score = !isApart && isWholeNameAsOne(entry, typed) ? -1 : 0
+      const whole = !isApart && isWholeNameAsOne(entry, typed)
+      score = whole ? -1 : 0
       ;(isApart ? apart : asOne).add(matches.length)
-    }
+      if (whole) ended.add(matches.length)
+    } else if (saysItself(entry, terms)) saying.add(matches.length)
     const typedOut = isTypedOut(entry, typed)
     // The name typed out in full beats every other match, wherever it stands in the list.
     if (entry.name.toLowerCase() === typed) score = -1
@@ -423,8 +450,10 @@ export function searchLibrary(entries: readonly LibraryEntry[], query: string): 
   }
   const spaced = found.filter((match) => !asOne.has(match.at))
   const plain = spaced.filter((match) => !apart.has(match.at))
-  const best = lit([plain, spaced, found].find((some) => some.length > 0) ?? [])
-  return asOne.has(best) ? { entries: matches, best, bestAsOne: true } : { entries: matches, best }
+  const typedToTheEnd = saying.size > 0 ? [] : found.filter((match) => ended.has(match.at))
+  const best = lit([typedToTheEnd, plain, spaced, found].find((some) => some.length > 0) ?? [])
+  if (best < 0 || saying.has(best)) return { entries: matches, best }
+  return { entries: matches, best, bestBy: ended.has(best) ? 'ended as one' : asOne.has(best) ? 'begun as one' : 'also called' }
 }
 
 /** Heading of the section that repeats what was picked lately. (No group of the catalogue has this name.) */

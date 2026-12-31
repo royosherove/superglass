@@ -95,7 +95,7 @@ describe('every route of every example', () => {
     const lines = (await Promise.all(WALKED.map(linesOf))).flat()
     expect(`\n${lines.join('\n')}\n`).toMatchInlineSnapshot(`
       "
-      agent-platform-2027 56 b7500fc908c76313
+      agent-platform-2027 56 dd61c2e55543087f
       ticket-to-pull-request 16 cf0274e7b633b171
       review-bottleneck 19 289e1cf2ab46683a
       emails-filtered 11 c1672f12c83ebdf9

@@ -7,8 +7,8 @@ import { fixingSteps } from './fixOperation'
 import { depot } from './testing/depotDrawings'
 
 /**
- * A layout tidies the connectors at its end, unless it can tell beforehand that the tidy would not end inside its
- * bound of work: such a tidy is thrown away. Every row counts the calls of the planner; none reads a clock.
+ * A layout tidies the connectors at its end, unless its first readings alone take the work that it has. Of many
+ * connectors what was led up to the bound is kept. Every row counts the calls of the planner; none reads a clock.
  */
 
 vi.mock('./connectorTidy', async (importOriginal) => {
@@ -28,14 +28,16 @@ function finished(doc: ArchDocument, workAtMost = Infinity): ReturnType<typeof f
 }
 
 describe('the tidy at the end of a layout', () => {
-  it('is not begun in a crowded drawing of 120 shapes and 181 connectors: they keep the sides chosen for them', () => {
-    const doc = depot(3, { placed: 'tight', times: 10 })
-    expect([Object.keys(doc.nodes).length, Object.keys(doc.edges).length]).toEqual([120, 181])
-    const { rerouted, crossings } = finished(doc)
+  it('gives none up in a crowded drawing of 120 shapes and 181 connectors, and keeps what it led until its bound', () => {
+    const crowded = (): ArchDocument => depot(3, { placed: 'tight', times: 10 })
+    expect([Object.keys(crowded().nodes).length, Object.keys(crowded().edges).length]).toEqual([120, 181])
+    const sided = finished(crowded(), 0)
     expect(plans).not.toHaveBeenCalled()
+    const { rerouted, crossings } = finished(crowded())
+    expect(plans.mock.calls.every(([, , whole]) => !whole)).toBe(true)
     expect(rerouted.length).toBeGreaterThan(0)
-    expect(crossings).toBeGreaterThan(0)
-  })
+    expect(crossings).toBeLessThan(sided.crossings!)
+  }, 120_000)
 
   it('is made in one of 22 shapes and 39 connectors, and once or twice more from where it came to rest', () => {
     finished(depot(3, { placed: 'roomy', times: 2 }))

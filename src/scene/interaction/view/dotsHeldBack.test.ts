@@ -39,6 +39,18 @@ describe('the sentence of a shape that holds a connection dot back', () => {
     expect(zoomForDotsNow()).toBe(ALL)
   })
 
+  it('counts a dot that lies under a name only where the shape offers no dot at all', () => {
+    restOn('a')
+    sayHeldBack('a', 'e', 'under a name')
+    expect(zoomForDotsNow()).toBeNull()
+    sayHeldBack('a', 'w', true)
+    expect(zoomForDotsNow()).toBe(SOME)
+    for (const side of ['n', 's'] as const) sayHeldBack('a', side, 'under a name')
+    expect(zoomForDotsNow()).toBe(ALL)
+    sayHeldBack('a', 'w', false)
+    expect(zoomForDotsNow()).toBeNull()
+  })
+
   it('is not said where every dot of the shape is offered, and leaves as the dots come back', () => {
     restOn('a')
     expect(zoomForDotsNow()).toBeNull()

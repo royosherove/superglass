@@ -2,11 +2,11 @@ import { isCompassSide } from '../geometry/outline'
 import { openLaidApart } from '../model/layersApart'
 import { isLoop } from '../model/loopLogic'
 import { ownCopy } from '../model/ownCopy'
-import type { AnchorSide, ArchDocument, DiagramContent, EdgeItem, ID } from '../model/types'
+import type { AnchorSide, ArchDocument, DiagramContent, EdgeItem, ID, NodeItem } from '../model/types'
 import { arrangingCures, checkContent, checkWork, ROUTE_WORK, SIDE_STEP_WORK } from './check'
 import { STEPS_OF_A_SEARCH_STEP } from './checkBound'
 import type { CheckSteps } from './checkBound'
-import { countCrossings, drawnConnectors } from './connectorCrossings'
+import { countCrossings, cutsBetween, drawnConnectors, planLegs } from './connectorCrossings'
 import { costOfMet, leastWorkOf, metIn, planTidy, sameRoute, TIDY_WEIGHTS, TIDY_WORK_AT_MOST, tidied, writeRoute } from './connectorTidy'
 import type { Met } from './connectorTidy'
 import type { CureOperation } from './cures'
@@ -129,12 +129,54 @@ export function arrangedLeaves(
 }
 
 /**
+ * From so many connectors on an arrangement is counted by the straight lines between its shapes (`straightCrossings`).
+ * The bound of one layout has room for few counts of so many routes, and such a drawing has hundreds of orders to
+ * try: many tries by a rough count leave fewer crossings than a few by the exact one.
+ */
+const MANY_CONNECTORS = 60
+
+const hasMany = ({ edges }: Pick<DiagramContent, 'edges'>): boolean => Object.keys(edges).length > MANY_CONNECTORS
+
+/** What laying one shape out counts as beside a straight count, in the unit of `checkWork`: a try that works out no route is told by it. */
+const WORK_OF_A_SHAPE_LAID = 10
+
+/** A line passes over a shape where it comes nearer to its middle than this part of its shorter side. */
+const NEAR_THE_MIDDLE = 0.35
+
+/**
+ * How often the connectors of a diagram of `doc` would cross as straight lines from shape to shape, and how often they
+ * would pass over another shape: a connector goes round that, or runs through it. It works out no route.
+ */
+function straightCrossings(doc: ArchDocument, content: DiagramContent, told?: Count): number {
+  const flat = openLaidApart({ ...doc, ...content, diagrams: undefined, openDiagramId: null, trail: [] })
+  const bodies = Object.values(flat.nodes).filter(({ kind }) => kind !== 'zone')
+  const lines = drawnConnectors(flat).map(({ source, target }) => ({ source: flat.nodes[source.nodeId], target: flat.nodes[target.nodeId] }))
+  const legs = lines.map(({ source, target }) => planLegs([source, target].map(({ position }) => ({ ...position, y: 0 }))))
+  let met = 0
+  for (const [i, { source, target }] of lines.entries()) {
+    for (let j = i + 1; j < legs.length; j++) met += cutsBetween(legs[i], legs[j])
+    for (const body of bodies) if (body !== source && body !== target && passesOver(source, target, body)) met++
+  }
+  told?.((legs.length * (legs.length - 1)) / 2 + WORK_OF_A_SHAPE_LAID * Object.keys(content.nodes).length)
+  return met
+}
+
+/** Whether the straight line between two shapes passes over a third. */
+function passesOver({ position: from }: NodeItem, { position: to }: NodeItem, { position, size }: NodeItem): boolean {
+  const [dx, dz, x, z] = [to.x - from.x, to.z - from.z, position.x - from.x, position.z - from.z]
+  const [square, along] = [dx * dx + dz * dz, x * dx + z * dz]
+  return along > 0 && along < square && Math.abs(x * dz - z * dx) < NEAR_THE_MIDDLE * Math.min(size.width, size.depth) * Math.sqrt(square)
+}
+
+/**
  * The count a layout is handed to choose between two arrangements of a following layer (`layoutDiagram`): how
- * much each leaves to fix in a diagram of `doc`. `diagramId` names the diagram in a finding, `told`
- * hears the work of each count as `arrangedLeaves` tells it, and each count is handed `sidesWorkAtMost` whole.
+ * much each leaves to fix in a diagram of `doc`, and where it has many connectors what they meet as straight lines.
+ * `diagramId` names the diagram in a finding, `told` hears the work of each count as `arrangedLeaves` tells it,
+ * and each count is handed `sidesWorkAtMost` whole.
  */
 export function leftToFixIn(doc: ArchDocument, diagramId: ID | null, told?: Count, sidesWorkAtMost?: number, kept?: ArrangementsKept): LeftToFix {
-  return (arranged, moved) => arrangedLeaves(doc, arranged, diagramId, moved, { told, workAtMost: sidesWorkAtMost, kept }).findings.length
+  return (arranged, moved) =>
+    hasMany(arranged) ? straightCrossings(doc, arranged, told) : arrangedLeaves(doc, arranged, diagramId, moved, { told, workAtMost: sidesWorkAtMost, kept }).findings.length
 }
 
 /** How often the connectors of a diagram of `doc` cross. Routes are remembered per object, and sides are set in place: so they are counted on a copy, as the flat view shows it. */
@@ -190,13 +232,6 @@ export interface TidyAsked {
   told?: Count
 }
 
-/**
- * From here on a tidy is not begun: the work of choosing the sides, times the connectors to tidy. That work says how
- * crowded the drawing is, and a tidy asks each connector again and again. Of 256 arrangements, the examples and
- * made-up drawings of up to 300 shapes, none above 181 million had its tidy end within `TIDY_WORK_AT_MOST`.
- */
-const TOO_CROWDED_TO_TIDY = 220_000_000
-
 /** Those of `drawn` that join a shape of `shapes` to another. */
 function connectorsOf(drawn: readonly EdgeItem[], shapes: readonly ID[]): ID[] {
   const among = new Set(shapes)
@@ -230,13 +265,15 @@ const cost = ({ met, cures }: Led): number => costOfMet(met) + toFixIn(cures) * 
  * has its sides chosen. `loops`: the connectors from a shape to itself on the sides that they had before, which a tidy
  * passes over; they stay there where that is clearer. The others are given up whole, as after "Arrange the shapes" in
  * the app, and cured; then the clearest way is tidied with care, its cures in it, until nothing changes,
- * `SETTLES_AT_MOST` times. At the bound of the work the clearest one so far stands.
+ * `SETTLES_AT_MOST` times. At the bound of the work the clearest one so far stands. Of many connectors (`hasMany`) none
+ * is given up: they are tidied with care from where they stand, and as far as the bound allows.
  */
-function clearestWay(view: ArchDocument, stands: Led, loops: Led['edges'], movedIds: readonly ID[], led: (edges: Led['edges']) => Led, { workAtMost, told }: TidyAsked, sidesWork = 0): Led {
+function clearestWay(view: ArchDocument, stands: Led, loops: Led['edges'], movedIds: readonly ID[], led: (edges: Led['edges']) => Led, { workAtMost, told }: TidyAsked): Led {
   let left = Math.min(workAtMost, TIDY_WORK_AT_MOST)
   const drawn = drawnConnectors(view)
   const touched = connectorsOf(drawn, movedIds)
-  if (leastWorkOf(drawn.length, 2) >= left || sidesWork * touched.length >= TOO_CROWDED_TO_TIDY) return stands
+  const many = hasMany(view)
+  if (leastWorkOf(drawn.length, 2) >= left) return stands
   let best = stands
   /** Takes a way where it is the clearest so far, and says whether it is. */
   const take = (edges: Led['edges']): boolean => {
@@ -246,22 +283,26 @@ function clearestWay(view: ArchDocument, stands: Led, loops: Led['edges'], moved
     return true
   }
   if (Object.keys(loops).length > 0) take(loops)
-  /** The drawing `from` with its connectors tidied: null where nothing changes, and where the bound ended the plan, for that is not the one that the app would make. */
+  /**
+   * The drawing `from` with its connectors tidied: null where nothing changes, and where the bound ended the plan, for
+   * that is not the one that the app would make. Of many connectors what was led up to the bound is kept.
+   */
   const tidiedFrom = (from: ArchDocument, whole: boolean): ArchDocument | null => {
     const plan = planTidy(from, touched, whole, TIDY_WEIGHTS, (units) => {
       left -= units
       told?.(units)
     }, left)
-    return left > 0 && Object.keys(plan.edges).length > 0 ? tidied(from, plan) : null
+    return (left > 0 || many) && Object.keys(plan.edges).length > 0 ? tidied(from, plan) : null
   }
   /** The connectors that stand otherwise in a drawing than in `view`. Their words go where they were: the cures slide them anew. */
   const changedIn = ({ edges }: ArchDocument): Led['edges'] =>
     Object.fromEntries(touched.flatMap((id) => (sameRoute(edges[id], view.edges[id]) ? [] : [[id, { ...edges[id], labelAlong: view.edges[id].labelAlong }]])))
 
-  const whole = tidiedFrom({ ...view, edges: { ...view.edges, ...best.edges } }, true)
-  if (!whole) return best
-  take(changedIn(whole))
-  for (let settles = 0; settles < SETTLES_AT_MOST && cost(best) > 0; settles++) {
+  // Given up whole, many connectors are led one after the other and the bound comes before the last: with care each step is a gain.
+  const first = tidiedFrom({ ...view, edges: { ...view.edges, ...best.edges } }, !many)
+  if (!first) return best
+  take(changedIn(first))
+  for (let settles = 0; settles < SETTLES_AT_MOST && cost(best) > 0 && left > 0; settles++) {
     const again = tidiedFrom(best.drawn, false)
     if (!again || !take(changedIn(again))) break
   }
@@ -304,7 +345,7 @@ export function finishConnectors(
     tidy.told?.(checkWork(content) + count.taken * WORK_OF_A_STEP + 2 * Object.keys(content.edges).length * ROUTE_WORK)
     return ledBy(edges, turned, cures)
   }
-  const way = known?.led ? (Object.keys(known.led).length > 0 ? led(known.led) : stands) : clearestWay(viewOf(doc, content), stands, loops, movedIds, led, tidy, known?.units)
+  const way = known?.led ? (Object.keys(known.led).length > 0 ? led(known.led) : stands) : clearestWay(viewOf(doc, content), stands, loops, movedIds, led, tidy)
   if (known) known.led = way.edges
   if (way === stands) return { ...sided, crossings: stands.met.crossings }
   for (const [id, edge] of Object.entries(way.edges)) writeRoute(content.edges[id], edge)
@@ -315,8 +356,9 @@ export function finishConnectors(
   return { rerouted: given.filter(({ id }) => turnedHere.has(id)).map(({ id }) => id), reset: backOnAutomatic(sidedEnds), notLookedAt, cures: { ...way.cures, bent: [...new Set([...way.cures.bent, ...bent])] }, crossings: way.met.crossings }
 }
 
-/** What an arrangement of a diagram of `doc` leaves once its connectors are finished (`finishConnectors`), in place. The cures go as far as those of a layout alone in its batch. */
+/** What an arrangement of a diagram of `doc` leaves once its connectors are finished (`finishConnectors`), in place. The cures go as far as those of a layout alone in its batch. Null of many connectors: the bound has room for one finish, and that is the layout's own. */
 function finishedIn(doc: ArchDocument, diagramId: ID | null, content: DiagramContent, moved: readonly ID[], arranged: ReadonlySet<ID>, told: Count, tidy: TidyAsked, kept?: ArrangementsKept): Finished | null {
+  if (hasMany(content)) return null
   told(checkWork(content))
   const steps = fixingSteps()
   const { cures, crossings } = finishConnectors(doc, content, diagramId, moved, arranged, { steps, sides: { told, workAtMost: ORDERS_WORK_AT_MOST, kept }, tidy })
@@ -327,6 +369,7 @@ function finishedIn(doc: ArchDocument, diagramId: ID | null, content: DiagramCon
 /**
  * What a layout is handed to try other orders in a diagram of `doc` (./layoutOrders.ts). `workAtMost` ends the
  * tries before the bound of one layout does, where a batch has less of it left, and `told` hears their work.
+ * Where there are many connectors the tries are counted by straight lines alone, and nothing is said of what is left to fix.
  * `cured`: whoever asks finishes the connectors at the end, as the operation `layout` does (`finishConnectors`).
  * `kept` holds what was worked out on the way for whoever asks next.
  */
@@ -340,7 +383,9 @@ export function ordersIn(doc: ArchDocument, diagramId: ID | null, workAtMost = O
     workAtMost: Math.min(workAtMost, ORDERS_WORK_AT_MOST),
     routeWork: ROUTE_WORK,
     told: hears,
+    goesOn: hasMany,
     crossings: (arranged, moved, count) => {
+      if (hasMany(arranged)) return straightCrossings(doc, arranged, count)
       const { notLookedAt } = giveSidesAgain(doc, arranged, moved, { told: count, workAtMost: ORDERS_WORK_AT_MOST, kept })
       // Some connectors have no sides chosen: what is drawn in the end would be another picture.
       if (notLookedAt > 0) return null
@@ -348,6 +393,7 @@ export function ordersIn(doc: ArchDocument, diagramId: ID | null, workAtMost = O
       return crossingsIn(doc, arranged)
     },
     toFix: (arranged, count) => {
+      if (hasMany(arranged)) return 0
       count(checkWork(arranged))
       return leftIn(doc, arranged, diagramId).findings.length
     },

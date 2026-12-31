@@ -26,8 +26,18 @@ export interface BrandHere {
   logo: boolean
 }
 
-/** `unreadable`: the ids of the files that are there and cannot be read as a brand. */
-export const useBrands = create<{ brands: readonly BrandHere[]; unreadable: readonly string[] }>()(() => ({ brands: [], unreadable: [] }))
+interface BrandsHere {
+  brands: readonly BrandHere[]
+  /** The ids of the files that are there and cannot be read as a brand. */
+  unreadable: readonly string[]
+  /** The workspace has said which there are since the page came to it, or to another diagram of it. */
+  known: boolean
+}
+
+/** What the page has where no workspace has said anything. */
+export const NO_BRANDS_KNOWN: BrandsHere = { brands: [], unreadable: [], known: false }
+
+export const useBrands = create<BrandsHere>()(() => NO_BRANDS_KNOWN)
 
 const isRaw = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -62,18 +72,26 @@ let underWay: Promise<void> | null = null
 /** Asks which brands there are. An answer that does not come leaves the list as it was; a page with no server has none. */
 export function askBrands(): Promise<void> {
   if (!useRemote.getState().connected) {
-    const { brands, unreadable } = useBrands.getState()
-    if (brands.length + unreadable.length > 0) useBrands.setState({ brands: [], unreadable: [] })
+    const { brands, unreadable, known } = useBrands.getState()
+    if (known || brands.length + unreadable.length > 0) useBrands.setState(NO_BRANDS_KNOWN)
     return Promise.resolve()
   }
   underWay ??= asked(ADDRESS).then((answer) => {
     underWay = null
     if (!isOk(answer) || !useRemote.getState().connected) return
-    const read = readList(answer.body)
-    const { brands, unreadable } = useBrands.getState()
-    if (JSON.stringify(read) !== JSON.stringify({ brands, unreadable })) useBrands.setState(read)
+    const read = { ...readList(answer.body), known: true }
+    const { brands, unreadable, known } = useBrands.getState()
+    if (JSON.stringify(read) !== JSON.stringify({ brands, unreadable, known })) useBrands.setState(read)
   })
   return underWay
+}
+
+/** Asks which brands there are where the page does not know yet: one ask, however many need the answer. */
+export const askBrandsOnce = (): Promise<void> => (useBrands.getState().known ? Promise.resolve() : askBrands())
+
+/** The page goes to another diagram of its workspace: the brands it has stay, and are asked for once more. */
+export function brandsToAskAgain(): void {
+  if (useBrands.getState().known) useBrands.setState({ known: false })
 }
 
 /** Why a brand did not come, or was not kept: the workspace's own sentence, or null where no answer came. */

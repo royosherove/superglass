@@ -5,10 +5,11 @@ import { getRoutes } from '../geometry/routing'
 import { createDocument, createEdge, createNode } from '../model/defaults'
 import { contentBounds } from '../model/geometry'
 import { loopSignAt } from '../scene/edges/loopSignPlace'
+import { sayNamesOnPlates } from '../scene/names'
 import { boxCorners } from '../scene/stage/bounds'
 import { useUI } from '../store/uiStore'
 import { beginCapture, framedPoints } from './capture'
-import { captureImage } from './image'
+import { captureImage, namesInPicture } from './image'
 
 /*
  * A single picture says to the stage that it is ONE picture, for as long as it is taken (ai-factory-toc.md,
@@ -59,6 +60,20 @@ describe('the names of the layers in a single picture', () => {
   it('keep off the shapes and the lines: its capture is told so', async () => {
     await captureImage({ framing: 'whole' })
     expect(vi.mocked(beginCapture).mock.lastCall![0]).toMatchObject({ framing: 'whole', namesAside: true })
+  })
+})
+
+describe('the names of a single picture', () => {
+  it('are told as high as the file has them, each with whether a plate shows it', async () => {
+    const takeBack = sayNamesOnPlates(() => null, () => [{ id: 'oven', high: 11, onPlate: true }, { id: 'shop', high: 30, onPlate: false }])
+    await captureImage({ width: 400, height: 300 })
+    expect(namesInPicture()).toEqual([{ id: 'oven', high: 5.5, onPlate: true }, { id: 'shop', high: 15, onPlate: false }])
+    // A frame of another shape has the stage in it whole.
+    await captureImage({ width: 1600, height: 600 })
+    expect(namesInPicture()?.[0].high).toBe(11)
+    takeBack()
+    await captureImage({ width: 400, height: 300 })
+    expect(namesInPicture()).toEqual([])
   })
 })
 

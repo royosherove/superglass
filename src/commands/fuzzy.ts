@@ -97,9 +97,12 @@ function runMatch(word: string, text: string, original: string): FuzzyMatch | nu
   return best
 }
 
+/** How many letters it takes in the list of commands, which holds over two thousand titles: four of them ("andb") begin a pair of words in too many. */
+const FEWEST_LETTERS_JOINED = 5
+
 /** Words of `text` typed as one: "autoscal" in "AWS Auto Scaling". */
 function joinedMatch(word: string, text: string, original: string): FuzzyMatch | null {
-  const positions = typedAsOne(word, text, original)
+  const positions = typedAsOne(word, text, original, FEWEST_LETTERS_JOINED)
   return positions && { score: trim(SCORE_JOINED, text, positions[0]), positions, loose: false, midWord: false, asOne: true }
 }
 

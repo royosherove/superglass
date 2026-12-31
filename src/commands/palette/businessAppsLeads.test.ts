@@ -45,4 +45,22 @@ describe('the list of commands with the pack “Business apps”', () => {
     expect(found).toEqual(expect.arrayContaining(CRMS))
     expect(leadsTo(list, 'sale', toAddAShape).to?.id).toBe(c('everyday-till'))
   })
+
+  it.each(LISTS)('leads to Help desk for “helpdesk”, and lists the shapes of the pack for what a person says of them (the %s UI, %s, opened to add a shape: %s)', (shell, state, toAddAShape) => {
+    chooseShell(shell)
+    enter(state)
+    const list = offered()
+    const found = (typed: string) => listed(list, typed, [], toAddAShape).map((row) => row.command.id.replace(c('business-apps-'), ''))
+    for (const [typed, brings] of Object.entries({
+      helpdesk: ['help-desk', 'intercom', 'zendesk'],
+      ticketing: ['help-desk', 'zendesk'],
+      'support tickets': ['help-desk', 'zendesk'],
+      'email marketing': ['marketing-app', 'hubspot', 'marketo'],
+      'web traffic': ['web-analytics', 'google-analytics'],
+    })) {
+      const rows = found(typed)
+      expect(rows, typed).toEqual(expect.arrayContaining(brings))
+    }
+    expect(found('helpdesk')[0]).toBe('help-desk')
+  })
 })

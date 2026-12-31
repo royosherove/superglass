@@ -17,8 +17,8 @@ import { enter, offered } from './tableStates'
  * shape. A typing leads to its first row, or to the first row that can run where the first is greyed; scattered letters alone lead to nothing.
  *
  * A whole name leads to its shape, and so do the word that names it (“asset”, “attack”, “stride”), the pack's own word “threat”, “trust” for the Trust boundary and an everyday word of its own
- * (“dfd”, “attacker”, “safeguard”, “subprocess”). “process” and “data store” typed whole lead where they led, and so do “step”, “external”, “entity”,
- * “control”, “security”, “actor”, “mark” and “model”, and “and”, “or”, “node”, “store” and “gate”; “legend” leads to the command that led for it in AI factory.
+ * (“dfd”, “attacker”, “safeguard”, “subprocess”). “actor” and “entity” are words of two names, and lead to the Threat actor and the
+ * External entity. “process” and “data store” typed whole lead where they led, and so do “step”, “external”, “control”, “security”, “mark” and “model”, and “and”, “or”, “node”, “store” and “gate”; “legend” leads to the command that led for it in AI factory.
  */
 
 vi.mock('../../export', async () => (await import('../defs/standIns')).exportStandIn())
@@ -79,10 +79,8 @@ const STILL_LEADS: Readonly<Record<string, string>> = {
   'data store': 'insert.cylinder',
   step: c('step'),
   external: c('external'),
-  entity: c('identity'),
   control: c('source-control'),
   security: c('security-scan'),
-  actor: c('factory-stage'),
   mark: 'edit.mark.sources',
   model: c('model'),
   and: c('traces'),
@@ -152,8 +150,14 @@ const moved = (typed: string, was: string, shape: string): string => `${typed}: 
 const NAMED = [moved('asset', 'aws-res-iot-sitewise-asset', 'asset'), moved('asset m', 'aws-res-iot-sitewise-asset-model', 'asset'), moved('attack', 'aws-shield', 'step'), moved('attack s', 'aws-shield', 'step')]
 // “threat” is the pack's own word: services of AWS that are found by it led for it and for what is typed after it.
 const THE_PACKS_WORD = [moved('threat', 'aws-guardduty', 'actor'), ...['threat a', 'threat ac', 'threat act'].map((typed) => moved(typed, 'aws-continuum-threats', 'actor')), moved('threat m', 'aws-continuum-threats', 'legend')]
-// “actor mark”, the end of the name of the Threat actor mark: a shape that is found by letters of “Factory benchmark” led for it.
-const ACTOR_MARK = [moved('actor mar', 'open-factory-benchmark', 'actor'), moved('actor mark', 'open-factory-benchmark', 'actor')]
+// On the way to “actor mark”, the end of the name of the Threat actor mark: a shape that is found by letters of “Factory benchmark” led for it. Typed whole, its words
+// stand above those letters.
+const ACTOR_MARK = [moved('actor mar', 'open-factory-benchmark', 'actor')]
+// “entity” and “actor” are words of the names External entity and Threat actor. A service of AWS has the first in its name; the second is said of the User.
+const ENTITY = moved('entity', 'aws-entity-resolution', 'external-entity')
+const ACTOR = moved('actor', 'user', 'actor')
+/** What the two add to each of the eight lists: an everyday word finds no row of the classic UI's list in Basic. */
+const OF_THE_WORDS: readonly (readonly string[])[] = [[ENTITY, ACTOR], [ENTITY, ACTOR], [ENTITY], [ENTITY], [ENTITY, ACTOR], [ENTITY, ACTOR], [ENTITY, ACTOR], [ENTITY, ACTOR]]
 /** What every list says, in AI factory as in Basic. */
 const IN_EVERY_LIST = [...NAMED, ...THE_PACKS_WORD, ...ACTOR_MARK]
 // “and node” and “or node” are the whole names of the two nodes of an attack tree: the Rounded box, found by “node”, led for them.
@@ -173,7 +177,7 @@ const OF_THE_BOUNDARIES: readonly (readonly string[])[] = [TRUST, [], TRUST, [],
 /** In Basic the legend of the pack is the first row that Enter runs for “legend”: the command that adds a legend of the lines came after it and steps aside for it. */
 const LEGEND_OF_THE_LINES = 'legend: insert.legend -> insert.concept.threat-legend'
 const OF_THE_LEGEND: readonly (readonly string[])[] = [[], [], [LEGEND_OF_THE_LINES], [LEGEND_OF_THE_LINES], [], [], [LEGEND_OF_THE_LINES], [LEGEND_OF_THE_LINES]]
-const SAID_OF: readonly (readonly string[])[] = OF_THE_NODES.map((nodes, at) => [...IN_EVERY_LIST, ...nodes, ...OF_THE_BOUNDARIES[at], ...OF_THE_LEGEND[at]])
+const SAID_OF: readonly (readonly string[])[] = OF_THE_NODES.map((nodes, at) => [...IN_EVERY_LIST, ...OF_THE_WORDS[at], ...nodes, ...OF_THE_BOUNDARIES[at], ...OF_THE_LEGEND[at]])
 
 describe('the list of commands with the pack “Threat modelling”', () => {
   it.each(LISTS.map((list, at) => [...list, at] as const))('leads with one of the fourteen only where nothing led before and for the typings said (the %s UI, %s, opened by “/”: %s)', (shell, state, afterTheKey, at) => {

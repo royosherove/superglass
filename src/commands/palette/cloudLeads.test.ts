@@ -49,6 +49,9 @@ const VIRTUAL_NETWORK = `virtual network: ${c('aws-virtual-private-cloud')} -> $
 /** The whole name of the zone Region, where the command that moves the keyboard to the next part of the window led. After “/” it is a name begun where a command led. */
 const REGION = `region: focus.next -> ${c('cloud-region')}`
 
+// “group” is a word of the name Security group, and is said of the Boundary, which led for it where the list reads everyday words: a word of a name stands first.
+const GROUP = `group: ${c('boundary')} -> ${c('cloud-security-group')}`
+
 // ON THE WAY TO THE NAME “Private subnet”: a row of the app that cannot run is found first, and a service of AWS, which was the first row that could run,
 // stands a shelf behind a shape that stands behind.
 const PRIVATE = [
@@ -58,14 +61,14 @@ const PRIVATE = [
 
 /** What is said of each list opened by any door but “/”. */
 const SAID_OF: Record<string, readonly string[]> = {
-  'full B0': [CLOUD_ACCOUNT, VIRTUAL_NETWORK, REGION, ...PRIVATE],
+  'full B0': [CLOUD_ACCOUNT, VIRTUAL_NETWORK, REGION, GROUP, ...PRIVATE],
   'full BASIC': [CLOUD_ACCOUNT, VIRTUAL_NETWORK, REGION, ...PRIVATE],
   'lean B0': [CLOUD_ACCOUNT, VIRTUAL_NETWORK, REGION, ...PRIVATE],
   'lean BASIC': [CLOUD_ACCOUNT, VIRTUAL_NETWORK, REGION, ...PRIVATE],
 }
 /** The same after “/”, where a name that was begun takes its row from a command: “region” does, and in the classic UI the typings on the way to “Private subnet”. */
 const SAID_AFTER_THE_KEY: Record<string, readonly string[]> = {
-  'full B0': [CLOUD_ACCOUNT, VIRTUAL_NETWORK],
+  'full B0': [CLOUD_ACCOUNT, VIRTUAL_NETWORK, GROUP],
   'lean BASIC': [CLOUD_ACCOUNT, VIRTUAL_NETWORK, ...PRIVATE],
 }
 

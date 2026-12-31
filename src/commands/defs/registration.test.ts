@@ -188,6 +188,7 @@ describe('the command set', () => {
       'arrange.shapes.down',
       'arrange.layer.right',
       'arrange.layer.down',
+      'arrange.stop',
       'agent.chat',
       'agent.stop',
       'agent.newChat',
@@ -497,6 +498,7 @@ const KEYS: Record<string, string[]> = {
   'arrange.shapes.down': [],
   'arrange.layer.right': [],
   'arrange.layer.down': [],
+  'arrange.stop': ['Escape'],
   'arrange.group': ['Mod+G'],
   'arrange.ungroup': ['Shift+Mod+G'],
   'style.bold': ['Mod+B'],
@@ -844,7 +846,8 @@ describe('default keys', () => {
     )
     expect(shared).toEqual({
       // While the AI factory is presenting Escape ends that before it does anything else (the specification's 2.8).
-      Escape: ['factory.present.end', 'tool.cancel'],
+      // While a drawing is arranged or tidied beside the page Escape stops that before it lets go of the selection.
+      Escape: ['factory.present.end', 'arrange.stop', 'tool.cancel'],
       // Arrows move the selection; with nothing selected they move the view instead. While presenting with
       // nothing selected they are a clicker's keys first, and so are Enter and Backspace (2.8): the hidden
       // commands that stand at the head of the list. With the dot of a band of a Sankey in hand they move its
@@ -1176,10 +1179,10 @@ describe('the commands of the AI factory interface: the shared commands and the 
     expect(getCommand('scenario.fromHere')?.title).toBe('New scenario from the path this piece of work took')
   })
 
-  it('puts the block for presenting at the head of the list, the tools next: what is registered first is heard first', () => {
+  it('puts the block for presenting at the head of the list, then what stops a plan, the tools next: what is registered first is heard first', () => {
     const block = presentCommands().map((def) => def.id)
     expect(block).toEqual(['factory.present.end', 'run.stepForward.present', 'run.stepBack.present', 'run.restart.present'])
-    expect(allCommands().slice(0, block.length + 1).map((c) => c.id)).toEqual([...block, 'tool.select'])
+    expect(allCommands().slice(0, block.length + 2).map((c) => c.id)).toEqual([...block, 'arrange.stop', 'tool.select'])
     // Each is the first command on every one of its chords (2.8: before the pan, text and delete commands, and
     // `factory.present.end` before `tool.cancel`).
     for (const def of presentCommands()) {

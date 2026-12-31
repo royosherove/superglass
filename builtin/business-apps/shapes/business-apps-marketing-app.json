@@ -6,7 +6,7 @@
   "like": "service",
   "glyph": "mic",
   "style": { "fill": "#a34a28" },
-  "words": "newsletter mailchimp",
+  "words": "newsletter mailchimp email",
   "run": { "by": "system", "takes": 0.02 },
   "order": 5705
 }

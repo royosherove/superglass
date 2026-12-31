@@ -1,9 +1,10 @@
 import * as THREE from 'three'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createNode } from '../../model/defaults'
 import { footprintBounds, footprintCorners } from '../../model/geometry'
 import type { Vec3 } from '../../model/types'
 import { DOT_OFFSET_PX, DOT_RADIUS_PX } from '../interaction/dots'
+import { sayNamesOnPlates } from '../names'
 import { gizmoStand } from './crowding'
 import {
   heightHandleAt,
@@ -14,6 +15,7 @@ import {
   knobSaysSide,
   liftSaysSide,
   looksDownTheUpright,
+  NAME_GAP,
   plateRise,
   plateSide,
   plateSideAt,
@@ -22,6 +24,8 @@ import {
 } from './heightStand'
 import { ARROW_HEAD, AXIS_TO, HEIGHT_NEAR, HEIGHT_OUTSET, HEIGHT_REACH, HEIGHT_SIZE, KNOB_EAST, KNOB_NORTH, KNOB_SIZE, PLATE_ASIDE, PLATE_LINE, PLATE_WRAP } from './metrics'
 import { worldPerPixel } from './screenSpace'
+
+vi.mock('../bridge', () => ({ bridge: { root: { size: { width: 1280, height: 720 } } }, invalidate: () => {} }))
 
 const box = (rotation = 0) => createNode({ layerId: 'l', kind: 'box', x: 100, z: 50, size: { width: 160, depth: 80 }, rotation })
 
@@ -402,5 +406,42 @@ describe('where the one handle of the heights of several selected shapes stands'
   it('is not offered where the camera looks along the upright, as the handle of one shape', () => {
     const camera = cameraFrom(35, 89.9, 900)
     expect(heightOfSeveralAt(WHEEL, 0, TOP, MIDDLE, viewOf(camera), rightOf(camera))).toBeNull()
+  })
+})
+
+describe('the readable name of the shape at the corner of the height’s handle', () => {
+  let takeBack = (): void => {}
+  afterEach(() => takeBack())
+  /** Stands the name of the shape on a plate there, in pixels of the stage. */
+  const nameAt = (box: { x: number; y: number; width: number; height: number }): void => {
+    takeBack()
+    takeBack = sayNamesOnPlates((id) => (id === SHAPE.id ? { place: 'right', box, size: 12 } : null))
+  }
+  const camera = cameraFrom(35, 40, 900)
+  const foot = () => onStage(camera, handleFor(camera)!.foot)
+  /** How far the capsule is from the plate, across or down, whichever is wider. */
+  const gap = (box: { x: number; y: number; width: number; height: number }): number => {
+    const { x, y } = foot()
+    return Math.max(box.x - (x + HEIGHT_SIZE / 2), x - HEIGHT_SIZE / 2 - (box.x + box.width), box.y - y, y - 2 * HEIGHT_SIZE - (box.y + box.height))
+  }
+
+  it('the handle stands where it stood while the name is clear of it, and for a shape with no plate', () => {
+    const stood = foot()
+    nameAt({ x: stood.x + 40, y: stood.y - 8, width: 60, height: 16 })
+    expect(foot()).toEqual(stood)
+    nameAt({ x: stood.x - 30, y: stood.y + NAME_GAP + 1, width: 60, height: 16 })
+    expect(foot()).toEqual(stood)
+  })
+
+  it('it stands on past the end of a name that lies on it, as high on the screen as it stood', () => {
+    const stood = foot()
+    const name = { x: stood.x - 60, y: stood.y - 30, width: 62, height: 34 }
+    nameAt(name)
+    expect(foot().x).toBeGreaterThan(stood.x)
+    expect(Math.abs(foot().y - stood.y)).toBeLessThan(2)
+    expect(gap(name)).toBeCloseTo(NAME_GAP, 0)
+    // It stays where it stood beside a name that ends at the edge of the stage.
+    nameAt({ ...name, width: 1280 - name.x - 2 })
+    expect(foot()).toEqual(stood)
   })
 })

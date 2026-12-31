@@ -6,7 +6,7 @@ import { insideDealt, namedWhole, packsWithAWord, shapesOfPack, walksPastFirstSe
 import type { Command } from '../registry'
 import type { ListState } from './firstRows'
 import { MAX_RESULTS } from './model'
-import { AS_LONG_AS_IT_TAKES, leadsTo } from './packLeads'
+import { AS_LONG_AS_IT_TAKES, givesWayTo, leadsTo } from './packLeads'
 import { STANDS_BEHIND } from './stepsAside'
 import { enter, offered } from './tableStates'
 import { listed } from './testkit'
@@ -35,6 +35,8 @@ const DOORS: readonly [door: string, toAddAShape: boolean][] = [
   ['for anything', false],
   ['to add a shape', true],
 ]
+/** What such a shape is called that was the initials of an older row: Code host, Ads account and Employee sign-in (“sso”). A word stands above them. */
+const NO_LONGER_BY_INITIALS: ReadonlySet<string> = new Set(['host', 'ads', 'sso'])
 /** The four lists of commands, each walked in a test file of its own. */
 const LISTS: readonly [shell: Shell, state: ListState][] = [
   ['full', 'B0'],
@@ -66,10 +68,10 @@ export function pastFirstSetsStandBehind(shell: Shell, state: ListState): void {
         const before = now.filter((command) => !isPast(command) && !cameAfterThem(command.id))
         expect(WALKS.filter((walked) => walked.typings.length <= 10).map((walked) => walked.shape)).toEqual([])
         const taken = askedIn(shell, state).flatMap((typed) => {
-          const leads = leadsTo(now, typed, toAddAShape).to
-          if (!isPast(leads)) return []
-          const { to: was, givesWay } = leadsTo(before, typed, toAddAShape)
-          return was === undefined || givesWay ? [] : [`${typed}: ${was.id} -> ${leads?.id}`]
+          const leads = leadsTo(now, typed, toAddAShape)
+          if (!isPast(leads.to)) return []
+          const was = leadsTo(before, typed, toAddAShape)
+          return was.to === undefined || givesWayTo(was, leads) || NO_LONGER_BY_INITIALS.has(typed) ? [] : [`${typed}: ${was.to.id} -> ${leads.to?.id}`]
         })
         expect(taken).toEqual([])
       }, AS_LONG_AS_IT_TAKES)

@@ -13,7 +13,7 @@ import { rayOnStage } from '../inside/rimHit'
 import { interaction } from '../interaction'
 import { nodeReacts } from '../interaction/reach'
 import { useVisuals } from '../interaction/visuals'
-import { nameUnderPoint } from './index'
+import { nameUnderPoint, sayNamesUnderHandles } from './index'
 import { measureName } from './namePaint'
 import type { NameWords } from './namePaint'
 import { NAME_PAD } from './nameRules'
@@ -24,8 +24,14 @@ import type { Pt } from './nameRules'
  * those of its shape, in the 3D view as in the flat one. A plate faces the screen and is drawn over the shapes and
  * the connectors, so it is asked in pixels of the stage and answers before them. It takes the pointer where it is
  * painted: on its words, line by line, and on its tab. On the soft rim round them, beside a short line and on the
- * hairline to its shape, the pointer is on what is seen there. A name that has come only because its shape is pointed
- * at leaves the pointer to another shape behind it: on the way from a shape to its neighbour, the neighbour is reached.
+ * hairline to its shape, the pointer is on what is seen there. A name that came or moved because its shape is pointed
+ * at or selected leaves the pointer to another shape behind it: on the way from a shape to its neighbour, the neighbour
+ * is reached.
+ *
+ * The handles of a selected shape come before the plates, and the two keep clear of each other so that both can be
+ * gripped (handles/HitArea.tsx, handles/heightStand.ts). Where a name was pressed, and for as long as the pointer rests
+ * there, the name comes before the handles and the dots too: the first click brings them up, and the second is the
+ * name's still.
  */
 
 /** Before every body and every line of the drawing, whose distances are never negative, and behind the handles and the dots (`IN_FRONT`). */
@@ -66,6 +72,10 @@ interface LastOn {
   world: Matrix4
   lens: Matrix4
 }
+/** Whether pointer, camera and shape are where they were. */
+const standsStill = ({ node, at: was, world, lens }: LastOn, at: Pt, camera: Camera): boolean =>
+  Math.hypot(at.x - was.x, at.y - was.y) < SAME_PLACE && camera.matrixWorld.equals(world) && camera.projectionMatrix.equals(lens) && drawing().nodes[node.id] === node && reacts(node.id)
+
 /** The open diagram with every shape as the stage draws it: a name is pressed for the shape that is seen. */
 const drawing = (): ArchDocument => withShapesOnStage(useDoc.getState().doc)
 const shapeOf = (plate: Object3D): ID => plate.name.slice(PLATE.length)
@@ -91,6 +101,8 @@ export function useNamePointer() {
   const get = useThree((state) => state.get)
   const pointer = useMemo(() => {
     let last: LastOn | null = null
+    /** Where a name was pressed last, for as long as the pointer rests there. A first click brings the handles of its shape up, and one may come up under it. */
+    let pressed: LastOn | null = null
     const leave = (): void => {
       const left = pointed
       pointed = null
@@ -98,14 +110,20 @@ export function useNamePointer() {
     }
     /** The shape on whose name the pointer was there last, while nothing of it has gone elsewhere since. */
     const stillOn = (at: Pt, camera: Camera): ID | null => {
-      if (!last) return null
-      const { node } = last
-      const stays = Math.hypot(at.x - last.at.x, at.y - last.at.y) < SAME_PLACE && camera.matrixWorld.equals(last.world) && camera.projectionMatrix.equals(last.lens) && drawing().nodes[node.id] === node
-      if (!stays) last = null
-      return stays && reacts(node.id) ? node.id : null
+      if (last && !standsStill(last, at, camera)) last = null
+      return last && last.node.id
+    }
+    /** The shape whose name was pressed there, until the pointer has gone on. */
+    const stillPressed = (at: Pt, camera: Camera): ID | null => {
+      if (pressed && !standsStill(pressed, at, camera)) pressed = null
+      return pressed && pressed.node.id
     }
     return {
       leave,
+      underHandles: {
+        on: (ray: Ray, camera: Camera) => nameUnderRay(ray, camera, get().size),
+        keepsPress: (ray: Ray, camera: Camera) => stillPressed(rayOnStage(ray, camera, get().size), camera) !== null,
+      },
       handlers: {
         /** The plates have no body for a ray to meet; `false` keeps the ray from them. */
         raycast(this: Object3D, { ray, camera }: Raycaster, hits: Intersection[]): false {
@@ -113,18 +131,21 @@ export function useNamePointer() {
           if (!camera || useVisuals.getState().onWork) return false
           const at = rayOnStage(ray, camera, get().size)
           const drawn = nameUnderPoint(at, (id, came) => reacts(id) && !(came && overAnother(id, ray)))
-          const id = drawn ?? stillOn(at, camera)
+          const id = stillPressed(at, camera) ?? drawn ?? stillOn(at, camera)
           const plate = id === null ? undefined : this.getObjectByName(PLATE + id)
           if (id === null || !plate) return false
           const doc = drawing()
           const node = doc.nodes[id]
-          if (drawn !== null) last = { node, at, world: camera.matrixWorld.clone(), lens: camera.projectionMatrix.clone() }
+          if (drawn === id) last = { node, at, world: camera.matrixWorld.clone(), lens: camera.projectionMatrix.clone() }
           // A drag from a name goes along the ground that its shape stands on.
           hits.push({ distance: NAME_AHEAD, point: new Vector3(node.position.x, nodeBaseY(doc, node), node.position.z), object: plate })
           return false
         },
         onPointerDown(e: ThreeEvent<PointerEvent>) {
-          interaction.nodePointerDown(e, shapeOf(e.object))
+          const id = shapeOf(e.object)
+          // The ray of this very press has said where the pointer is on the name.
+          pressed = last?.node.id === id ? last : null
+          interaction.nodePointerDown(e, id)
           e.stopPropagation()
         },
         onDoubleClick: (e: ThreeEvent<MouseEvent>) => interaction.nodeDoubleClick(e, shapeOf(e.object), true),
@@ -140,6 +161,12 @@ export function useNamePointer() {
       },
     }
   }, [get])
-  useEffect(() => pointer.leave, [pointer])
+  useEffect(() => {
+    const takeBack = sayNamesUnderHandles(pointer.underHandles)
+    return () => {
+      takeBack()
+      pointer.leave()
+    }
+  }, [pointer])
   return pointer.handlers
 }

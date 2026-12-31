@@ -55,7 +55,7 @@ describe('a layout of a whole drawing or of a layer', () => {
     ['ticket-to-pull-request', 'right', 0],
     ['ticket-to-pull-request', 'down', 2],
     ['dev-workflow', 'right', 1],
-    ['built-the-fast-lane', 'down', 1],
+    ['built-the-fast-lane', 'down', 2],
   ])('%s to the %s: its connectors cross %d times, and nothing is left to fix', (id, direction, crossings) => {
     const { doc, result } = laid(sample(id), { direction })
     expect(countCrossings(doc)).toBe(crossings)

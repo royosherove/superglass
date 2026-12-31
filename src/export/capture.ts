@@ -13,9 +13,11 @@ import { storeyPlaces } from '../model/storey'
 import type { ArchDocument, ID } from '../model/types'
 import { bridge } from '../scene/bridge'
 import { useDiagramTransition } from '../scene/diagramTransition'
+import { drawsStageAt } from '../scene/edges/pictureLine'
+import { namesStandAside } from '../scene/edges/routeToShape'
 import { unrevealedLayerIds } from '../scene/layerDive'
 import { resetLiveChanges } from '../scene/liveChanges'
-import { layNamesAsForEverything, namesBegin } from '../scene/names'
+import { layNamesAsForEverything, nameOnPlate, namesBegin } from '../scene/names'
 import { picturesLeftBare } from '../scene/noteDoc/picturesLeftBare'
 import { nameOnStage } from '../scene/nodes/labelLayout'
 import { wordsComingSince } from '../scene/nodes/wordsComing'
@@ -1027,6 +1029,8 @@ export function standRunDown(): () => void {
 
 interface ScreenSpaceLineMaterial extends THREE.Material {
   isLineMaterial?: boolean
+  worldUnits?: boolean
+  linewidth?: number
   resolution?: THREE.Vector2
 }
 
@@ -1269,24 +1273,26 @@ export async function beginCapture(request: CaptureRequest): Promise<CaptureSess
     }
 
     // 6. Lines whose width is in screen pixels size themselves from the stage's resolution. Tell them about the
-    //    frame instead, at the stage's scale, so they stay as heavy as they look on the stage in both directions.
+    //    frame instead, at the stage's scale, so they stay as heavy as they look on the stage in both directions,
+    //    and at the least one pixel of the frame wide. Those whose width is in units of the diagram are told how
+    //    large the frame draws the stage, and keep that least width by themselves (scene/edges/pictureLine.ts).
     const lineResolutions = new Map<ScreenSpaceLineMaterial, THREE.Vector2>()
     undo.push(() => {
       for (const [material, resolution] of lineResolutions) material.resolution?.copy(resolution)
+      drawsStageAt(null)
     })
     // `zoom`: how much larger than the stage's scale a picture of chosen shapes draws them: its lines grow with its shapes.
     const fitLines = (stage: PixelSize, zoom: number) => {
       const k = Math.min(size.width / stage.width, size.height / stage.height) * zoom
       if (!(k > 0)) return
-      const x = size.width / k
-      const y = size.height / k
       scene.traverseVisible((object) => {
         const held = (object as THREE.Mesh).material as ScreenSpaceLineMaterial | ScreenSpaceLineMaterial[] | undefined
         if (!held) return
         for (const material of Array.isArray(held) ? held : [held]) {
           if (!material.isLineMaterial || !material.resolution) continue
           if (!lineResolutions.has(material)) lineResolutions.set(material, material.resolution.clone())
-          material.resolution.set(x, y)
+          const heavy = material.worldUnits || !material.linewidth ? k : Math.max(k, 1 / material.linewidth)
+          material.resolution.set(size.width / heavy, size.height / heavy)
         }
       })
     }
@@ -1305,7 +1311,9 @@ export async function beginCapture(request: CaptureRequest): Promise<CaptureSess
         now.setFrameloop('never')
         now.internal.frames = 0
       }
-      fitLines(now.size, only ? (fitZoom(now.camera, now.size) ?? 1) : 1)
+      const zoom = fitted ? (fitZoom(now.camera, now.size) ?? 1) : wider
+      fitLines(now.size, only ? zoom : 1)
+      drawsStageAt({ scale: Math.min(size.width / now.size.width, size.height / now.size.height) * zoom, stageHeight: now.size.height })
       // The frame's delta is the timestamp minus the clock's last time, so pin the clock rather than trust it.
       now.clock.elapsedTime = time
       time += Math.max(0, delta)
@@ -1343,6 +1351,17 @@ export async function beginCapture(request: CaptureRequest): Promise<CaptureSess
     if (request.namesAside && (fitted || squeeze.x !== 1 || squeeze.y !== 1)) {
       if (fitted) namesBegin()
       render()
+    }
+
+    // 9. A connector ends below the name of its shape. Where a flat still stands that name elsewhere, so that it can be
+    //    read, the line goes on to the shape in this picture: the names stand by now, and the lines are laid once more.
+    if (request.namesAside && useUI.getState().viewMode === '2d') {
+      const aside = Object.keys(useDoc.getState().doc.nodes).filter((id) => {
+        const plate = nameOnPlate(id)
+        return plate !== null && plate.place !== 'under'
+      })
+      undo.push(() => flushSync(() => namesStandAside(new Set())))
+      flushSync(() => namesStandAside(new Set(aside)))
     }
 
     return { width: size.width, height: size.height, canvas, render, end }

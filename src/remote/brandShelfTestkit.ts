@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import { useBrands } from './brandsKept'
+import { NO_BRANDS_KNOWN, useBrands } from './brandsKept'
 import { useRemote } from './status'
 
 /**
@@ -25,7 +25,7 @@ export function brandShelf(files: Record<string, Record<string, unknown>>): { fi
     if (Object.hasOwn(files, id) && files[id].torn !== undefined) return json(422, { error: files[id].torn })
     return Object.hasOwn(files, id) ? json(200, { id, brand: files[id] }) : json(404, { error: `There is no brand "${id}".` })
   })
-  useBrands.setState({ brands: [], unreadable: [] })
+  useBrands.setState(NO_BRANDS_KNOWN)
   useRemote.setState({ connected: true })
   return { files, asked, answers }
 }
@@ -34,5 +34,5 @@ export function brandShelf(files: Record<string, Record<string, unknown>>): { fi
 export function noShelf(): void {
   vi.unstubAllGlobals()
   useRemote.setState({ connected: false })
-  useBrands.setState({ brands: [], unreadable: [] })
+  useBrands.setState(NO_BRANDS_KNOWN)
 }

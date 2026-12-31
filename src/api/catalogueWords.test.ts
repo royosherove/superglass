@@ -121,6 +121,7 @@ const AWS_LEADS: Record<string, string> = {
   speech: 'aws-nova-sonic',
   sqs: 'aws-simple-queue-service',
   studio: 'aws-sagemaker-studio-lab',
+  support: 'aws-support',
   third: 'aws-data-exchange',
   tracking: 'aws-location-service',
   train: 'aws-sagemaker-ai-training-job',

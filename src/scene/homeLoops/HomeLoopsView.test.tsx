@@ -38,6 +38,7 @@ import { useUI } from '../../store/uiStore'
 import { leastLengthSeen } from '../edges/EdgeHead'
 import { HEAD_IN_FLIGHT_PX } from '../edges/EdgeMesh'
 import { DIMMED_OPACITY, MIN_LINE_PX } from '../edges/look'
+import { drawsStageAt } from '../edges/pictureLine'
 import { worldPerPixel } from '../edges/screen'
 import { tintOn } from '../edges/tint'
 import { linearColor } from '../flow/packetBuffers'
@@ -349,6 +350,20 @@ describe('the loops on the stage', () => {
     expect(far[0]).toBeCloseTo(11.5, 5)
     expect(far[1]).toBeCloseTo(46, 5)
     expect(far[2]).toBeCloseTo(34.5, 5)
+  })
+
+  it('in a picture smaller than the stage the line of a loop is one pixel of that picture wide at the least', () => {
+    mount()
+    frame()
+    const { material } = lineOf((standing().get('h_east') as LoopStanding).sheaf) as THREE.Mesh<THREE.BufferGeometry, DashedLine>
+    const { size } = store.getState()
+    drawsStageAt({ scale: 0.1, stageHeight: size.height })
+    frame()
+    // A pixel of the stage covers a unit of the diagram, and one of the picture ten.
+    expect(material.linewidth).toBeCloseTo(10, 5)
+    drawsStageAt(null)
+    frame()
+    expect(material.linewidth).toBe(HOME_LOOP_LOOK.width)
   })
 
   it('far out in the 3D view the line of a loop is never under two pixels wide', () => {

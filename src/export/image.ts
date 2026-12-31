@@ -2,6 +2,8 @@ import { stillPicture } from '../factory/stage'
 import { workStill } from '../factory/workShown'
 import type { ID } from '../model/types'
 import { setLegendCorner } from '../scene/factory/stageText'
+import { namesHigh } from '../scene/names'
+import type { NameHigh } from '../scene/names'
 import { useUI } from '../store/uiStore'
 import { beginCapture, clampCaptureSize, framingAsked, maxTextureSize, sizeAlone, stageSize, whenDiagramIsSteady, withCaptureLock } from './capture'
 import type { CaptureBackground, CaptureFraming, PixelSize } from './capture'
@@ -49,6 +51,12 @@ export interface CapturedImage {
 }
 
 export const DEFAULT_IMAGE_SCALE = 2
+
+/** The names of the last picture, as `namesInPicture` says them. */
+let lastNames: NameHigh[] | null = null
+
+/** How high the letters of each name of a shape are in the picture that was taken last, in pixels of its file, and whether a plate shows it. Null before the first, and of a picture of chosen shapes alone. */
+export const namesInPicture = (): NameHigh[] | null => lastNames
 
 const MIME: Record<ImageFormat, string> = { png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp' }
 const FORMAT_NAME: Record<ImageFormat, string> = { png: 'PNG', jpeg: 'JPEG', webp: 'WebP' }
@@ -120,6 +128,8 @@ export function captureImage(options: CaptureImageOptions = {}): Promise<Capture
       size = { width: session.width, height: session.height }
       try {
         session.render(0)
+        const across = Math.min(session.width / stage.width, session.height / stage.height)
+        lastNames = options.only ? null : namesHigh().map((name) => ({ ...name, high: name.high * across }))
         // toBlob copies the canvas before it returns, so the stage can be put back while the file is encoded.
         encoded = new Promise((resolve) => session.canvas.toBlob(resolve, MIME[format], quality))
       } finally {

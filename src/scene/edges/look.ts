@@ -225,6 +225,9 @@ export function twoLinesNow(pair: TwoLines, one: number, pixel: number): { width
   return { width: one + (whole - one) * open, gap: (open * pair.gap) / pair.whole }
 }
 
+/** How wide each of the two lines of a pair is. */
+export const eachOfTwo = ({ width, gap }: { width: number; gap: number }): number => (width * (1 - gap)) / 2
+
 /* ------------------------------------------------------------------ the tie of what work waits for */
 
 /**

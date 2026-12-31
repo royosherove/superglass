@@ -7,6 +7,7 @@ import type { Color, Vec2 } from '../../model/types'
 import { setSquareJoints, tuneLineMaterial } from '../edges/lineMaterial'
 import type { EdgeLineMaterial, EdgeLineObject } from '../edges/lineMaterial'
 import { MIN_LINE_PX } from '../edges/look'
+import { pictureDot, widthInPicture } from '../edges/pictureLine'
 import { worldPerPixel } from '../edges/screen'
 import { noRaycast } from './constants'
 import { paintOpacity, usePresencePaint } from './presence'
@@ -80,8 +81,9 @@ export const NodeWire = memo(function NodeWire({ wire, color, width, opacity }: 
     object.onBeforeRender = (renderer, scene, camera, ...rest) => {
       drawn.call(object, renderer, scene, camera, ...rest)
       const { elements } = object.matrixWorld
-      const pixel = worldPerPixel(camera, renderer.getSize(canvas).y, { x: elements[12], y: elements[13], z: elements[14] })
-      object.material.linewidth = Math.max(width, MIN_LINE_PX * pixel)
+      const at = { x: elements[12], y: elements[13], z: elements[14] }
+      const pixel = worldPerPixel(camera, renderer.getSize(canvas).y, at)
+      object.material.linewidth = widthInPicture(Math.max(width, MIN_LINE_PX * pixel), pictureDot(camera, () => [at]))
     }
     return () => {
       object.onBeforeRender = drawn

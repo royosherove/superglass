@@ -31,6 +31,7 @@ import type { HalfView } from './layout'
 import { departingPresence, useEdgeReveal } from './live'
 import { DIMMED_OPACITY, EDGE_LABEL, GHOST_IN_3D, edgeLook, estimateLabel, leastLinePx, ownWidth, strokeWidth, tieInk, twoLines } from './look'
 import type { EdgeLayers } from './rules'
+import { useRouteDrawn } from './routeToShape'
 import { edgeAsItLeft, edgeEmphasis, edgeGlow, edgeSpot, edgeTie, edgeTint, forgetEdgeLeft, noteEdgeLeft, noteLineGlows, runOnStage } from './run'
 import type { EdgeAsItLeft } from './run'
 import { useCrossingWidth } from '../teams/crossingWidth'
@@ -135,9 +136,11 @@ export const EdgeMesh = memo(function EdgeMesh(props: EdgeMeshProps) {
   return shown || props.departing ? <ShownEdge {...props} /> : null
 })
 
+const docNow = () => useDoc.getState().doc
+
 function ShownEdge({
   edge,
-  route,
+  route: routed,
   background,
   sheets,
   sourceLayerId,
@@ -154,6 +157,7 @@ function ShownEdge({
   movedBy,
 }: EdgeMeshProps) {
   const id = edge.id
+  const route = useRouteDrawn(routed, edge, docNow)
   // Everything of the connector stands in one group, which is put where the connector stands now.
   const whole3d = useRef<Group>(null)
   const place = useCallback(() => {

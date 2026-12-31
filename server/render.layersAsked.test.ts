@@ -37,6 +37,9 @@ function tiers(): ArchDocument {
   return doc
 }
 
+/** The name of its other layer. */
+const LOWER = tiers().layers[0].name
+
 /** The layers the page was told a PDF is of, through the exporter's own door. */
 async function layersHanded(options: ExportRequestOptions): Promise<string[] | undefined> {
   const exporter = new Exporter({ appUrl: () => 'http://app.test' })
@@ -73,5 +76,23 @@ describe('a picture of one layer that names shapes too', () => {
     expect(page.jobs[0].focus).toEqual(['n_c'])
     expect(page.jobs[0].doc.layers.map((layer) => [layer.id, layer.visible])).toEqual([[doc.layers[0].id, false], ['upper', true]])
     expect(doc.layers.every((layer) => layer.visible)).toBe(true)
+  })
+})
+
+describe('the frame of a picture of one layer', () => {
+  const framing = async (options: ExportRequestOptions, format: 'png' | 'pdf' = 'png'): Promise<unknown> => {
+    page.jobs = []
+    const exporter = new Exporter({ appUrl: () => 'http://app.test' })
+    await exporter.export(tiers(), format, { layer: 'Upper', settle: 0, ...options }).finally(() => exporter.close())
+    return (page.jobs[0].options as { framing?: unknown }).framing
+  }
+
+  it('is fitted to all that the layer has where the name of the layer is drawn, so that the name is whole', async () => {
+    for (const options of [{}, { mode: '3d' }, { view: 'front' }, { mode: '2d', layersApart: true, layer: ['Upper', LOWER] }] satisfies ExportRequestOptions[]) expect(await framing(options), JSON.stringify(options)).toBe('fit')
+    expect(await framing({ mode: '3d' }, 'pdf')).toBe('fit')
+  })
+
+  it('is what the camera looks at where no name of a layer is drawn, where shapes are named and where it was asked', async () => {
+    for (const options of [{ mode: '2d' }, { mode: '2d', layersApart: true }, { layerNames: false }, { shapes: ['n_b'] }, { framing: 'view' }] satisfies ExportRequestOptions[]) expect(await framing(options), JSON.stringify(options)).toBe('view')
   })
 })

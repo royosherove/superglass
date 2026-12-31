@@ -185,14 +185,61 @@ export function joinsAmong(arrows: readonly DrawnArrow[], took?: (pairs: number)
   return joins
 }
 
+/** The connectors of the open diagram as the flat view draws them. */
+const arrowsIn = (doc: ArchDocument, routes: ReadonlyMap<ID, RoutedEdge>): DrawnArrow[] =>
+  drawnConnectors(doc).flatMap((edge) => {
+    const route = routes.get(edge.id)
+    return route ? [arrowOf(edge, route.points, labelBox(edge.label, route.labelAt, connectorTextSize(edge, doc.settings)))] : []
+  })
+
 /** The meetings of the open diagram that do not read, as the flat view draws it. `took` is as in `joinsAmong`. */
 export function joinsIn(doc: ArchDocument, routes: ReadonlyMap<ID, RoutedEdge> = getRoutes(doc), took?: (pairs: number) => void): Join[] {
-  return joinsAmong(
-    drawnConnectors(doc).flatMap((edge) => {
-      const route = routes.get(edge.id)
-      return route ? [arrowOf(edge, route.points, labelBox(edge.label, route.labelAt, connectorTextSize(edge, doc.settings)))] : []
+  return joinsAmong(arrowsIn(doc, routes), took)
+}
+
+/** So long at the least is the stretch on which two connectors go along one line, each its own way, and are named for it. */
+const LONG_STRETCH = 100
+
+/** Two connectors of which one arrives at a shape along the line on which the other leaves it. */
+export interface Along extends Omit<Join, 'way'> {
+  way: 'along'
+  /** How far they go so, in world units. */
+  length: number
+}
+
+/** How far two ways go along one line in opposite directions. */
+function against(a: readonly Spot[], b: readonly Spot[]): number {
+  let length = 0
+  for (let i = 1; i < a.length; i++) {
+    const [from, own] = [a[i - 1], apart(a[i - 1], a[i])]
+    const way = { x: (a[i].x - from.x) / own, z: (a[i].z - from.z) / own }
+    const at = ({ x, z }: Spot): number => way.x * (x - from.x) + way.z * (z - from.z)
+    const beside = ({ x, z }: Spot): number => Math.abs(way.x * (z - from.z) - way.z * (x - from.x))
+    for (let j = 1; j < b.length; j++) {
+      if (beside(b[j - 1]) > AS_ONE || beside(b[j]) > AS_ONE) continue
+      length += Math.max(0, Math.min(own, at(b[j - 1])) - Math.max(0, at(b[j])))
+    }
+  }
+  return length
+}
+
+/**
+ * The connectors of the open diagram that arrive at a shape along a long stretch of the line on which another leaves
+ * it, each with that other: the two read as one line. Of two that join the same two shapes nothing is said, nor of
+ * lines that both arrive or both leave: those read as a bracket.
+ */
+export function alongIn(doc: ArchDocument, routes: ReadonlyMap<ID, RoutedEdge> = getRoutes(doc)): Along[] {
+  const arrows = arrowsIn(doc, routes)
+  const leaving = new Map<ID, Array<{ edge: EdgeItem; end: End }>>()
+  for (const { edge, ends } of arrows) for (const end of ends) if (end.name === 'source' && !end.head) leaving.set(end.shape, [...(leaving.get(end.shape) ?? []), { edge, end }])
+  return arrows.flatMap(({ edge: arrives, ends }) =>
+    ends.flatMap(({ shape, head, corners }) => {
+      const inwards = [...corners].reverse()
+      return (head ? (leaving.get(shape) ?? []) : []).flatMap(({ edge: other, end }): Along[] => {
+        const length = isPair(arrives, other) ? 0 : against(inwards, end.corners)
+        return length < LONG_STRETCH ? [] : [{ way: 'along', arrives, other, shape, length }]
+      })
     }),
-    took,
   )
 }
 

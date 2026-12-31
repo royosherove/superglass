@@ -252,6 +252,8 @@ const WAYS: AgentWayTable['ways'] = {
   'arrange.layer.down': { op: 'layout' },
   // "connectorsOnly" tidies every connector of the diagram, and with "connectors" the ones it names, as a selection.
   'arrange.tidyConnectors': { op: 'layout' },
+  // Stops what the page of a person reckons for them.
+  'arrange.stop': { person: 'hand' },
   'arrange.fixLines': { op: 'fix' },
   'arrange.checkPicture': { tool: 'check_diagram', chat: true },
   'style.bold': { op: 'updateShape' },

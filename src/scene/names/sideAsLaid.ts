@@ -36,44 +36,43 @@ export function barsByHand(doc: ArchDocument): BarsByHand {
   return { back, bars }
 }
 
-/**
- * How far on the screen a bar that stands by hand is from where the layout lays it. `see`: where a place of the
- * ground that the bar stands on is seen; nothing where either place is out of sight.
- */
-export function backAsSeen(stands: Ground, back: Ground, see: (x: number, z: number) => Pt | null): Pt | null {
-  const here = see(stands.x, stands.z)
-  const there = see(stands.x + back.x, stands.z + back.z)
-  return here && there ? { x: there.x - here.x, y: there.y - here.y } : null
+/** A bar that stands by hand as it would be seen where the layout lays it. */
+export interface BarAsLaid {
+  box: Box
+  /** In the 3D view: the corners of its block. */
+  body?: readonly Pt[]
+  /** What its name is placed by (`NameAsk.shape`), and the top of a name that lies under it (`NameAsk.top`). */
+  shape: Box
+  top?: number
 }
 
 /**
  * The side that the readable name of each of `bars` has in the drawing as laid: the names are laid once more as
- * on a page left alone (`namesAlone`), with every bar that stands by hand back where the layout lays it (`back`:
- * how far that is on the screen, `backAsSeen`). The stage hands it to the layout that it draws
- * (`NameAsk.asLaid`), so the name of a bar does not change sides because a neighbour was moved out of its way.
+ * on a page left alone (`namesAlone`), with every bar that stands by hand back where the layout lays it, as it
+ * would be seen there (`laid`): in the 3D view a bar nearer the eye is larger, so it is seen anew and not moved.
+ * The stage hands the sides to the layout that it draws (`NameAsk.asLaid`), so the name of a bar does not change
+ * sides because a neighbour was moved out of its way.
  * With no bar by hand nothing is laid and nothing is said.
  */
 export function sidesAsLaid(
   shapes: ReadonlyArray<NameRank & { ask: NameAsk }>,
   stage: NameStage,
-  back: ReadonlyMap<ID, Pt>,
+  laid: ReadonlyMap<ID, BarAsLaid>,
   bars: ReadonlySet<ID>,
   opts: Parameters<typeof namesAlone>[2] = {},
 ): Map<ID, NamePlace> {
   const sides = new Map<ID, NamePlace>()
-  if (back.size === 0) return sides
-  const laid = (box: Box, by: Pt): Box => ({ ...box, x: box.x + by.x, y: box.y + by.y })
-  const asLaid = shapes.map((shape) => {
-    const by = back.get(shape.id)
-    return by ? { ...shape, ask: { ...shape.ask, shape: laid(shape.ask.shape, by), top: shape.ask.top === undefined ? undefined : shape.ask.top + by.y } } : shape
-  })
+  if (laid.size === 0) return sides
   const places = namesAlone(
-    asLaid,
+    shapes.map((shape) => {
+      const bar = laid.get(shape.id)
+      return bar ? { ...shape, ask: { ...shape.ask, shape: bar.shape, top: bar.top } } : shape
+    }),
     {
       ...stage,
       shapes: stage.shapes.map((shape) => {
-        const by = back.get(shape.id)
-        return by ? { id: shape.id, box: laid(shape.box, by) } : shape
+        const bar = laid.get(shape.id)
+        return bar ? { id: shape.id, box: bar.box, body: bar.body } : shape
       }),
     },
     opts,

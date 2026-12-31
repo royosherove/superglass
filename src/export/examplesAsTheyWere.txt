@@ -1,5 +1,5 @@
-agent-platform-2027/drawing 126926 d7afc40a7599cc84
-agent-platform-2027/slides 12 486669 13878416a3b51512
+agent-platform-2027/drawing 126979 366098cc7997552d
+agent-platform-2027/slides 12 486705 762ead019c24e455
 ticket-to-pull-request/drawing 35099 d0a90c6ab4740a82
 ticket-to-pull-request/slides 5 85568 5689d7449474c907
 review-bottleneck/drawing 36103 2bbf1c5c21426cb6

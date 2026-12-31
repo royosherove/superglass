@@ -1,7 +1,7 @@
 import { addArtworkShape } from '../../art/importSvg'
 import type { Brand, BrandTurn } from '../../look/brand'
 import type { ArchDocument, DocSettings } from '../../model/types'
-import { askBrands, brandById, useBrands } from '../../remote/brandsKept'
+import { askBrands, askBrandsOnce, brandById, brandsToAskAgain, useBrands } from '../../remote/brandsKept'
 import type { BrandHere } from '../../remote/brandsKept'
 import { useRemote } from '../../remote/status'
 import { useDoc } from '../../store/docStore'
@@ -159,9 +159,9 @@ export function layBrandCommands(): void {
 }
 
 /**
- * Keeps the list of brands and their commands with the workspace: asked once the drawing of the page has come, which
- * nothing holds up, when the person comes back to the page or opens the list of commands, and when the drawing comes
- * into another brand. The row "Brand" asks as it is shown. Answers how to stop.
+ * Keeps the list of brands and their commands with the workspace: asked once for each drawing that comes from it, when
+ * the drawing has come, which nothing holds up, or by the row "Brand" where that is shown first; and again when the person comes back to the page
+ * or opens the list of commands, and when the drawing comes into another brand. Answers how to stop.
  */
 export function followBrands(): () => void {
   const back = (): void => {
@@ -170,7 +170,9 @@ export function followBrands(): () => void {
   const stops = [
     useBrands.subscribe(layBrandCommands),
     useRemote.subscribe((now, was) => {
-      if ((was.connected && !now.connected) || (now.connected && was.state === 'loading' && now.state !== 'loading')) void askBrands()
+      if (was.connected && !now.connected) void askBrands()
+      else if (now.state === 'loading' && was.state !== 'loading') brandsToAskAgain()
+      else if (now.connected && was.state === 'loading' && now.state !== 'loading') void askBrandsOnce()
     }),
     useUI.subscribe((now, was) => {
       if (now.dialog === 'palette' && was.dialog !== 'palette') void askBrands()

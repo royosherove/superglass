@@ -96,7 +96,7 @@ describe('a name of several words, typed as one', () => {
   })
 
   it('stands once in the classic UI in Basic, where an everyday word of the same shape puts it', () => {
-    const rows = listed(listOf('full', 'BASIC'), 'onca')
+    const rows = listed(listOf('full', 'BASIC'), 'oncal')
     const engineer = rows.filter((row) => row.command.title === 'On-call engineer')
     expect(engineer).toHaveLength(1)
     expect(rows[0]).toBe(engineer[0])

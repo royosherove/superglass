@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import type { ThreeEvent } from '@react-three/fiber'
 import { useCallback, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import type { Vec3 } from '../../model/types'
+import type { ID, Vec3 } from '../../model/types'
 import { FAINT_ARROW, useRim } from '../inside/rimState'
 import type { Ray3 } from './axisMath'
 import { hotHandle } from './handleStore'
@@ -38,6 +38,8 @@ export interface ArrowProps {
   usable?: (view: ViewInfo) => boolean
   /** True where a pointer ray is over the shape the arrow belongs to: there it grabs only along its own line. */
   overBody?: (ray: Ray3) => boolean
+  /** The shape it belongs to: on the name of that shape the press is the name's, where the arrow's head is clear of it. */
+  nameOf?: ID
   onPress: (e: ThreeEvent<PointerEvent>) => void
 }
 
@@ -47,7 +49,7 @@ export interface ArrowProps {
  * shape will go. A thin edge in a contrasting colour keeps it readable over a shape of its own colour.
  */
 export function Arrow(props: ArrowProps) {
-  const { id, origin, offset, direction, from, to, color, priority, cursor, usable, overBody, onPress } = props
+  const { id, origin, offset, direction, from, to, color, priority, cursor, usable, overBody, nameOf, onPress } = props
   const palette = useHandlePalette()
   const hot = useHandsDrawn((s) => hotHandle(s) === id)
   const group = useRef<THREE.Group>(null)
@@ -124,6 +126,7 @@ export function Arrow(props: ArrowProps) {
         priority={priority}
         cursor={cursor}
         overBody={overBody}
+        crosses={nameOf === undefined ? undefined : { nameOf, headPx: ARROW_HEAD }}
         onPress={onPress}
       />
     </>

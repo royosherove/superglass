@@ -1,7 +1,7 @@
 import { exactRoutes } from '../geometry/routing'
 import type { ArchDocument, EdgeItem, ID } from '../model/types'
-import { joinsIn } from './arrowsJoined'
-import type { Join } from './arrowsJoined'
+import { alongIn, joinsIn } from './arrowsJoined'
+import type { Along, Join } from './arrowsJoined'
 import type { CheckNote } from './check'
 import { checkSteps, STEPS_OF_TWO_CONNECTORS } from './checkBound'
 import type { CheckSteps } from './checkBound'
@@ -10,8 +10,9 @@ import { countCrossings } from './connectorCrossings'
 
 /**
  * The notes of a check (./check.ts) on connectors that meet at a shape so that one is taken for the other
- * (./arrowsJoined.ts), each with the operation that leads the two apart. The operation is tried on the drawing before it
- * is said, one on top of the other, so that whoever sends them all gets what the notes say.
+ * (./arrowsJoined.ts), or run along one line for a long stretch there, one to the shape and one from it. Each has the
+ * operation that leads the two apart. The operation is tried on the drawing before it is said, one on top of the other,
+ * so that whoever sends them all gets what the notes say; none is said that only makes the one of the other.
  */
 
 /** So many are said one by one: of more, the last note says how many. */
@@ -44,10 +45,20 @@ function turnedBy(view: ArchDocument, { connector, fromSide, toSide, labelAlong 
   return { ...view, edges: { ...view.edges, [connector]: next } }
 }
 
-const named = ({ arrives, other, shape }: Join): string => `${arrives.id} ${other.id} ${shape}`
+type Met = Join | Along
+
+/** What is noted of a drawing: the meetings, and then the pairs that go along one line and do not meet so too. */
+function metIn(view: ArchDocument, took?: (pairs: number) => void): Met[] {
+  const routes = exactRoutes(view)
+  const joins = joinsIn(view, routes, took)
+  const met = new Set(joins.map(named))
+  return [...joins, ...alongIn(view, routes).filter((one) => !met.has(named(one)))]
+}
+
+const named = ({ arrives, other, shape }: Met): string => `${arrives.id} ${other.id} ${shape}`
 
 /** What may be sent to lead two connectors apart: another side at their shape for the one that arrives, then for the other, and for words in the way another place. */
-function turnsFor({ way, arrives, other, shape }: Join): Turn[] {
+function turnsFor({ way, arrives, other, shape }: Met): Turn[] {
   const sides = [arrives, other].flatMap((edge) => SIDES.map((side): Turn => (edge.source.nodeId === shape ? { connector: edge.id, fromSide: side } : { connector: edge.id, toSide: side })))
   return way === 'in-words' ? [...sides, ...PLACES.map((labelAlong): Turn => ({ connector: other.id, labelAlong }))] : sides
 }
@@ -57,7 +68,7 @@ function turnsFor({ way, arrives, other, shape }: Join): Turn[] {
  * how much the check finds in a drawing: a cure leaves it no more.
  */
 export function joinNotes(view: ArchDocument, diagram: ID | undefined, steps: CheckSteps, findingsIn: (tried: ArchDocument, steps: CheckSteps) => number): CheckNote[] {
-  const joins = joinsIn(view, exactRoutes(view), (pairs) => steps.take(STEPS_OF_TWO_CONNECTORS * pairs))
+  const joins = metIn(view, (pairs) => steps.take(STEPS_OF_TWO_CONNECTORS * pairs))
   if (joins.length === 0) return []
   const tries = checkSteps(STEPS_OF_THE_TRIES)
   let now = view
@@ -66,14 +77,14 @@ export function joinNotes(view: ArchDocument, diagram: ID | undefined, steps: Ch
   const taken: Turn[] = []
 
   /** The turn that leads two apart, meets nobody else so and costs the fewest crossings: null where none does, undefined where the tries ended. */
-  const cureOf = (join: Join): Turn | null | undefined => {
+  const cureOf = (join: Met): Turn | null | undefined => {
     let best: { turn: Turn; tried: ArchDocument; still: Set<string>; crossings: number } | null = null
     const stands = countCrossings(now)
     for (const turn of turnsFor(join)) {
       const tried = turnedBy(now, turn)
       const seen = findingsIn(tried, tries)
       if (tries.spent) break
-      const still = new Set(joinsIn(tried, exactRoutes(tried)).map(named))
+      const still = new Set(metIn(tried).map(named))
       const crossings = countCrossings(tried)
       if (seen > found || still.has(named(join)) || [...still].some((one) => !left.has(one)) || (best && crossings >= best.crossings)) continue
       best = { turn, tried, still, crossings }
@@ -92,9 +103,11 @@ export function joinNotes(view: ArchDocument, diagram: ID | undefined, steps: Ch
     const fact =
       way === 'in-words'
         ? `Connector ${one} comes onto the line of ${two} under the words of that one, so it seems to end at them.`
-        : way === 'at-one-point'
-          ? `Connector ${one} arrives at ${name(view.nodes[shape])} where ${two} leaves it, so its arrowhead lies on the start of that line.`
-          : `Connector ${one} arrives at ${name(view.nodes[shape])} on the side where ${two} leaves it, and further on the two run along one line, so they read as one that passes the shape by.`
+        : way === 'along'
+          ? `Connector ${one} comes to ${name(view.nodes[shape])} along the line on which ${two} leaves it, for ${Math.round(join.length)} units, so the two read as one.`
+          : way === 'at-one-point'
+            ? `Connector ${one} arrives at ${name(view.nodes[shape])} where ${two} leaves it, so its arrowhead lies on the start of that line.`
+            : `Connector ${one} arrives at ${name(view.nodes[shape])} on the side where ${two} leaves it, and further on the two run along one line, so they read as one that passes the shape by.`
     const operation = cure && { op: 'updateConnector', ...(diagram !== undefined && { diagram }), ...cure }
     const then = operation
       ? `Send ${JSON.stringify(operation)}: it leads the two apart.`

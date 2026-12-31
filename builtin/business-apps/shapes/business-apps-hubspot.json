@@ -6,6 +6,7 @@
   "like": "service",
   "glyph": "atom",
   "style": { "fill": "#c2410c" },
+  "words": "email",
   "run": { "by": "system", "takes": 0.02 },
   "order": 5751
 }

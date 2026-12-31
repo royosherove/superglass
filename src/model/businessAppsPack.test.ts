@@ -70,6 +70,27 @@ const STILL_LEAD: readonly (readonly [typed: string, inTheLibrary: string, inThe
   ['customers', 'abstract-intake-customer-voice', 'aws-connect'],
   ['cost', 'budget', 'wait'],
 ]
+/** What a person says for a kind of app, and what it brings: the general shape first, then products by name. */
+const BY_OTHER_WORDS: readonly (readonly [typed: string, brings: readonly string[]])[] = [
+  ['email marketing', ['marketing-app', 'hubspot', 'marketo']],
+  ['web traffic', ['web-analytics', 'google-analytics']],
+  ['website visitors', ['web-analytics', 'google-analytics']],
+  ['support tickets', ['help-desk', 'zendesk']],
+  ['helpdesk', ['help-desk', 'zendesk', 'intercom']],
+  ['ticketing', ['help-desk', 'zendesk']],
+  ['service desk', ['help-desk', 'servicenow']],
+  ['customer database', ['crm']],
+  ['sales pipeline', ['crm']],
+  ['webstore', ['web-shop']],
+  ['purchase orders', ['erp']],
+  ['procurement', ['erp']],
+  ['invoicing', ['accounting-app']],
+  ['expenses', ['accounting-app']],
+  ['recruiting', ['hr-system']],
+  ['human resources', ['hr-system']],
+  ['payment provider', ['stripe']],
+  ['social media ads', ['ads-account']],
+]
 const pack = () => SHIPPED_PACKS.find((taken) => taken.id === PACK)
 
 describe('the pack "Business apps"', () => {
@@ -94,6 +115,15 @@ describe('the pack "Business apps"', () => {
   it.each(STILL_LEAD)('leaves “%s” with the older shape that leads for it: %s in the Library, %s in the search of the catalogue', (typed, inTheLibrary, inTheCatalogue) => {
     const found = searchLibrary(libraryEntries(), typed)
     expect([found.entries[found.best]?.id, findConcepts(typed)[0]?.id]).toEqual([inTheLibrary, inTheCatalogue])
+  })
+
+  it.each(BY_OTHER_WORDS)('is found by “%s”: %s, in the Library and in the search of the catalogue', (typed, brings) => {
+    const shapes = brings.map((name) => `${PACK}-${name}`)
+    const ofThePack = (ids: readonly string[]) => ids.filter((id) => id.startsWith(PACK))
+    const inTheLibrary = ofThePack(searchLibrary(libraryEntries(), typed).entries.map((entry) => entry.id))
+    expect(inTheLibrary[0]).toBe(shapes[0])
+    expect(inTheLibrary).toEqual(expect.arrayContaining(shapes))
+    expect(findConcepts(typed).map((concept) => concept.id)).toEqual(expect.arrayContaining(shapes))
   })
 
   it('finds the six CRMs for “crm”, the general one first', () => {

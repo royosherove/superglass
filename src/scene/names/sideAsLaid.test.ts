@@ -5,7 +5,8 @@ import type { ArchDocument, ID, SankeyHand } from '../../model/types'
 import type { Box } from '../factory/plateLayout'
 import { layOutNames, namesAlone } from './nameRules'
 import type { NameAsk, NamePlace, NameRank, NameStage } from './nameRules'
-import { backAsSeen, barsByHand, sidesAsLaid } from './sideAsLaid'
+import { barsByHand, sidesAsLaid } from './sideAsLaid'
+import type { BarAsLaid } from './sideAsLaid'
 
 /*
  * The readable name of a bar of a Sankey keeps the side that it has in the drawing as laid, whatever bar of its
@@ -40,24 +41,50 @@ const column = (): Named[] => [named('top', inColumn(0), 0), named('middle', inC
 /** The same three with the top bar 200 px west of its column, as a hand left it. */
 const WEST = -200
 const topMoved = (): Named[] => column().map((bar) => (bar.id === 'top' ? { ...bar, ask: { ...bar.ask, shape: inColumn(0, 600 + WEST) } } : bar))
-const BACK = new Map([['top', { x: -WEST, y: 0 }]])
+/** A bar as it is seen where the layout lays it, in the flat view. */
+const seenAs = (box: Box): BarAsLaid => ({ box, shape: box })
+const LAID = new Map([['top', seenAs(inColumn(0))]])
 const BARS = new Set(['top', 'middle', 'last'])
 
 describe('the side of a name in the drawing as laid', () => {
   it('is the place the name has with every bar by hand back where the layout lays it', () => {
     const laid = sidesOf(namesAlone(column(), stageOf(column())))
     expect(laid).toEqual({ top: 'over', middle: 'right', last: 'under' })
-    expect(sidesOf(sidesAsLaid(topMoved(), stageOf(topMoved()), BACK, BARS))).toEqual(laid)
+    expect(sidesOf(sidesAsLaid(topMoved(), stageOf(topMoved()), LAID, BARS))).toEqual(laid)
   })
 
   it('is said of the bars it is asked for alone', () => {
-    expect(sidesOf(sidesAsLaid(topMoved(), stageOf(topMoved()), BACK, new Set(['middle'])))).toEqual({ middle: 'right' })
+    expect(sidesOf(sidesAsLaid(topMoved(), stageOf(topMoved()), LAID, new Set(['middle'])))).toEqual({ middle: 'right' })
+  })
+
+  it('in the 3D view is worked out with the body of a bar that stands by hand where the layout lays it, and as large as it is seen there', () => {
+    const corners = ({ x, y, width, height }: Box) => [
+      { x, y },
+      { x: x + width, y },
+      { x: x + width, y: y + height },
+      { x, y: y + height },
+    ]
+    /** The stage of the 3D view: every bar has its body where it is seen. */
+    const inDepth = (shapes: readonly Named[]): NameStage => ({ ...stageOf(shapes), shapes: shapes.map(({ id, ask }) => ({ id, box: ask.shape, body: corners(ask.shape) })) })
+    // The top bar is wide, and the name over the middle bar would touch its body.
+    const beside: Box = { x: 400, y: inColumn(1).y - 34, width: 200, height: 30 }
+    const asLaid = column().map((bar) => (bar.id === 'top' ? { ...bar, ask: { ...bar.ask, shape: beside } } : bar))
+    const laid = sidesOf(namesAlone(asLaid, inDepth(asLaid)))
+    expect(laid.middle).toBe('right')
+    // By hand it stands far west and nearer the eye: larger than where it is laid.
+    const near: Box = { x: 200, y: 300, width: 90, height: 60 }
+    const moved = asLaid.map((bar) => (bar.id === 'top' ? { ...bar, ask: { ...bar.ask, shape: near } } : bar))
+    const sides = sidesAsLaid(moved, inDepth(moved), new Map([['top', { ...seenAs(beside), body: corners(beside) }]]), BARS)
+    expect(sidesOf(sides)).toEqual(laid)
+    // Were its body left where the hand put it, the name of the middle bar would lie on it.
+    const left = sidesAsLaid(moved, inDepth(moved), new Map([['top', { ...seenAs(beside), body: corners(near) }]]), BARS)
+    expect(left.get('middle')).toBe('over')
   })
 
   it('moves the top of a name that lies under its bar back with the bar', () => {
     const lower = topMoved().map((bar) => (bar.id === 'top' ? { ...bar, ask: { ...bar.ask, shape: { ...bar.ask.shape, y: 400 }, top: 400 + BAR.height + 3 } } : bar))
-    const back = new Map([['top', { x: -WEST, y: 100 - 400 }]])
-    expect(sidesOf(sidesAsLaid(lower, stageOf(lower), back, BARS))).toEqual({ top: 'over', middle: 'right', last: 'under' })
+    const laid = new Map([['top', { ...seenAs(inColumn(0)), top: 100 + BAR.height + 3 }]])
+    expect(sidesOf(sidesAsLaid(lower, stageOf(lower), laid, BARS))).toEqual({ top: 'over', middle: 'right', last: 'under' })
   })
 })
 
@@ -71,7 +98,7 @@ describe('the name of a bar beside a bar that a hand moved out of the column', (
 
   it('keeps the side it has as laid', () => {
     const shapes = topMoved()
-    const sides = sidesAsLaid(shapes, stageOf(shapes), BACK, BARS)
+    const sides = sidesAsLaid(shapes, stageOf(shapes), LAID, BARS)
     const asks = shapes.map((bar) => ({ ...bar.ask, asLaid: sides.get(bar.id) }))
     expect(put(asks, shapes)).toEqual({ top: 'over', middle: 'right', last: 'under' })
   })
@@ -118,12 +145,6 @@ describe('the bars of a drawing that keep the side of their names', () => {
     expect(barsByHand(blocked).bars.size).toBe(0)
     expect(barsByHand(byHand({ Rent: { height: 90 } })).bars.size).toBe(0)
   })
-
-  it('a bar lies back on the screen by as much as its laid place is seen from where it stands', () => {
-    const flat = (x: number, z: number): { x: number; y: number } => ({ x: 640 + x / 2, y: 360 + z / 2 })
-    expect(backAsSeen({ x: 100, z: 40 }, { x: 60, z: -30 }, flat)).toEqual({ x: 30, y: -15 })
-    expect(backAsSeen({ x: 100, z: 40 }, { x: 60, z: -30 }, (x) => (x > 100 ? null : { x, y: 0 }))).toBeNull()
-  })
 })
 
 describe('what the side as laid costs, by a count of the boxes read', () => {
@@ -153,7 +174,7 @@ describe('what the side as laid costs, by a count of the boxes read', () => {
     const once = counted(shapes)
     namesAlone(shapes, once.stage)
     const again = counted(shapes)
-    const sides = sidesAsLaid(shapes, again.stage, new Map([['bar500', { x: 9, y: 0 }]]), new Set(shapes.map((bar) => bar.id)))
+    const sides = sidesAsLaid(shapes, again.stage, new Map([['bar500', seenAs({ ...shapes[500].ask.shape, x: shapes[500].ask.shape.x + 9 })]]), new Set(shapes.map((bar) => bar.id)))
     expect(sides.size).toBeGreaterThan(0)
     expect(once.reads()).toBeGreaterThan(1000)
     // The layout reads what one layout of the same names reads, give or take the bar that lies elsewhere.

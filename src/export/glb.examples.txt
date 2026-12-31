@@ -1,4 +1,4 @@
-agent-platform-2027/model 6247408 50be78058fe96f44
+agent-platform-2027/model 6247408 a0187ffd63a7adf9
 ticket-to-pull-request/model 1078880 790c619e4f2c367a
 review-bottleneck/model 993480 64891b8c8e9305cb
 emails-filtered/model 954020 2e947255cd5d06fb

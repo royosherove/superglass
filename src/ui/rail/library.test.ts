@@ -354,7 +354,16 @@ describe('searchLibrary, when a name of several words is typed as one', () => {
     expect(search('loadbalancer').best).toBe(entries.find(({ name }) => name === 'Load balancer')?.id)
   })
 
-  it('gives way to every other match', () => {
+  it('is lit where it is typed to its end and the others are only called so, and not while it is only begun', () => {
+    expect(conceptById('kill-switch')?.name).toBe('Kill switch')
+    expect(search('killswitch').best).toBe('kill-switch')
+    expect(search('killswitch').ids.length).toBeGreaterThan(1)
+    const begun = searchLibrary(entries, 'killswitc')
+    expect(begun.entries[begun.best].id).not.toBe('kill-switch')
+    expect(begun.bestBy).toBe('also called')
+  })
+
+  it('gives way to a match that says the word itself', () => {
     const list = libraryEntries([mill, { id: 'plain-bakery', name: 'Bakery', group: 'Architecture', kind: 'box', label: 'Bakery', hint: 'Beside the flourmill' }])
     const both = searchLibrary(list, 'flourmill')
     expect(both.entries.map((entry) => entry.id)).toEqual(['plain-mill', 'plain-bakery'])
@@ -1400,7 +1409,7 @@ describe('the library by pack', () => {
     const rows = [row('by-title', 'Queue', { under: 'Zed', rank: 1 }), row('by-hint', 'Thing', { hint: 'zed q', under: 'Other', rank: 0 })]
     expect(searchLibrary(rows, 'zed q')).toEqual({ entries: rows, best: 1 })
     expect(searchLibrary(rows, 'zed')).toEqual({ entries: rows, best: 1 })
-    expect(searchLibrary([rows[0]], 'zed q')).toEqual({ entries: [rows[0]], best: 0 })
+    expect(searchLibrary([rows[0]], 'zed q')).toMatchObject({ entries: [rows[0]], best: 0 })
   })
 
   it('lights, of rows that fit alike, the one that stands first by category; with no such place the first in the list, as before', () => {

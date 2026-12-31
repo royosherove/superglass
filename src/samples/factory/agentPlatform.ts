@@ -252,7 +252,8 @@ export function agentPlatform(theme?: string): ArchDocument {
     'client_app',
     linkSpec(call, { label: 'notifies', from: 'n', to: 'e', via: [[C7, below(Z.people)], [east(C6), below(Z.people)], [east(C6), Z.people]], factory: { carries: 'message' } }),
   )
-  d.link('filing', 'audit_log', linkSpec(call, { label: 'records', from: 'e', to: 'w', via: [[east(C7), Z.record], [east(C7), Z.files]], factory: { carries: 'trace' } }))
+  // By the east side: the line that brings the files comes down on the west.
+  d.link('filing', 'audit_log', linkSpec(call, { label: 'records', from: 'e', to: 'e', via: [[EAST, Z.record], [EAST, Z.files]], factory: { carries: 'trace' } }))
 
   /* ------------------------------------------ connectors 29 to 39: the lead agent */
 

@@ -88,7 +88,6 @@ insert.concept.aws-continuum-threats for the row under it
 view.shell.full for the row under it
 view.shell.lean for the row under it
 insert.concept.table for insert.concept.task-item
-insert.concept.metric for view.iso
 insert.concept.counter for flow.counters
 insert.concept.rate for the row under it
 insert.concept.programs-script for agent.liveEvents

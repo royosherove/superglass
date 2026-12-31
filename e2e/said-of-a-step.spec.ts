@@ -28,7 +28,8 @@ for (const { where, shell } of [
         })
       })
       await page.evaluate((id) => window.__app.runCommand(id), command)
-      await expect.poll(() => said(page)).toMatch(OF_THE_STEP)
+      // An arrangement of this size is worked out beside the page: a line says so until its step is written.
+      await expect.poll(() => said(page), { timeout: 30_000 }).toMatch(OF_THE_STEP)
       await page.keyboard.press('ControlOrMeta+z')
       // At once: a pop-up goes by itself too, once it has been there long enough to be read.
       await expect.poll(() => said(page), { timeout: 1200 }).not.toMatch(OF_THE_STEP)

@@ -6,6 +6,7 @@
   "like": "service",
   "glyph": "messages-square",
   "style": { "fill": "#1b62c4" },
+  "words": "helpdesk",
   "run": { "by": "system", "takes": 0.02 },
   "order": 5760
 }

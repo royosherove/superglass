@@ -9,7 +9,7 @@ import type { ExportRequestOptions } from './render'
 const SMALL_WORDS_SAID = /^The words of \d+ connectors? are too small to read in this picture \(about \d+ px high\): /
 
 /** What the server says beside a picture whose connectors have words too small to read. The browser is a stand-in that hands back a picture of a size. */
-const page = vi.hoisted(() => ({ width: 1600, height: 1000 }))
+const page = vi.hoisted(() => ({ width: 1600, height: 1000, names: undefined as unknown }))
 
 vi.mock('playwright-core', () => {
   const picture = (): string => {
@@ -22,7 +22,7 @@ vi.mock('playwright-core', () => {
     head.set([8, 6, 0, 0, 0], 24)
     return head.toString('base64')
   }
-  const standIn = { on: () => undefined, goto: async () => undefined, waitForFunction: async () => undefined, evaluate: async () => ({ base64: picture(), filename: 'picture' }) }
+  const standIn = { on: () => undefined, goto: async () => undefined, waitForFunction: async () => undefined, evaluate: async () => ({ base64: picture(), filename: 'picture', names: page.names }) }
   const context = { newPage: async () => standIn, close: async () => undefined }
   return { chromium: { launch: async () => ({ newContext: async () => context, close: async () => undefined }) } }
 })
@@ -42,7 +42,7 @@ async function said(doc: ArchDocument, options: ExportRequestOptions = {}): Prom
 }
 
 beforeEach(() => {
-  Object.assign(page, { width: 1600, height: 1000 })
+  Object.assign(page, { width: 1600, height: 1000, names: undefined })
 })
 
 describe('a picture whose connectors have words', () => {
@@ -131,5 +131,24 @@ describe('a picture whose shapes have names', () => {
   it('says nothing of a part of the drawing, of a frame that is not fitted and where every name was asked to lie', async () => {
     const doc = rows(9, 70)
     for (const part of [{ shapes: ['s9', 's10'] }, { only: ['s9', 's10'] }, { framing: 'view' }, { labelMode: 'flat' }] satisfies ExportRequestOptions[]) expect(await said(doc, part), JSON.stringify(part)).toBeUndefined()
+  })
+})
+
+describe('a picture that is so small that no name of it can be read', () => {
+  const small = (...high: number[]) => high.map((one, at) => ({ id: `s${at}`, high: one, onPlate: true }))
+
+  it('says so in one sentence, flat, in 3D and of a part of the drawing, with a size at which they can', async () => {
+    Object.assign(page, { width: 800, height: 500, names: small(5.5, 5.5, 5.5) })
+    for (const options of [{ mode: '2d' }, { mode: '3d' }, { shapes: ['s0', 's1', 's2'] }, { framing: 'view' }] satisfies ExportRequestOptions[]) {
+      expect(await said(shelves(3), options), JSON.stringify(options)).toContain('The names of all 3 shapes are too small to read in this picture (about 5 px high): a picture of 1600 x 1000 px makes them 11 px.')
+    }
+  })
+
+  it('says nothing where one of them can be read, and nothing for a page that does not say how high they are', async () => {
+    Object.assign(page, { width: 1200, height: 750 })
+    for (const names of [small(5.5, 8, 5.5), [], undefined, 'three', [{ id: 's0', high: 'low', onPlate: true }]]) {
+      page.names = names
+      expect(await said(shelves(3), { mode: '2d' }), JSON.stringify(names)).toBeUndefined()
+    }
   })
 })

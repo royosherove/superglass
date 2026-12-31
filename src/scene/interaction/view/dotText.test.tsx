@@ -13,6 +13,7 @@ import type { ArchDocument } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { bridge } from '../../bridge'
+import { sayNamesUnderHandles } from '../../names'
 import { dotPointerDown } from '../controller'
 import { useVisuals } from '../visuals'
 import { ConnectionDots } from './ConnectionDots'
@@ -167,6 +168,19 @@ describe('a connection dot that would be drawn on the text of a connector', () =
     })
     expect(drawn()).toBe(4)
     expect(taker(92, 0)).toBe('a:e')
+  })
+})
+
+describe('a connection dot that comes up where a name was pressed', () => {
+  it('leaves the second press there to the name, and is taken as ever once the pointer has gone on', () => {
+    open(24, '')
+    let rests = true
+    const takeBack = sayNamesUnderHandles({ on: () => null, keepsPress: () => rests })
+    expect(drawn()).toBe(4)
+    expect(taker(94, 0)).toBeNull()
+    rests = false
+    expect(taker(94, 0)).toBe('a:e')
+    takeBack()
   })
 })
 

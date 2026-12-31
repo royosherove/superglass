@@ -130,6 +130,14 @@ describe('a name and the body of another shape', () => {
     expect(at([ask({ hand: true })], among([oven, shelf, door])).names.get('bench')).toMatchObject({ place: 'right' })
   })
 
+  it('in the flat view too: in hand it stands on no other shape while a place is free, and on one where none is', () => {
+    const flat = (...others: Array<{ id: string; box: Box }>) => at([ask({ hand: true })], among([], { shapes: [{ id: 'bench', box: BENCH }, ...others] })).names.get('bench')
+    const pictures = [oven, shelf, wall, door].map(({ id, box: on }) => ({ id, box: on }))
+    expect(flat()).toMatchObject({ place: 'under' })
+    expect(flat(pictures[0])).toMatchObject({ place: 'over' })
+    expect(flat(...pictures)).toMatchObject({ place: 'under', hand: true })
+  })
+
   it('stays on the body of a shape that its own stands on: that is its ground', () => {
     const table = solid('table', box(100, 0, 800, 600))
     expect(at([ask()], among([table])).names.size).toBe(0)

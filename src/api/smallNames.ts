@@ -1,4 +1,4 @@
-import type { ArchDocument, CameraPose } from '../model/types'
+import type { ArchDocument, CameraPose, ID } from '../model/types'
 import { CLEAREST, said as nameSaid } from './clearestView'
 import type { ClearestView } from './clearestView'
 import { timesOfStage } from './fittedScale'
@@ -27,6 +27,42 @@ export interface NamesTaken {
   pose: CameraPose | null
   /** Looks for the clearest view of the same drawing. Asked only where a shape stands before one of these names; left out where that would take too long, as in a check. */
   clearest?: () => ClearestView | null
+}
+
+/** How high the letters of a name are in the file, in pixels, as the page drew it, and whether a plate shows it. */
+export interface NameDrawnHigh {
+  id: ID
+  high: number
+  onPlate: boolean
+}
+
+/** The names of a picture as the page that drew it says them; null for what is no such list, as from a page of an older build. */
+export function namesDrawn(said: unknown): NameDrawnHigh[] | null {
+  const isName = (one: unknown): one is NameDrawnHigh => {
+    const { id, high, onPlate } = (one ?? {}) as Partial<Record<keyof NameDrawnHigh, unknown>>
+    return typeof id === 'string' && typeof high === 'number' && Number.isFinite(high) && high > 0 && typeof onPlate === 'boolean'
+  }
+  return Array.isArray(said) && said.every(isName) ? said : null
+}
+
+/** Those of the names that no plate of the page shows: what was reckoned small, and stands large beside its shape after all, is not told. */
+export function withoutPlated(taken: NamesTaken, drawn: readonly NameDrawnHigh[]): NamesTaken {
+  const plated = new Set(drawn.filter(({ onPlate }) => onPlate).map(({ id }) => id))
+  return { ...taken, small: taken.small.filter(({ node }) => !plated.has(node.id)) }
+}
+
+/**
+ * What is said of a picture that is so small that EVERY name of it is too small to read, flat or in 3D: one sentence with
+ * the size at which the names that the page draws again are as high as it draws them there. Null where one of them can be read.
+ */
+export function everyNameSmallSaid(drawn: readonly NameDrawnHigh[], picture: NamesPictured): string | null {
+  if (drawn.length === 0 || drawn.some(({ high }) => high >= READ_FROM)) return null
+  const again = drawn.filter(({ onPlate }) => onPlate)
+  const least = (again.length > 0 ? again : drawn).reduce((all, { high }) => Math.min(all, high), Infinity)
+  const cured = drawn.filter(({ high }) => high >= least).length
+  const names = drawn.length === 1 ? 'The name of 1 shape is' : `The names of all ${drawn.length} shapes are`
+  const what = cured === drawn.length ? (cured === 1 ? 'it' : 'them') : `${cured} of them`
+  return `${names} too small to read in this picture (about ${Math.max(1, Math.floor(least))} px high): ${largerOrInParts(NAME_FLOOR / least, picture, what)}`
 }
 
 /** How many of them are said by name. */

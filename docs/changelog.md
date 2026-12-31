@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- While a large drawing is arranged or tidied you can go on moving the view. A line says how many shapes
+  are being arranged, and Stop or Esc ends it. Arrange the shapes also tidies the connectors of a drawing
+  whose shapes stand well already, where that makes it clearer.
+- A layout and Tidy the connectors lead apart two connectors that look like one, curved ones too, and
+  they stay apart when you tidy again. A drawing of more than 60 connectors comes out with about a third
+  fewer crossings. The check names two connectors that run along one line, each its own way.
+- Small pictures show every connector whole, and a connector reaches its shape where a flat picture puts
+  the name beside it. When no name in a picture can be read, one sentence says so and gives a size that
+  works. A picture of one layer shows the whole name of the layer.
 - A Mermaid, DOT, PlantUML, D2 or Markdown file opens with its shapes arranged: no shape covers a name,
   and about half as many connectors cross. A file of 80 shapes and 100 connectors takes about a second.
   A very large or tangled drawing keeps its first layout, with room for its names.
@@ -19,18 +28,23 @@
   ServiceNow, SAP, Stripe, Shopify and Google Sheets. Data platforms has Snowflake. The example "From
   business apps to a warehouse" shows some of them at work.
 - In 3D a shape can be pressed by its name: a click on the name selects the shape, a double click opens
-  its options, the right button opens its menu and a drag moves it. A connector that you let go on a
-  name ends at its shape. The same holds in the flat view for a name that stands beside its shape.
+  its options, also where a handle has come up beside the name, the right button opens its menu and a
+  drag moves it. A connector or a loop that you let go on a name ends at its shape, and the shape lights
+  up first. A name that has moved aside leaves the press to the shape under it. The same holds in the
+  flat view for a name that stands beside its shape. In 3D the name beside a bar of a Sankey keeps its
+  side when you drag another bar.
 - The list of commands finds a shape in Basic by the words that the page of its pack lists, such as
-  "excel" for Spreadsheet and "payroll" for HR system. The Library finds a name typed with a space in
-  it, such as "sales force". The list of commands, the Library and Find also find a name of several
-  words that is typed as one, such as "autoscaling" for AWS Auto Scaling.
+  "excel" for Spreadsheet and "payroll" for HR system. A row that has the word you typed stands above
+  rows that only have its letters: "ads" is Ads account. More everyday words find the business apps, such
+  as "email marketing" and "procurement". The Library finds a name typed with a space in it, such as
+  "sales force". The list of commands, the Library and Find also find a name of several words that is
+  typed as one, such as "autoscaling" for AWS Auto Scaling.
 - A picture in 3D places the names of its shapes for its own frame, so more of them can be read. What
   the app says about names that are hidden or too small agrees with the picture, and counts names that
   face the camera as well. Arranging some shapes puts none of them over the name of another.
 - Large drawings are made faster: a batch of 3,000 shapes and 3,000 connectors takes about a second. The
   tools for agents answer a batch of more than 200 operations in short: how many of each kind, the new
-  ids as ranges, and the warnings.
+  ids as ranges, what went with removed shapes and layers, and the warnings.
 - A check that stops because a drawing is too large or too crowded says what it looked for, what it did
   not, and what to do next. A command that an answer suggests carries the `--dir` or `--server` that you
   typed, so you can run it as it stands. `superglass new --replace` counts equal explanations and stories

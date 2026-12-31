@@ -1,7 +1,9 @@
 import { kindHasBody } from '../../geometry/shapes3d'
 import { footprintBounds } from '../../model/geometry'
 import type { Rect2 } from '../../model/geometry'
-import type { NodeItem, Vec2, Vec3 } from '../../model/types'
+import type { ID, NodeItem, Vec2, Vec3 } from '../../model/types'
+import { bridge } from '../bridge'
+import { nameOnPlate } from '../names'
 import { gizmoStand, screenRight } from './crowding'
 import { faceRoom } from './faceRoom'
 import {
@@ -25,7 +27,8 @@ import type { ViewInfo } from './screenSpace'
 
 /**
  * Where the handle that changes a shape's height stands, on which side of it its plate is, and where the plates
- * of the two handles that can stand next to it go so that neither lies on it. Nothing here reads a store.
+ * of the two handles that can stand next to it go so that neither lies on it. Nothing here reads a store; where the
+ * readable name of the shape stands is asked of the names (`nameOnPlate`).
  *
  * It stands at the corner OPPOSITE the move controls' (`gizmoStand` in crowding.ts): the corner of the room the
  * shape takes up that is furthest right on screen, and straight to the right of it. So the promise of
@@ -37,6 +40,10 @@ import type { ViewInfo } from './screenSpace'
  * the shape selected last. That handle stands at the same corner wherever what it draws keeps `SEVERAL_GAP`
  * from what those arrows draw, and outside the corner furthest left on screen where it would not
  * (`heightOfSeveralAt`).
+ *
+ * The readable name of the shape may stand at that corner too, over the shape or beside it. The handle then stands on
+ * along the same line, `NAME_GAP` past the end of the name (`offName`): a press on the name is the name's, and the
+ * handle is gripped beside it. Over the name it would lie under the bar of the selection.
  */
 
 const UPRIGHT: Vec3 = { x: 0, y: 1, z: 0 }
@@ -69,6 +76,9 @@ interface Standing {
  * lines of their move arrows: the head of an arrow is drawn a few pixels to each side of its line.
  */
 export const SEVERAL_GAP = 16
+
+/** The clear room, in pixels on the page, between the capsule and the readable name of its own shape. */
+export const NAME_GAP = 4
 
 /**
  * The corner the height's handle stands outside of, and how far out, in screen pixels along the world axes.
@@ -138,7 +148,7 @@ export function heightHandleAt(
 ): Standing | null {
   const roomy = faceRoom(node, top, view).corners
   const at = heightFoot(footprintBounds(node), top, roomy, view, right)
-  return at && { ...at, roomy }
+  return at && { ...at, foot: offName(node.id, at, view, right), roomy }
 }
 
 /**
@@ -164,6 +174,32 @@ function apart(a: Box, b: Box): number {
 /** The room on the page that a capsule takes, for a foot drawn at `foot`. */
 function capsuleDraws(foot: OnPage): Box {
   return { left: foot.x - HEIGHT_SIZE / 2, right: foot.x + HEIGHT_SIZE / 2, top: foot.y - 2 * HEIGHT_SIZE, bottom: foot.y }
+}
+
+/** The plate that the name of a shape is read on, in pixels from the middle of the view as `drawnAt` answers; null where it is read on none. */
+function plateFromMiddle(id: ID, view: ViewInfo): Box | null {
+  const plate = nameOnPlate(id)?.box
+  const width = bridge.root?.size.width
+  if (!plate || !width) return null
+  const left = plate.x - width / 2
+  const top = plate.y - view.viewportHeight / 2
+  return { left, right: left + plate.width, top, bottom: top + plate.height }
+}
+
+/** The foot of a capsule that stands clear of the readable name of its shape: where it stood, or on along `right` past the end of the name while the stage has room there. */
+function offName(id: ID, { foot, scale }: { foot: Vec3; scale: number }, view: ViewInfo, right: Vec2): Vec3 {
+  const plate = plateFromMiddle(id, view)
+  const drawn = plate && drawnAt(view, foot)
+  if (!plate || !drawn) return foot
+  const capsule = capsuleDraws(drawn)
+  if (apart(capsule, plate) >= NAME_GAP) return foot
+  const { x, y, z, w } = view.camera.quaternion
+  const toTheRight = right.x * (1 - 2 * (y * y + z * z)) + right.z * 2 * (x * z - w * y) > 0
+  const past = toTheRight ? plate.right + NAME_GAP - capsule.left : capsule.right + NAME_GAP - plate.left
+  // Past a name that ends at the edge of the stage it would not be seen.
+  if (Math.abs(drawn.x + (toTheRight ? past : -past)) + HEIGHT_SIZE / 2 > (bridge.root?.size.width ?? Infinity) / 2) return foot
+  const step = (past * scale) / Math.hypot(right.x, right.z)
+  return { x: foot.x + right.x * step, y: foot.y, z: foot.z + right.z * step }
 }
 
 /** The box on the page of a capsule on its post, the post reaching down to the world height `base`; null where a view does not draw it. */

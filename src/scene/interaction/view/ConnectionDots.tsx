@@ -11,6 +11,7 @@ import { withShapesOnStage } from '../../../store/shapeOnStage'
 import { useNodeShown, useShapeInert } from '../../../store/selectors'
 import { useUI } from '../../../store/uiStore'
 import { nameUnderInFilm } from '../../names/nameInFilm'
+import { namesUnderHandles } from '../../names'
 import { nameUnderRay } from '../../names/platePress'
 import { dotHover, dotPointerDown, loopUnderPointer } from '../controller'
 import { DOT_RADIUS_PX, DOT_SIDES } from '../dots'
@@ -78,6 +79,11 @@ function onName(centre: THREE.Vector3, camera: THREE.Camera, size: { width: numb
   return nameUnderRay(sight.set(centre, NOWHERE), camera, size) !== null
 }
 
+/** Whether the pointer is on such a plate, or rests where a name was pressed: a dot that has come up there leaves the second press of a double click to the name. */
+function onNameOrPressed(ray: THREE.Ray, camera: THREE.Camera, size: { width: number; height: number }): boolean {
+  return namesUnderHandles().keepsPress(ray, camera) || nameUnderRay(ray, camera, size) !== null
+}
+
 /** What is drawn of a dot: its disc on its halo, `grow` times its size. */
 function Disc({ grow, color, halo }: { grow: number; color: string; halo: string }) {
   return (
@@ -129,9 +135,10 @@ function Dot({ nodeId, side, hot, color, halo }: DotProps) {
     const atRest = useVisuals.getState().carriedTo === null
     const heldBack = g && standFor(g, nodeId, side, camera, size, atRest)
     if (!g || heldBack === null) return
-    g.visible = !heldBack && !(atRest && onName(g.position, camera, size)) && !(inReach.current && dotsStepAside(useVisuals.getState()))
-    // A nearer view brings a dot that either rule holds back: said where the status line reads it (dotsHeldBack.ts).
-    sayHeldBack(nodeId, side, heldBack)
+    const held = heldBack || (atRest && onName(g.position, camera, size) ? 'under a name' : false)
+    g.visible = held === false && !(inReach.current && dotsStepAside(useVisuals.getState()))
+    // A nearer view brings a dot that is held back: said where the status line reads it (dotsHeldBack.ts).
+    sayHeldBack(nodeId, side, held)
   })
 
   // The dot answers the scene's ray test itself ("is the pointer within reach of my centre?") instead of
@@ -142,7 +149,7 @@ function Dot({ nodeId, side, hot, color, halo }: DotProps) {
       const doc = withShapesOnStage(getDoc())
       const node = doc.nodes[nodeId]
       if (!camera || !node) return
-      const asked = askDotAtRest(doc, node, side, raycaster.ray, { camera, viewport: get().size, grabPx: GRAB_PX, onLoopLine: loopUnderPointer, onName: () => nameUnderRay(raycaster.ray, camera, get().size) !== null })
+      const asked = askDotAtRest(doc, node, side, raycaster.ray, { camera, viewport: get().size, grabPx: GRAB_PX, onLoopLine: loopUnderPointer, onName: () => onNameOrPressed(raycaster.ray, camera, get().size) })
       const within = asked !== null
       if (within !== inReach.current) {
         inReach.current = within

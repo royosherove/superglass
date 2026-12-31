@@ -1,4 +1,4 @@
-import type { Object3D } from 'three'
+import type { Camera, Object3D, Ray } from 'three'
 import type { ID } from '../../model/types'
 import { isNodeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
@@ -211,11 +211,23 @@ export interface NameDrawnAt {
 const noPlates = (): NameDrawnAt | null => null
 let onPlate: (id: ID) => NameDrawnAt | null = noPlates
 
+/** How high the letters of a shape's name are in the last drawing, in pixels of the stage: on the plate that it is read on, else where it lies. */
+export interface NameHigh {
+  id: ID
+  high: number
+  onPlate: boolean
+}
+
+const noneHigh = (): NameHigh[] => []
+let high: () => NameHigh[] = noneHigh
+
 /** Said by `ShapeNames.tsx` while it stands: where the plate of a shape's name is in the last drawing. Answers the function that takes it back. */
-export function sayNamesOnPlates(find: typeof onPlate): () => void {
+export function sayNamesOnPlates(find: typeof onPlate, all: typeof high = noneHigh): () => void {
   onPlate = find
+  high = all
   return () => {
     if (onPlate === find) onPlate = noPlates
+    if (high === all) high = noneHigh
   }
 }
 
@@ -223,6 +235,9 @@ export function sayNamesOnPlates(find: typeof onPlate): () => void {
 export function nameOnPlate(id: ID): NameDrawnAt | null {
   return onPlate(id)
 }
+
+/** How high every name of a shape is in the last drawing. None while names are not drawn so that they can be read. */
+export const namesHigh = (): NameHigh[] => high()
 
 const noneUnder = (): ID | null => null
 let underPoint: (at: Pt, answers: (id: ID, came: boolean) => boolean) => ID | null = noneUnder
@@ -238,10 +253,33 @@ export function sayNamesUnderPoint(find: typeof underPoint): () => void {
 /**
  * The shape whose name is read on a plate at a point of the stage, in pixels from its top left corner, as the
  * last drawing has the plates. A plate whose shape `answers` says no to is passed by; `came` is true for a name
- * that stands there only while its shape is pointed at. Null where no plate is.
+ * that came or moved there because its shape is pointed at or selected. Null where no plate is.
  */
 export function nameUnderPoint(at: Pt, answers: (id: ID, came: boolean) => boolean): ID | null {
   return underPoint(at, answers)
+}
+
+/** What the plates of the names say to the handles of a selected shape and to its connection dots, which stand over them. A ray with no direction is asked where its beginning is seen. */
+export interface NamesUnderHandles {
+  /** The shape on the plate of whose name the ray lands, or null. */
+  on(ray: Ray, camera: Camera): ID | null
+  /** Whether the pointer still rests where a name was pressed: the next press there is that name's too, whatever has come up under the pointer since. */
+  keepsPress(ray: Ray, camera: Camera): boolean
+}
+
+const NO_NAMES: NamesUnderHandles = { on: () => null, keepsPress: () => false }
+let underHandles = NO_NAMES
+
+/** Said by `platePress.ts` while the plates hear the pointer. Answers the function that takes it back. */
+export function sayNamesUnderHandles(names: NamesUnderHandles): () => void {
+  underHandles = names
+  return () => {
+    if (underHandles === names) underHandles = NO_NAMES
+  }
+}
+
+export function namesUnderHandles(): NamesUnderHandles {
+  return underHandles
 }
 
 /** True once `readableNameBox` has been asked: the stack is tried. */

@@ -12,6 +12,7 @@ import type { EdgeFade } from '../edges/fade'
 import { setSquareJoints, tuneLineMaterial } from '../edges/lineMaterial'
 import type { EdgeLineObject } from '../edges/lineMaterial'
 import { DIMMED_OPACITY, MIN_HEAD_PX, MIN_LINE_PX } from '../edges/look'
+import { pictureDot, pointsOf, widthInPicture } from '../edges/pictureLine'
 import { pixelGrowth, worldPerPixel } from '../edges/screen'
 import { noRaycast } from '../interaction/view/screen'
 import { HOME_LOOP_LOOK, HOME_LOOP_SHADOW, SHADOW_DASHES } from './drawn'
@@ -283,7 +284,8 @@ export const HomeLoopSheaf = memo(function HomeLoopSheaf({ sheaf, points, writte
     spot.y = sheaf.points[1]
     spot.z = sheaf.points[2]
     const pixel = worldPerPixel(camera, height, spot)
-    object.material.linewidth = Math.max(HOME_LOOP_LOOK.width, (HOME_LOOP_LOOK.leastArchPx * stood + MIN_LINE_PX * (1 - stood)) * pixel)
+    const dot = pictureDot(camera, () => pointsOf(sheaf.points))
+    object.material.linewidth = widthInPicture(Math.max(HOME_LOOP_LOOK.width, (HOME_LOOP_LOOK.leastArchPx * stood + MIN_LINE_PX * (1 - stood)) * pixel), dot)
     if (under) {
       // A shadow is as faint as its loops and is drawn with their line. Its dashes grow with the width it is drawn at
       // in the 3D view. On the way there from the solid line of the flat view it thins and its gaps open, each at
@@ -291,8 +293,9 @@ export const HomeLoopSheaf = memo(function HomeLoopSheaf({ sheaf, points, writte
       fadeMaterial(under.material, alpha)
       setSquareJoints(under.material, faded)
       under.renderOrder = object.renderOrder
-      const width = Math.max(HOME_LOOP_SHADOW.width, MIN_LINE_PX * pixel)
-      under.material.linewidth = Math.max(HOME_LOOP_SHADOW.width * stood + HOME_LOOP_LOOK.width * (1 - stood), MIN_LINE_PX * pixel)
+      const below = pictureDot(camera, () => pointsOf(sheaf.shadows))
+      const width = widthInPicture(Math.max(HOME_LOOP_SHADOW.width, MIN_LINE_PX * pixel), below)
+      under.material.linewidth = widthInPicture(Math.max(HOME_LOOP_SHADOW.width * stood + HOME_LOOP_LOOK.width * (1 - stood), MIN_LINE_PX * pixel), below)
       under.material.dashSize = SHADOW_DASHES.dash * width + SHADOW_DASHES.gap * width * (1 - stood)
       under.material.gapSize = SHADOW_DASHES.gap * width * stood
     }

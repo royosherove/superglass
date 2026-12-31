@@ -59,25 +59,36 @@ export const hintTypingsOf = (shapes: readonly string[]): string[] => [
 /**
  * What a typing leads to: the first row, or the first row that can run where the first is greyed; nothing where only scattered letters found it.
  * It gives way where only an everyday word found it in the classic UI's Basic: there it stands under every row that holds the word (`withByWords` of ./model.ts);
- * and wherever words of its title typed as one found it (`theWordBeforeWordsAsOne` of ./order.ts).
+ * and wherever words of its title typed as one found it (`theWordBeforeWordsAsOne` of ./order.ts). Where only letters in it were found, it gives way to a row
+ * that has the word whole (`aWholeWordBeforeLetters`), and to no other: `givesWayTo` says which.
  */
-export function leadsTo(commands: readonly Command[], typed: string, toAddAShape: boolean): { first?: Command; to?: Command; givesWay?: boolean } {
+export function leadsTo(commands: readonly Command[], typed: string, toAddAShape: boolean): { first?: Command; to?: Command; givesWay?: boolean; letters?: boolean; wholeWord?: boolean } {
   const rows = listed(commands, typed, [], toAddAShape)
   const led = rows[0]?.enabled ? rows[0] : rows.find((row) => row.enabled)
-  return { first: rows[0]?.command, to: led?.scattered ? undefined : led?.command, givesWay: led?.asOne !== undefined || (led?.also !== undefined && !readsWhatIsMeant()) }
+  const givesWay = led?.asOne !== undefined || (led?.also !== undefined && !readsWhatIsMeant())
+  return { first: rows[0]?.command, to: led?.scattered ? undefined : led?.command, givesWay, letters: led?.letters, wholeWord: led?.wholeWord }
 }
+type Led = ReturnType<typeof leadsTo>
+
+/** True where what led before gives way to what leads now: by the rules of `leadsTo`. */
+export const givesWayTo = (was: Led, now: Led): boolean => was.givesWay === true || (was.letters === true && now.wholeWord === true)
 
 /**
  * What each typing leads to in the list as it is now, kept for as long as a test file runs: a walk asks for it once for each set of new shapes, and it is
  * the same for every set. Kept by what makes a list: the interface, the state, the door, how many commands the list offers, and the typing.
  */
-const KEPT = new Map<string, Command | undefined>()
+const KEPT = new Map<string, Led>()
 
 /** What a typing leads to in the list as it is now, in the interface chosen and the state entered: the list is made only where nothing is kept. */
 export function leadsNow(now: readonly Command[], typed: string, shell: Shell, state: ListState, toAddAShape: boolean): Command | undefined {
+  return ledNow(now, typed, shell, state, toAddAShape).to
+}
+
+function ledNow(now: readonly Command[], typed: string, shell: Shell, state: ListState, toAddAShape: boolean): Led {
   const key = JSON.stringify([shell, state, toAddAShape, now.length, typed])
-  if (!KEPT.has(key)) KEPT.set(key, leadsTo(now, typed, toAddAShape).to)
-  return KEPT.get(key)
+  const led = KEPT.get(key) ?? leadsTo(now, typed, toAddAShape)
+  KEPT.set(key, led)
+  return led
 }
 
 /** The typings that lead to a new shape in the list of commands where another row led before it came, each with what led: a row that gives way did not lead. */
@@ -87,12 +98,13 @@ export function ledElsewhere(typings: readonly string[], isNew: (command: Comman
   const now = offered().filter((command) => isNew(command) || !ofThePackThatCameLast(shapeOf(command)))
   const before = now.filter((command) => !isNew(command) && !cameAfter(command))
   return typings.flatMap((typed) => {
-    const leads = leadsNow(now, typed, shell, state, toAddAShape)
+    const led = ledNow(now, typed, shell, state, toAddAShape)
+    const leads = led.to
     if (leads === undefined || !isNew(leads)) return []
     const was = leadsTo(before, typed, toAddAShape)
     // After “/” a shape whose name was begun takes the row from a command, as every shape does (`aShapeBegunLeads` of ./order.ts).
     const begunAfterTheKey = toAddAShape && was.first !== undefined && whatRowIs(was.first.id).kind === 'command' && fold(leads.title).startsWith(typed)
-    return was.to === undefined || was.givesWay || begunAfterTheKey ? [] : [`${typed}: ${was.to.id} -> ${leads.id}`]
+    return was.to === undefined || givesWayTo(was, led) || begunAfterTheKey ? [] : [`${typed}: ${was.to.id} -> ${leads.id}`]
   })
 }
 
@@ -105,7 +117,7 @@ export function ledInTheLibrary(typings: readonly string[], isNew: (shape: strin
   const before = now.filter((entry) => !isNew(entry.id) && !cameAfter(entry.id))
   const best = (entries: typeof now, typed: string): string | undefined => {
     const found = searchLibrary(entries, typed)
-    return found.bestAsOne ? undefined : found.entries[found.best]?.id
+    return found.bestBy?.endsWith('as one') ? undefined : found.entries[found.best]?.id
   }
   const led: Record<string, string[]> = {}
   for (const typed of typings) {

@@ -942,10 +942,11 @@ operation in the sentence; `crossings`, how many pairs of connectors of a diagra
 `joined-in-words`, a connector that comes onto the line of another under the words of that one, so that it seems to
 end at them; `joined-at-end`, a connector that arrives at a shape at the point where another leaves it, so that its
 arrowhead lies on the start of that line, or beside another that leaves by the same side, where the two run on along
-one line. `connectors` holds both, the one that arrives first, and `shapes` the shape where they meet. The sentence
-ends in an `updateConnector` that was tried on the drawing: it leads the two apart and leaves no more to fix. It
-ends in `Try another "fromSide" or "toSide"` where the drawing is too large to try. Of more than five in a diagram
-the last note counts the rest. Connectors that only share their last stretch are not named;
+one line, or that comes to it for 100 units or more along the line on which another leaves it. `connectors` holds
+both, the one that arrives first, and `shapes` the shape where they meet. The sentence ends in an `updateConnector`
+that was tried on the drawing: it leads the two apart, lays neither along the line of a third so, and leaves no more
+to fix. It ends in `Try another "fromSide" or "toSide"` where the drawing is too large to try. Of more than five in a
+diagram the last note counts the rest. Connectors that only share their last stretch are not named;
 `shape-behind`, a shape that is more than half behind another in the 3D view: `shapes` holds it and the one before
 it. One that shows more of itself all the same than the whole of the shape before it is left out, and so are two
 shapes that stand in one another; `hidden-in-3d`, a name of which another shape
@@ -3078,7 +3079,8 @@ of the drawing, for shapes that no connector orders. Another name is refused.
 - Where connectors still cross as they are drawn, other orders are tried and the one with the fewest crossings is
   kept, if it leaves no more to fix. No shape leaves its layer, its step of the flow or its zone, and the same
   drawing always gets the same arrangement. The tries end at a fixed amount of work: a large drawing gains less,
-  and one of more than 400 connectors keeps its first order. Laid out again, such a drawing stays as it stands but
+  and one of more than 400 connectors keeps its first order. In a drawing of more than 60 connectors the orders are
+  compared by straight lines from shape to shape, which leaves work for many more tries. Laid out again, such a drawing stays as it stands but
   for a few, where the second layout may take another order.
 - Parts that are not connected to each other are set out separately; loose shapes go in rows.
 - With `"strategy": "grid"` the shapes of a layer stand in equal cells, which suits what no connector orders: an
@@ -3125,7 +3127,7 @@ of the drawing, for shapes that no connector orders. Another name is refused.
   fixed amount of work: `say` then says that the tidy ended early, and the same operation again may change
   connectors once more; where it did not end early, the same operation again changes nothing. A drawing whose
   connectors alone are more than that amount of work is answered at once: nothing changes, and `say` says that
-  the tidy ended early. For one connector use `updateConnector` with `fromSide`, `toSide` or `waypoints`.
+  the tidy ended early. It never ends with more connectors taken for one another than the drawing had. For one connector use `updateConnector` with `fromSide`, `toSide` or `waypoints`.
 - `"connectors"` beside `"connectorsOnly": true` names the connectors to tidy, as a list of one id or more (ids
   only, no labels). They are tidied as Tidy the connectors does in the app with those connectors selected: each
   gives up its sides and its bend points and takes the best way anew, so there can be more crossings afterwards
@@ -3167,12 +3169,13 @@ of the drawing, for shapes that no connector orders. Another name is refused.
   then cured, and tidied again from there until nothing changes, twice at the most. The drawing gets them so where no more is left to fix
   and the rest is less by the prices of the tidy: two connectors taken for one another weigh more than one crossing and less than
   two, an arrowhead with no room less than a crossing. Else they stay as they were. The tidy counts with
-  the other orders that the layouts of a batch try: past a fixed amount of work, and in a drawing so crowded that it
-  would take more than that, the connectors keep the sides that were chosen for them. A connector whose two shapes stayed keeps its sides, its bend points and the place of its
+  the other orders that the layouts of a batch try: past a fixed amount of work the
+  connectors keep the sides that were chosen for them. In a drawing of more than 60 connectors they are tidied from those sides on, and what was tidied before the work ended is kept. A connector whose two shapes stayed keeps its sides, its bend points and the place of its
   label.
 - A tidy leads two connectors apart that meet so that one is taken for the other: one that comes onto the line of
   another under its words, so that it seems to end at them, and one that arrives at a shape at the point where
-  another leaves it, or that turns away beside another that leaves and lies on one line with it. It gives one of the two another side, which may cost a crossing. Connectors that only
+  another leaves it, or that turns away beside another that leaves and lies on one line with it. It gives one of the two another side, which may cost a crossing: a curved connector too, which keeps its automatic
+  sides otherwise. Connectors that only
   share their last stretch into a shape are left so. Not every such meeting can go.
 - A tidy gives each arrowhead a straight stretch of its own length before the shape, where that costs no crossing.
 - A tidy keeps the main line straight. A right-angled connector whose two shapes face each other with nothing in
@@ -4945,7 +4948,9 @@ picture or the file. Of several diagrams a sentence that is the same for all sta
 
 **Pictures** (`png`, `jpeg`, `webp`): `width`, `height` in pixels, or `scale` (a multiple of the viewport,
 default 2, so 3200 × 2000); `quality` 0 to 1 (JPEG, WebP); `framing`: `"fit"` (default over the API: the whole
-diagram, centred) or `"view"` (exactly what the camera sees).
+diagram, centred) or `"view"` (exactly what the camera sees). A picture of one `layer` that has the names of the layers
+is fitted to that layer with its name. However small the picture is, each of its lines is at least one pixel wide, and dashes stay apart.
+A flat picture may stand a name beside its shape so that it can be read; a connector that ends below that name then goes on to the shape in this picture.
 
 **A large diagram in 3D.** The whole of a wide diagram in the 3D view leaves its names only a few pixels tall at
 the default size (about 5 px for a diagram 2,800 units wide). Three things make it readable: `"mode": "2d"`, the
@@ -4955,7 +4960,8 @@ Where the words of connectors come out under 8 px high in a picture of the whole
 says how high they are and what makes them 11 px: `The words of 9 connectors are too small to read in this
 picture (about 5 px high): { "op": "setSettings", "connectorFontSize": 31 } makes them 11 px.` Where the text
 would have to grow to more than three times its size it names a larger picture instead, and past 4096 px a
-picture in parts. The names of shapes are said in the same way, before those words: `The names of 4 shapes are too small
+picture in parts. Where every name of a picture is under 8 px high, flat or in 3D, one sentence says so: `The names of all 32 shapes
+are too small to read in this picture (about 5 px high): a picture of 1600 x 1000 px makes them 11 px.` In a larger 3D picture the names of shapes are said in the same way, before those words: `The names of 4 shapes are too small
 to read in this picture (about 5 px high): "Stock", "Till", "Oven" and 1 more. A picture of 3600 x 2300 px makes
 them 11 px.` That size is for the names that can be read in it. Where a shape stands before a tenth or more of the letters of
 such a name, the sentence says so, and it says so of a larger picture too: `The names of 2 shapes are partly hidden in this

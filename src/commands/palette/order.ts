@@ -1,3 +1,4 @@
+import { startsWord } from '../../find/asOneWord'
 import { asTyped, BY_A_BEGINNING, nameRung } from '../../find/find'
 import type { Rung } from '../../find/find'
 import { conceptById, KINDS } from '../../model/defaults'
@@ -8,7 +9,7 @@ import { useUI } from '../../store/uiStore'
 import { everydayWords } from '../../ui/rail/library'
 import { isSetCommand } from '../defs/themes'
 import { fold, matchQuery, matchWord, SCORE_EXACT, typedAsOneAt, typedWords } from '../fuzzy'
-import type { QueryMatch, SearchField } from '../fuzzy'
+import type { QueryMatch, SearchField, WordFound } from '../fuzzy'
 import { inFactory } from '../interface'
 import { commandHint, commandMeta } from '../meta'
 import { oldTitlesOf } from '../oldTitles'
@@ -282,17 +283,21 @@ function beginsItsWords(by: FoundBy, typed: string): boolean {
 /**
  * How what was typed found a command by every word the command is found by, its own words first. The everyday
  * words are asked last, by a second ask, and only for a shape that has some and that its own words did not find, or as words typed as one:
- * a row found so is a solid one.
+ * a row found so is a solid one. But a title that was typed as one from end to end finds its row itself: “helpdesk” is Help desk, before the
+ * shapes that are only called so.
  */
 function foundByItsWords(one: Known, typed: string): How | null {
   const { command, is, by } = one
   if (is.resource && !beginsItsWords(by, typed)) return null
   const own = matchQuery(typed, by.own)
-  const byEveryday = !own || own.loose || isAsOne(own) ? foundByEverydayWords(one, typed) : null
+  const byEveryday = !own || own.loose || (isAsOne(own) && !isWholeTitle(own, command)) ? foundByEverydayWords(one, typed) : null
   if (byEveryday) return byEveryday
   if (!own) return null
   return { match: own, everyday: false, typedWhole: isTypedWhole(own, command, typed), alsoSaid: countedAlsoSaid(own, by), is, also: alsoFoundBy(own, typed, command, by) }
 }
+
+/** True where words typed as one are all of a title, from its first letter to its last. */
+const isWholeTitle = ({ positions }: QueryMatch, { title }: Command): boolean => positions[0] === 0 && positions.at(-1) === title.length - 1
 
 /** How what was typed found a command by an everyday word of its shape, beside its own words: null where no such word was typed, or another word was found nowhere. */
 function foundByEverydayWords({ command, is, by }: Known, typed: string): How | null {
@@ -435,7 +440,8 @@ const AWS_SHELF = 1
 const LAST_SHELF = 2
 /**
  * Behind every other row: the resource icons of AWS, 417 rows that came to the list after its rows were settled. A
- * typing leads with the row it led with before they came, whatever it is, and lists them under everything else.
+ * typing leads with the row it led with before they came and lists them under everything else, but for a word of their name that every other row only has
+ * the letters of (`aWholeWordBeforeLetters`).
  */
 const RESOURCE_SHELF = 3
 /**
@@ -623,6 +629,77 @@ export function theWordBeforeWordsAsOne<Row extends Listed>(found: readonly Foun
   const at = others.findIndex(givesWay)
   const keep = at < 0 ? others : others.slice(0, at)
   return [...keep, ...inOrder([...others.slice(keep.length), ...asOne], typed)]
+}
+
+/** Where the words of a text begin. */
+const wordStarts = (text: string): number[] => Array.from({ length: text.length }, (_, at) => at).filter((at) => startsWord(text, at))
+
+/** True where the letters typed are the first letters of words of the title that follow one another (“ztf” of “Zoom to fit”): none between them is passed over. */
+function isInitials(title: string, positions: readonly number[]): boolean {
+  const starts = wordStarts(title)
+  const from = starts.indexOf(positions[0])
+  return from >= 0 && positions.every((at, nth) => at === starts[from + nth])
+}
+
+/** How a row that has not got the word was found: by the initials of words of its title, or by letters that stand somewhere in it. */
+type Unsaid = 'initials' | 'letters'
+
+/**
+ * That, of a row where a typed word neither is nor begins a word, is not words typed as one and is no keyword of the command; undefined for every other row, and
+ * for a service that was typed by its short name (“iam”).
+ */
+export function unsaidBy({ match, row, typedWhole }: Found<Listed>, typed: string): Unsaid | undefined {
+  if (typedWhole) return undefined
+  const only = (word: WordFound) => word.field >= 0 && !word.begins && !word.asOne
+  if (!match.words?.some(only)) return undefined
+  const keywords = typedWords(fold(row.command.keywords ?? ''))
+  // What stands before a name ("a", "go to") is no word of the match: the last words typed are.
+  const said = typedWords(fold(typed)).slice(-match.words.length)
+  if (match.words.every((word, at) => !only(word) || keywords.includes(said[at]))) return undefined
+  return isInitials(row.command.title, match.positions) ? 'initials' : 'letters'
+}
+
+/** What was typed stands in the row whole, word for word: in its title, or in another name of it or an everyday word of its shape. */
+export function hasItWhole({ match }: Found<Listed>, inItsTitle = false): boolean {
+  return !isAsOne(match) && saidWhole(match, (field) => field === TITLE || (!inItsTitle && field > GROUP))
+}
+
+/**
+ * A WHOLE WORD STANDS ABOVE LETTERS. A row that has what was typed whole, in its title, in another name or among the everyday words of its shape, stands above
+ * every row that only has the letters somewhere: inside a word (“ads” of “Next arrowheads”), or as first letters with a word between them passed over (“kv” of
+ * “Kiro for VS Code”). No shelf keeps it down: a set or a family that came later gives way to a row that has the word, not to letters. Initials
+ * are more than letters: they lead over another name and an everyday word, and give way to a word of a title (“ads” is Ads
+ * account, though it is also Azure Disk Storage). A row that belongs elsewhere waits, and so does a greyed one of a family that stands behind. The rows that have the word keep their order, and so do all others.
+ * A resource icon of AWS passes letters and no more: where a row stands between that is found by a keyword or a begun word, the letters go under the icon instead.
+ * Read after the pairs and after what cannot run gave way: a pair puts no row of letters above a whole word, and what led by its own word or beginning leads still.
+ */
+export function aWholeWordBeforeLetters<Row extends Listed>(found: Found<Row>[], typed: string): Found<Row>[] {
+  if (typed.trim().length < NAME_LETTERS) return found
+  const said = saidOf(typed)
+  const byLetters = (f: Found<Row>) => unsaidBy(f, typed) === 'letters'
+  const whole = found.filter((f) => hasItWhole(f) && !waitsElsewhere(f) && (f.row.enabled || !standsBehind(f, said)))
+  const strong = whole.filter((f) => !f.is.resource && hasItWhole(f, true))
+  const at = found.findIndex(byLetters)
+  const between = found.findIndex((f, nth) => nth > at && unsaidBy(f, typed) === undefined && !whole.includes(f))
+  const icons = whole.filter((f) => f.is.resource && at >= 0 && between >= 0 && found.indexOf(f) > between)
+  const lifted = above(found, whole.filter((f) => !icons.includes(f)), byLetters)
+  return under(above(lifted, strong, (f) => unsaidBy(f, typed) !== undefined), icons, byLetters)
+}
+
+/** A list with the rows that give way to some of its rows laid under the last of those. No other row moves. */
+function under<Row extends Listed>(found: Found<Row>[], rows: readonly Found<Row>[], givesWay: (f: Found<Row>) => boolean): Found<Row>[] {
+  const end = found.findLastIndex((f) => rows.includes(f)) + 1
+  const head = found.slice(0, end)
+  return [...head.filter((f) => !givesWay(f)), ...head.filter(givesWay), ...found.slice(end)]
+}
+
+/** A list with some of its rows laid above the first that gives way to them. Those that stood above it already stay, and no other row moves. */
+function above<Row extends Listed>(found: Found<Row>[], rows: readonly Found<Row>[], givesWay: (f: Found<Row>) => boolean): Found<Row>[] {
+  const at = found.findIndex(givesWay)
+  if (at < 0) return found
+  const under = found.slice(at)
+  const lifted = under.filter((f) => rows.includes(f))
+  return lifted.length === 0 ? found : [...found.slice(0, at), ...lifted, ...under.filter((f) => !rows.includes(f))]
 }
 
 /** A list with the row at `at` moved to its head: no other row moves. */
@@ -872,16 +949,26 @@ export function titleRung(command: Command, typed: string): Rung | null {
  * was typed, whole or on the way to it ("delete" and "del" with nothing selected), keeps its place, greyed, and says why: under it stands a look-alike
  * ("Delete layer"), which Enter must never run in its stead (`DISABLED_PENALTY`). A command of the other interface is no such row: nothing a person selects
  * makes it run here, so it waits whatever was typed. The rows that can run keep their order among themselves, and so do those that wait. The classic UI's
- * list is what it was.
+ * list is what it was, but where scattered letters found every row (`scatteredWaits`).
  *
  * Read before the rule under it, which still hands the first row on where a command that takes something away has come to lead.
  */
 export function whatCanRunFirst<Row extends Listed>(found: Found<Row>[], typed: string): Found<Row>[] {
-  if (!leanInUse()) return found
+  if (!leanInUse()) return scatteredWaits(found)
   const said = asTyped(typed)
   const namedSo = (f: Found<Row>) => isNamed(f.match) || (titleRung(f.row.command, said) ?? Infinity) <= BY_A_BEGINNING
   const waits = (f: Found<Row>) => !f.row.enabled && (waitsElsewhere(f) || !namedSo(f))
   return [...found.filter((f) => !waits(f)), ...found.filter(waits)]
+}
+
+/**
+ * Where only scattered letters found the rows, one that cannot run stands after those that can. But where a command that takes something away would come to lead
+ * so, the list stays: a slip of the verb (“delte”) with nothing selected still leads with “Delete”, greyed, and Enter deletes no layer.
+ */
+function scatteredWaits<Row extends Listed>(found: Found<Row>[]): Found<Row>[] {
+  const ready = found.filter((f) => f.row.enabled)
+  if (!found[0]?.match.loose || found[0].row.enabled || ready.length === 0 || takesAway(ready[0].row.command)) return found
+  return [...ready, ...found.filter((f) => !f.row.enabled)]
 }
 
 /**

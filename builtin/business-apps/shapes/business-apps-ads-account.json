@@ -6,7 +6,7 @@
   "like": "service",
   "glyph": "megaphone",
   "style": { "fill": "#9c3d2e" },
-  "words": "advertising facebook linkedin tiktok",
+  "words": "advertising facebook linkedin tiktok social media",
   "run": { "by": "system", "takes": 0.02 },
   "order": 5710
 }
