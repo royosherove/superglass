@@ -21,6 +21,9 @@ export function largerOrInParts(grow: number, picture: Pick<NamesPictured, 'widt
   return Math.max(wide, high) <= picture.most ? `a picture of ${wide} x ${high} px makes ${what} ${NAME_FLOOR} px.` : `take the picture in parts (${picture.parts ?? '"shapes" or "layer"'}).`
 }
 
+/** The end of a sentence on small letters in a picture from a low camera: no size of picture is promised, since shapes stand before what lies behind them at any size. */
+export const LARGER_HIDES_TOO = `, and from so low a view shapes may hide them in a larger one too: take it with the camera "${CLEAREST}" or in the flat view.`
+
 /** The small names of a picture as they were looked at on its stage, and the camera that looked. */
 export interface NamesTaken {
   small: readonly SmallName[]
@@ -52,17 +55,24 @@ export function withoutPlated(taken: NamesTaken, drawn: readonly NameDrawnHigh[]
 }
 
 /**
- * What is said of a picture that is so small that EVERY name of it is too small to read, flat or in 3D: one sentence with
- * the size at which the names that the page draws again are as high as it draws them there. Null where one of them can be read.
+ * What is said of the names of a picture as its page drew them, flat or in 3D: one sentence with how many are too small to
+ * read, and the size at which those that the page draws again are as high as it draws them there. Null where all of them
+ * can be read, and where those that are small lie without such a plate beside others that can be read: they are told by
+ * name (`smallNamesSaid`). `end`: given where nothing tells those by name and no size of picture is known to cure them, as
+ * from a low camera, where shapes may stand before them. They are then counted too, and the sentence ends so where none is drawn again.
  */
-export function everyNameSmallSaid(drawn: readonly NameDrawnHigh[], picture: NamesPictured): string | null {
-  if (drawn.length === 0 || drawn.some(({ high }) => high >= READ_FROM)) return null
-  const again = drawn.filter(({ onPlate }) => onPlate)
-  const least = (again.length > 0 ? again : drawn).reduce((all, { high }) => Math.min(all, high), Infinity)
-  const cured = drawn.filter(({ high }) => high >= least).length
-  const names = drawn.length === 1 ? 'The name of 1 shape is' : `The names of all ${drawn.length} shapes are`
-  const what = cured === drawn.length ? (cured === 1 ? 'it' : 'them') : `${cured} of them`
-  return `${names} too small to read in this picture (about ${Math.max(1, Math.floor(least))} px high): ${largerOrInParts(NAME_FLOOR / least, picture, what)}`
+export function namesDrawnSmallSaid(drawn: readonly NameDrawnHigh[], picture: NamesPictured, end?: string): string | null {
+  const small = drawn.filter(({ high }) => high < READ_FROM)
+  const again = small.filter(({ onPlate }) => onPlate)
+  const every = small.length === drawn.length
+  if (small.length === 0 || (!every && again.length === 0 && end === undefined)) return null
+  const least = (again.length > 0 ? again : small).reduce((all, { high }) => Math.min(all, high), Infinity)
+  const names = `The ${small.length === 1 ? 'name' : 'names'} of ${every ? (small.length === 1 ? '1 shape' : `all ${small.length} shapes`) : `${small.length} of the ${drawn.length} shapes`} ${small.length === 1 ? 'is' : 'are'}`
+  const said = `${names} too small to read in this picture (about ${Math.max(1, Math.floor(least))} px high)`
+  if (end !== undefined && again.length === 0) return `${said}${end}`
+  const cured = (end === undefined ? small.filter(({ high }) => high >= least) : again).length
+  const what = cured === small.length ? (cured === 1 ? 'it' : 'them') : `${cured} of them`
+  return `${said}: ${largerOrInParts(NAME_FLOOR / least, picture, what)}`
 }
 
 /** How many of them are said by name. */

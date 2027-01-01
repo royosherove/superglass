@@ -180,7 +180,7 @@ export function leftToFixIn(doc: ArchDocument, diagramId: ID | null, told?: Coun
 }
 
 /** How often the connectors of a diagram of `doc` cross. Routes are remembered per object, and sides are set in place: so they are counted on a copy, as the flat view shows it. */
-function crossingsIn(doc: ArchDocument, content: DiagramContent): number {
+export function crossingsIn(doc: ArchDocument, content: DiagramContent): number {
   return countCrossings(openLaidApart(viewOf(doc, content)))
 }
 

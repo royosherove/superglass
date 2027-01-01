@@ -8,8 +8,10 @@ import { paletteRows } from '../../../commands/palette/model'
 import type { PaletteItem } from '../../../commands/palette/model'
 import { allCommands, chordConflicts, getCommand, installHotkeys, isEnabled, runCommand, shortcutLabel } from '../../../commands/registry'
 import { checkContent } from '../../../api/check'
+import { countCrossings } from '../../../api/connectorCrossings'
+import { crossingsNow } from '../../../api/layoutShapes'
 import { acrossAnEdge, atTheEdge, deepOnOneSpot, furthest, nested, zoneOfTwoLarge } from '../../../api/testing/pastAFile'
-import { wideOverSmall } from '../../../api/testing/yard'
+import { corridor, setDownAnywhere, wideOverSmall } from '../../../api/testing/yard'
 import { createDocument, createEdge, createNode } from '../../../model/defaults'
 import { footprintCorners } from '../../../model/geometry'
 import type { ArchDocument } from '../../../model/types'
@@ -26,6 +28,7 @@ import {
   arrangedLayerToast,
   arrangedShownToast,
   arrangedToast,
+  closeBy,
   inTheWay,
   noRoom,
   pastTheDrawing,
@@ -527,7 +530,30 @@ describe('the commands "Arrange the shapes"', () => {
     expect(fresh.length).toBeGreaterThan(0)
     expect(toasts()[0]).toBe(arrangedToast(5, 1, 'right', undo))
     expect(toasts()[1]).toContain(arrangedFacts({ handMade: 0, through: fresh.length, stayed: 0 }))
-    expect(toasts()[1]).toMatch(/ now runs? through a shape\.$/)
+    expect(toasts()[1]).toMatch(/^\d+ connectors? now runs? through a shape\./)
+  })
+
+  it('a selection that finds no place with room round it: the second message names the two shapes that stand closest, and a second press says so again', () => {
+    const drawing = corridor(100, true)
+    resetApp(drawing)
+    select(['flour', 'dough'])
+    expect(runCommand(RIGHT)).toBe(true)
+    const said = closeBy('“flour”', '“north”', 10)
+    expect(toasts()).toEqual([arrangedToast(2, 1, 'right', undo), said])
+    const before = steps()
+    runCommand(RIGHT)
+    expect(toasts()).toEqual(expect.arrayContaining([ARRANGE_ALREADY, said]))
+    expect(steps()).toBe(before)
+  })
+
+  it('says both numbers where the connectors of the drawing cross more often than before', () => {
+    const more = setDownAnywhere(12).find(({ doc: drawing, shapes }) => {
+      resetApp(drawing)
+      select(shapes)
+      runCommand(RIGHT)
+      return countCrossings(doc()) > countCrossings(drawing)
+    })!
+    expect(toasts()[1]).toContain(crossingsNow(countCrossings(doc()), countCrossings(more.doc)))
   })
 
   it('a selection whose search for room ends at its bound of work: one message says what to do, no shape moves and Undo gets no step', () => {

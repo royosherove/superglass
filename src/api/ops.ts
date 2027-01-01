@@ -220,7 +220,7 @@ import type {
   WhatIf,
   WorkKindId,
 } from '../model/types'
-import { finishConnectors, leftToFixIn, ordersIn } from './arrangedLeaves'
+import { crossingsIn, finishConnectors, leftToFixIn, ordersIn } from './arrangedLeaves'
 import type { ArrangementsKept } from './arrangedLeaves'
 import { brandAsked, brandLaid, COLOURS_ARE_A_BRAND, FONT_IS_OF_A_BRAND, withRoad } from './brandLaid'
 import type { BrandAsked } from './brandLaid'
@@ -260,7 +260,7 @@ import { readConnectorFilter, readShapeFilter } from './filterRead'
 import { layersPutOver } from './layersPutOver'
 import { crowdedIn3d } from './roomIn3d'
 import { barsLeftSaid, layoutDiagram, pastAFile, sankeysStanding, ZONE_PADDING, ZONE_TITLE, ZONES_DEEP_AT_MOST, ZonesTooDeep } from './layout'
-import { noRoom, placeShapes, ROOM_WORK_AT_MOST, tooLong, zoneFinder } from './layoutShapes'
+import { closeBy, crossingsNow, noRoom, placeShapes, ROOM_WORK_AT_MOST, tooLong, zoneFinder } from './layoutShapes'
 import { nameReach } from './pictureNames'
 import { colourSaid, colourSample, readColourMeanings } from './colourLegendRows'
 import type { ColourMeaning } from './colourLegendRows'
@@ -277,7 +277,7 @@ import { tidyConnectorsAlone } from './connectorsAlone'
 import { connectorsAfter, connectorsRead } from './connectorsKept'
 import type { ConnectorsKept } from './connectorsKept'
 import { connectorsNamed } from './connectorsNamed'
-import { writeRoute } from './connectorTidy'
+import { leastWorkOf, TIDY_WORK_AT_MOST, writeRoute } from './connectorTidy'
 import { DEFAULT_LAYOUT_STRATEGY, LAYOUT_STRATEGIES, LAYOUT_STRATEGY_NAMES } from './layoutStrategies'
 import { farEndSaid, isLoop } from './loopSaid'
 import {
@@ -9126,6 +9126,7 @@ function arrangeNamed(c: Context, scope: Scope, written: unknown, options: Omit<
   const placed = placeShapes(scope.content, asked, leftToFix, ROOM_WORK_AT_MOST, budgetOf(c))
   const why = placed.tooLong ? tooLong(placed.tooLong.shapes) : placed.noRoom ? noRoom(placed.noRoom.shapes, placed.noRoom.apart) : null
   if (why) c.warn(why)
+  if (placed.close) c.warn(closeBy(nameShape(scope.content.nodes[placed.close.placed]), nameShape(scope.content.nodes[placed.close.stays]), placed.close.gap))
   const moved = free.filter((node) => placed.nodes[node.id]).map((node) => node.id)
   for (const id of moved) scope.content.nodes[id].position = placed.nodes[id].position
   // Bend points describe the old arrangement, of a connector that leaves the list too: they go, as after every layout.
@@ -9226,6 +9227,13 @@ const layout: Handler = (c, f, scope) => {
     tellCheck(c, arranged)
     return counted(arranged, moved)
   }
+  // The crossings before are counted where that is no more work than the tidy of one arrangement may be.
+  const pairs = leastWorkOf(Object.keys(scope.content.edges).length, 1)
+  let crossed: number | null = null
+  if (written !== undefined && pairs < TIDY_WORK_AT_MOST) {
+    c.arranging.work += pairs
+    crossed = crossingsIn(c.doc, scope.content)
+  }
   const named = written === undefined ? undefined : arrangeNamed(c, scope, written, spaced, leftToFix)
   const layers = named?.layers ?? (reference === undefined || reference === 'all' ? scope.content.layers : [resolveLayer(c, scope, reference, 'layer')])
   const options = { ...spaced, nameReach, layerIds: layers.map((l) => l.id), ...(roomy && { crowded }) }
@@ -9278,7 +9286,7 @@ const layout: Handler = (c, f, scope) => {
   const onLayers = new Set(layers.map((layer) => layer.id))
   const arranged = new Set(named ? outcome.moved : Object.values(scope.content.nodes).flatMap((node) => (onLayers.has(node.layerId) ? [node.id] : [])))
   // The connectors of what was arranged are cured as `fix` cures them. No shape moves for it.
-  const { rerouted, reset: freed, notLookedAt, cures: cured } = finishConnectors(c.doc, scope.content, scope.diagramId, outcome.moved, arranged, {
+  const { rerouted, reset: freed, notLookedAt, cures: cured, crossings } = finishConnectors(c.doc, scope.content, scope.diagramId, outcome.moved, arranged, {
     steps: c.fixing,
     sides: { told: budgetOf(c), workAtMost: SIDES_WORK_AT_MOST, kept },
     tidy: { workAtMost: BATCH_ORDERS_WORK_AT_MOST - c.arranging.tries, told: tellTries },
@@ -9304,8 +9312,10 @@ const layout: Handler = (c, f, scope) => {
     for (const { finding } of findings.slice(0, FINDINGS_SHOWN)) c.warn(finding.message)
     if (findings.length > FINDINGS_SHOWN) c.warn(`and ${findings.length - FINDINGS_SHOWN} more: the check lists them all.`)
   }
+  // The arrangement itself says how many shapes; where their connectors cross more than before, both counts follow.
+  const say = named && (crossed !== null && crossings !== null && crossings > crossed ? `${named.say.replace(/\.$/, '')}: ${crossingsNow(crossings, crossed)}` : named.say)
   const sidesReset = reset.length > 0 ? { sidesReset: reset.slice(0, FINDINGS_SHOWN), sidesResetCount: reset.length } : {}
-  return { ...answer, ids: outcome.moved, layers: layers.map((l) => l.id), findings: findings.length, rerouted: [...new Set([...rerouted, ...sided])], ...(bent.length > 0 && { bent }), ...(labelsMoved.length > 0 && { labelsMoved }), ...sidesReset, ...(outcome.gaps && { spacing: outcome.gaps }), ...(named && { say: named.say }) }
+  return { ...answer, ids: outcome.moved, layers: layers.map((l) => l.id), findings: findings.length, rerouted: [...new Set([...rerouted, ...sided])], ...(bent.length > 0 && { bent }), ...(labelsMoved.length > 0 && { labelsMoved }), ...sidesReset, ...(outcome.gaps && { spacing: outcome.gaps }), ...(say && { say }) }
 }
 
 /** Carries one operation of a plan out, as if the batch had sent it. */

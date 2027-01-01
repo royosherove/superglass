@@ -88,6 +88,30 @@ describe('the note of a connector that arrives where another leaves', () => {
   })
 })
 
+describe('the note of two connectors that turn away from each other on one line', () => {
+  /** The bread goes up to the shop and the flour down to the cellar, both from the right and from one place on. */
+  const forked = (): ArchDocument =>
+    made([
+      box('shop', 'Shop', 0, -300),
+      box('cellar', 'Cellar', 0, 300),
+      box('oven', 'Oven', 300, 0),
+      box('mill', 'Mill', 300, 160),
+      { op: 'connect', id: 'e1', from: 'oven', to: 'shop', fromSide: 'w', toSide: 's' },
+      { op: 'connect', id: 'e2', from: 'mill', to: 'cellar', fromSide: 'w', toSide: 'n', waypoints: [{ x: 200, z: 160 }, { x: 200, z: 8 }, { x: 0, z: 8 }] },
+    ])
+
+  it('names both and their two shapes, and its operation leads them apart', () => {
+    const doc = forked()
+    const [note, ...others] = notes(doc)
+    expect(others).toEqual([])
+    expect(note).toMatchObject({ kind: 'joined-at-end', connectors: ['e1', 'e2'], shapes: ['shop', 'cellar'] })
+    expect(note.message).toMatch(/^Connector e1 \(.*\) turns off to "Shop" \(shop\) on the line on which e2 \(.*\) turns off to "Cellar" \(cellar\), so the two read as one connector between these shapes with a head at each end\. Send /)
+    const after = send(doc, [said(note)!])
+    expect(notes(after)).toEqual([])
+    expect(checkDiagram(after)).toEqual([])
+  })
+})
+
 describe('the note of a connector that comes along the line on which another leaves', () => {
   it('names both and how far they go so, and its operation leads them apart', () => {
     const doc = made([

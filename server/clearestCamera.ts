@@ -8,8 +8,9 @@ import type { ExportRequestOptions } from './render'
 
 /** The camera "clearest" of a picture: where it stands is reckoned here (src/api/clearestView.ts), so that the page is handed a camera like any other. */
 
-/** A drawing of more shapes and connectors is not reckoned for a picture that did not ask for that camera. */
+/** A drawing of more shapes and connectors is not reckoned for a picture that did not ask for the clearest camera. */
 const LOOKED_AT_UNASKED = 1000
+export const tooLargeUnasked = ({ nodes, edges }: ArchDocument): boolean => Object.keys(nodes).length + Object.keys(edges).length > LOOKED_AT_UNASKED
 
 /** What the page draws, and what whoever asked is told of the camera. */
 export interface CameraTaken {
@@ -20,6 +21,8 @@ export interface CameraTaken {
   seenFrom?: string
   /** The names that are too small to read as they lie, of a picture of the whole diagram. */
   names?: NamesTaken
+  /** Whether it looks from so low that no name is judged. */
+  low?: true
 }
 
 /** The files that a sentence on what cannot be read is said of. */
@@ -53,10 +56,11 @@ export function cameraTaken(doc: ArchDocument, what: string, format: string, opt
   }
   const usual = view === undefined || (typeof view === 'string' && view.trim().toLowerCase() === 'iso')
   const saved = usual ? undefined : savedViewAsked(view, doc.views)
-  if (closeUp || !PICTURES.includes(format)) return { doc, options }
+  if (!PICTURES.includes(format)) return { doc, options }
   const from = isLevelCamera(view) ? 'level' : saved?.pose
-  if (from && namesStandLow(doc, from)) return { doc, options, said: LOW_VIEW }
-  if (!(usual || saved) || Object.keys(doc.nodes).length + Object.keys(doc.edges).length > LOOKED_AT_UNASKED) return { doc, options }
+  if (from && namesStandLow(doc, from)) return { doc, options, low: true, ...(closeUp ? {} : { said: LOW_VIEW }) }
+  if (closeUp) return { doc, options }
+  if (!(usual || saved) || tooLargeUnasked(doc)) return { doc, options }
   const read = readFrom(saved, doc, stage, projection, checkSteps(most.unasked), plates)
   if (!read) return { doc, options }
   const here = read.faults

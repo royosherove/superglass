@@ -71,6 +71,20 @@ describe('a row that has the word typed whole', () => {
     expect(listed(list, 'q')[0]?.positions).toHaveLength(1)
   })
 
+  it.each(LISTS)('gives way to a shape that has the word among its everyday words and in its title, where it is a part of a joined word of the title: “mail” is Email (%s UI, %s)', (shell, state) => {
+    const list = listOf(shell, state)
+    for (const toAddAShape of DOORS) {
+      const titles = listed(list, 'mail', [], toAddAShape).map((row) => row.command.title)
+      expect(titles[0]).toBe('Email')
+      expect(titles.slice(0, 4)).toContain('AWS WorkMail')
+      // No shape has these words for everyday ones: a part of a joined word still stands above letters.
+      expect(listed(list, 'workmail', [], toAddAShape)[0]?.command.title).toBe('AWS WorkMail')
+    }
+    // Join has “sync” among its everyday words, and its title does not hold it.
+    expect(listed(list, 'sync')[0]?.command.title).toBe('AWS AppSync')
+    if (state === 'BASIC') expect(listed(list, 'now')[0]?.command.title).toBe('ServiceNow')
+  })
+
   it.each(LISTS)('leaves a greyed row that is called so in its place: “delete” is Delete (%s UI, %s)', (shell, state) => {
     expect(listed(listOf(shell, state), 'delete')[0]).toMatchObject({ enabled: false, command: { id: 'edit.delete' } })
   })

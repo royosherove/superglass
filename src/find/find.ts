@@ -3,7 +3,7 @@ import type { ID } from '../model/types'
 import { runRound } from './explained'
 import type { RunOfWords } from './explained'
 import type { DocumentIndex, Index, Item } from './items'
-import { typedAsOne } from './asOneWord'
+import { readingsOf, typedAsOne } from './asOneWord'
 
 /**
  * What a typing finds among the items of ./items.ts, at a key: ONE pass over them, each asked by `indexOf` alone.
@@ -15,6 +15,7 @@ import { typedAsOne } from './asOneWord'
  * by another name than it starts with, a word that the drawn name does not hold is looked for in the name it
  * starts with, as in the drawn one, before what the shape is. An item is found where every word is, one way or another ("s3 logs" is the S3 bucket called "Logs"). Letters scattered through a name find
  * nothing: "tile" is not "Client files". A typed word that is found none of these ways may be words of the name typed as one ("paymentservice").
+ * Words typed with hyphens between them are read as they are written and as words of their own ("payment-service"), whichever finds the item better.
  *
  * THE LADDER says how well: the lower the rung, the better. It is read the same for an item's name and for a
  * command's title (src/commands/palette/onDrawing.ts), which is how the list of commands knows who leads.
@@ -88,11 +89,18 @@ function placeIn(key: string, word: string): { at: number; begins: boolean } | n
 }
 
 /**
- * The rung of a name, or of a command's title, for a typing: 1 to 4, or null where a typed word is not in it.
+ * The rung of a name, or of a command's title, for a typing: 1 to 4, or null where a typed word is not in it, read as it is written or with its hyphens as
+ * breaks between words.
  * @param key the name as it is compared (`nameKey`)
  * @param typed the typing as it is compared (`asTyped`); not empty
  */
 export function nameRung(key: string, typed: string): 1 | 2 | 3 | 4 | null {
+  const [asWritten, apart] = readingsOf(typed)
+  return rungOfReading(key, asWritten) ?? (apart === undefined ? null : rungOfReading(key, apart))
+}
+
+/** That rung for one reading of a typing. */
+function rungOfReading(key: string, typed: string): 1 | 2 | 3 | 4 | null {
   if (key === typed) return 1
   if (key.startsWith(typed)) return 2
   let weakest: 3 | 4 = 3
@@ -196,15 +204,20 @@ function listed(found: ReadonlyArray<Omit<Found, 'away'>>, { limit, away }: Find
   return { rows: [...rows.filter((row) => !row.away), ...rows.filter((row) => row.away)].slice(0, limit), total: rows.length, named }
 }
 
-/** What a typing finds among items, the best first: by the ladder, and among equals in the order the items stand in. */
+/**
+ * What a typing finds among items, the best first: by the ladder; among equals those that it finds as it is written before those that it finds with its
+ * hyphens read as breaks between words, and then in the order the items stand in.
+ */
 function foundAmong(items: readonly Item[], typed: string): Array<Omit<Found, 'away'>> {
-  const asked = asTyped(typed)
-  const words = asked.split(' ')
+  const readings = readingsOf(asTyped(typed)).flatMap((said, reading) => (said === undefined ? [] : [{ said, words: said.split(' '), reading }]))
   const found = items.flatMap((item, read) => {
-    const one = foundBy(item, asked, words)
-    return one ? [{ ...one, read }] : []
+    const ways = readings.flatMap(({ said, words, reading }) => {
+      const one = foundBy(item, said, words)
+      return one ? [{ ...one, reading, read }] : []
+    })
+    return ways.length > 1 && ways[1].order < ways[0].order ? [ways[1]] : ways.slice(0, 1)
   })
-  found.sort((a, b) => a.order - b.order || a.read - b.read)
+  found.sort((a, b) => a.order - b.order || a.reading - b.reading || a.read - b.read)
   return found.map((one) => one.found)
 }
 

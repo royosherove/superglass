@@ -102,14 +102,53 @@ describe('a connector that arrives at a shape where another leaves it', () => {
   })
 })
 
+describe('two connectors with no shape in common that turn away from each other on one line', () => {
+  /** From the right to x 0, and up to the shop. */
+  const up = line('cakes', 'oven', 'shop', [[120, 0], [0, 0], [0, -200]])
+  /** From one side to a line so far beside, turning so far below the first, and down to the cellar. */
+  const down = (below: number, { from = 120, beside = 0 } = {}): DrawnArrow => line('flour', 'mill', 'cellar', [[from, below], [beside, below], [beside, 200]])
+
+  it.each([-23, -8, 0, 14])('are found with the second corner %s below the first, whichever of the two is asked first', (below) => {
+    expect(found(up, down(below))).toEqual(['two-heads cakes flour shop'])
+    expect(found(down(below), up)).toEqual(['two-heads flour cakes cellar'])
+    expect(joinsBetween(up, down(below))[0].otherShape).toBe('cellar')
+  })
+
+  it('are found where they come from opposite sides', () => {
+    expect(found(up, down(0, { from: -120 }))).toEqual(['two-heads cakes flour shop'])
+  })
+
+  it('are none with a gap between them, on two lines, or where they share so much of the line that the check finds that', () => {
+    expect(found(up, down(15))).toEqual([])
+    expect(found(up, down(0, { beside: 4 }))).toEqual([])
+    expect(found(up, down(-24))).toEqual([])
+  })
+
+  it('are none where one has no head there, both go the same way, or one never turns', () => {
+    expect(found(up, line('flour', 'mill', 'cellar', [[120, 0], [0, 0], [0, 200]], { heads: ['none', 'none'] }))).toEqual([])
+    expect(found(up, line('flour', 'mill', 'cellar', [[120, 8], [0, 8], [0, -180]]))).toEqual([])
+    expect(found(up, line('flour', 'mill', 'cellar', [[0, 0], [0, 200]]))).toEqual([])
+  })
+
+  it('are none where both leave one shape: those read as a fork', () => {
+    expect(found(up, line('ash', 'oven', 'cellar', [[120, 0], [0, 0], [0, 200]]))).toEqual([])
+  })
+
+  it('are found among many, and each pair with a head past a corner is told', () => {
+    let pairs = 0
+    expect(joinsAmong([up, down(0), line('salt', 'barn', 'yard', [[0, 900], [200, 900]])], (more) => void (pairs += more)).map(({ way }) => way)).toEqual(['two-heads'])
+    expect(pairs).toBe(1)
+  })
+})
+
 it('among many connectors the same meetings are found as two by two, and each pair of ends is told', () => {
   const lines = [straight, line('till', 'desk', 'counter', [[100, -200], [100, 0], [200, 0]]), line('out', 'counter', 'van', [[200, 0], [150, 0], [150, 300]]), line('far', 'mill', 'barn', [[0, 900], [200, 900]])]
   let pairs = 0
   const all = joinsAmong(lines, (more) => void (pairs += more))
   expect(all).toEqual(lines.flatMap((a, at) => lines.slice(at + 1).flatMap((b) => joinsBetween(a, b))))
   expect(all.map(({ way }) => way)).toEqual(['in-words', 'at-one-point', 'at-one-point'])
-  // Three ends at the counter, and one at every other shape.
-  expect(pairs).toBe(3)
+  // Three ends at the counter, and one at every other shape; two connectors have a head past a corner.
+  expect(pairs).toBe(4)
 })
 
 const layers = (...names: string[]) => names.map((name) => ({ op: 'addLayer', name, where: 'below' }))

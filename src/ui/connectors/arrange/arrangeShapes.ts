@@ -1,11 +1,12 @@
 import { leftToFixIn, ordersIn } from '../../../api/arrangedLeaves'
+import { countCrossings } from '../../../api/connectorCrossings'
 import { connectorsThrough, leastWorkOf, planTidy, TIDY_WEIGHTS, TIDY_WORK_AT_MOST, tidied } from '../../../api/connectorTidy'
 import type { TidyPlan } from '../../../api/connectorTidy'
 import { layoutDiagram, pastAFile, ZonesTooDeep } from '../../../api/layout'
 import type { LayoutDirection, LeftToFix, PastAFile } from '../../../api/layout'
 import type { OrdersAsked } from '../../../api/layoutOrders'
 import { floorsKeptClear, liesOn, placeShapes, shownShapes } from '../../../api/layoutShapes'
-import type { Count } from '../../../api/layoutShapes'
+import type { CloseBy, Count } from '../../../api/layoutShapes'
 import { nameReach } from '../../../api/pictureNames'
 import { crowdedIn3d } from '../../../api/roomIn3d'
 import { tidy as toThreeDecimals } from '../../../commands/arrange'
@@ -106,6 +107,10 @@ export interface ArrangePlan {
   stayed: number
   /** Shapes that could move and stay with their zone: it holds a shape that stays, and is carried whole or not at all. */
   held: number
+  /** Of a selection that found no place with room round it: the two shapes that stand closest (`placeShapes`). */
+  close?: CloseBy
+  /** Of a selection: how often the connectors of the drawing cross after the press and before it. */
+  crossings?: { now: number; before: number }
   /** Where no shape moves: how the connectors of the shapes that were asked for are led better, and which were asked. */
   atRest?: { tidy: TidyPlan; ids: ID[] }
   /** Why nothing is planned, where that is so. */
@@ -156,8 +161,8 @@ function tidiedWith(doc: ArchDocument, nodes: Record<ID, NodeItem>, reach: Reado
   return { arranged, carried, tidy: planTidy(arranged, touched, true, TIDY_WEIGHTS, told, workAtMost) }
 }
 
-/** Whether a tidy leaves less for the check to find, fewer crossings or more room for arrowheads. One made with care leaves no more of the first two. */
-const clearer = ({ before, after }: TidyPlan): boolean => after.cost < before.cost || (after.cost === before.cost && after.cramped < before.cramped)
+/** Whether a tidy leaves less for the check to find, fewer crossings, more room for arrowheads or fewer connectors along the edge of a shape. One made with care leaves no more of the first two. */
+const clearer = ({ before, after }: TidyPlan): boolean => after.cost < before.cost || (after.cost === before.cost && (after.cramped < before.cramped || after.alongEdge < before.alongEdge))
 
 /**
  * The connectors `ids` of a drawing tidied with care, as with nothing selected: null where the drawing is no clearer by
@@ -316,7 +321,11 @@ function arrangeSelection(doc: ArchDocument, selection: readonly ID[], request: 
   const placed = placeShapes(doc, { shapes: selection, movable: request.movable, direction: request.direction, grid: doc.settings.gridSize, orders: { ...orders, finished: finishedIn(doc, request.reach) }, stacked: doc.settings.layersApart === true }, leftToFix)
   if (placed.tooLong) return nothing(placed.stayed, { kind: 'too-long', ...placed.tooLong })
   if (placed.noRoom) return nothing(placed.stayed, { kind: 'no-room', ...placed.noRoom })
-  return withConnectors(doc, placed.nodes, request, placed.stayed)
+  const plan = withConnectors(doc, placed.nodes, request, placed.stayed)
+  if (plan.refusal) return plan
+  const moves = Object.keys(plan.nodes).length > 0
+  const after = { ...doc, nodes: { ...doc.nodes, ...plan.nodes }, edges: { ...doc.edges, ...plan.edges } }
+  return { ...plan, ...(placed.close && { close: placed.close }), ...(moves && { crossings: { now: countCrossings(after), before: countCrossings(doc) } }) }
 }
 
 /** The plan of one press of "Arrange the shapes left to right" or "… top to bottom". */

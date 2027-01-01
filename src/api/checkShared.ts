@@ -10,6 +10,9 @@ import { roomsOf } from './pictureNames'
 /** Shapes closer than this are not "overlapping": touching outlines are fine. */
 export const SLACK = 2
 
+/** Connectors that have nothing to do with each other must share at least this much of a line to be reported. */
+export const SHARED_MIN = 24
+
 /**
  * The part of the picture a shape takes up: its footprint, and for a shape whose name is written underneath it
  * (artwork, a person) that name too, as wide and as high as its lines are drawn. A connector through the name

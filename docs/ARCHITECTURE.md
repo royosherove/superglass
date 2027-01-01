@@ -3834,6 +3834,10 @@ and connectors' labels are not names.
   that does not stand in the zone, as it would be read as the name of that shape. A title that has to leave its place
   so waits until every name of a shape has its own. Then it takes another of its four places, or one round the zone as
   it is seen (`placesRound`), or it is left out.
+  Out of its corner it also keeps `TITLE_OFF_NAMES` from the names of shapes outside the zone and from other titles, and
+  it lies over the sheet of no other layer (`sheetsSeen.ts`; the picture on a server is not told of the sheets). Of the
+  free places those come first where no shape of the zone, no name of one and no other zone is (`readsAsOther`): that is
+  a preference, so no title is left out for it. The place is chosen as the view comes to rest, and kept.
 - **What gives way** (the stage's texts know of each other through the book of `src/scene/factory/stageText.ts`).
   A line under a shape that is not kept gives way to a name in hand; the tags of a connector give way to the
   names; a name keeps off the words beside a sign and off the work that rests at a shape, and off every text and

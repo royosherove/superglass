@@ -151,7 +151,7 @@ describe('a layout of some shapes', () => {
   }
 
   it.each([
-    ['ticket-to-pull-request', 3, 2],
+    ['ticket-to-pull-request', 3, 1],
     ['release-in-steps', 4, 0],
   ])('%s, all shapes but %d: connectors cross %d times, those to the shapes that stay too, none leaves a shape where another arrives, and nothing is left to fix', (id, few, crossings) => {
     const doc = sample(id)

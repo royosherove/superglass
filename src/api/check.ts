@@ -30,7 +30,7 @@ import { diagramAsked, insideNamed, MAIN_DIAGRAM } from './asked'
 import type { CheckAsked } from './asked'
 import { bandSteps, checkSteps, CheckStopped, findingSteps, labelSteps, layingSteps, layoutWritten, PICTURE_OF_A_PART, READING_STEPS_AT_MOST, ROUTES_OF_A_LOOP, routeSteps, STEPS_OF_A_BEND_POINT, STEPS_OF_A_LEG_AT_A_SHAPE, STEPS_OF_A_SEARCH_STEP, STEPS_OF_A_LOOP, STEPS_OF_A_SANKEY_AT_A_SHAPE, STEPS_OF_A_ZONE, STEPS_OF_A_ZONE_EDGE, STEPS_OF_TWO_BEND_POINTS, STEPS_OF_TWO_CONNECTORS, STEPS_OF_TWO_LEGS, tooLargeSaid, withinSteps } from './checkBound'
 import type { CheckSteps } from './checkBound'
-import { bodyOf, firstOf, inDiagram, name, nameConnector, shrink, SLACK } from './checkShared'
+import { bodyOf, firstOf, inDiagram, name, nameConnector, SHARED_MIN, shrink, SLACK } from './checkShared'
 import { CLEAREST, clearestView, faultsFrom, LOW_VIEW } from './clearestView'
 import { cutsBetween, drawnConnectors, planLegs } from './connectorCrossings'
 import { coveredNames, coveredSaid } from './coveredNames'
@@ -38,6 +38,7 @@ import { emptyDiagramSaid, emptyLayersOf, namedLayersSaid, unusedLayerSaid } fro
 import { LONGEST_SHOWN, show, showSome } from './fields'
 import { homeLoopCrowded, homeLoopUnseen } from './homeLoopSaid'
 import type { LoopFound } from './homeLoopSaid'
+import { edgeNotes } from './edgeNotes'
 import { joinNotes } from './joinNotes'
 import { layersOver, layersOverSaid, turnedToLayers, withCure } from './layersOver'
 import type { LayersOver } from './layersOver'
@@ -128,6 +129,8 @@ const NOTE_KINDS = {
   'joined-in-words': { oneSide: false },
   /** A connector arrives at a shape at the point where another leaves it. */
   'joined-at-end': { oneSide: false },
+  /** A connector runs along the edge of a shape that it does not join (./edgeRuns.ts). */
+  'along-edge': { oneSide: false },
   /** In 3D a shape hides another. */
   'shape-behind': { oneSide: true },
   /** In 3D a shape hides a name, whole or in part. */
@@ -162,7 +165,7 @@ export interface CheckNote {
   /** One sentence, naming the Sankey by its id and its bars by label and id, the shapes by label and id, the layers by name and id, or the diagram by the shape that opens it. */
   message: string
   shapes: ID[]
-  /** Of two connectors that meet so that one is taken for the other both, the one that arrives first; of words on an arrowhead and of crowded labels the connectors whose words they are; of a name with a line through it, the connector of that line. */
+  /** Of two connectors that meet so that one is taken for the other both, the one that arrives first; of words on an arrowhead and of crowded labels the connectors whose words they are; of a name with a line through it, and of a line along the edge of a shape, the connector of that line. */
   connectors?: ID[]
   /** Of empty layers alone: those layers. */
   layers?: ID[]
@@ -171,10 +174,8 @@ export interface CheckNote {
 }
 
 /** The body of a shape as the check reads it, for whoever lays shapes and connectors by it. */
-export { bodyOf, shrink, SLACK }
+export { bodyOf, SHARED_MIN, shrink, SLACK }
 
-/** Connectors must share at least this much of a line to be reported. */
-export const SHARED_MIN = 24
 /** How close two parallel legs must be to read as one line. */
 const SAME_LINE = 3
 
@@ -741,9 +742,9 @@ function readingLeftOut(rows: readonly DiagramChecked[], findings: readonly Find
   return inDiagram({ kind: 'reading-left-out', message: `What is hard to read was not looked for in ${rows.length > 1 ? `${rows.length} diagrams: ` : ''}${firstOf(rows.map(diagramNamed))}. The drawing is ${next}`, shapes: [] }, rows.length === 1 ? (rows[0].diagram ?? undefined) : undefined)
 }
 
-/** The notes on connectors that meet at a shape so that one is taken for the other (./joinNotes.ts). None where `reading` is spent: the note of what was left out says so. */
+/** The notes on connectors that meet so that one is taken for the other (./joinNotes.ts), and on those that run along the edge of a shape that they do not join (./edgeNotes.ts). None where `reading` is spent: the note of what was left out says so. */
 const joinedNotes = (view: ArchDocument, diagram: ID | undefined, reading: CheckSteps): CheckNote[] =>
-  measuredAs(view, () => withinSteps(() => joinNotes(view, diagram, reading, (tried, tries) => checkOpen(tried, diagram, tries).length))) ?? []
+  [joinNotes, edgeNotes].flatMap((notesOn) => measuredAs(view, () => withinSteps(() => notesOn(view, diagram, reading, (tried, tries) => checkOpen(tried, diagram, tries).length))) ?? [])
 
 /** How many shapes the note of the prompt names; the rest are counted. */
 const PROMPTS_NAMED = 3

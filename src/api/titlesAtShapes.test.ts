@@ -40,8 +40,8 @@ it.each(['layered-system', 'agent-platform-2027', 'abstract-factory'])('no title
 
 it.each([
   ['layered-system', 2, 0],
-  // Three zones of the catalogue of shapes are smaller than their titles and stand close between others: there is no room round them.
-  ['factory-pack', 5, 3],
+  // Five zones of the catalogue of shapes are smaller than their titles and stand close between others: there is no room round them that is clear of the other names.
+  ['factory-pack', 3, 5],
   ['data-flows', 8, 0],
   ['abstract-factory', 3, 0],
 ])('%s opens with %s small titles shown, and %s left out', (id, shown, left) => {

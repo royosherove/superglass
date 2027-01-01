@@ -1,7 +1,29 @@
 /**
  * Words of a name that are typed as one: "flourmill" for "Flour mill". The one reader of them, for the list of commands (src/commands/fuzzy.ts), the
- * Library (src/ui/rail/library.ts) and what is found on a drawing (./find.ts). Pure, no state.
+ * Library (src/ui/rail/library.ts) and what is found on a drawing (./find.ts). And words that are typed with hyphens between them: "flour-mill"
+ * (`readingsOf`), for the list and the drawing; the Library cuts what is typed at every mark. Pure, no state.
  */
+
+/** Hyphens at the start or the end of what was typed, with a letter, a digit or an apostrophe beside them: not the "-" of "- oven" or "->". */
+const OUTER_HYPHENS = /^-+(?=[\p{L}\p{N}'’])|(?<=[\p{L}\p{N}'’])-+$/gu
+/** Hyphens between two of these. */
+const INNER_HYPHENS = /(?<=[\p{L}\p{N}'’])-+(?=[\p{L}\p{N}'’])/gu
+
+/**
+ * How what was typed is read, the first reading first. A hyphen at its start or its end is passed over: "flour-" is "flour", on the way to more. Then as it is
+ * written, for a name may be written with a hyphen itself ("on-call"). And where it holds a hyphen between two letters, once more with each as a break between
+ * words: "flour mill" for "flour-mill". A slash and a dot stay, for names, paths and addresses hold them.
+ */
+export function readingsOf(typed: string): readonly [asWritten: string, apart?: string] {
+  const trimmed = typed.trim()
+  const inner = trimmed.replace(OUTER_HYPHENS, '')
+  const asWritten = inner === trimmed ? typed : inner
+  const apart = hyphensApart(asWritten)
+  return apart === asWritten ? [asWritten] : [asWritten, apart]
+}
+
+/** A text with each hyphen between two letters as a blank. */
+export const hyphensApart = (text: string): string => text.replace(INNER_HYPHENS, ' ')
 
 export function isWordChar(ch: string): boolean {
   return /[\p{L}\p{N}]/u.test(ch)

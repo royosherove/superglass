@@ -57,6 +57,8 @@ import { MAIN_DIAGRAM } from '../src/api/asked'
 import { byFields } from '../src/api/otherName'
 import { pageFailed, pageRefused } from '../src/api/pagesInPlace'
 import { NOT_REACHED } from '../src/api/checkBound'
+import { operationWritten } from '../src/api/checkCures'
+import { CURED_KINDS } from '../src/api/cures'
 import { PICTURE_IS_NO_INSTRUCTION, PICTURES_A_MESSAGE } from '../src/api/chatPictures.mjs'
 import { DRAWING_IS_NO_INSTRUCTION, PICTURE_DECIDES_THE_ARROWS } from '../src/api/drawingSays'
 import { EXPLANATION_MOST } from '../src/api/explanationField'
@@ -290,6 +292,15 @@ const sheetOptions = ({ view = '3d', camera, labels = view === '2d' ? undefined 
   ...(labels === undefined ? {} : { labelMode: labels }),
 })
 
+/** How many findings are listed under a picture. */
+const LISTED_UNDER_A_PICTURE = 12
+
+/** The end of that list: no cure is worked out for a picture, so it names the tool that has each, and the operation that makes those that move no shape. Nothing where `fix` cures no finding of these kinds. */
+function curesSaid(findings: CheckedDiagram['findings'], diagram: string | null): string[] {
+  if (!findings.some(({ kind }) => CURED_KINDS.some((cured) => cured === kind))) return []
+  return [`check_diagram gives the exact cure where there is one; apply_ops [${operationWritten({ op: 'fix', ...(diagram === null ? {} : { diagram }) })}] cures what it can with no shape moved.`]
+}
+
 /**
  * What the picture tool says under a picture, a line each: which diagram it is of and how it was taken, that a
  * wide diagram has small labels, what the check finds in that diagram, what the picture does to names, and the
@@ -325,7 +336,13 @@ export function pictureLines(name: string, asked: PictureAsked, size: PictureSiz
   const findings = checked.findings.filter((finding) => (finding.diagram ?? null) === (shown?.diagram ?? null))
   // A check of the whole drawing that stopped at its bound says nothing of the diagrams after the stop: no finding there is not "nothing wrong".
   const notReached = checked.notChecked.some((row) => row.diagram === (shown?.diagram ?? null))
-  lines.push(notReached ? `${NOT_REACHED} check_diagram with "diagram": ${show(shown?.diagram ?? MAIN_DIAGRAM)} checks it alone.` : findings.length === 0 ? 'The check finds nothing wrong with how it is drawn.' : `The check finds:\n${findings.slice(0, 12).map((finding) => `- ${finding.message}`).join('\n')}${findings.length > 12 ? `\n- and ${findings.length - 12} more (check_diagram lists them all).` : ''}`)
+  if (notReached) lines.push(`${NOT_REACHED} check_diagram with "diagram": ${show(shown?.diagram ?? MAIN_DIAGRAM)} checks it alone.`)
+  else if (findings.length === 0) lines.push('The check finds nothing wrong with how it is drawn.')
+  else {
+    const listed = findings.slice(0, LISTED_UNDER_A_PICTURE).map((finding) => `- ${finding.message}`)
+    const more = findings.length > listed.length ? [`- and ${findings.length - listed.length} more (check_diagram lists them all).`] : []
+    lines.push(['The check finds:', ...listed, ...more, ...curesSaid(findings, shown?.diagram ?? null)].join('\n'))
+  }
   if (checked.findings.length > findings.length) lines.push(`${checked.findings.length - findings.length} more in other diagrams: check_diagram.`)
   // The names in THIS picture: small ones drawn again beside their shapes (flat), or standing on plates (3D). No finding: said with the picture.
   const plain = (words: string): string => words.replace(/\s+/g, ' ').trim().toLowerCase()
@@ -333,7 +350,9 @@ export function pictureLines(name: string, asked: PictureAsked, size: PictureSiz
     shapes !== undefined ? shapes.some((one) => one === node.id || plain(one) === plain(node.label)) : inside.layers.some((one) => one.id === node.layerId && (one.id === layer || one.name === layer))
   // The sentence reads the copy that the page is handed: under "flat" no shape of it says a label mode of its own.
   const drawn = flat ? fetched.document : withLabelsAsked(fetched.document, labels ?? 'billboard')
-  const names = staged ? null : pictureNames(drawn, { diagram: shown?.diagram ?? null, ...size, flat, facing: !flat && (labels ?? 'billboard') === 'billboard', ...(shapes !== undefined || layer !== undefined ? { framed: named } : {}) })
+  // A flat picture of one layer is fitted to it, as one of a diagram that holds no other: its names are told as that one's.
+  const layerAlone = flat && layer !== undefined && shapes === undefined ? { ...inside, layers: inside.layers.map((one) => ({ ...one, visible: one.id === layer || one.name === layer })) } : null
+  const names = staged ? null : pictureNames(layerAlone ?? drawn, { diagram: layerAlone ? null : (shown?.diagram ?? null), ...size, flat, facing: !flat && (labels ?? 'billboard') === 'billboard', ...(layerAlone === null && (shapes !== undefined || layer !== undefined) ? { framed: named } : {}) })
   if (names) lines.push(names)
   const litStep = staged && time === undefined && part !== 'load' && layer === undefined && shapes === undefined ? stepCloseIn(fetched.document, { scenario, beat: beat ?? 1, diagram: shown?.diagram ?? null }) : null
   if (litStep) lines.push(litStep)

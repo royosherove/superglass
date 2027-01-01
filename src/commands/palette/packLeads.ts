@@ -1,3 +1,4 @@
+import { readingsOf } from '../../find/asOneWord'
 import { conceptById } from '../../model/defaults'
 import { chooseShell } from '../../store/shellChoice'
 import type { Shell } from '../../store/shellChoice'
@@ -7,7 +8,7 @@ import { libraryEntries, searchLibrary } from '../../ui/rail/library'
 import { fold } from '../fuzzy'
 import type { Command } from '../registry'
 import type { ListState } from './firstRows'
-import { readsWhatIsMeant, whatRowIs } from './order'
+import { foundHow, known, readsWhatIsMeant, whatRowIs } from './order'
 import { enter, offered } from './tableStates'
 import { listed } from './testkit'
 
@@ -60,18 +61,20 @@ export const hintTypingsOf = (shapes: readonly string[]): string[] => [
  * What a typing leads to: the first row, or the first row that can run where the first is greyed; nothing where only scattered letters found it.
  * It gives way where only an everyday word found it in the classic UI's Basic: there it stands under every row that holds the word (`withByWords` of ./model.ts);
  * and wherever words of its title typed as one found it (`theWordBeforeWordsAsOne` of ./order.ts). Where only letters in it were found, it gives way to a row
- * that has the word whole (`aWholeWordBeforeLetters`), and to no other: `givesWayTo` says which.
+ * that has the word whole (`aWholeWordBeforeLetters`), and to no other: `givesWayTo` says which. Found only with the hyphens of the typing as breaks between
+ * words (`readingsOf` of src/find/asOneWord.ts) it gives way to a row that is written so.
  */
-export function leadsTo(commands: readonly Command[], typed: string, toAddAShape: boolean): { first?: Command; to?: Command; givesWay?: boolean; letters?: boolean; wholeWord?: boolean } {
+export function leadsTo(commands: readonly Command[], typed: string, toAddAShape: boolean): { first?: Command; to?: Command; givesWay?: boolean; letters?: boolean; wholeWord?: boolean; apart?: boolean } {
   const rows = listed(commands, typed, [], toAddAShape)
   const led = rows[0]?.enabled ? rows[0] : rows.find((row) => row.enabled)
   const givesWay = led?.asOne !== undefined || (led?.also !== undefined && !readsWhatIsMeant())
-  return { first: rows[0]?.command, to: led?.scattered ? undefined : led?.command, givesWay, letters: led?.letters, wholeWord: led?.wholeWord }
+  const apart = led !== undefined && readingsOf(typed).length > 1 && foundHow(known(led.command), typed)?.match.loose !== false
+  return { first: rows[0]?.command, to: led?.scattered ? undefined : led?.command, givesWay, letters: led?.letters, wholeWord: led?.wholeWord, apart }
 }
 type Led = ReturnType<typeof leadsTo>
 
 /** True where what led before gives way to what leads now: by the rules of `leadsTo`. */
-export const givesWayTo = (was: Led, now: Led): boolean => was.givesWay === true || (was.letters === true && now.wholeWord === true)
+export const givesWayTo = (was: Led, now: Led): boolean => was.givesWay === true || (was.letters === true && now.wholeWord === true) || (was.apart === true && now.apart === false)
 
 /**
  * What each typing leads to in the list as it is now, kept for as long as a test file runs: a walk asks for it once for each set of new shapes, and it is

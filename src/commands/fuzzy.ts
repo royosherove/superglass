@@ -45,6 +45,8 @@ export interface WordFound {
   begins: boolean
   /** True when it is words of that field typed as one. */
   asOne?: true
+  /** True when it begins at a capital inside a joined word of that field ("mail" in "WorkMail"), and so is no word of its own there. */
+  inJoined?: true
 }
 
 export interface QueryMatch extends FuzzyMatch {
@@ -238,7 +240,8 @@ export function typedWords(query: string): string[] {
 function standing({ positions, asOne }: FuzzyMatch, text: string): Omit<WordFound, 'field'> {
   const begins = positions.length > 0 && isRun(positions) && startsWord(text, positions[0])
   const whole = (begins || asOne === true) && endsWord(text, positions[positions.length - 1] + 1)
-  return { whole, begins, ...(asOne ? { asOne } : {}) }
+  const inJoined = begins && positions[0] > 0 && isWordChar(text[positions[0] - 1])
+  return { whole, begins, ...(asOne ? { asOne } : {}), ...(inJoined ? { inJoined } : {}) }
 }
 
 /** Where one typed word is found best among the fields of an item. */

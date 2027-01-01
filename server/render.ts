@@ -4,9 +4,9 @@ import type { RunWanted, UiAction, UiFactoryLens, UiFactoryView, UiFollow } from
 import { withUnreached } from '../src/api/factoryText'
 import { CLEAREST } from '../src/api/clearestView'
 import { placeInLine, REQUEST_SECONDS } from '../src/api/inTurn'
-import { PICTURE_MOST } from '../src/api/pictureNames'
+import { PICTURE_MOST, pictureNames, READ_FROM } from '../src/api/pictureNames'
 import { poseOfCamera } from '../src/api/fittedScale'
-import { everyNameSmallSaid, namesDrawn, smallNamesSaid, withoutPlated } from '../src/api/smallNames'
+import { LARGER_HIDES_TOO, namesDrawn, namesDrawnSmallSaid, smallNamesSaid, withoutPlated } from '../src/api/smallNames'
 import type { NameDrawnHigh, NamesPictured } from '../src/api/smallNames'
 import { smallWordsSaid } from '../src/api/smallWords'
 import { definitionFileOf, saidWithFile } from '../src/api/definitionFile'
@@ -59,7 +59,7 @@ import { byLastName, wholeForLog } from './pathFromWorkspace'
 import { isTakeName, listTakes } from './recordings'
 import { folderListed, recordingsListed, recordingToFilm } from './recordingsOfDrawing'
 import type { KeptBy } from './recordingsOfDrawing'
-import { cameraTaken } from './clearestCamera'
+import { cameraTaken, tooLargeUnasked } from './clearestCamera'
 import { cameraRead, inTheWordsSent } from './cameraRead'
 import type { CameraTaken } from './clearestCamera'
 import { optionsUnused, pictureOptionsUnused } from './optionsUnused'
@@ -1447,16 +1447,28 @@ function smallWordsIn(doc: ArchDocument, format: ExportFormat, options: ExportRe
 }
 
 /**
- * What is said of the names of shapes that a picture draws too small to read, or null. Where all of them are, flat or in
- * 3D, that alone. Else in 3D those that were found from where its camera stands, less those that the page has on a plate
- * (`drawn`): it lays the names out in the frame of the file, and what was reckoned has the frame of its stage.
+ * What is said of the names of shapes that a picture draws too small to read, or null. By how high the page drew them
+ * (`drawn`), how many they are: of the shapes that it closes in on (`focus`), and in a frame that may leave shapes out
+ * only where no name at all can be read. Else in the flat view those that are drawn again, and in 3D those that were found from where its camera stands, less those that
+ * the page has on a plate: it lays the names out in the frame of the file, and what was reckoned has the frame of its stage.
+ * `words`: what is said of the words of connectors, which stands after it.
  */
-function smallNamesOf(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, bytes: Uint8Array, names: CameraTaken['names'], drawn: readonly NameDrawnHigh[] | null): string | null {
-  const picture = drawn && sizeOfPicture(format, options, bytes)
-  const every = drawn && picture && everyNameSmallSaid(drawn, picture)
-  if (every || !names) return every
+function smallNamesOf(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, bytes: Uint8Array, { names, low, said }: CameraTaken, drawn: readonly NameDrawnHigh[] | null, focus: ReadonlySet<string>, words: string | null): string | null {
+  const picture = sizeOfPicture(format, options, bytes)
+  if (!picture) return null
+  const shown = drawn && (focus.size > 0 ? drawn.filter(({ id }) => focus.has(id)) : drawn)
   const size = sizeOfFitted(format, options, bytes)
-  return size && (smallNamesSaid(doc, drawn ? withoutPlated(names, drawn) : names, size)?.message ?? null)
+  // The flat view of the whole diagram or of a layer is reckoned as for a tool that shows it, unless the drawing is too large for that.
+  const flat = size !== null && options.shapes === undefined && options.only === undefined && drawnFlat('diagram', format, viewAsked(doc, options))
+  const reckoned = flat && !tooLargeUnasked(doc)
+  // Other views are named once: where what is said of the camera or of the connectors does it, this sentence does not.
+  const lowEnd = said !== undefined || words?.endsWith(LARGER_HIDES_TOO) ? '.' : LARGER_HIDES_TOO
+  const end = low ? lowEnd : flat && !reckoned ? `: take the picture in parts (${PARTS_OF_A_PICTURE}).` : undefined
+  const counted = shown && (size || shown.every(({ high }) => high < READ_FROM)) ? namesDrawnSmallSaid(shown, picture, end) : null
+  if (counted || !size) return counted
+  if (reckoned) return pictureNames(doc, { diagram: null, width: size.width, height: size.height, flat: true, facing: false, parts: PARTS_OF_A_PICTURE })
+  if (!names) return null
+  return smallNamesSaid(doc, drawn ? withoutPlated(names, drawn) : names, size)?.message ?? null
 }
 
 /** The drawing with its layers apart in this file, or not, as `options.layersApart` asks; as it says itself where nothing is asked. @throws ExportError where that is no word of the two, or the file is not flat */
@@ -2069,7 +2081,8 @@ export class Exporter {
     const rendered = await this.inBrowser(doc, format, options, focus.size > 0 ? [...focus] : null, run, only?.ids ?? null, recording ?? null, page, gone)
     // What the film does not show of what was asked is known only once the page has read the recording: its sentence stands last.
     const notShown = recording && 'take' in recording ? notInVideo(recording.notRecorded) : []
-    const small = what === 'diagram' && given === undefined ? [smallNamesOf(doc, format, options, rendered, camera.names, page.names), smallWordsIn(doc, format, options, rendered, only?.ids)].filter((one) => one !== null) : []
+    const words = what === 'diagram' && given === undefined ? smallWordsIn(doc, format, options, rendered, only?.ids) : null
+    const small = what === 'diagram' && given === undefined ? [smallNamesOf(doc, format, options, rendered, camera, page.names, focus, words), words].filter((one) => one !== null) : []
     return { bytes: rendered, mime, filename, renderer: 'browser', ...saying([...toldWith, ...notShown, ...small]), ...(only ? { only: only.shown } : {}), ...(camera.said === undefined ? {} : { camera: camera.said }), ...(camera.seenFrom === undefined ? {} : { seenFrom: camera.seenFrom }) }
   }
 

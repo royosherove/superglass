@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { keyWord } from '../../../commands/registry'
-import { NAME_ROOM_ALONE } from '../../phases/words'
+import { shortNameInMarks } from '../../../commands/shortNameInMarks'
+import { NAME_ROOM, NAME_ROOM_ALONE } from '../../phases/words'
 import {
   ARRANGE_HINT,
   ARRANGE_ZONES_TOO_DEEP,
@@ -13,6 +14,7 @@ import {
   arrangedLayerToast,
   arrangedShownToast,
   arrangedToast,
+  closeBy,
   inTheWay,
   leftConnectors,
   noRoom,
@@ -77,6 +79,16 @@ describe('what an arrangement says', () => {
     expect(noRoom(5)).toBe('There is no room here to arrange these 5 shapes. Move them clear of the rest, or make their zone larger, first.')
     // Shapes of different zones: moving them clear of the rest would not help.
     expect(noRoom(5, true)).toBe('These 5 shapes are not all in one zone, and an arrangement moves no shape out of its zone. Arrange those of one zone at a time.')
+  })
+
+  it('says which two shapes stand close, and the crossings where there are more: two things at the most, the most needed ones', () => {
+    const [close, crossings] = [closeBy('“Dough”', '“Oven”', 4), { now: 27, before: 19 }]
+    expect(arrangedFacts({ handMade: 0, through: 0, stayed: 0, close, crossings })).toBe(`${close} 27 crossings now, 19 before.`)
+    expect(arrangedFacts({ handMade: 3, through: 1, stayed: 2, close, crossings })).toBe(`${close} 1 connector now runs through a shape.`)
+    expect(arrangedFacts({ handMade: 3, through: 0, stayed: 0, crossings })).toBe('3 hand-made routes went with the old arrangement. 27 crossings now, 19 before.')
+    expect(arrangedFacts({ handMade: 0, through: 0, stayed: 2, crossings: { now: 19, before: 19 } })).toBe('2 shapes that are locked or not on the stage stayed where they were.')
+    const long = shortNameInMarks('A name of a great many letters', NAME_ROOM)
+    expect(closeBy(long, long, 23).length).toBeLessThanOrEqual(120)
   })
 
   it('and where the search for room of a selection ended at its bound of work: what to do, in 120 letters at the most', () => {

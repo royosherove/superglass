@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { checkContent } from '../api/check'
+import { countJoins } from '../api/arrowsJoined'
 import { countCrossings } from '../api/connectorCrossings'
+import { edgeRunsIn } from '../api/edgeRuns'
+import { applyOps } from '../api/ops'
 import { zoneOfNode } from '../model/factory'
 import { footprintBounds } from '../model/geometry'
-import type { ArchDocument, NodeItem } from '../model/types'
+import type { ArchDocument, ID, NodeItem } from '../model/types'
 import { AS_ARRANGED } from './clearer'
 import { byEnding } from './formats'
 import { laidOut } from './laid'
@@ -62,6 +65,60 @@ async function read(name: string, text: string, options = {}): Promise<ArchDocum
 }
 const arrows = (arrow: string, end = ''): string[] => HARBOUR.map(([from, to]) => `b${from} ${arrow} b${to}${end}`)
 
+/** A bakery from the order to the ledger, with a letter that goes back to the shopper. */
+const BAKERY = `@startuml
+actor Newcomer
+package "Front of shop" {
+  [Order desk] as desk
+  [Waiting list book] as letter
+}
+package "Oven" {
+  [Main oven] as oven
+  [Taste table] as trial
+  [Bread shelf row] as shelves
+}
+cloud "High street" {
+  [Shop bar] as bell
+  [Cake line] as cakes
+  database "Sales records" as ledger
+}
+Newcomer --> desk : asks
+desk --> letter : notes it
+desk --> oven : kneading
+oven --> trial : one slice
+trial --> letter : tells the guest
+oven --> shelves : baking
+shelves --> bell : brings
+bell --> cakes : next one
+bell --> ledger : takes and gives
+cakes --> ledger
+letter --> Newcomer : calls for a name
+@enduml`
+
+/** A bicycle shed: as it is first laid out, the line from the desk to the book lies on the edge of the bench. */
+const SHED = `direction: down
+rider: Visitor
+yard: Front yard {
+  loans: Counter of loans
+  gate: Gate with a ticket check
+}
+shop: Workshop {
+  desk: Front desk
+  bench: Bench of a smith
+  plan: Plan of the week
+}
+book: Loan records {shape: cylinder}
+store: Store of saddles
+rider -> yard.loans: asks
+yard.loans -> yard.gate
+yard.gate -> shop.desk: let in by
+shop.desk -> shop.bench: hands on
+shop.plan -> shop.bench
+shop.desk -> book
+shop.bench -> book
+shop.bench -> store: borrows
+yard.loans -> store: spare saddles`
+
 describe('the drawing of a file, made as clear as "Arrange the shapes" makes it', () => {
   beforeEach(() => {
     asked.tidies = []
@@ -91,6 +148,39 @@ describe('the drawing of a file, made as clear as "Arrange the shapes" makes it'
     const zoned: Drawn = { ...drawn, zones: [{ label: 'Quay' }, { label: 'Office' }], shapes: drawn.shapes.map((shape, at) => ({ ...shape, zone: at % 2 })) }
     const made = clear(zoned)
     expect(Object.values(made.nodes).flatMap((node: NodeItem, at) => (node.kind === 'zone' ? [] : [zoneOfNode(made, node)?.id === `z${(at % 2) + 1}`]))).toEqual(Array(8).fill(true))
+  })
+
+  it('leads two connectors apart that turn away from each other on one line', async () => {
+    expect(countJoins(await read('bakery.puml', BAKERY, AS_ARRANGED))).toBe(0)
+  })
+
+  it('leads a connector clear of the edge of a shape that it does not join', async () => {
+    expect(edgeRunsIn(await read('shed.d2', SHED)).map(({ edge }) => edge.id)).toEqual(['e6'])
+    expect(edgeRunsIn(await read('shed.d2', SHED, AS_ARRANGED))).toEqual([])
+  })
+
+  it('moves the words of a connector along its line, off the shape that they lie on', async () => {
+    const [first, made] = [await read('bakery.puml', BAKERY), await read('bakery.puml', BAKERY, AS_ARRANGED)]
+    const onAShape = (doc: ArchDocument): ID[] => checkContent(doc, doc, null).flatMap(({ kind, connectors }) => (kind === 'label' ? connectors : []))
+    expect(onAShape(first)).toContain('e9')
+    expect(onAShape(made)).toEqual([])
+    expect(made.edges.e9.labelAlong).toBeGreaterThan(0)
+    expect({ ...made.edges.e9, labelAlong: undefined }).toEqual({ ...first.edges.e9, labelAlong: undefined })
+  })
+
+  it('leaves the words of nothing for a layout to move', async () => {
+    const made = await read('bakery.puml', BAKERY, AS_ARRANGED)
+    const { doc, results } = applyOps(made, [{ op: 'layout', direction: 'down', force: true }])
+    expect((results[0] as { labelsMoved?: ID[] }).labelsMoved ?? []).toEqual([])
+    expect(doc.edges.e9.labelAlong).toBe(made.edges.e9.labelAlong)
+  })
+
+  it('moves words clear in a drawing whose connectors cross too often to be tidied', () => {
+    const crossed = joined(40, scattered(40, 120))
+    const made = clear(said(crossed, 'crates'))
+    expect(asked.tidies).toEqual([])
+    const onAShape = (doc: ArchDocument): number => checkContent(doc, doc, null).filter(({ kind }) => kind === 'label').length
+    expect(onAShape(made)).toBeLessThan(onAShape(plain(said(crossed, 'crates'))))
   })
 
   it('makes the same diagram of the same drawing twice', () => {

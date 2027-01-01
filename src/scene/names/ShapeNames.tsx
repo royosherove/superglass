@@ -69,6 +69,7 @@ import { barredPlaces, barsAfter, barsAsLinesStand, barsBefore, drawingBegins, d
 import type { NameBars, StageStood } from './nameBars'
 import { readableName } from './firstLine'
 import { penSeedOfName } from './nameByPen'
+import { sheetsSeen } from './sheetsSeen'
 import { barsByHand, sidesAsLaid } from './sideAsLaid'
 import type { BarAsLaid } from './sideAsLaid'
 import { lineInRoom, lineUnderSaid, measuredLine, nameBlocks } from './nameLink'
@@ -212,6 +213,8 @@ interface Named {
   out: number
   /** The place it had at the last rest with nothing in hand: where it goes back to when a name in hand has pushed it aside. */
   home: NamePlace | null
+  /** For a title that stood round its zone then: which of those places it had (`NamePut.out`). */
+  homeOut: number
   /** The same for a name that stood on two lines then: on one line it has none to go back to. */
   homeOnTwo: NamePlace | null
   /** In the drawing in hand: where its plate is pinned, as seen. */
@@ -304,7 +307,7 @@ function tabUnder(named: Named, put: { place: NamePlace; box: Box }): NameTab | 
 const nameBeingTyped = ({ editing }: Pick<ReturnType<typeof useUI.getState>, 'editing'>): ID | null => (editing?.type === 'node' ? editing.id : null)
 
 /** Where a name stands and where it goes back to. */
-type Stands = Pick<Named, 'place' | 'out' | 'onTwo' | 'home' | 'homeOnTwo'>
+type Stands = Pick<Named, 'place' | 'out' | 'onTwo' | 'home' | 'homeOut' | 'homeOnTwo'>
 
 /** The names of the page as they stood when a capture began, for the page once it is over. */
 interface PageNames {
@@ -570,6 +573,7 @@ function gather(doc: ArchDocument, links: WorkspaceNames, before: ReadonlyMap<ID
       place: was?.place ?? null,
       out: was?.out ?? 0,
       home: was?.home ?? null,
+      homeOut: was?.homeOut ?? 0,
       homeOnTwo: sameBlocks ? was.homeOnTwo : null,
       spot: null,
       through: 1,
@@ -876,6 +880,7 @@ function Names() {
       named.out = was?.out ?? 0
       named.onTwo = was?.onTwo === true && named.two !== null
       named.home = was?.home ?? null
+      named.homeOut = was?.homeOut ?? 0
       named.homeOnTwo = was?.homeOnTwo ?? null
       named.leftAt = Number.NEGATIVE_INFINITY
     }
@@ -1063,12 +1068,13 @@ function Names() {
     }
     // A capture in which no time has passed is a single picture: at rest, every name whole. A clip plays the
     // stage's own rule at its pace: its camera's turning counts as moving.
-    seen.clip = capture && captureIsClip(seen.clip, seen.last)
-    const single = capture && !seen.clip
-    // What its exporter calls a single picture (a PNG, a JPEG, a WebP): there alone a name gives up a tag that
-    // would cover words. Asked of the exporter, not of the time the drawings take: the stage draws once by its
-    // own clock before every capture, and the first drawings of a clip take no time.
+    // What its exporter calls a single picture (a PNG, a JPEG, a WebP) is never a clip: the stage of a large
+    // drawing draws by its own clock while its capture begins, and a name that then moved would be half faded in
+    // the picture. There alone a name gives up a tag that would cover words: asked of the exporter and not of the
+    // time the drawings take, since the first drawings of a clip take none.
     const picture = capture && pictureIsSingle()
+    seen.clip = capture && captureIsClip(seen.clip, seen.last, picture)
+    const single = capture && !seen.clip
     // The names' clock: the seconds this drawing was handed, whatever the page's clock says.
     seen.delta = seen.tick
     seen.tick = 0
@@ -1417,6 +1423,7 @@ function Names() {
         was: seen.fresh || named.onTwo ? null : named.place,
         wasOut: seen.fresh || named.onTwo ? 0 : named.out,
         home: seen.fresh ? null : named.home,
+        homeOut: seen.fresh ? 0 : named.homeOut,
         onTwoLines: named.two ? { width: named.two.width, height: named.two.height, stands: named.onTwo && !byTheOrder ? named.place : null, home: named.homeOnTwo } : undefined,
         left: seen.moving && now - named.leftAt < NAME_REFRESH,
       }
@@ -1572,12 +1579,13 @@ function Names() {
           return false
         }
       : undefined
+    const sheets = in3d ? sheetsSeen(doc, camera, (x, y, level) => groundAt(camera, x, y, level, width, height)) : undefined
     // The pile of work at each shape: the work is drawn over the names, so they keep off it as off a sign.
     const piles = pilesSeen(camera, width, height)
     // The bar over a selection, as `stageBars` read it in this very reading (never the page's box of this moment held against a reading a
     // quarter second old): the names of the selected shapes are laid out without it. The bar keeps off them, never they off the bar.
     const bar = selectionBarRead()
-    const stage: NameStage = { frame: { width, height }, before, rooms, signs, piles, tabs: quads, lines, shapes, standsIn: (id, other) => standsIn(doc.nodes[id], bases.get(id)!, doc.nodes[other], bases.get(other)!), covered, asDrawn: anyBehind ? asDrawn : undefined, words, ownBar: bar && { box: bar, over: new Set(ui.selection.nodeIds) }, tagsStand, ownNotes: notesStoodOn(asks, notes, state.gave) }
+    const stage: NameStage = { frame: { width, height }, before, rooms, signs, piles, tabs: quads, lines, shapes, standsIn: (id, other) => standsIn(doc.nodes[id], bases.get(id)!, doc.nodes[other], bases.get(other)!), covered, sheets, asDrawn: anyBehind ? asDrawn : undefined, words, ownBar: bar && { box: bar, over: new Set(ui.selection.nodeIds) }, tagsStand, ownNotes: notesStoodOn(asks, notes, state.gave) }
     // The places each name does not try in this drawing (`nameBars.ts`). No ground while the camera moves or
     // has only just stopped, nor while a diagram arrives: there the names are laid out by another rule, and
     // what a name leaves then it has not left for anything of its own doing.
@@ -1701,6 +1709,7 @@ function Names() {
       const drawn = !!plate && plate.mesh.visible
       if (state.settled && typed !== named.id) {
         named.home = put && !put.twoLines ? put.place : null
+        named.homeOut = put?.out ?? 0
         named.homeOnTwo = put?.twoLines ? put.place : null
       }
       // The layout's word: what the next layout keeps, what a line and a tag give way to, what hangs under a name.
@@ -1797,7 +1806,7 @@ function Names() {
     // Before the names are made for a recording's own drawing. A drawing that is still arriving keeps no place.
     if (ui.exporting && !page.current && !motion.current.fresh) {
       const { key, begun, home } = motion.current
-      const stand = new Map([...namedRef.current.values()].map(({ id, place, out, onTwo, home, homeOnTwo }) => [id, { place, out, onTwo, home, homeOnTwo }]))
+      const stand = new Map([...namedRef.current.values()].map(({ id, place, out, onTwo, home, homeOut, homeOnTwo }) => [id, { place, out, onTwo, home, homeOut, homeOnTwo }]))
       page.current = { key, begun, camera: home.slice(), stand }
     }
     const links = useWorkspaceNames.getState().names

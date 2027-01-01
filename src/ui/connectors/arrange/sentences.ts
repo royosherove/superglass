@@ -1,3 +1,5 @@
+import { crossingsNow } from '../../../api/layoutShapes'
+
 /**
  * What "Tidy the connectors" and "Arrange the shapes" say. A person reads "shape", "connector", "layer",
  * "bend point", "tidy" and "arrange" here, and nothing of how it is done.
@@ -56,12 +58,6 @@ export function tidiedToast(connectors: number, handMade: number, undo: string |
   const done = `Tidied ${count(connectors, 'connector', 'connectors')}.`
   if (handMade > 0) return `${done} ${undoWord(undo)} brings ${count(handMade, 'hand-made route', 'hand-made routes')} back.`
   return `${done} ${undoWord(undo)} puts ${connectors === 1 ? 'it' : 'them'} back.`
-}
-
-/** "58 crossings now, 82 before." */
-function crossingsNow(now: number, before: number): string {
-  const is = now === 0 ? 'No crossings now' : `${count(now, 'crossing', 'crossings')} now`
-  return `${is}, ${before === 0 ? 'none' : before} before.`
 }
 
 export interface TidyFacts {
@@ -141,6 +137,10 @@ export interface ArrangeFacts {
   stayed: number
   /** Shapes that could have moved and stayed with their zone, which holds a shape that stays. */
   held?: number
+  /** The sentence of a shape that was set down close to one that stays (`closeBy`). */
+  close?: string
+  /** Crossings of the whole drawing after the press and before it, where they were counted. */
+  crossings?: { now: number; before: number }
 }
 
 /** Connectors that run through a shape since the press. Where a person cannot see them, it says so. */
@@ -163,15 +163,18 @@ function stayedWhere(stayed: number, held: number): string {
 }
 
 /**
- * The second toast of an arrangement. Empty when nothing of it is. Two sentences at the most: where all three
- * are so, the hand-made routes give way (the first toast has named the way back).
+ * The second toast of an arrangement. Empty when nothing of it is. Two things at the most: where more are so, the
+ * hand-made routes give way first (the first toast has named the way back), then what stayed, then the crossings,
+ * which are said where there are more of them than before.
  */
 export function arrangedFacts(facts: ArrangeFacts): string {
   const handMade = facts.handMade > 0 ? `${count(facts.handMade, 'hand-made route', 'hand-made routes')} went with the old arrangement.` : ''
   const through = nowThrough(facts.through, facts.throughOffStage ?? 0)
   const stayed = stayedWhere(facts.stayed, facts.held ?? 0)
-  const said = [handMade, through, stayed].filter(Boolean)
-  return (said.length > SAID_AT_MOST ? [through, stayed] : said).join(' ')
+  const { now, before } = facts.crossings ?? { now: 0, before: 0 }
+  const crossed = now > before ? crossingsNow(now, before) : ''
+  const byNeed = [facts.close ?? '', through, crossed, stayed, handMade].filter(Boolean).slice(0, SAID_AT_MOST)
+  return [facts.close ?? '', handMade, through, crossed, stayed].filter((one) => byNeed.includes(one)).join(' ')
 }
 
 /** What holds the shapes that stand in the way: a lock (their own or their layer's), or something else. */
@@ -205,4 +208,4 @@ export function pastTheDrawing(shapes: number, zones: number, large: boolean): s
  * everything is, each zone carried with what is in it; it comes here only where a shape that stays stands in the
  * way of that, and the shapes are then arranged as a selection after all.)
  */
-export { noRoom, tooLong } from '../../../api/layoutShapes'
+export { closeBy, noRoom, tooLong } from '../../../api/layoutShapes'

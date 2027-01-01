@@ -5,7 +5,7 @@ import { ArchClient } from '../cli/client'
 import { LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY, LAYERS_APART_WAY, LYING_NAMES_ARE_SMALL, ONLY_WAY, PROJECTION_WAY, RUN_NUMBERS_WAY } from '../server/pictureNames'
 import type { ArchDocument } from '../src/model/types'
 import { checkReport } from '../src/api/check'
-import { applyOps } from '../src/api/ops'
+import { applyOps, type Op } from '../src/api/ops'
 import { createDocument, createNode } from '../src/model/defaults'
 import { newSubDiagram } from '../src/model/diagrams'
 import { serializeDocument } from '../src/model/validate'
@@ -548,6 +548,15 @@ describe('the words under a picture and what a picture asks the server for (held
     for (const asked of [{ camera: 'Plan' }, { camera: 'v-plan' }, { camera: 'Plan', projection: 'orthographic' as const }]) expect(linesOf(document, { view: '2d', ...asked }, [])).toEqual(flat)
   })
 
+  it('says which names stay small in a flat picture of one layer as in one of the whole diagram, and nothing of a close-up', async () => {
+    const bays = Array.from({ length: 400 }, (_, at): Op => ({ op: 'addShape', id: `b${at}`, kind: 'box', label: `Goods bay ${at}`, layer: 'Bays', position: { x: (at % 20) * 170, z: 2000 + Math.floor(at / 20) * 90 }, size: { width: 140, depth: 60, height: 20 } }))
+    const document = await documentIn(await freshWorkspace([{ op: 'addLayer', name: 'Bays' }, ...bays]))
+    const said = (asked: Parameters<typeof pictureLines>[1]): string[] => linesOf(document, { view: '2d', ...asked }, []).filter((line) => line.startsWith('In this picture '))
+    expect(said({})).toEqual([expect.stringMatching(/^In this picture at least 400 names are under 11 px: /)])
+    expect(said({ layer: 'Bays' })).toEqual([expect.stringMatching(/^In this picture at least 315 names are under 11 px: .* Take the picture in parts \("shapes", "layer"\) or shorten the names\.$/)])
+    for (const asked of [{ layer: 'Layer 1' }, { shapes: ['b0', 'b1'] }]) expect(said(asked)).toEqual([])
+  })
+
   it('says which word of the tool changed nothing in the picture, by the name that the tool gives it', async () => {
     const document = await documentIn(await freshWorkspace([{ op: 'addShape', id: 'B', label: 'Plain box' }]))
     const FLAT_NAMES = '"labels" changed nothing: the flat view draws every name as the drawing has it. It is for the 3D view.'
@@ -578,6 +587,18 @@ describe('the words under a picture and what a picture asks the server for (held
     const thirteen = Array.from({ length: 13 }, (_, index) => finding(`Finding ${index + 1}.`))
     expect(linesOf(document, {}, thirteen)[1]).toBe(`The check finds:\n${thirteen.slice(0, 12).map((one) => `- ${one.message}`).join('\n')}\n- and 1 more (check_diagram lists them all).`)
     expect(linesOf(document, {}, thirteen.slice(0, 12))[1]).toBe(`The check finds:\n${thirteen.slice(0, 12).map((one) => `- ${one.message}`).join('\n')}`)
+  })
+
+  it('ends the list with the tool that has the exact cure and the operation that moves no shape, where a finding is of a kind that it cures', async () => {
+    const document = await documentIn(await freshWorkspace())
+    const label = (diagram?: string): Checked['findings'][number] => ({ ...finding('Its label lies on "Till". Route it another way, or make room.', diagram), kind: 'label' })
+    const cure = (fix: string): string => `check_diagram gives the exact cure where there is one; apply_ops [${fix}] cures what it can with no shape moved.`
+    expect(linesOf(document, {}, [finding('Here.'), label()])[1]).toBe(`The check finds:\n- Here.\n- ${label().message}\n${cure('{ "op": "fix" }')}`)
+    expect(linesOf(document, {}, [finding('Here.')])[1]).toBe('The check finds:\n- Here.')
+    // Of a diagram inside a shape the operation names that diagram, and what is found in another one asks for none here.
+    const inside = await documentIn(await freshWorkspace([{ op: 'createSubDiagram', shape: 'n2' }]))
+    expect(linesOf(inside, { diagram: 'g1' }, [label('g1')])[1]).toBe(`The check finds:\n- ${label().message}\n${cure('{ "op": "fix", "diagram": "g1" }')}`)
+    expect(linesOf(inside, {}, [label('g1')]).join('\n')).not.toContain('"fix"')
   })
 
   it('counts the findings of other diagrams and does not list them', async () => {

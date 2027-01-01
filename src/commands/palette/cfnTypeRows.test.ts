@@ -50,6 +50,10 @@ describe("CloudFormation's resource types in the list of commands", () => {
       }
     })
 
+    it('are found by the words of their label typed with hyphens', () => {
+      expect(typesOf(withTypes('lambda-function'))).toEqual(typesOf(withTypes('lambda function')))
+    })
+
     it('stand behind every row the list has, found by the words of their label', () => {
       const [before, after] = [ids(own('lambda function')), ids(withTypes('lambda function'))]
       expect(before.length).toBeGreaterThan(0)

@@ -4,20 +4,25 @@ import { getRoutes, ROUTE_METRICS } from '../geometry/routing'
 import type { Rect2 } from '../model/geometry'
 import { connectorTextSize } from '../model/textSize'
 import type { ArchDocument, EdgeItem, ID, Vec3 } from '../model/types'
+import { SHARED_MIN } from './checkShared'
 import { drawnConnectors } from './connectorCrossings'
 
 /**
- * Two connectors that meet at a shape so that a reader takes one for the other. Pure: whoever asks hands over the
+ * Two connectors that meet so that a reader takes one for the other. Pure: whoever asks hands over the
  * lines as they are drawn, the check and the tidying of connectors alike.
  *
  * Connectors that share their last stretch into a shape read as a bracket, and most drawings have some: nothing is
- * said of those. Three ways to meet do not read:
+ * said of those. Three ways to meet at a shape do not read:
  *  - IN THE WORDS: a connector comes onto the line of another where the words of that one stand. Its last stretch,
  *    with its arrow, is then the line of the other: it seems to point at the words.
  *  - AT ONE POINT: a connector arrives at a shape where another leaves it, so its arrowhead lies on the start of
  *    that line.
  *  - ONE BEHIND THE OTHER: a connector that arrives and one that leaves turn away from the same side of a shape, a
  *    lane or two apart, and run on along one line in opposite directions. The two read as one line that passes the shape by.
+ *
+ * And one between shapes, of two connectors that have no shape in common:
+ *  - TWO HEADS: they turn away from each other on one line, each to a shape of its own, and their corners there lie
+ *    together. The two last stretches read as one connector between those shapes, with an arrowhead at each end.
  */
 
 type EndName = 'source' | 'target'
@@ -44,16 +49,18 @@ export interface DrawnArrow {
   words: Rect2 | null
 }
 
-export type JoinWay = 'in-words' | 'at-one-point' | 'one-behind-the-other'
+export type JoinWay = 'in-words' | 'at-one-point' | 'one-behind-the-other' | 'two-heads'
 
 export interface Join {
   way: JoinWay
   /** The connector that arrives at the shape. */
   arrives: EdgeItem
-  /** The one whose words it comes onto, that leaves where it arrives, or that runs on along its line. */
+  /** The one whose words it comes onto, that leaves where it arrives, that runs on along its line, or that turns away from it. */
   other: EdgeItem
-  /** The shape where the two meet. */
+  /** The shape where the two meet, or where the first of two heads stands. */
   shape: ID
+  /** Of two heads: the shape where the other one stands. */
+  otherShape?: ID
 }
 
 /** How far apart two lines, or two ends, may lie and still be drawn as one: about the width of a line. */
@@ -140,6 +147,33 @@ function oneBehindTheOther([, a, toA]: readonly Spot[], [, b, toB]: readonly Spo
   return opposite && beside <= AS_ONE && way.x * (b.x - a.x) + way.z * (b.z - a.z) <= AS_ONE
 }
 
+/** So far apart at the most are two corners from which two connectors turn away from each other as if from one. */
+export const CORNERS_TOGETHER = ROUTE_METRICS.laneSpacing
+
+/** Whether two ways turn away from each other on one line, each straight on to the arrowhead at its shape. */
+function twoHeads(end: End, other: End): boolean {
+  const [[a, turnA], [b, turnB]] = [end.corners, other.corners]
+  const [first, second] = [apart(turnA, a), apart(turnB, b)]
+  const way = { x: (a.x - turnA.x) / first, z: (a.z - turnA.z) / first }
+  if (way.x * (b.x - turnB.x) + way.z * (b.z - turnB.z) > -second * (1 - STRAIGHT)) return false
+  const [x, z] = [turnB.x - turnA.x, turnB.z - turnA.z]
+  // How far both run along the line. Where that is more the check finds that they share it.
+  const both = way.x * x + way.z * z
+  return Math.abs(way.x * z - way.z * x) <= AS_ONE && both >= -CORNERS_TOGETHER && both < SHARED_MIN
+}
+
+/** The ends of a connector where it turns a corner and goes straight on to an arrowhead. */
+const headsPastACorner = ({ ends }: DrawnArrow): End[] => ends.filter(({ head, corners }) => head && corners.length > 2)
+
+/** Two connectors with no shape in common that read as one with a head at each end. */
+function headsBetween(a: DrawnArrow, b: DrawnArrow): Join[] {
+  const theirs = headsPastACorner(b)
+  return headsPastACorner(a).flatMap((end) => theirs.flatMap((other): Join[] => (twoHeads(end, other) ? [{ way: 'two-heads', arrives: a.edge, other: b.edge, shape: end.shape, otherShape: other.shape }] : [])))
+}
+
+/** Whether two connectors have a shape in common. */
+export const shareAShape = ({ source, target }: EdgeItem, b: EdgeItem): boolean => [source.nodeId, target.nodeId].some((id) => id === b.source.nodeId || id === b.target.nodeId)
+
 /** Whether two connectors join the same two shapes: there and back, or both the same way. */
 const isPair = ({ source, target }: EdgeItem, b: EdgeItem): boolean =>
   (source.nodeId === b.source.nodeId && target.nodeId === b.target.nodeId) || (source.nodeId === b.target.nodeId && target.nodeId === b.source.nodeId)
@@ -158,11 +192,12 @@ function joinAt(a: DrawnArrow, end: End, b: DrawnArrow, other: End): Join | null
  * shapes may look like one: nothing is said of those.
  */
 export function joinsBetween(a: DrawnArrow, b: DrawnArrow): Join[] {
+  if (!shareAShape(a.edge, b.edge)) return headsBetween(a, b)
   if (isPair(a.edge, b.edge)) return []
   return a.ends.flatMap((end) => b.ends.flatMap((other) => (end.shape === other.shape ? (joinAt(a, end, b, other) ?? []) : [])))
 }
 
-/** All the meetings of a drawing that do not read. `took` hears, shape by shape and before they are held against each other, how many pairs of ends there are. */
+/** All the meetings of a drawing that do not read. `took` hears, shape by shape and before they are held against each other, how many pairs of ends there are, and then how many pairs of connectors with a head past a corner. */
 export function joinsAmong(arrows: readonly DrawnArrow[], took?: (pairs: number) => void): Join[] {
   const at = new Map<ID, Array<{ arrow: DrawnArrow; end: End }>>()
   for (const arrow of arrows) {
@@ -181,6 +216,11 @@ export function joinsAmong(arrows: readonly DrawnArrow[], took?: (pairs: number)
         if (join) joins.push(join)
       }
     }
+  }
+  const turning = arrows.filter((arrow) => headsPastACorner(arrow).length > 0)
+  took?.((turning.length * (turning.length - 1)) / 2)
+  for (const [i, arrow] of turning.entries()) {
+    for (const other of turning.slice(i + 1)) if (!shareAShape(arrow.edge, other.edge)) joins.push(...headsBetween(arrow, other))
   }
   return joins
 }

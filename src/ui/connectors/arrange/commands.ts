@@ -1,9 +1,11 @@
+import { countCrossings } from '../../../api/connectorCrossings'
 import { connectorsThrough, isHandMade, writeRoute } from '../../../api/connectorTidy'
 import type { TidyPlan } from '../../../api/connectorTidy'
 import type { LayoutDirection } from '../../../api/layout'
 import { currentDoc, phaseForNew, reachableEdges, reachableNodes, toast } from '../../../commands/context'
 import type { CommandDef } from '../../../commands/meta'
 import { runCommand, shortcutLabel } from '../../../commands/registry'
+import { shortNameInMarks } from '../../../commands/shortNameInMarks'
 import { isNodeEditable, layerById } from '../../../model/layers'
 import { isLoop } from '../../../model/loopLogic'
 import { drawnBefore } from '../../../model/phases'
@@ -14,7 +16,7 @@ import { stageSeen } from '../../../scene/layerMotion/seen'
 import { useDoc } from '../../../store/docStore'
 import { isNodeShown } from '../../../store/selectors'
 import { useUI } from '../../../store/uiStore'
-import { NAME_ROOM_ALONE, shortName } from '../../phases/words'
+import { NAME_ROOM, NAME_ROOM_ALONE, shortName } from '../../phases/words'
 import type { ArrangePlan, ArrangeRefusal } from './arrangeShapes'
 import { whenPlanned } from './besidePage'
 import { pictureCheckCommands } from './checkCommands'
@@ -42,6 +44,7 @@ import {
   arrangedShownToast,
   arrangedToast,
   arrangingNow,
+  closeBy,
   inTheWay,
   leftConnectors,
   noRoom,
@@ -254,7 +257,7 @@ function writePlaces(draft: ArchDocument, plan: ArrangePlan): void {
 }
 
 /** What the second message counts of the connectors. */
-type RouteFacts = Pick<ArrangeFacts, 'handMade' | 'through' | 'throughOffStage'>
+type RouteFacts = Pick<ArrangeFacts, 'handMade' | 'through' | 'throughOffStage' | 'crossings'>
 
 /** Writes the plan for every phase, in one step of Undo: its places and every route of it. */
 function writeInEveryPhase(plan: ArrangePlan): RouteFacts {
@@ -299,13 +302,23 @@ function writeFromPhaseOn(plan: ArrangePlan, was: ArchDocument): RouteFacts {
     }
     const ranThrough = connectorsThrough(was)
     const reach = new Set(reachableEdges().map((edge) => edge.id))
-    const through = [...connectorsThrough({ ...drawn, edges: { ...drawn.edges, ...Object.fromEntries(routes.map((planned) => [planned.id, planned])) } })].filter((id) => !ranThrough.has(id))
+    const then = { ...drawn, edges: { ...drawn.edges, ...Object.fromEntries(routes.map((planned) => [planned.id, planned])) } }
+    const through = [...connectorsThrough(then)].filter((id) => !ranThrough.has(id))
     return {
       handMade: routes.filter((planned) => isHandMade(was.edges[planned.id]) && !isHandMade(planned)).length,
       through: through.length,
       throughOffStage: through.filter((id) => !reach.has(id)).length,
+      ...(plan.crossings && { crossings: { now: countCrossings(then), before: plan.crossings.before } }),
     }
   }, true)
+}
+
+/** The sentence of the two shapes that a selection left close together, by their names as the message has room for them. */
+function closeSays(plan: ArrangePlan): string | undefined {
+  if (!plan.close) return undefined
+  const { nodes } = currentDoc()
+  const called = (id: ID, unnamed: string): string => (nodes[id]?.label.trim() ? shortNameInMarks(nodes[id].label, NAME_ROOM) : unnamed)
+  return closeBy(called(plan.close.placed, 'A shape with no name'), called(plan.close.stays, 'a shape with no name'), plan.close.gap)
 }
 
 /**
@@ -323,7 +336,7 @@ function carryOut(plan: ArrangePlan, at: Arranging, done: (shapes: number) => st
   }
   const moved = Object.values(plan.nodes)
   if (moved.length === 0) {
-    const stayed = arrangedFacts({ handMade: 0, through: 0, stayed: plan.stayed, held: plan.held })
+    const stayed = arrangedFacts({ handMade: 0, through: 0, stayed: plan.stayed, held: plan.held, close: closeSays(plan) })
     if (plan.atRest) {
       writeTidy(plan.atRest.tidy, plan.atRest.ids, 0, `${ARRANGE_ALREADY} `, stayed)
       return false
@@ -336,7 +349,7 @@ function carryOut(plan: ArrangePlan, at: Arranging, done: (shapes: number) => st
   const routes = at.fromPhaseOn ? writeFromPhaseOn(plan, at.doc) : writeInEveryPhase(plan)
   // The store kept none of it and said why.
   if (currentDoc() === before) return false
-  const facts = arrangedFacts({ handMade: routes.handMade, through: routes.through, throughOffStage: routes.throughOffStage, stayed: plan.stayed, held: plan.held })
+  const facts = arrangedFacts({ handMade: routes.handMade, through: routes.through, throughOffStage: routes.throughOffStage, crossings: routes.crossings, stayed: plan.stayed, held: plan.held, close: closeSays(plan) })
   sayOfStep([done(moved.length), 'success'], [facts])
   return true
 }

@@ -29,6 +29,15 @@ describe('the overlay of the eyes', () => {
     expect(document.querySelectorAll(`[${EYE_HOST_ATTRIBUTE}]`)).toHaveLength(1)
   })
 
+  it('covers the canvas from its corner, also where a bar over the stage moves the other overlays down', () => {
+    const style = document.createElement('style')
+    style.textContent = '.app__stage:has(.ph-band) > .app__overlay:not(:has(.scene-overlay)) { top: 110px }'
+    document.querySelector('.app__stage')!.append(style, Object.assign(document.createElement('div'), { className: 'ph-band' }))
+    const [bars, eyes] = [document.querySelector('.app__overlay')!, eyeHost(canvas)!].map((overlay) => getComputedStyle(overlay).top)
+    expect(bars).toBe('110px')
+    expect(eyes).toMatch(/^0(px)?$/)
+  })
+
   it('is none for a canvas that is on no stage', () => {
     expect(eyeHost(document.createElement('canvas'))).toBeNull()
   })

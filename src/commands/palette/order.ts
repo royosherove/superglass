@@ -664,6 +664,17 @@ export function hasItWhole({ match }: Found<Listed>, inItsTitle = false): boolea
   return !isAsOne(match) && saidWhole(match, (field) => field === TITLE || (!inItsTitle && field > GROUP))
 }
 
+/** A typed word is only a part of a joined word of the row's title (“mail” of “AWS WorkMail”): what that word names is another thing. */
+const isInAJoinedWord = ({ match }: Found<Listed>): boolean => match.words?.some((word) => word.field === TITLE && word.inJoined) === true
+
+/** Each typed word is, whole, one of the everyday words of the shape that a row arms, and its title holds the letters (“mail” of “Email”): asked of the shape, whatever found the row. */
+function isAShapesOwnWord({ is, row }: Found<Listed>, typed: string): boolean {
+  if (is.concept === undefined || is.resource) return false
+  const own = typedWords(fold(everydayWords(is.concept)))
+  const title = fold(row.command.title)
+  return typedWords(fold(typed)).every((word) => own.includes(word) && title.includes(word))
+}
+
 /**
  * A WHOLE WORD STANDS ABOVE LETTERS. A row that has what was typed whole, in its title, in another name or among the everyday words of its shape, stands above
  * every row that only has the letters somewhere: inside a word (“ads” of “Next arrowheads”), or as first letters with a word between them passed over (“kv” of
@@ -671,6 +682,8 @@ export function hasItWhole({ match }: Found<Listed>, inItsTitle = false): boolea
  * are more than letters: they lead over another name and an everyday word, and give way to a word of a title (“ads” is Ads
  * account, though it is also Azure Disk Storage). A row that belongs elsewhere waits, and so does a greyed one of a family that stands behind. The rows that have the word keep their order, and so do all others.
  * A resource icon of AWS passes letters and no more: where a row stands between that is found by a keyword or a begun word, the letters go under the icon instead.
+ * A part of a joined word of a title is less than a word: such a row stands above letters, and under every shape that has the word among its everyday
+ * words and its letters in its own title (“mail” is Email, with AWS WorkMail under it), but for one that stands behind until its own word is typed.
  * Read after the pairs and after what cannot run gave way: a pair puts no row of letters above a whole word, and what led by its own word or beginning leads still.
  */
 export function aWholeWordBeforeLetters<Row extends Listed>(found: Found<Row>[], typed: string): Found<Row>[] {
@@ -683,7 +696,10 @@ export function aWholeWordBeforeLetters<Row extends Listed>(found: Found<Row>[],
   const between = found.findIndex((f, nth) => nth > at && unsaidBy(f, typed) === undefined && !whole.includes(f))
   const icons = whole.filter((f) => f.is.resource && at >= 0 && between >= 0 && found.indexOf(f) > between)
   const lifted = above(found, whole.filter((f) => !icons.includes(f)), byLetters)
-  return under(above(lifted, strong, (f) => unsaidBy(f, typed) !== undefined), icons, byLetters)
+  const led = under(above(lifted, strong, (f) => unsaidBy(f, typed) !== undefined), icons, byLetters)
+  if (!led.some(isInAJoinedWord)) return led
+  const own = led.filter((f) => isAShapesOwnWord(f, typed) && !waitsElsewhere(f) && !standsBehind(f, said))
+  return above(led, own, (f) => isInAJoinedWord(f) && !own.includes(f))
 }
 
 /** A list with the rows that give way to some of its rows laid under the last of those. No other row moves. */

@@ -256,6 +256,9 @@ describe('the names’ clock', () => {
     // The first frame that takes time makes it a clip; a frame drawn again with no time passed keeps it one.
     expect(captureIsClip(false, 0.1)).toBe(true)
     expect(captureIsClip(true, 0)).toBe(true)
+    // What the exporter calls a single picture: also where the stage of a large drawing drew by its own clock before it.
+    expect(captureIsClip(false, 0.4, true)).toBe(false)
+    expect(captureIsClip(true, 0, true)).toBe(false)
     // In a clip the camera's turning counts as moving: ten frames a second, a turn in every frame, is never at rest.
     let clock: NameClock = { now: 0, movedAt: Number.NEGATIVE_INFINITY }
     for (let frame = 0; frame < 6; frame++) {

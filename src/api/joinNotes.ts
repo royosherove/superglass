@@ -9,7 +9,7 @@ import { inDiagram, name, nameConnector } from './checkShared'
 import { countCrossings } from './connectorCrossings'
 
 /**
- * The notes of a check (./check.ts) on connectors that meet at a shape so that one is taken for the other
+ * The notes of a check (./check.ts) on connectors that meet so that one is taken for the other
  * (./arrowsJoined.ts), or run along one line for a long stretch there, one to the shape and one from it. Each has the
  * operation that leads the two apart. The operation is tried on the drawing before it is said, one on top of the other,
  * so that whoever sends them all gets what the notes say; none is said that only makes the one of the other.
@@ -19,14 +19,15 @@ import { countCrossings } from './connectorCrossings'
 const NAMED = 5
 
 /** The most steps of all the tries of one diagram: some hundredths of a second. */
-const STEPS_OF_THE_TRIES = 12_000_000
+export const STEPS_OF_THE_TRIES = 12_000_000
 
-const SIDES = ['n', 'e', 's', 'w'] as const
+/** The sides that are tried for an end. */
+export const SIDES = ['n', 'e', 's', 'w'] as const
 /** The places along its line where the words of a connector are tried, the nearest to its middle first. */
 const PLACES = [0.35, 0.65, 0.25, 0.75] as const
 
-/** What is sent for one connector: another side for one end, or another place for its words. */
-interface Turn {
+/** What is sent for one connector: another side for an end or for both, or another place for its words. */
+export interface Turn {
   connector: ID
   fromSide?: (typeof SIDES)[number]
   toSide?: (typeof SIDES)[number]
@@ -34,7 +35,7 @@ interface Turn {
 }
 
 /** The drawing as `updateConnector` leaves it: a side takes the place along the old one with it. */
-function turnedBy(view: ArchDocument, { connector, fromSide, toSide, labelAlong }: Turn): ArchDocument {
+export function turnedBy(view: ArchDocument, { connector, fromSide, toSide, labelAlong }: Turn): ArchDocument {
   const edge = view.edges[connector]
   const next: EdgeItem = {
     ...edge,
@@ -57,9 +58,10 @@ function metIn(view: ArchDocument, took?: (pairs: number) => void): Met[] {
 
 const named = ({ arrives, other, shape }: Met): string => `${arrives.id} ${other.id} ${shape}`
 
-/** What may be sent to lead two connectors apart: another side at their shape for the one that arrives, then for the other, and for words in the way another place. */
-function turnsFor({ way, arrives, other, shape }: Met): Turn[] {
-  const sides = [arrives, other].flatMap((edge) => SIDES.map((side): Turn => (edge.source.nodeId === shape ? { connector: edge.id, fromSide: side } : { connector: edge.id, toSide: side })))
+/** What may be sent to lead two connectors apart: another side at the shape where they meet, or each at its own, for the one that arrives, then for the other, and for words in the way another place. */
+function turnsFor({ way, arrives, other, shape, otherShape = shape }: Met): Turn[] {
+  const ends = [{ edge: arrives, at: shape }, { edge: other, at: otherShape }]
+  const sides = ends.flatMap(({ edge, at }) => SIDES.map((side): Turn => (edge.source.nodeId === at ? { connector: edge.id, fromSide: side } : { connector: edge.id, toSide: side })))
   return way === 'in-words' ? [...sides, ...PLACES.map((labelAlong): Turn => ({ connector: other.id, labelAlong }))] : sides
 }
 
@@ -96,7 +98,7 @@ export function joinNotes(view: ArchDocument, diagram: ID | undefined, steps: Ch
     return best.turn
   }
   const notes = joins.slice(0, NAMED).map((join): CheckNote => {
-    const { way, arrives, other, shape } = join
+    const { way, arrives, other, shape, otherShape } = join
     // What led two before these apart may have done the same for them: it is said again.
     const cure = left.has(named(join)) ? cureOf(join) : taken.findLast(({ connector }) => connector === arrives.id || connector === other.id)
     const [one, two] = [nameConnector(view, arrives), nameConnector(view, other)]
@@ -105,19 +107,21 @@ export function joinNotes(view: ArchDocument, diagram: ID | undefined, steps: Ch
         ? `Connector ${one} comes onto the line of ${two} under the words of that one, so it seems to end at them.`
         : way === 'along'
           ? `Connector ${one} comes to ${name(view.nodes[shape])} along the line on which ${two} leaves it, for ${Math.round(join.length)} units, so the two read as one.`
-          : way === 'at-one-point'
-            ? `Connector ${one} arrives at ${name(view.nodes[shape])} where ${two} leaves it, so its arrowhead lies on the start of that line.`
-            : `Connector ${one} arrives at ${name(view.nodes[shape])} on the side where ${two} leaves it, and further on the two run along one line, so they read as one that passes the shape by.`
+          : otherShape !== undefined
+            ? `Connector ${one} turns off to ${name(view.nodes[shape])} on the line on which ${two} turns off to ${name(view.nodes[otherShape])}, so the two read as one connector between these shapes with a head at each end.`
+            : way === 'at-one-point'
+              ? `Connector ${one} arrives at ${name(view.nodes[shape])} where ${two} leaves it, so its arrowhead lies on the start of that line.`
+              : `Connector ${one} arrives at ${name(view.nodes[shape])} on the side where ${two} leaves it, and further on the two run along one line, so they read as one that passes the shape by.`
     const operation = cure && { op: 'updateConnector', ...(diagram !== undefined && { diagram }), ...cure }
     const then = operation
       ? `Send ${JSON.stringify(operation)}: it leads the two apart.`
       : cure === null
         ? 'No other side of one of them is clear: move a shape.'
         : 'Try another "fromSide" or "toSide" for one of them.'
-    return inDiagram({ kind: way === 'in-words' ? ('joined-in-words' as const) : ('joined-at-end' as const), message: `${fact} ${then}`, shapes: [shape], connectors: [arrives.id, other.id] }, diagram)
+    return inDiagram({ kind: way === 'in-words' ? ('joined-in-words' as const) : ('joined-at-end' as const), message: `${fact} ${then}`, shapes: otherShape === undefined ? [shape] : [shape, otherShape], connectors: [arrives.id, other.id] }, diagram)
   })
   const more = joins.slice(NAMED)
   if (more.length === 0) return notes
   const message = `${more.length} more ${more.length === 1 ? 'pair of connectors meets' : 'pairs of connectors meet'} so. Send the operations above, then check again.`
-  return [...notes, inDiagram({ kind: 'joined-at-end' as const, message, shapes: [...new Set(more.map(({ shape }) => shape))], connectors: [...new Set(more.flatMap(({ arrives, other }) => [arrives.id, other.id]))] }, diagram)]
+  return [...notes, inDiagram({ kind: 'joined-at-end' as const, message, shapes: [...new Set(more.flatMap(({ shape, otherShape }) => (otherShape === undefined ? [shape] : [shape, otherShape])))], connectors: [...new Set(more.flatMap(({ arrives, other }) => [arrives.id, other.id]))] }, diagram)]
 }

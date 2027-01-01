@@ -544,3 +544,21 @@ for (const [name, query] of Object.entries(INTERFACES)) {
     })
   })
 }
+
+test('the eye of the layer in hand stands at the end of its name under the bar of a diagram with phases', async ({ page }) => {
+  await openApp(page, 'sample=threats-in-layers&mode=3d')
+  await expect(page.locator('.ph-band')).toBeVisible()
+  await viewAtRest(page)
+  const { seen } = await namesWhenDrawn(page)
+  const { inHand } = await layerState(page)
+  const name = seen.find((one) => one.id === inHand)!
+  const eye = page.locator(`[data-layer-eye="${inHand}"]`)
+  await expect
+    .poll(async () => {
+      const at = (await eye.boundingBox())!
+      return Math.hypot(at.x + at.width / 2 - name.end[0], at.y + at.height / 2 - name.end[1])
+    }, { message: `the eye from the end of the plate of ${name.name}, in px` })
+    .toBeLessThan(40)
+  await eye.click()
+  await expect.poll(async () => (await layerState(page)).hidden).toEqual([name.id])
+})

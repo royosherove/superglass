@@ -1,4 +1,5 @@
 import { CFN_TYPES_GROUP, cfnTypesByName, cfnTypesByWords, namesCfnType } from '../../model/cfnFind'
+import { readingsOf } from '../../find/asOneWord'
 import { cfnTypeCommands } from '../defs/insertCfn'
 import { paletteRows } from './model'
 import type { PaletteItem, PaletteRow } from './model'
@@ -31,7 +32,7 @@ export function withCfnTypes<Row>(rows: Row[], query: string): Array<Row | Palet
   const typed = withoutQuestion(query).trim().toLowerCase()
   const named = namesCfnType(typed)
   // By name the first of them are known before a row is made; by words the list's rules say which are the best.
-  const found = named ? cfnTypesByName(cfnTypeCommands(), typed).slice(0, TYPES_SHOWN) : cfnTypesByWords(cfnTypeCommands(), typed, FEWEST_LETTERS)
+  const found = named ? cfnTypesByName(cfnTypeCommands(), typed).slice(0, TYPES_SHOWN) : cfnTypesByWords(cfnTypeCommands(), readingsOf(typed).at(-1) ?? typed, FEWEST_LETTERS)
   if (found.length === 0) return rows
   const types = paletteRows(
     found.map((type) => type.command),

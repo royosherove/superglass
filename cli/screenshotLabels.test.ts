@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { headersSaying } from '../src/api/wire.mjs'
 import { TECH } from '../src/name.mjs'
 import { NAMES_OF_THE_FLAT_VIEW } from '../server/optionsUnused'
+import { PARTS_OF_A_PICTURE } from '../server/render'
 import { EXIT } from './errors'
 import { arch3d as commandLine } from './host/testing'
 
@@ -86,4 +87,12 @@ describe('what screenshot prints of labels that changed nothing', () => {
     expect(await typed()).toEqual({ lines: ['One picture is not here. It is late.'], said: 'One picture is not here. It is late.' })
     answers = ''
   })
+})
+
+it('says under the file which names stay small in a flat picture, with the flags that take it in parts', async () => {
+  const names = 'In this picture at least 3 names are under 11 px: they are drawn again beside their shapes, wider than them. Among them: "Rye", "Oat", "Spelt".'
+  answers = `${names} Take the picture in parts (${PARTS_OF_A_PICTURE}) or shorten the names.`
+  const { code, out } = await commandLine(place, ['screenshot', 'plan', '--server', address, '--view', '2d', '--out', path.join(place, 'names.png')])
+  answers = ''
+  expect([code, out.trimEnd().split('\n')[1]]).toEqual([EXIT.ok, `${names} Take the picture in parts (--shapes ... or --layer ...) or shorten the names.`])
 })

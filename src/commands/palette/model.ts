@@ -1,3 +1,5 @@
+import { hyphensApart, readingsOf } from '../../find/asOneWord'
+import { nameKey } from '../../model/shapeFilter'
 import { FACTORY_VIEWS, useUI } from '../../store/uiStore'
 import { saidInUse } from '../../ui/chrome/leanPlace'
 import { FACTORY_VIEW_INFO } from '../../ui/factory/views'
@@ -354,8 +356,33 @@ function rowsByWords(listed: readonly Command[], query: string, found: readonly 
   return { rows, more: all.slice(rows.length).filter((row) => !shown.has(row.command)).length }
 }
 
+/** What one reading of a typing finds among the commands of the list. */
+function searchedAs(listed: readonly Command[], query: string, toAddAShape: boolean): PaletteSearched {
+  const { rows, more } = foundRows(listed, query, toAddAShape)
+  const byWords = rowsByWords(listed, query, rows)
+  return { rows, byWords: byWords.rows, more: more + byWords.more }
+}
+
+/** True where a search found something by more than scattered letters. */
+const isFoundWell = ({ rows, byWords }: PaletteSearched): boolean => byWords.length > 0 || rows.some((row) => row.type === 'command' && !row.scattered)
+
+/** True where the title of a row has these words one after the other, with blanks or hyphens between them. */
+const saysInARow = (row: PaletteRow, words: string): boolean => row.type === 'command' && ` ${hyphensApart(nameKey(row.command.title))}`.includes(` ${nameKey(words)}`)
+
 /**
- * The rows of the palette, and how many more commands what was typed finds than the list holds.
+ * One list of two readings of what was typed: as it is written ("pop-up"), and with its hyphens as breaks between words (`words`: "pop up"). Where only one of
+ * them finds something by more than scattered letters, the list is that one's. Where both do, "pop-up" is a word that people write so: the list is what it finds,
+ * and under it what has the two words side by side in its title. A row that merely holds each of them somewhere is not what was typed.
+ */
+function bothReadings(asWritten: PaletteSearched, apart: PaletteSearched, words: string): PaletteSearched {
+  if (!isFoundWell(asWritten)) return isFoundWell(apart) || asWritten.rows.length === 0 ? apart : asWritten
+  const listed = new Set([...asWritten.rows, ...asWritten.byWords].map((row) => row.key))
+  return { ...asWritten, rows: [...asWritten.rows, ...apart.rows.filter((row) => !listed.has(row.key) && saysInARow(row, words))] }
+}
+
+/**
+ * The rows of the palette, and how many more commands what was typed finds than the list holds. Words typed with hyphens between them find what they find
+ * with blanks ("load-balancer" is Load balancer), under what is written with the hyphen itself.
  * @param commands every registered command, in registry order
  * @param recent ids of recently run commands, newest first
  * @param toAddAShape true where the list was opened by the key that adds a shape by its name (./openedFor.ts): the page says so, no other list does
@@ -364,9 +391,9 @@ export function paletteSearch(commands: readonly Command[], query: string, recen
   const listed = commands.filter((c) => !c.hidden && !isOutOfReach(c))
   // While nothing is typed the list opens as it does without a pack: a copied pack's shapes are no rows of it.
   if (query.trim() === '') return { rows: browseRows(listed.filter((c) => !addsCopiedShape(c)), recent), byWords: [], more: 0 }
-  const { rows, more } = foundRows(listed, query, toAddAShape)
-  const byWords = rowsByWords(listed, query, rows)
-  return { rows, byWords: byWords.rows, more: more + byWords.more }
+  const [asWritten, apart] = readingsOf(query)
+  const found = searchedAs(listed, asWritten, toAddAShape)
+  return apart === undefined ? found : bothReadings(found, searchedAs(listed, apart, toAddAShape), apart)
 }
 
 /** The rows of the palette alone, for whoever has no line to say how many more there are. */

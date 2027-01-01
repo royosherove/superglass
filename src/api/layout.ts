@@ -120,7 +120,7 @@ export interface Gaps {
   node: number
 }
 
-const USUAL_GAPS: Gaps = { rank: 120, node: 60 }
+export const USUAL_GAPS: Gaps = { rank: 120, node: 60 }
 
 /**
  * The wider gaps that a crowded 3D view is tried with, the closest first. Across the flow a layer above hides more of

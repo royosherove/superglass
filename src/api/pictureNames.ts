@@ -260,6 +260,8 @@ export interface Pictured {
   facing: boolean
   /** The shapes it closes in on; absent for a picture of the whole diagram. */
   framed?: (node: NodeItem) => boolean
+  /** The options that take the picture in parts, as whoever hands the sentence on names them. */
+  parts?: string
 }
 
 /**
@@ -275,7 +277,7 @@ export function pictureNames(doc: ArchDocument, picture: Pictured): string | nul
     const small = view ? smallNamesIn(view, picture) : []
     if (!view || small.length === 0) return null
     const left = leftSmallIn(view, picture, small)
-    return `In this picture ${smallWords(small.length, left.length)} Among them: ${namesSaid(left.length > 0 ? left : small)}. Take the picture in parts ("shapes", "layer") or shorten the names.`
+    return `In this picture ${smallWords(small.length, left.length)} Among them: ${namesSaid(left.length > 0 ? left : small)}. Take the picture in parts (${picture.parts ?? '"shapes", "layer"'}) or shorten the names.`
   }
   // Only a name written on its shape's face is turned to the camera: one under a picture shape lies on its layer, and nothing is said of it.
   const faces = faceNamedIn(flat, picture.diagram, picture.framed)

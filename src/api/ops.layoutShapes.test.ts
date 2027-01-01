@@ -2,15 +2,16 @@ import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createNode } from '../model/defaults'
 import { zoneOfNode } from '../model/factory'
 import type { ArchDocument, ID } from '../model/types'
-import { noRoom, ROOM_WORK_AT_MOST, tooLong } from './layoutShapes'
+import { countCrossings } from './connectorCrossings'
+import { closeBy, crossingsNow, noRoom, ROOM_WORK_AT_MOST, tooLong } from './layoutShapes'
 import { applyOps, BATCH_LAYOUT_WORK_AT_MOST, TOO_MUCH_ARRANGING } from './ops'
 import type { OpResult } from './ops'
-import { placesOf, wideOverSmall, yard } from './testing/yard'
+import { corridor, placesOf, setDownAnywhere, wideOverSmall, yard } from './testing/yard'
 
 const EXAMPLE = '{ "op": "layout", "shapes": ["Lint", "Unit tests"] }'
 // Where a person's "Arrange the shapes" sets a selection of a, b and c of the yard.
-const RIGHT = { a: '-240, 120', b: '40, 120', c: '320, 120' }
-const DOWN = { a: '40, -280', b: '40, -80', c: '40, 120' }
+const RIGHT = { a: '-240, 160', b: '40, 160', c: '320, 160' }
+const DOWN = { a: '520, -140', b: '520, 60', c: '520, 260' }
 
 function arranged(doc: ArchDocument, fields: Record<string, unknown>): { doc: ArchDocument; result: OpResult; warnings: string[] } {
   const { doc: after, results, warnings } = applyOps(doc, [{ op: 'layout', ...fields }])
@@ -211,7 +212,7 @@ describe('layout with shapes: zones, layers, the diagram inside and the connecto
 
   it('shapes of two layers are arranged, each layer in its band, and the answer names both layers', () => {
     const { doc, result } = arranged(yard(), { shapes: ['a', 'u1', 'u2', 'b'] })
-    expect(placesOf(doc.nodes, ['a', 'b', 'u1', 'u2'])).toEqual({ a: '-100, 320', b: '180, 320', u1: '-100, 120', u2: '180, 120' })
+    expect(placesOf(doc.nodes, ['a', 'b', 'u1', 'u2'])).toEqual({ a: '-100, 380', b: '180, 380', u1: '-100, 180', u2: '180, 180' })
     expect(result).toMatchObject({ ids: ['a', 'b', 'u1', 'u2'], layers: ['ground', 'upper'] })
   })
 
@@ -294,6 +295,27 @@ describe('layout with shapes: the answer says in one sentence how many shapes we
     const left = arranged(tight, { shapes: ['a', 'b'], direction: 'down' })
     expect([left.result.say, left.result.ids]).toEqual(['Left the 2 shapes where they are.', []])
     expect(left.warnings).toContain(`ops[0] (layout): ${noRoom(2)}`)
+  })
+
+  it('where the connectors cross more often than before, both numbers follow; where they do not, the count of the shapes stands alone', () => {
+    const said = new Set<boolean>()
+    for (const [at, { doc, shapes }] of setDownAnywhere(12).entries()) {
+      const { doc: after, result } = arranged(doc, { shapes })
+      const [now, before] = [countCrossings(after), countCrossings(doc)]
+      expect(result.say, `drawing ${at}`).toBe(now > before ? `Arranged ${shapes.length} shapes: ${crossingsNow(now, before)}` : `Arranged ${shapes.length} shapes.`)
+      said.add(now > before)
+    }
+    expect([...said].sort()).toEqual([false, true])
+  })
+
+  it('where no place has room round the shapes, a warning names the two that stand closest, and stays while they do', () => {
+    const doc = corridor(100, true)
+    const once = arranged(doc, { shapes: ['flour', 'dough'] })
+    const said = `ops[0] (layout): ${closeBy('"flour" (flour)', '"north" (north)', 10)}`
+    expect(once.result.ids).toEqual(['flour', 'dough'])
+    expect(once.warnings).toContain(said)
+    expect(arranged(once.doc, { shapes: ['flour', 'dough'] }).warnings).toContain(said)
+    expect(arranged(yard(), { shapes: ['a', 'b', 'c'] }).warnings.join(' ')).not.toContain('no room')
   })
 
   it('the sentence holds counts alone: no id and no label of a shape, whatever the labels are', () => {

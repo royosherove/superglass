@@ -942,11 +942,16 @@ operation in the sentence; `crossings`, how many pairs of connectors of a diagra
 `joined-in-words`, a connector that comes onto the line of another under the words of that one, so that it seems to
 end at them; `joined-at-end`, a connector that arrives at a shape at the point where another leaves it, so that its
 arrowhead lies on the start of that line, or beside another that leaves by the same side, where the two run on along
-one line, or that comes to it for 100 units or more along the line on which another leaves it. `connectors` holds
-both, the one that arrives first, and `shapes` the shape where they meet. The sentence ends in an `updateConnector`
+one line, or that comes to it for 100 units or more along the line on which another leaves it; it is also two
+connectors with no shape in common that turn away from each other on one line, each to the arrowhead at its own
+shape, so that they read as one with a head at each end. `connectors` holds both, the one that arrives first, and
+`shapes` the shape where they meet, or those two shapes. The sentence ends in an `updateConnector`
 that was tried on the drawing: it leads the two apart, lays neither along the line of a third so, and leaves no more
 to fix. It ends in `Try another "fromSide" or "toSide"` where the drawing is too large to try. Of more than five in a
 diagram the last note counts the rest. Connectors that only share their last stretch are not named;
+`along-edge`, a connector that runs along the edge of a shape that it does not join, so that it seems to come out of
+it: `connectors` holds the connector and `shapes` the shape. The sentence ends in an `updateConnector` that was tried
+and leads it clear with no crossing more, or says to move a shape;
 `shape-behind`, a shape that is more than half behind another in the 3D view: `shapes` holds it and the one before
 it. One that shows more of itself all the same than the whole of the shape before it is left out, and so are two
 shapes that stand in one another; `hidden-in-3d`, a name of which another shape
@@ -1005,9 +1010,9 @@ shape it stands beside the shape, wider than it. So each diagram's line of `Chec
 picture of the whole of it, at the usual 1600 x 1000, draws so (the row's `smallNames`), and how many of them find no
 room beside their shapes and stay small (`smallNamesLeft`, left out where every one has room):
 `- g1 "Inside Platform" (inside "Platform"): 43 shapes, 0 connectors: nothing to fix. In a picture of the whole diagram at least 42 names are under 11 px: they are drawn again beside their shapes, wider than them. Take the picture in parts or shorten the names.`
-("At least": the picture's scale is reckoned as a bound, from its size and the export's margin.) The MCP tool
-`screenshot_diagram` says the same under a flat picture of a whole diagram, at that picture's size and with the
-first six names, and under a 3D picture whose names face the camera that they stand on plates above their
+("At least": the picture's scale is reckoned as a bound, from its size and the export's margin.) The same is said
+under a flat picture of a whole diagram or of one layer, at that picture's size and with the
+first six names. The MCP tool `screenshot_diagram` says under a 3D picture whose names face the camera that they stand on plates above their
 shapes, with the ones of more than one line. In 3D a name that the shape before it hides is drawn on a plate at its own
 shape too, up to 16 px high: beside it, or up to 28 px further out with a line to it. It is then not counted as
 hidden. No plate lies mostly on another shape: a name with no other place is left out, and counted. So is a name that
@@ -3106,9 +3111,13 @@ of the drawing, for shapes that no connector orders. Another name is refused.
   clear of every shape on the layers that stay, so nothing lands on anything in the 2D view.
 - With `shapes` (a list of ids or labels, two or more) only those shapes are arranged, among themselves, by the
   connectors between them. They stay around the middle of where they stood, clear of every shape that stays and
-  in the zone they stood in; a name written under a shape is part of that shape. Where there is no room they
+  in the zone they stood in; a name written under a shape is part of that shape. To the shapes that stay they keep
+  60 units, or `spacing.node`, and at least 24 where that is not to be had. Where there is no such room they
   move down (or to the right, top to bottom); before they would pass another shape so, they move back or along the flow
-  instead, to where their connectors are shortest, and the rows keep their order. Only where there is none do they pass one. A zone in the list is left out. Nothing else moves. Where there is no room nothing
+  instead, to where their connectors are shortest, and the rows keep their order. Only where there is none do they pass one.
+  Where no place leaves 24 units, a warning names the two shapes that stand closest and how far apart they are. Where the
+  connectors of the diagram cross more often than before, `say` gives both numbers: "Arranged 6 shapes: 26 crossings now, 19 before."
+  A zone in the list is left out. Nothing else moves. Where there is no room nothing
   moves and a warning says why. Where finding room would take too long, nothing moves either and a warning says
   so; that layout runs no check, so its answer has no `findings`: run the check to see what is left. `shapes`
   cannot be given with `layer`, and needs no `force`.
@@ -3206,7 +3215,7 @@ of the drawing, for shapes that no connector orders. Another name is refused.
 - The same diagram always gives the same result. Laid out twice, it stays as the first layout left it, but for a
   few drawings with crossing connectors, where the second layout may take another order.
 
-Result: `ids` (the shapes that moved), `layers`, `strategy` (where the operation named one), `findings` (left out when a layout with `shapes` gave up finding room), `rerouted`, `bent` (where a connector was given bend points), `labelsMoved` (where a connector's words went along its line), `spacing` (where it took wider gaps for 3D), `sidesReset` with `sidesResetCount`, `kept`; with `shapes` also `say`: how many shapes were arranged, or that they were left where they are; with `connectorsOnly`, with or without `connectors`, only `ids` (empty), `rerouted` and `say`.
+Result: `ids` (the shapes that moved), `layers`, `strategy` (where the operation named one), `findings` (left out when a layout with `shapes` gave up finding room), `rerouted`, `bent` (where a connector was given bend points), `labelsMoved` (where a connector's words went along its line), `spacing` (where it took wider gaps for 3D), `sidesReset` with `sidesResetCount`, `kept`; with `shapes` also `say`: how many shapes were arranged (and the crossings before and after, where there are more), or that they were left where they are; with `connectorsOnly`, with or without `connectors`, only `ids` (empty), `rerouted` and `say`.
 
 ```json
 { "op": "layout" }
@@ -4960,15 +4969,18 @@ Where the words of connectors come out under 8 px high in a picture of the whole
 says how high they are and what makes them 11 px: `The words of 9 connectors are too small to read in this
 picture (about 5 px high): { "op": "setSettings", "connectorFontSize": 31 } makes them 11 px.` Where the text
 would have to grow to more than three times its size it names a larger picture instead, and past 4096 px a
-picture in parts. Where every name of a picture is under 8 px high, flat or in 3D, one sentence says so: `The names of all 32 shapes
-are too small to read in this picture (about 5 px high): a picture of 1600 x 1000 px makes them 11 px.` In a larger 3D picture the names of shapes are said in the same way, before those words: `The names of 4 shapes are too small
+picture in parts. From a camera under 26 degrees over the ground it names no size, since shapes may hide the words in a larger picture too: it names
+the camera `clearest` and the flat view. Where a picture is so small that names are under 8 px high on their plates too, flat or in 3D, one sentence counts
+the names that cannot be read, in a close-up those of its own shapes: `The names of 28 of the 30 shapes
+are too small to read in this picture (about 7 px high): a picture of 1600 x 1000 px makes them 11 px.` Under a larger flat picture of the whole diagram or of a layer
+a sentence says how many names are drawn again beside their shapes and how many find no room there, with six of them by name ([an example](#get-apidiagramsidcheck)). In a larger 3D picture the names of shapes are said in the same way as the words of connectors, before those: `The names of 4 shapes are too small
 to read in this picture (about 5 px high): "Stock", "Till", "Oven" and 1 more. A picture of 3600 x 2300 px makes
 them 11 px.` That size is for the names that can be read in it. Where a shape stands before a tenth or more of the letters of
 such a name, the sentence says so, and it says so of a larger picture too: `The names of 2 shapes are partly hidden in this
 picture by the shapes before them: "Till", "Oven". The camera "clearest" shows them whole.` That camera is named only where it
 was found to show each of them at this size; else the sentence asks for more room between the shapes. A name that a plate shows can be read and is not among them, and a hidden name is counted with the hidden ones.
 A name that stands over its shape and faces the camera counts as one that lies does. A picture of the whole diagram from under 26
-degrees over the ground (`front`, `side` or a saved view) says instead that names are not judged from so low a view, and names `clearest`.
+degrees over the ground (`front`, `side` or a saved view) does not say which names are hidden: it says that names are not judged from so low a view, and names `clearest`. Those too small to read are counted there too.
 
 **Video** (`mp4`, `webm`, `gif`): `width`, `height` (default 1920 × 1080), `fps`, `duration` (seconds),
 `quality` (`medium`, `high`, `very-high`), `motion` (what moves: see `VideoMotion` in `src/export/video.ts`).

@@ -179,7 +179,7 @@ const STILL_LEADS: Record<string, string> = {
   answers: c('ci-fixer-agent'),
   browser: c('client'),
   email: c('email'),
-  mail: c('aws-workmail'),
+  mail: c('email'),
   inbox: c('inbox'),
   security: c('security-scan'),
   client: c('client'),

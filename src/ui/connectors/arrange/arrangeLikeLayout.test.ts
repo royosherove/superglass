@@ -127,10 +127,10 @@ describe('a selection of shapes on two layers arranged', () => {
  * cures what the check finds after it, and keeps the sides that it chose where a tidy leaves no less.
  */
 const IN_ANOTHER_ORDER: Readonly<Record<string, { byLayout: number; inApp: number }>> = {
+  'ai-software-factory right': { byLayout: 22, inApp: 22 },
   'data-flows right': { byLayout: 2, inApp: 4 },
   'review-bottleneck right': { byLayout: 3, inApp: 5 },
   'stations-on-the-network right': { byLayout: 0, inApp: 0 },
-  'whiteboard-workflow right': { byLayout: 27, inApp: 28 },
 }
 
 /** How many crossings more than the app a layout may leave. */

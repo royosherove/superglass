@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createNode } from '../model/defaults'
 import { zoneOfNode } from '../model/factory'
 import { footprintBounds, rectsOverlap } from '../model/geometry'
-import type { ArchDocument, ID } from '../model/types'
+import type { ArchDocument, ID, NodeItem } from '../model/types'
 import { nameBox, nameOnStage } from '../scene/nodes/labelLayout'
-import { liesOn, noRoom, placeShapes, tooLong, zoneFinder } from './layoutShapes'
+import { closeBy, crossingsNow, LEAST_GAP, liesOn, noRoom, placeShapes, tooLong, zoneFinder } from './layoutShapes'
 import type { ShapesAsked } from './layoutShapes'
 import { applyOps } from './ops'
-import { placesOf, yard } from './testing/yard'
+import { corridor, placesOf, setDownAnywhere, yard } from './testing/yard'
 
 /** Every shape that is not locked can move, as at the operation. */
 function asked(doc: ArchDocument, shapes: readonly ID[], more: Partial<ShapesAsked> = {}): ShapesAsked {
@@ -23,10 +23,62 @@ function frozen<T>(value: T): T {
   return value
 }
 
+/** The least gap between the shapes placed and those that stay, along the wider of the two axes. */
+function leastGap(doc: ArchDocument, placed: Record<ID, NodeItem>, asked = Object.keys(placed)): number {
+  const all = Object.values({ ...doc.nodes, ...placed }).filter((node) => node.kind !== 'zone')
+  const [own, others] = [all.filter(({ id }) => asked.includes(id)), all.filter(({ id }) => !asked.includes(id))].map((nodes) => nodes.map(footprintBounds))
+  return Math.min(...own.flatMap((a) => others.map((b) => Math.max(0, a.minX - b.maxX, b.minX - a.maxX, a.minZ - b.maxZ, b.minZ - a.maxZ))))
+}
+
+describe('the room between a shape that is arranged and one that stays (placeShapes)', () => {
+  it('is the usual gap of the layout, or the one handed in, where the drawing has it', () => {
+    const doc = corridor(1_000, false)
+    // The row is laid right under a shelf.
+    doc.nodes.shelf = createNode({ id: 'shelf', layerId: doc.layers[0].id, x: 0, z: -80, label: 'shelf' })
+    expect(leastGap(doc, placeShapes(doc, asked(doc, ['flour', 'dough'])).nodes)).toBe(60)
+    expect(leastGap(doc, placeShapes(doc, asked(doc, ['flour', 'dough'], { nodeGap: 100 })).nodes)).toBe(100)
+  })
+
+  it('is the least gap where the usual one is not to be had, and the shapes that stay are not passed for more', () => {
+    const doc = corridor(140, false)
+    const { nodes, close } = placeShapes(doc, asked(doc, ['flour', 'dough']))
+    expect(close).toBeUndefined()
+    expect(placesOf(nodes)).toEqual({ flour: '-140, 0', dough: '140, 0' })
+    expect(leastGap(doc, nodes)).toBe(30)
+  })
+
+  it('goes before the order of the rows: a block that would stand closer goes past the wall', () => {
+    const doc = corridor(100, false)
+    const { nodes, close } = placeShapes(doc, asked(doc, ['flour', 'dough']))
+    expect(close).toBeUndefined()
+    expect(nodes.flour.position.z).toBeGreaterThan(doc.nodes.south.position.z)
+    expect(leastGap(doc, nodes)).toBeGreaterThanOrEqual(60)
+  })
+
+  it('is what there is where no place has the least gap: the answer names the two that stand closest, and says so again the second time', () => {
+    const doc = corridor(100, true)
+    const first = placeShapes(doc, asked(doc, ['flour', 'dough']))
+    expect(placesOf(first.nodes)).toEqual({ flour: '-140, 0', dough: '140, 0' })
+    expect(first.close).toEqual({ placed: 'flour', stays: 'north', gap: 10 })
+    expect(placeShapes({ ...doc, nodes: { ...doc.nodes, ...first.nodes } }, asked(doc, ['flour', 'dough']))).toEqual({ nodes: {}, stayed: 0, close: first.close })
+  })
+
+  it('in sixty drawings of shapes set down anywhere: the least gap, or the two that stand closer named; and the same arrangement once more moves nothing', () => {
+    for (const [at, { doc, shapes }] of setDownAnywhere(60).entries()) {
+      const request = asked(doc, shapes, { direction: at % 2 ? 'down' : 'right' })
+      const { nodes, close, noRoom: none } = placeShapes(doc, request)
+      if (none) continue
+      const gap = leastGap(doc, nodes, shapes)
+      expect(close?.gap, `drawing ${at}`).toBe(gap < LEAST_GAP ? gap : undefined)
+      expect(placeShapes({ ...doc, nodes: { ...doc.nodes, ...nodes } }, request).nodes, `drawing ${at}`).toEqual({})
+    }
+  })
+})
+
 describe('some shapes arranged among themselves (placeShapes)', () => {
-  // The row stands where it was laid; the column has no room there, and moves up until it lies on nothing.
-  const RIGHT = { a: '-240, 120', b: '40, 120', c: '320, 120' }
-  const DOWN = { a: '40, -280', b: '40, -80', c: '40, 120' }
+  // The row moves down until it has room; the column has none among the others, and goes past them.
+  const RIGHT = { a: '-240, 160', b: '40, 160', c: '320, 160' }
+  const DOWN = { a: '520, -140', b: '520, 60', c: '520, 260' }
 
   it('a, b and c stand in a row along their connectors, or in a column top to bottom, where a selection of a person stood', () => {
     const doc = yard()
@@ -67,16 +119,16 @@ describe('some shapes arranged among themselves (placeShapes)', () => {
     expect(placeShapes(doc, asked(doc, []))).toEqual({ nodes: {}, stayed: 0 })
   })
 
-  it('the block is set down clear of every shape that stays, of another layer too: across the flow, by the fewest grid steps', () => {
+  it('the block is set down clear of every shape that stays, of another layer too: across the flow, by the fewest grid steps that leave the least gap', () => {
     const doc = yard()
     const beside = placeShapes(doc, asked(doc, ['a', 'b', 'c'])).nodes
-    expect(liesOn(Object.values(beside), [doc.nodes.lock])).toEqual([])
-    // One grid step less and b would lie on the locked shape.
-    const nearer = Object.values(beside).map((node) => ({ ...node, position: { x: node.position.x, z: node.position.z - doc.settings.gridSize } }))
-    expect(liesOn(nearer, [doc.nodes.lock])).toEqual([doc.nodes.lock])
+    expect(leastGap(doc, beside)).toBeGreaterThanOrEqual(LEAST_GAP)
+    // One grid step less and b would stand closer to the locked shape.
+    const nearer = Object.fromEntries(Object.values(beside).map((node) => [node.id, { ...node, position: { x: node.position.x, z: node.position.z - doc.settings.gridSize } }]))
+    expect(leastGap(doc, nearer)).toBeLessThan(LEAST_GAP)
     // Without the locked shape, u1 of the upper layer stands in the way two steps earlier.
     delete doc.nodes.lock
-    expect(placesOf(placeShapes(doc, asked(doc, ['a', 'b', 'c'])).nodes)).toEqual({ a: '-240, 80', b: '40, 80', c: '320, 80' })
+    expect(placesOf(placeShapes(doc, asked(doc, ['a', 'b', 'c'])).nodes)).toEqual({ a: '-240, 140', b: '40, 140', c: '320, 140' })
   })
 
   it('the name written under a shape is part of the room it takes: neither the block nor a shape that stays covers one', () => {
@@ -177,13 +229,13 @@ describe('some shapes arranged among themselves (placeShapes)', () => {
 
   it('shapes of two layers are arranged, each layer in its band', () => {
     const doc = yard()
-    expect(placesOf(placeShapes(doc, asked(doc, ['a', 'u1', 'u2', 'b'])).nodes)).toEqual({ a: '-100, 320', u1: '-100, 120', u2: '180, 120', b: '180, 320' })
+    expect(placesOf(placeShapes(doc, asked(doc, ['a', 'u1', 'u2', 'b'])).nodes)).toEqual({ a: '-100, 380', u1: '-100, 180', u2: '180, 180', b: '180, 380' })
   })
 
   it('the gaps are those of the layout, or the ones handed in', () => {
     const doc = yard()
     delete doc.nodes.lock
-    expect(placesOf(placeShapes(doc, asked(doc, ['a', 'b', 'c'], { rankGap: 300 })).nodes)).toEqual({ a: '-420, 80', b: '40, 80', c: '500, 80' })
+    expect(placesOf(placeShapes(doc, asked(doc, ['a', 'b', 'c'], { rankGap: 300 })).nodes)).toEqual({ a: '-420, 140', b: '40, 140', c: '500, 140' })
     const column = placeShapes(doc, asked(doc, ['a', 'b', 'c'], { direction: 'down', nodeGap: 200, rankGap: 40 })).nodes
     expect(column.b.position.z - column.a.position.z).toBe(120)
   })
@@ -267,6 +319,17 @@ describe('which zone a shape stands in, asked many times (zoneFinder)', () => {
     for (const node of Object.values(doc.nodes)) expect(find(node)?.id ?? null, node.id).toBe(zoneOfNode(doc, node)?.id ?? null)
     expect(find(doc.nodes.a)).toBeNull()
     expect(find(doc.nodes.z1)?.id).toBe('zone')
+  })
+})
+
+describe('what is said of the room and of the crossings (closeBy, crossingsNow)', () => {
+  it('names the two shapes, the gap and what to do', () => {
+    expect(closeBy('"Dough" (d)', '"Oven" (o)', 4.6)).toBe('"Dough" (d) is 4 units from "Oven" (o): there was no room for 24. Move one away and arrange again.')
+    expect(closeBy('A', 'B', 1)).toContain('A is 1 unit from B')
+  })
+
+  it('says both numbers of crossings', () => {
+    expect([crossingsNow(27, 19), crossingsNow(1, 0), crossingsNow(0, 2)]).toEqual(['27 crossings now, 19 before.', '1 crossing now, none before.', 'No crossings now, 2 before.'])
   })
 })
 

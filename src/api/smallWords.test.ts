@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createDocument } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
 import { applyOps, type Op } from './ops'
+import { poseOfCamera } from './fittedScale'
 import { smallWordsAmong, smallWordsSaid } from './smallWords'
 
 /** What a picture says of the words of connectors that it draws too small to read. The shop is made up. */
@@ -45,6 +46,17 @@ describe('the words of connectors in a picture', () => {
     expect(width).toBeGreaterThan(1200)
     expect(smallWordsSaid(row(12), { ...PICTURE, width, height })).toBeNull()
     expect(smallWordsSaid(row(80), PICTURE)).toMatch(/: take the picture in parts \("shapes" or "layer"\)\.$/)
+  })
+
+  it('names other views in place of a size where the camera looks from so low that shapes stand before the words', () => {
+    const doc = row(12)
+    const from = (camera: string, width = 1600): string | null => smallWordsSaid(doc, { ...PICTURE, width, height: width / 1.6, flat: false, pose: poseOfCamera(doc, camera, undefined, PICTURE.stage)! })
+    for (const width of [1600, 640]) {
+      const said = from('side', width)
+      expect(said).toMatch(/^The words of \d+ connectors are too small to read in this picture \(about \d px high\), and from so low a view shapes may hide them in a larger one too: take it with the camera "clearest" or in the flat view\.$/)
+      expect(smallWordsAmong(`Two stored pictures are not here. ${said}`)).toBe(said)
+      expect(from('iso', width)).toMatch(/ makes them 11 px\.$/)
+    }
   })
 
   it('names a larger picture where a connector says a size of its own, which the setting would not turn', () => {

@@ -36,6 +36,9 @@ export function eyeHost(canvas: Element): HTMLElement | null {
   const host = document.createElement('div')
   host.className = 'app__overlay'
   host.setAttribute(EYE_HOST_ATTRIBUTE, '')
+  // Each eye is placed from the corner of the canvas. A bar over the stage moves the other overlays down
+  // (`top` in ui/phases/phases.css and ../../overlay/overlay.css), and this one stays on the canvas.
+  host.style.inset = '0'
   return stage.appendChild(host)
 }
 

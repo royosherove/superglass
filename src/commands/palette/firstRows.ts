@@ -69,6 +69,7 @@ function each(state: ListState, rule: string, firstByTyped: Readonly<Record<stri
 const BUILDING = ['B0', 'B1'] as const
 /** The rule of a row that no rule of the order moves: what main's list gives, read off main's list and off no older one. A row that a rule turns says that rule. */
 const AS_IT_WAS = 'as it was'
+const A_PART_OF_A_JOINED_WORD = 'a shape with the word among its everyday words and inside its own title leads before a title that has it as a part of a joined word'
 const BY_ITS_PAGE = 'in the classic UI in Basic an everyday word finds its shape, under the rows that hold the word'
 /** “Hide layer here”: the words of its title lead to it, and what was typed before it came leads where it led. */
 const HIDE_HERE_IS_ITS_TITLE = 'stands behind until “here” is typed whole: the words of its title lead to it; “hide”, “hide layer” and “layer” lead where they led'
@@ -333,6 +334,7 @@ const EVERYDAY_WORDS: FirstRows[] = [
   }),
   // The row before it follows the run (the title of `run.follow` says "pointer" only while its key follows a piece of work).
   { typed: 'pointer', state: 'B0', first: [], listed: ['tool.select'], rule: AS_IT_WAS },
+  { typed: 'mail', state: 'B0', first: [c('email')], listed: [c('aws-workmail')], rule: A_PART_OF_A_JOINED_WORD },
   { typed: 'store', state: 'B0', first: ['file.save'], listed: [c('database')], rule: 'an everyday word lists its shape' },
 ]
 

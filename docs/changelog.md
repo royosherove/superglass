@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- Connectors are easier to follow after a layout and in a file that you open. Two connectors that look
+  like one line with an arrow at each end are led apart, a connector keeps off the edge of a shape that
+  it does not join, and in an opened file the words on connectors move off the shapes. Where no free way
+  is found, the check names the connector and says what to do.
+- When you arrange some of the shapes, they keep at least 24 units from the shapes that stay. Where
+  there is no room for that, you are told which two shapes stand close. Where more connectors cross than
+  before, you are told both numbers.
+- What is said under a picture is what you see in it. It counts the names that are too small to read and
+  gives a size that works. From a low camera it names a better view. The command line says it of flat
+  pictures too. A picture of a large drawing has every name at its full strength.
+- In 3D the title of a zone keeps clear of names, shapes and layer sheets that are not its own. The eye
+  of a layer stands at the name of the layer while the phases are shown.
+- You can type a name with hyphens between its words: `load-balancer` finds Load balancer in the list of
+  commands, in the shape list of the simple UI and among the shapes of your drawing. `mail` finds Email
+  first.
 - While a large drawing is arranged or tidied you can go on moving the view. A line says how many shapes
   are being arranged, and Stop or Esc ends it. Arrange the shapes also tidies the connectors of a drawing
   whose shapes stand well already, where that makes it clearer.

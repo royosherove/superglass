@@ -67,6 +67,36 @@ export function crowded(shapes: number, connectors: number): ArchDocument {
   return drawing
 }
 
+/** Flour hands work to dough between two long walls, `apart` from wall to wall; in a zone that is no longer than the two, or in none. */
+export function corridor(apart: number, zone: boolean): ArchDocument {
+  const doc = createDocument('Bakery')
+  const layerId = doc.layers[0].id
+  for (const [id, side] of [['north', -1], ['south', 1]] as const) doc.nodes[id] = createNode({ id, layerId, x: 0, z: side * (apart / 2 + 30), label: id, size: { width: 6_000, depth: 60 } })
+  if (zone) doc.nodes.zone = createNode({ id: 'zone', layerId, kind: 'zone', x: 0, z: 0, label: 'Zone', size: { width: 600, depth: apart } })
+  doc.nodes.flour = createNode({ id: 'flour', layerId, x: -200, z: 0, label: 'flour' })
+  doc.nodes.dough = createNode({ id: 'dough', layerId, x: 200, z: 0, label: 'dough' })
+  doc.edges.fd = createEdge({ id: 'fd', source: 'flour', target: 'dough' })
+  return doc
+}
+
+/** So many drawings of 24 shapes set down anywhere near their row and column, with connectors between them, and some of the shapes of each. The same ones in every run. */
+export function setDownAnywhere(drawings: number): { doc: ArchDocument; shapes: ID[] }[] {
+  let seed = 20_261_231
+  const next = (most: number): number => {
+    seed = (Math.imul(seed, 1_103_515_245) + 12_345) | 0
+    return Math.floor(((seed >>> 8) / 2 ** 24) * most)
+  }
+  return Array.from({ length: drawings }, () => {
+    const doc = createDocument('Bakery')
+    const layerId = doc.layers[0].id
+    for (let at = 0; at < 24; at++) doc.nodes[`n${at}`] = createNode({ id: `n${at}`, layerId, x: ((at % 6) * 13 + next(4)) * 20, z: (Math.floor(at / 6) * 8 + next(4)) * 20, label: `N${at}` })
+    for (let at = 0; at < 24; at++) doc.edges[`e${at}`] = createEdge({ id: `e${at}`, source: `n${at}`, target: `n${(at + 1 + next(8)) % 24}` })
+    const picked = new Set<ID>()
+    while (picked.size < 5) picked.add(`n${next(24)}`)
+    return { doc, shapes: [...picked] }
+  })
+}
+
 /** Where each of these shapes stands, as `id: x, z`. */
 export function placesOf(nodes: ArchDocument['nodes'], ids: readonly ID[] = Object.keys(nodes)): Record<ID, string> {
   return Object.fromEntries(ids.map((id) => [id, `${nodes[id].position.x}, ${nodes[id].position.z}`]))

@@ -3,7 +3,7 @@ import type { Rect2 } from '../model/geometry'
 import { floorsOf } from '../model/layersApart'
 import type { DiagramContent, ID, NodeItem, Vec2 } from '../model/types'
 import { shrink, SLACK } from './check'
-import { layoutDiagram } from './layout'
+import { layoutDiagram, USUAL_GAPS } from './layout'
 import type { LayoutDirection, LeftToFix } from './layout'
 import type { OrdersAsked } from './layoutOrders'
 import type { LayoutStrategy } from './layoutStrategies'
@@ -20,7 +20,10 @@ import { nameReach, roomsOf } from './pictureNames'
  * where a shape would stand in another zone than it stood in (a run reads which zone a shape stands in from where
  * the shape is): it moves across the flow, a grid step at a time, until neither is so, and where it would pass a
  * shape that stays, back across the flow or along it (`placesFor`), to where its connectors to the shapes that stay
- * are shortest: so the rows of the drawing keep their order. Past another it goes only where no such place is free. No zone is moved or resized, and no shape that was not asked for.
+ * are shortest: so the rows of the drawing keep their order. There it keeps the usual gap of the layout to the shapes
+ * that stay, or `LEAST_GAP` where that is not to be had. Past another shape it goes only where no such place is free, and
+ * closer to one than `LEAST_GAP` only where there is none past the others either: then the answer names the two shapes that stand closest (`close`).
+ * No zone is moved or resized, and no shape that was not asked for.
  * The search counts its work and ends at a bound (`ROOM_WORK_AT_MOST`): past it nothing is placed.
  */
 
@@ -49,6 +52,8 @@ export interface ShapesPlaced {
   nodes: Record<ID, NodeItem>
   /** Shapes that were asked for and cannot move. */
   stayed: number
+  /** Where no place keeps `LEAST_GAP` to every shape that stays: the two shapes that stand closest, and how far apart. */
+  close?: CloseBy
   /**
    * Why nothing is placed, where the block has no place to stand: how many shapes it holds, and whether they
    * stand `apart`, not all in one zone (or all in none): a block that keeps each of them where it stands is
@@ -61,6 +66,19 @@ export interface ShapesPlaced {
    */
   tooLong?: { shapes: number }
 }
+
+/** A shape that was placed, the shape beside it that stays, and the units between their outlines along the wider of the two axes. */
+export interface CloseBy {
+  placed: ID
+  stays: ID
+  gap: number
+}
+
+/** The units that are kept free between a placed shape and one that stays, wherever the drawing has a place for that. */
+export const LEAST_GAP = 24
+
+/** The gaps tried where `LEAST_GAP` is not to be had, the widest first. */
+const CLOSER_GAPS = [16, 8, 0]
 
 /** How far the block is moved to find room, in grid steps. */
 const ROOM_STEPS = 60
@@ -92,17 +110,17 @@ function orderKept(block: Record<Axis, readonly number[]>, others: Record<Axis, 
 }
 
 /**
- * The places that the block may stand in, in lists, the best list first: across the flow from where it was laid as
- * long as it passes no shape that stays; then, passing none, back across the flow and either way along it, each a list
- * to take the nearest place of; then across the flow past others.
+ * The places that the block may stand in, each way a list to take the nearest place of. `inOrder` passes no shape that
+ * stays, the best first: across the flow from where the block was laid; then back across the flow and either way
+ * along it. `past` goes across the flow past others.
  */
-function placesFor(direction: LayoutDirection | undefined, grid: number, kept: (aside: Aside) => boolean): Aside[][][] {
+function placesFor(direction: LayoutDirection | undefined, grid: number, kept: (aside: Aside) => boolean): Record<'inOrder' | 'past' | 'pastOtherWays', Aside[][][]> {
   const [across, along]: Axis[] = direction === 'down' ? ['x', 'z'] : ['z', 'x']
   const steps = Array.from({ length: ROOM_STEPS }, (_, at) => (at + 1) * grid)
   const ahead = steps.map((by): Aside => ({ axis: across, by }))
   const near = ahead.filter(kept)
   const ways: Aside[][] = [steps.map((by) => ({ axis: across, by: -by })), steps.map((by) => ({ axis: along, by })), steps.map((by) => ({ axis: along, by: -by }))]
-  return [[[{ axis: across, by: 0 }, ...near]], ways.map((way) => way.filter(kept)), [ahead.slice(near.length)]]
+  return { inOrder: [[[{ axis: across, by: 0 }, ...near]], ways.map((way) => way.filter(kept))], past: [[ahead.slice(near.length)]], pastOtherWays: [ways.map((way) => way.filter((aside) => !kept(aside)))] }
 }
 
 /**
@@ -141,6 +159,21 @@ export function noRoom(shapes: number, apart = false): string {
 /** Said where the search for room ended at its bound of work: what a person or an agent can do. */
 export function tooLong(shapes: number): string {
   return `Finding room for these ${shapes} shapes would take too long in this drawing. Arrange fewer of them at a time.`
+}
+
+/**
+ * Said where a placed shape stands closer than `LEAST_GAP` to one that stays, each named as the reader knows it: what
+ * is so, why, and what to do.
+ */
+export function closeBy(placed: string, stays: string, gap: number): string {
+  const units = Math.floor(gap)
+  return `${placed} is ${units} ${units === 1 ? 'unit' : 'units'} from ${stays}: there was no room for ${LEAST_GAP}. Move one away and arrange again.`
+}
+
+/** "58 crossings now, 82 before." */
+export function crossingsNow(now: number, before: number): string {
+  const is = now === 0 ? 'No crossings now' : `${now} ${now === 1 ? 'crossing' : 'crossings'} now`
+  return `${is}, ${before === 0 ? 'none' : before} before.`
 }
 
 function overlap(a: Rect2, b: Rect2): boolean {
@@ -265,6 +298,9 @@ export function zoneFinder(content: DiagramContent, count?: Count): (node: NodeI
   }
 }
 
+/** How far two outlines are apart: along the axis on which they are further from each other. */
+const between = (a: Rect2, b: Rect2): number => Math.max(0, a.minX - b.maxX, b.minX - a.maxX, a.minZ - b.maxZ, b.minZ - a.maxZ)
+
 /** The shapes that stand in the way of a moved one: every shape that is no zone, on a layer that is shown. */
 export function shownShapes(content: DiagramContent): NodeItem[] {
   const hidden = new Set(content.layers.filter((layer) => !layer.visible).map((layer) => layer.id))
@@ -273,6 +309,23 @@ export function shownShapes(content: DiagramContent): NodeItem[] {
 
 /** The layers whose shapes an arrangement keeps clear of one another, together: all of them, or in a stack those of each floor. */
 export const floorsKeptClear = (content: DiagramContent, stacked: boolean): ID[][] => (stacked ? floorsOf(content) : [content.layers.map((layer) => layer.id)])
+
+/** Of the shapes placed and those that stay on the same floor, the two that stand closest. `count` is told of every pair held against each other. */
+function closestOf(placed: ReadonlyArray<{ id: ID; layerId: ID; outline: Rect2 }>, staying: readonly NodeItem[], floors: readonly ID[][], count: Count): CloseBy | undefined {
+  let closest: CloseBy | undefined
+  for (const floor of floors) {
+    const beside = staying.filter((node) => floor.includes(node.layerId)).map((node) => ({ id: node.id, outline: footprintBounds(node) }))
+    for (const one of placed) {
+      if (!floor.includes(one.layerId)) continue
+      count(beside.length)
+      for (const other of beside) {
+        const gap = between(one.outline, other.outline)
+        if (!closest || gap < closest.gap) closest = { placed: one.id, stays: other.id, gap }
+      }
+    }
+  }
+  return closest
+}
 
 /**
  * Where the shapes asked for stand once they are arranged among themselves. `leftToFix` is the count that
@@ -296,14 +349,23 @@ export function placeShapes(content: DiagramContent, asked: ShapesAsked, leftToF
 
   const grid = Math.max(1, asked.grid)
   const bound = countTo(workAtMost)
-  const count: Count = told ? (units) => (told(units), bound(units)) : bound
+  let spent = 0
+  const count: Count = (units) => {
+    spent += units
+    told?.(units)
+    bound(units)
+  }
   // In a stack a shape is in the way of those on its own floor alone: over the others it may stand.
   const floors = floorsKeptClear(content, asked.stacked === true)
   const others = shownShapes(content).filter((node) => !among.has(node.id))
-  const stays = new Map(floors.flatMap((floor) => {
-    const onOne = lainOn(others.filter((node) => floor.includes(node.layerId)), count, roomsOf)
-    return floor.map((id) => [id, onOne] as const)
-  }))
+  /** By each layer: whether a room lies on one that `takenBy` says a shape in the way there takes. */
+  const inTheWay = (takenBy?: (node: NodeItem) => Rect2[]): Map<ID, (asked: Rect2) => boolean> =>
+    new Map(floors.flatMap((floor) => {
+      const onOne = lainOn(others.filter((node) => floor.includes(node.layerId)), count, takenBy)
+      return floor.map((id) => [id, onOne] as const)
+    }))
+  const stays = inTheWay(roomsOf)
+  const outlines = inTheWay()
   const zoneOf = zoneFinder(content, count)
   // The names are measured once: a step moves their rooms as far as the block.
   const taken = moving.flatMap((id) => roomsOf(copy.nodes[id]).map((room) => ({ stay: stays.get(copy.nodes[id].layerId), room })))
@@ -313,11 +375,14 @@ export function placeShapes(content: DiagramContent, asked: ShapesAsked, leftToF
     const kept = orderKept(middles(moving.map((id) => copy.nodes[id])), middles(others))
     const apart = new Set(zoneWas.values()).size > 1
     // Shapes of several zones have a place as one block only by luck: it is not looked for further than across the flow.
-    const lists = placesFor(asked.direction, grid, apart ? () => false : kept)
+    const { inOrder, past, pastOtherWays } = placesFor(asked.direction, grid, apart ? () => false : kept)
     const at = ({ axis, by }: Aside, { x, z }: Vec2): Vec2 => (axis === 'x' ? { x: x + by, z } : { x, z: z + by })
-    const fits = (aside: Aside): boolean => {
+    const moved = (room: Rect2, aside: Aside): Rect2 => {
       const { x: dx, z: dz } = at(aside, { x: 0, z: 0 })
-      if (taken.some(({ stay, room }) => stay?.({ minX: room.minX + dx, maxX: room.maxX + dx, minZ: room.minZ + dz, maxZ: room.maxZ + dz }))) return false
+      return { minX: room.minX + dx, maxX: room.maxX + dx, minZ: room.minZ + dz, maxZ: room.maxZ + dz }
+    }
+    const fits = (aside: Aside): boolean => {
+      if (taken.some(({ stay, room }) => stay?.(moved(room, aside)))) return false
       return moving.every((id) => (zoneOf({ ...copy.nodes[id], position: at(aside, copy.nodes[id].position) })?.id ?? null) === zoneWas.get(id))
     }
     // The connectors from the block to the shapes that stay: how far each reaches, end to end.
@@ -326,17 +391,53 @@ export function placeShapes(content: DiagramContent, asked: ShapesAsked, leftToF
       return among.has(own) && !among.has(other) && content.nodes[other] ? [{ own: copy.nodes[own].position, other: content.nodes[other].position }] : []
     })
     const reach = (aside: Aside): number => out.reduce((sum, { own, other }) => sum + Math.hypot(at(aside, own).x - other.x, at(aside, own).z - other.z), 0)
-    for (const ways of lists) {
-      const found = ways.flatMap((way) => way.find(fits) ?? [])
-      if (!found.length) continue
-      const best = found.reduce((least, aside) => (reach(aside) < reach(least) ? aside : least))
+    const usual = Math.max(asked.nodeGap ?? USUAL_GAPS.node, LEAST_GAP)
+    const gaps = [...new Set([usual, LEAST_GAP, ...CLOSER_GAPS])]
+    const own = moving.map((id) => ({ id, outline: footprintBounds(copy.nodes[id]), others: outlines.get(copy.nodes[id].layerId) }))
+    // The outlines that stay are kept `SLACK` smaller on every side (`face`).
+    const keeps = (aside: Aside, gap: number): boolean => gap === 0 || !own.some(({ outline, others: lies }) => lies?.(shrink(moved(outline, aside), -(gap + SLACK))))
+    /** The widest of the gaps that the block keeps in a place; null where it has no room there. Every place is looked at once. */
+    const gapIn = new Map<Aside, number | null>()
+    const gapAt = (aside: Aside): number | null => {
+      let gap = gapIn.get(aside)
+      if (gap === undefined) gapIn.set(aside, (gap = fits(aside) ? (gaps.find((one) => keeps(aside, one)) ?? 0) : null))
+      return gap
+    }
+    /** The best place of the first list that has one, with the first of the gaps that is to be had there. */
+    const placeIn = (lists: Aside[][][], ...least: number[]): Aside | undefined => {
+      for (const ways of lists) {
+        for (const gap of least) {
+          const found = ways.flatMap((way) => way.find((aside) => (gapAt(aside) ?? -1) >= gap) ?? [])
+          if (found.length) return found.reduce((best, aside) => (reach(aside) < reach(best) ? aside : best))
+        }
+      }
+      return undefined
+    }
+    // Shapes that stand arranged already stay, with room round them or where no place has more: the usual gap is for a
+    // block that is set down anew.
+    const [[[laid]]] = inOrder
+    const stands = moving.every((id) => copy.nodes[id].position.x === content.nodes[id].position.x && copy.nodes[id].position.z === content.nodes[id].position.z)
+    // A block that stands close to others and has no room on its own side of the drawing goes past others any way.
+    const elsewhere = (): Aside | undefined => (stands && !apart ? placeIn(pastOtherWays, usual, LEAST_GAP) : undefined)
+    const has = stands ? (gapAt(laid) ?? -1) : -1
+    const roomy = has >= LEAST_GAP ? laid : (placeIn([...inOrder, ...past], usual, LEAST_GAP) ?? elsewhere())
+    const closer = (): Aside | undefined => CLOSER_GAPS.filter((gap) => gap > has).reduce<Aside | undefined>((found, gap) => found ?? placeIn([...inOrder, ...past], gap), undefined)
+    const best = roomy ?? closer() ?? (has < 0 ? undefined : laid)
+    if (best) {
       const nodes: Record<ID, NodeItem> = {}
       for (const id of moving) {
         const position = at(best, copy.nodes[id].position)
         const was = content.nodes[id].position
         if (was.x !== position.x || was.z !== position.z) nodes[id] = { ...copy.nodes[id], position }
       }
-      return { nodes, stayed }
+      if (roomy) return { nodes, stayed }
+      const placed = own.map(({ id, outline }) => ({ id, layerId: copy.nodes[id].layerId, outline: moved(outline, best) }))
+      const placing: ShapesPlaced = { nodes, stayed, close: closestOf(placed, others, floors, count) }
+      if (Object.keys(nodes).length === 0) return placing
+      // From there other places are in reach. They are looked at now: the same arrangement asked for once more then moves nothing.
+      const once = { ...content, nodes: { ...content.nodes, ...nodes } }
+      const further = placeShapes(once, asked, leftToFix, workAtMost - spent, told)
+      return further.noRoom || further.tooLong ? placing : { ...further, nodes: { ...nodes, ...further.nodes } }
     }
     return { nodes: {}, stayed, noRoom: { shapes: moving.length, apart } }
   } catch (error) {
