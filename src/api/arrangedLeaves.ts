@@ -3,8 +3,7 @@ import { openLaidApart } from '../model/layersApart'
 import { isLoop } from '../model/loopLogic'
 import { ownCopy } from '../model/ownCopy'
 import type { AnchorSide, ArchDocument, DiagramContent, EdgeItem, ID, NodeItem } from '../model/types'
-import { arrangingCures, checkContent, checkWork, ROUTE_WORK, SIDE_STEP_WORK } from './check'
-import { STEPS_OF_A_SEARCH_STEP } from './checkBound'
+import { arrangingCures, checkContent, ROUTE_WORK } from './check'
 import type { CheckSteps } from './checkBound'
 import { countCrossings, cutsBetween, drawnConnectors, planLegs } from './connectorCrossings'
 import { costOfMet, leastWorkOf, metIn, planTidy, sameRoute, TIDY_WEIGHTS, TIDY_WORK_AT_MOST, tidied, writeRoute } from './connectorTidy'
@@ -17,6 +16,7 @@ import type { CuresOfLayout } from './layoutCures'
 import { ORDERS_WORK_AT_MOST } from './layoutOrders'
 import type { Finished, OrdersAsked } from './layoutOrders'
 import type { Count } from './layoutShapes'
+import { labelsWork, lookWork, workOfSteps } from './lookWork'
 import { chooseSides } from './reroute'
 
 /** What was worked out for one arrangement: a layout comes back to the same one more than once. */
@@ -137,6 +137,12 @@ const MANY_CONNECTORS = 60
 
 const hasMany = ({ edges }: Pick<DiagramContent, 'edges'>): boolean => Object.keys(edges).length > MANY_CONNECTORS
 
+/**
+ * Whether the labels of a diagram are so long that measuring them for two arrangements beside each other, their sides and
+ * then their check, is all that the tries of one layout may do: no other order is tried then, and no connector tidied.
+ */
+const longLabelled = (content: Pick<DiagramContent, 'nodes' | 'edges'>): boolean => 4 * labelsWork(content) > ORDERS_WORK_AT_MOST
+
 /** What laying one shape out counts as beside a straight count, in the unit of `checkWork`: a try that works out no route is told by it. */
 const WORK_OF_A_SHAPE_LAID = 10
 
@@ -209,9 +215,6 @@ function turnConnectors(content: Pick<DiagramContent, 'edges'>, operations: read
   }
 }
 
-/** What a step of the check counts as in the unit of `checkWork`. */
-const WORK_OF_A_STEP = SIDE_STEP_WORK / STEPS_OF_A_SEARCH_STEP
-
 /** The connectors of an arrangement as a layout ends with them. */
 export interface ConnectorsFinished {
   /** Those that were given sides, before the cures. */
@@ -273,7 +276,7 @@ function clearestWay(view: ArchDocument, stands: Led, loops: Led['edges'], moved
   const drawn = drawnConnectors(view)
   const touched = connectorsOf(drawn, movedIds)
   const many = hasMany(view)
-  if (leastWorkOf(drawn.length, 2) >= left) return stands
+  if (leastWorkOf(drawn.length, 2) >= left || longLabelled(view)) return stands
   let best = stands
   /** Takes a way where it is the clearest so far, and says whether it is. */
   const take = (edges: Led['edges']): boolean => {
@@ -342,7 +345,7 @@ export function finishConnectors(
     for (const [id, edge] of Object.entries(edges)) writeRoute(turned.edges[id], edge)
     const count = fixingSteps()
     const cures = curesIn(turned, checkContent(doc, turned, diagramId), count)
-    tidy.told?.(checkWork(content) + count.taken * WORK_OF_A_STEP + 2 * Object.keys(content.edges).length * ROUTE_WORK)
+    tidy.told?.(lookWork(content) + workOfSteps(count.taken) + 2 * Object.keys(content.edges).length * ROUTE_WORK)
     return ledBy(edges, turned, cures)
   }
   const way = known?.led ? (Object.keys(known.led).length > 0 ? led(known.led) : stands) : clearestWay(viewOf(doc, content), stands, loops, movedIds, led, tidy)
@@ -359,10 +362,10 @@ export function finishConnectors(
 /** What an arrangement of a diagram of `doc` leaves once its connectors are finished (`finishConnectors`), in place. The cures go as far as those of a layout alone in its batch. Null of many connectors: the bound has room for one finish, and that is the layout's own. */
 function finishedIn(doc: ArchDocument, diagramId: ID | null, content: DiagramContent, moved: readonly ID[], arranged: ReadonlySet<ID>, told: Count, tidy: TidyAsked, kept?: ArrangementsKept): Finished | null {
   if (hasMany(content)) return null
-  told(checkWork(content))
+  told(lookWork(content))
   const steps = fixingSteps()
   const { cures, crossings } = finishConnectors(doc, content, diagramId, moved, arranged, { steps, sides: { told, workAtMost: ORDERS_WORK_AT_MOST, kept }, tidy })
-  told(steps.taken * WORK_OF_A_STEP + Object.keys(content.edges).length * ROUTE_WORK)
+  told(workOfSteps(steps.taken) + Object.keys(content.edges).length * ROUTE_WORK)
   return crossings === null ? null : { crossings, toFix: toFixIn(cures) }
 }
 
@@ -379,12 +382,16 @@ export function ordersIn(doc: ArchDocument, diagramId: ID | null, workAtMost = O
     left -= units
     told?.(units)
   }
+  // The diagram that is open stands in the document itself.
+  const content = diagramId === null || diagramId === doc.openDiagramId ? doc : doc.diagrams![diagramId]
   return {
-    workAtMost: Math.min(workAtMost, ORDERS_WORK_AT_MOST),
+    workAtMost: longLabelled(content) ? 0 : Math.min(workAtMost, ORDERS_WORK_AT_MOST),
     routeWork: ROUTE_WORK,
     told: hears,
     goesOn: hasMany,
     crossings: (arranged, moved, count) => {
+      // Each arrangement is laid on a copy, and the labels of a copy are measured anew.
+      count(labelsWork(arranged))
       if (hasMany(arranged)) return straightCrossings(doc, arranged, count)
       const { notLookedAt } = giveSidesAgain(doc, arranged, moved, { told: count, workAtMost: ORDERS_WORK_AT_MOST, kept })
       // Some connectors have no sides chosen: what is drawn in the end would be another picture.
@@ -394,7 +401,7 @@ export function ordersIn(doc: ArchDocument, diagramId: ID | null, workAtMost = O
     },
     toFix: (arranged, count) => {
       if (hasMany(arranged)) return 0
-      count(checkWork(arranged))
+      count(lookWork(arranged))
       return leftIn(doc, arranged, diagramId).findings.length
     },
     ...(cured && { finished: (content, moved, arranged) => finishedIn(doc, diagramId, content, moved, arranged, hears, { workAtMost: left, told: hears }, kept) }),

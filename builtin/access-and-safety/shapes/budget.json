@@ -6,7 +6,7 @@
   "glyph": "scale",
   "style": { "fill": "#ffd23f" },
   "size": { "width": 130, "depth": 70, "height": 36 },
-  "words": "cost tokens money",
+  "words": "cost tokens money spend",
   "run": { "role": "none", "budget": 500 },
   "order": 1880
 }

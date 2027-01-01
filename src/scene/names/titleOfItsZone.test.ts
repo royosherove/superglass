@@ -172,6 +172,18 @@ describe('the title of a zone out of its corner', () => {
     expect(laid(among([near]), [{ ...NAME, shape: near.box, width: 16 }, TITLE]).get('floor')?.box).toEqual(inCorner)
   })
 
+  it('takes no room that the name of a shape wants, though it comes before it in the order', () => {
+    const shelf = box(over.x + over.width + 16, over.y - 2, 20, 20)
+    const name: NameAsk = { id: 'shelf', width: 50, height: 16, lies: 'under', shape: shelf }
+    // To its left is the one place of that name.
+    const others = namePlaces(name).filter(({ place: of }) => of !== 'left').map(({ box: at }) => at)
+    const on = among([OVEN, solid('shelf', shelf)], [], { before: others })
+    expect(laid(on).get('floor')?.box).toEqual(over)
+    const names = laid(on, [TITLE, name])
+    expect([names.get('shelf')?.place, names.has('floor')]).toEqual(['left', true])
+    expect(boxesMeet(names.get('floor')!.box, names.get('shelf')!.box)).toBe(false)
+  })
+
   it('keeps clear of the title of another zone beside it', () => {
     const yard = box(over.x + over.width + 2, over.y - 10, 90, 60)
     const YARD: NameAsk = { id: 'yard', width: 50, height: 16, lies: 'corner', shape: yard, corners: cornersOf(yard) }
@@ -215,6 +227,15 @@ describe('the title of a zone that no place takes by every rule', () => {
     expect(on(0)?.place).toBe('above')
     expect(on(TITLE_ON_SHEET)?.place).toBe('above')
     expect(on(TITLE_ON_SHEET * 2)).toBeUndefined()
+  })
+
+  it('lies on a shape of its zone only where no other place is free, one right beside such a shape too', () => {
+    // A tray lies on the nearest of its places, and a rail runs over the whole row of them.
+    const tray = solid('tray', box(OVER.x + 10, OVER.y + 8, 20, 30))
+    const rail = solid('rail', box(OVER.x - 4, OVER.y - 13, 200, 10))
+    const on = (wide: number) => laid(among([OVEN, tray, rail], ['oven', 'tray', 'rail'], { before: [box(0, 0, OVER.x - 4, 800), box(OVER.x + wide, 0, 1000, 800), box(0, 300, 1000, 500), box(0, 0, 1000, OVER.y - 14)] })).get('floor')!
+    expect(boxesMeet(on(170).box, tray.box)).toBe(false)
+    expect(boxesMeet(on(TITLE.width + 4).box, tray.box)).toBe(true)
   })
 
   it('stands close to the name of a shape outside its zone, and never on it', () => {

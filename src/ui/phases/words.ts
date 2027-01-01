@@ -169,7 +169,7 @@ const MOVED_NAME_ROOM = 31
 export function nameInRoom(name: string, most = NAME_ROOM_IN_SENTENCE): string {
   for (let room = most; ; room -= 1) {
     const cut = shortName(name, room)
-    const said = nameInMarks(cut)
+    const said = nameInMarksWhole(cut)
     if (room === 1 || said.length - '“”'.length <= Math.max(most, cut.length)) return said
   }
 }

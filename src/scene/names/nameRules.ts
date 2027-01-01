@@ -802,6 +802,13 @@ export interface NameStage {
    */
   rooms?: ReadonlyArray<Box & { shape: ID }>
   /**
+   * The boxes of `before` that lie over the drawing for a while or in a corner of it: the bar of a reader that comes
+   * with the pointer, and the cube. Every name looks for a place clear of them first, and is laid out as if nothing
+   * were ever under one. Those that found none then have a last turn with these boxes open to them, so no name that
+   * stands clear gives way to one that does not. A name keeps its place under one while the view turns.
+   */
+  avoided?: readonly Box[]
+  /**
    * The bar over a selection, where it is one of `before`, with the selected shapes: THEIR names are laid out
    * WITHOUT it. The bar keeps off the name of what is selected (the stage's room, src/stageRoom); a name that
    * answered the bar moved its shape's marker, and the marker the bar, without end.
@@ -1128,10 +1135,21 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
   const underAt = (ask: NameAsk, place: NamePlace, under: readonly Box[]): readonly Box[] => (place === 'by-sign' ? [...withOwnNotes(ask.id, under), roomOf(ask.id)!] : withOwnNotes(ask.id, under))
   /** The bar over its own selection, for the name of a selected shape: the one box of `before` that name is laid out without. */
   const ownBarOf = (id: ID | undefined): Box | null => (id !== undefined && stage.ownBar?.over.has(id) ? stage.ownBar.box : null)
+  const avoided = stage.avoided ?? NO_ROOMS
+  /** The boxes to avoid are open to a name. */
+  let opened = false
+  /** The answer with the boxes to avoid open. */
+  const withOpened = <Answer>(turn: () => Answer): Answer => {
+    const was = opened
+    opened = true
+    const answer = turn()
+    opened = was
+    return answer
+  }
   /** Rows 1 to 4: what no name lies on. `id`: the name in hand that asks, which its own selection's bar does not send away. */
   const onFixed = (box: Box, id?: ID, under: readonly Box[] = NO_ROOMS): boolean => {
     const own = ownBarOf(id)
-    for (const other of stage.before) if (other !== own && !under.includes(other) && boxesMeet(box, other, air)) return true
+    for (const other of stage.before) if (other !== own && !under.includes(other) && !(opened && avoided.includes(other)) && boxesMeet(box, other, air)) return true
     for (const sign of stage.signs) {
       if (boxMeetsDisc(box, sign.x, sign.y, sign.reach, air)) return true
       if (sign.text && boxesMeet(box, sign.text, air)) return true
@@ -1268,6 +1286,7 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
    * that is seen from its end the next one's always is.
    */
   const besideIts = (ask: NameAsk, place: NamePlace, box: Box): boolean => (inDepth || ask.behind === true) && (place === 'right' || place === 'left') && offOthers(ask, box)
+  const isTitle = (ask: NameAsk): boolean => ask.lies === 'corner'
   /** The turn of the titles that found no place in their own, after every name. */
   let last = false
   /** Of those, the turn of the ones that found none there either: nearer to a shape that has its own name beside it, and nearer to their zone still. */
@@ -1291,6 +1310,8 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
   /** The shapes whose bodies are so near to a title. A list of its own, for `inZone` asks for other shapes in between. */
   const bodiesAt = (box: Box, apart: (shape: ID) => number): NameStage['shapes'] =>
     cells.near(grown(box, TITLE_AS_NAME)).filter((shape) => shape.body !== undefined && boxMeetsQuad(box, outlineOf(shape), apart(shape.id)))
+  /** Whether a title at a place lies on a shape of its own zone, in the 3D view: that place is taken while any other is free. */
+  const onItsShapes = (ask: NameAsk, box: Box): boolean => inDepth && isTitle(ask) && bodiesAt(box, () => 0).some((shape) => inZone(shape, ask.id))
   /** The shapes beside a title that have a name and are drawn without it: the title is read as the name of one. */
   const unnamedAt = (ask: NameAsk, box: Box): NameAsk[] =>
     bodiesAt(box, () => TITLE_AS_NAME).flatMap(({ id }) => {
@@ -1536,7 +1557,7 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
     const stacked = !!ask.line && entry.place === 'under'
     air = 0
     const hung = stacked ? lineUnder(ask, entry.box) : null
-    const free = inside(entry.box) && onBodyOf(ask, entry.box) === null && !underFloor(ask, entry.box) && !onFixed(entry.box, undefined, withOwnNotes(ask.id, signRooms)) && !onTagsThatStand(ask.id, entry.box) && !onNameThatStays(ask, entry.box) && !onNames(entry.box, ask.id) && !onLines(entry.box, ask.id, !stacked) && (!stacked || hung !== null)
+    const free = inside(entry.box) && onBodyOf(ask, entry.box) === null && !underFloor(ask, entry.box) && !onFixed(entry.box, undefined, withOwnNotes(ask.id, [...signRooms, ...avoided])) && !onTagsThatStand(ask.id, entry.box) && !onNameThatStays(ask, entry.box) && !onNames(entry.box, ask.id) && !onLines(entry.box, ask.id, !stacked) && (!stacked || hung !== null)
     air = NAME_AIR
     if (!free) return false
     put(ask, entry.place, entry.box, false, hung, false, out)
@@ -1550,13 +1571,15 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
    * pointing at a shape moves no name.
    */
   const holds = (ask: NameAsk, place: NamePlace, out = 0): boolean => (opts.moving === true || opts.goHome === true) && place === ask.was && out === (ask.wasOut ?? 0)
+  /** Whether a place is free for a name in hand; where it holds the place, under a box to avoid too. */
+  const freeAsHeld = (ask: NameAsk, place: NamePlace, out: number | undefined, free: () => boolean): boolean => (holds(ask, place, out) ? withOpened(free) : free())
   /** A name in hand at one of its places: at one on no other shape, else at any. False where none is free. `under`: the signs' rooms it may lie under. */
   const atItsPlace = (ask: NameAsk, clearOfLines: boolean, own: boolean, under: readonly Box[] = NO_ROOMS): boolean => atOneOf(ask, clearOfLines, own, under, true) || atOneOf(ask, clearOfLines, own, under, false)
   /** `apart`: at none that lies on another shape, but for the one it holds. */
   const atOneOf = (ask: NameAsk, clearOfLines: boolean, own: boolean, under: readonly Box[], apart: boolean): boolean => {
     for (const { place, box, out } of placesOf(ask)) {
       if (apart && !holds(ask, place, out) && !offOthers(ask, box)) continue
-      if (barredAt(ask, place) || !freeInHand(ask, box, own && !besideIts(ask, place, box), underAt(ask, place, under)) || (own && awayFromZone(ask, place, box, out)) || (place === 'by-sign' && onStanding(box, ask.id))) continue
+      if (barredAt(ask, place) || !freeAsHeld(ask, place, out, () => freeInHand(ask, box, own && !besideIts(ask, place, box), underAt(ask, place, under))) || (own && awayFromZone(ask, place, box, out)) || (place === 'by-sign' && onStanding(box, ask.id))) continue
       const stacked = ask.line && place === 'under'
       if (clearOfLines && onLines(box, ask.id, !stacked)) continue
       const hung = stacked ? lineUnder(ask, box) : null
@@ -1620,7 +1643,7 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
     const takes = (side: { place: NamePlace; box: Box }, out: number): boolean => {
       const box = pushedOut(side, out)
       if (secondLine(box, ask.id)) ended.add(side.place)
-      if (ended.has(side.place) || barredAt(ask, side.place, out) || !freeFurtherOut(ask, box, clearOfLines, own)) return false
+      if (ended.has(side.place) || barredAt(ask, side.place, out) || !freeAsHeld(ask, side.place, out, () => freeFurtherOut(ask, box, clearOfLines, own))) return false
       return settles(ask, box, () => put(ask, side.place, box, true, null, false, out), holds(ask, side.place, out))
     }
     // While the camera moves a name keeps its side, as far out as that has to go: what it stands clear of
@@ -1638,7 +1661,7 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
     if (ask.lies !== 'corner' || !inDepth) return false
     const places = placesRound(ask).filter(({ out }) => only === undefined || out === only)
     return places.some(({ place, box, out }) => {
-      if (!coversNone(ask, place, box, out) || atStranger(ask, box) || awayFromZone(ask, place, box, out) || (onlyAsTitle && (out > ROUND_NEAR || readsAsOther(ask, place, box, out)))) return false
+      if (!coversNone(ask, place, box, out) || onItsShapes(ask, box) || atStranger(ask, box) || awayFromZone(ask, place, box, out) || (onlyAsTitle && (out > ROUND_NEAR || readsAsOther(ask, place, box, out)))) return false
       return settles(ask, box, () => put(ask, place, box, false, null, false, out))
     })
   }
@@ -1674,7 +1697,7 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
     const over = away ? onOtherSheet(ask, box, ON_TITLE) : 0
     if (over > TITLE_ON_SHEET) return Number.POSITIVE_INFINITY
     const strange = [strangersNear(ask, box, () => TITLE_OFF), away && atName(ask, place, box, false, out)].filter(Boolean).length
-    return over * 4 + strange + (readsAsOther(ask, place, box, out) ? 0.5 : 0) - (standsThere(ask, at) ? 1 : 0)
+    return over * 4 + strange + (readsAsOther(ask, place, box, out) ? 0.5 : 0) + (onItsShapes(ask, box) ? 1 : 0) - (standsThere(ask, at) ? 1 : 0)
   }
   /**
    * The title of a zone beside a shape that is drawn without its own name makes room for that name, and stands elsewhere at
@@ -1691,6 +1714,39 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
     asNoName = false
     if (stands) return
     for (const { id } of named) takeOff(names.get(id)!)
+    put(ask, stood.place, stood.box, false, null, false, stood.out)
+    why.delete(ask.id)
+  }
+  /**
+   * The name of a shape that found no place looks once more as the titles stand: it takes one that a title has left since,
+   * or the room of a title out of its corner. That title then goes elsewhere at its zone. With no other place a title that
+   * comes in this drawing is left out, and one that stood there stays.
+   */
+  const beforeTitles = (ask: NameAsk): boolean => {
+    if (ordinaryShown() >= most) return false
+    if (finds(ask)) return true
+    const places = namePlaces(ask)
+    return zones.some((title) => {
+      const stood = names.get(title.id)
+      if (!stood || stood.hand || !outOfCorner(title, stood.place) || !mayMove(title) || !places.some(({ box }) => boxesMeet(box, stood.box, air))) return false
+      takeOff(stood)
+      if (finds(ask)) {
+        if (finds(title) || roundIts(title) || leastAmiss(title) || !title.was) return true
+        takeOff(names.get(ask.id)!)
+      }
+      put(title, stood.place, stood.box, false, null, false, stood.out)
+      why.delete(title.id)
+      return false
+    })
+  }
+  /** A title that stands on a shape of its zone goes beside it, where a place there is free. */
+  const offItsShapes = (ask: NameAsk, stood: NamePut): void => {
+    takeOff(stood)
+    if (roundIts(ask) || leastAmiss(ask)) {
+      const stands = names.get(ask.id)!
+      if (!onItsShapes(ask, stands.box)) return
+      takeOff(stands)
+    }
     put(ask, stood.place, stood.box, false, null, false, stood.out)
     why.delete(ask.id)
   }
@@ -1748,13 +1804,15 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
    * (a name over the pile at its own door is better than one across a neighbour's picture); then the same two
    * without its own shape. Before it goes further out it takes the place it would have with no breakpoint's
    * sign, the sign drawn over that part of it: a sign pushes no name out. Where only the words of connectors lie on
-   * those nearest its own shape it stands where it covers least of them. False where it has no place.
+   * those nearest its own shape it stands where it covers least of them. With none of all these clear of the boxes to
+   * avoid it takes the first under one. False where it has no place.
    */
   const atOrOut = (ask: NameAsk, clearOfLines: boolean, own: boolean): boolean =>
     atItsPlace(ask, clearOfLines, own) || (signRooms.length > 0 && atItsPlace(ask, clearOfLines, own, signRooms)) || furtherOut(ask, clearOfLines, own)
   const inHand = (ask: NameAsk, clearOfLines: boolean): boolean => {
     offWords.delete(ask.id)
-    return [true, false].some((own) => atOrOut(ask, clearOfLines, own) || onLeastWords(ask, () => atOrOut(ask, clearOfLines, own)))
+    const stands = (): boolean => [true, false].some((own) => atOrOut(ask, clearOfLines, own) || onLeastWords(ask, () => atOrOut(ask, clearOfLines, own)))
+    return stands() || (avoided.length > 0 && withOpened(stands))
   }
   /**
    * How much a name at a place lies on what stands before it, in square pixels, measured with the air it should
@@ -1974,33 +2032,39 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
   // hand, then where it stands, then by the order.
   if (opts.moving || opts.phase === 'first') return layout
   const onTwo = asks.filter((ask) => mine(ask) && ask.onTwoLines).map(askedOnTwoLines)
+  const comesOnTwo = (two: NameAsk): void => {
+    if (!waits(two)) return
+    const onOne = why.get(two.id)
+    if (!finds(two) && onOne !== undefined) why.set(two.id, `${onOne}; on two lines: ${why.get(two.id)}`)
+  }
   const waits = (two: NameAsk): boolean => !names.has(two.id) && ordinaryShown() < most
   for (const two of onTwo) if (waits(two) && homeOf(two)) ordinary(two, [homeOf(two)])
   for (const two of onTwo) if (waits(two) && two.was) ordinary(two, [two.was])
   // A name that has lost the place it had on two lines is asked on one line now, as a name that comes.
   for (const ask of asks) if (mine(ask) && keepsTwoLines(ask)) comes(ask)
-  for (const two of onTwo) {
-    if (!waits(two)) continue
-    const onOne = why.get(two.id)
-    if (!finds(two) && onOne !== undefined) why.set(two.id, `${onOne}; on two lines: ${why.get(two.id)}`)
-  }
-  // The titles that found none of their places take what room is left round their zones, once every name
-  // has had its turn: a title takes no place that the name of a shape would have.
-  if (inDepth) {
-    const left = (titles: readonly NameAsk[], stands: (ask: NameAsk) => boolean): NameAsk[] => titles.filter((ask) => ordinaryShown() >= most || !stands(ask))
+  for (const two of onTwo) comesOnTwo(two)
+  const left = (titles: readonly NameAsk[], stands: (ask: NameAsk) => boolean): NameAsk[] => titles.filter((ask) => ordinaryShown() >= most || !stands(ask))
+  /** The titles without a place, each in the rule of its turn: at its places, round its zone, and last at the place that is the least amiss. */
+  const goRound = (): void => {
     last = true
-    // A name that came after such a title may stand beside it: the title then looks again.
-    for (const ask of asks) {
-      const stands = ask.lies === 'corner' && !ask.hand ? names.get(ask.id) : undefined
-      if (stands && awayFromZone(ask, stands.place, stands.box, stands.out)) takeOff(stands)
-    }
-    let round = left(asks.filter((ask) => ask.lies === 'corner' && mine(ask)), finds).slice(0, ROUND_TITLES)
+    let round = left(asks.filter((ask) => isTitle(ask) && mine(ask)), finds).slice(0, ROUND_TITLES)
     round = left(round, (ask) => roundIts(ask))
     closer = true
     round = left(round, (ask) => roundIts(ask))
     closer = false
     round = left(round, (ask) => leastAmiss(ask))
-    left(round, inPlaceOfTitle)
+    // A title that stands clear of the boxes to avoid makes room for none that stands under one.
+    if (!opened) left(round, inPlaceOfTitle)
+  }
+  // The titles that found none of their places take what room is left round their zones, once every name
+  // has had its turn: a title takes no place that the name of a shape would have.
+  if (inDepth) {
+    // A name that came after such a title may stand beside it: the title then looks again.
+    for (const ask of asks) {
+      const stands = ask.lies === 'corner' && !ask.hand ? names.get(ask.id) : undefined
+      if (stands && awayFromZone(ask, stands.place, stands.box, stands.out)) takeOff(stands)
+    }
+    goRound()
     // A title that would be read as something else goes where it is read as the title of its zone, if such a place is free
     // once every name has its own, and else stays. The place is chosen as the view comes to rest, and kept.
     const looking = opts.still ? [] : asks.filter((ask) => {
@@ -2017,10 +2081,22 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
     onlyAsTitle = false
     for (const ask of zones) {
       const stands = ask.hand || !mayMove(ask) ? undefined : names.get(ask.id)
+      if (stands && onItsShapes(ask, stands.box)) offItsShapes(ask, stands)
+    }
+    for (const ask of zones) {
+      const stands = ask.hand || !mayMove(ask) ? undefined : names.get(ask.id)
       if (stands && outOfCorner(ask, stands.place)) notAsName(ask, stands)
     }
-    last = false
+    if (zones.length > 0) for (const ask of asks) if (mine(ask) && !isTitle(ask)) beforeTitles(ask)
   }
+  // The names that have no place clear of the boxes to avoid, once every other has its own: those of shapes before the titles of zones.
+  if (avoided.length > 0)
+    withOpened(() => {
+      for (const ask of asks) if (mine(ask) && !isTitle(ask)) comes(ask)
+      for (const two of onTwo) comesOnTwo(two)
+      if (inDepth) goRound()
+      else for (const ask of asks) if (mine(ask)) comes(ask)
+    })
   return layout
 }
 

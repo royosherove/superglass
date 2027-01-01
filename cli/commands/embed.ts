@@ -6,6 +6,7 @@ import { BLOCK_CONTRACT, VIEWER_ADDRESS, VIEWER_FILE, VIEWER_IS_PUBLISHED } from
 import { BLOCK_BOUND } from '../../src/embed/block/blockForm'
 import { BLOCK_OPTIONS } from '../../src/embed/block/blockOptions'
 import type { BlockOption, BlockOptions } from '../../src/embed/block/blockOptions'
+import { AS_WIDE_AS_THE_SCREEN } from '../../src/embed/block/blockPage'
 import { lettersOfText } from '../../src/look/brandFiles'
 import { brandFontFiles } from '../brandFontFiles'
 import { fontOfBlockSaid, notYetSaid } from '../../src/embed/block/blockSaid'
@@ -87,9 +88,9 @@ function optionsTyped(args: Parsed): BlockOptions {
   return set
 }
 
-/** One small page that holds a block: its title, which is the name of the drawing where none is given, then the block. Plain ASCII whole. */
+/** One small page that holds a block, as wide as the screen that shows it: its title, which is the name of the drawing where none is given, then the block. Plain ASCII whole. */
 function pageOf(name: string, block: string): string {
-  return ['<!doctype html>', '<meta charset="utf-8">', `<title>${htmlText(name === '' ? NO_NAME : name)}</title>`, block, ''].join('\n')
+  return ['<!doctype html>', '<meta charset="utf-8">', AS_WIDE_AS_THE_SCREEN, `<title>${htmlText(name === '' ? NO_NAME : name)}</title>`, block, ''].join('\n')
 }
 
 /** How long a block that is refused would be: its length where it was made, or the least that it would be where it was not. */

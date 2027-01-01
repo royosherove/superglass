@@ -148,7 +148,7 @@ const moved = (typed: string, led: string, shape: string): string => `${typed}: 
 
 // A WHOLE NAME, with what led for it before, in every list.
 const WHOLE_NAMES = [
-  moved('router', c('openrouter'), 'router'),
+  moved('router', c('risk-router'), 'router'),
   moved('firewall', c('aws-firewall-manager'), 'firewall'),
   moved('server', c('mcp-server'), 'server'),
   moved('access point', c('aws-res-simple-storage-service-vpc-access-points'), 'access-point'),

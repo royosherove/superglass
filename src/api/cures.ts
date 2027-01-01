@@ -151,7 +151,8 @@ export interface CurePlan {
   operations: CureOperation[]
   /** Only where it was asked for: what slides labels apart that read as one. No finding goes with it, and it is sent behind `operations`. */
   apart?: ConnectorOperation[]
-  left: Array<{ finding: Finding; why: WhyLeft }>
+  /** `placesTried`: of a label that the bound left, where the free places along its line were tried all the same. */
+  left: Array<{ finding: Finding; why: WhyLeft; placesTried?: true }>
   before: number
   ended: boolean
   /** Where a check of the plan came to the bound: a diagram, null for the main one, in which that check had found shapes that overlap. */
@@ -271,7 +272,10 @@ export function planCures(doc: ArchDocument, asked: CuresAsked = {}): CurePlan {
   }
   const left = levels.flatMap((level) => {
     const stacked = stacksOf(level.found)
-    return level.found.map((finding) => ({ finding, why: whyLeft(level, finding, kinds, stacked) }))
+    return level.found.map((finding) => {
+      const why = whyLeft(level, finding, kinds, stacked)
+      return { finding, why, ...(why === 'bound' && finding.kind === 'label' && level.tried.likely.has(findingKey(finding)) && { placesTried: true as const }) }
+    })
   })
   return { cures, operations: cures.map((cure) => cure.operation), ...(asked.apart && { apart }), left, before, ended, ...(overlapIn !== undefined && { overlapIn }) }
 }

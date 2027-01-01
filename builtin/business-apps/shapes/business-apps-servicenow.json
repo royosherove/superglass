@@ -7,6 +7,5 @@
   "glyph": "square-check",
   "style": { "fill": "#1f6b43" },
   "words": "itsm desk",
-  "run": { "by": "system", "takes": 0.02 },
   "order": 5756
 }

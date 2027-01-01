@@ -71,6 +71,7 @@ import {
   FLOAT_GAP,
   floatingLabelWidth,
 } from '../scene/nodes/labelLayout'
+import { partsThatFit } from '../scene/nodes/labelText'
 import { STACK_STEP, stackRank } from '../scene/nodes/stacking'
 import { fitScale, fontVariant, LINE_HEIGHT, lineHeightOf, MIN_FIT } from '../scene/nodes/textFit'
 import { nameTabsOnStage } from '../scene/stage/sheets/nameTabs'
@@ -262,12 +263,14 @@ export function wrapLines(text: string, fits: (line: string) => boolean): string
   const lines: string[] = []
   for (const paragraph of text.replace(/\r\n?/g, '\n').split('\n')) {
     let line = ''
-    for (const word of paragraph.split(/[ \t]+/).filter(Boolean)) {
-      const candidate = line ? `${line} ${word}` : word
-      if (fits(candidate)) {
-        line = candidate
-        continue
-      }
+    const words = paragraph.split(/[ \t]+/).filter(Boolean)
+    const joined = words.map((word, at) => (at === 0 ? word : ` ${word}`))
+    for (let at = 0; at < words.length; at++) {
+      const more = partsThatFit(line, joined, at, fits)
+      line += joined.slice(at, at + more).join('')
+      at += more
+      if (at === words.length) break
+      const word = words[at]
       if (line) lines.push(line)
       const starts = startsOfLetters(word)
       const count = starts.length - 1

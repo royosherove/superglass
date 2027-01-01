@@ -219,7 +219,7 @@ describe('finding and placing a Code block and a Terminal', () => {
 
   it('leaves the first answer of the catalogue as it was for the words that an agent or a script asked before the two came', () => {
     expect(['code', 'terminal', 'shell', 'text', 'note', 'header', 'label', 'name', 'console', 'prompt', 'source', 'lines', 'typed', 'ground', 'first', 'space', 'kept'].map(first)).toEqual([
-      'code-push', 'terminal-agent', 'strands-shell', 'context-compaction', 'notebook', 'abstract-definition', 'triage-agent', 'domain-owner', 'agent-console', 'spec', 'source-control', 'azure-pipelines', 'programs-script', 'context-graph', 'dev-environment', 'sandbox', 'conversation',
+      'code-push', 'terminal-agent', 'strands-shell', 'sms', 'notebook', 'abstract-definition', 'triage-agent', 'domain-owner', 'agent-console', 'spec', 'source-control', 'azure-pipelines', 'programs-script', 'context-graph', 'dev-environment', 'sandbox', 'conversation',
     ])
   })
 

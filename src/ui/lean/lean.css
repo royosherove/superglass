@@ -411,10 +411,17 @@
   white-space: nowrap;
 }
 
-/* "Undo" is never cut, and it stands off the sentence's end. */
+/*
+ * The button of a saying is never cut, and it stands off the sentence's end. The plate closes round it: its edge is
+ * seen on all sides, two pixels from the button.
+ */
 .lean-said > button {
   flex: none;
-  margin-left: var(--sp-1);
+  margin: 2px calc(2px - var(--sp-2)) 2px var(--sp-1);
+}
+
+.lean-said:has(> button) {
+  height: auto;
 }
 
 /* "Said earlier" is never cut. It wears the number of what was not read, in the warning's tone where an error is among it. */

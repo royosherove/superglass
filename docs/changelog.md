@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Drawings with very long names and files with many diagrams are checked and arranged much faster: 60
+  shapes with names of 10,000 letters are laid out in about four seconds, where it took fifteen. Such a
+  drawing keeps the first order that the layout finds.
+- In 3D the name beside a bar of a Sankey makes room for the toolbar while the bar is selected, and goes
+  back to its place after that.
+- The page of one diagram that `superglass embed -o` writes is laid out as wide as the phone that shows
+  it. Before, a phone laid it out for a wide screen and made it small.
 - When a zone grows over a shape that you did not put in it, the answer names the shape and the operation
   that takes it out. A layout in the same batch sets the shape out beside the zone. Taking a zone out of
   a zone now takes along what stands in it.
@@ -10,23 +17,27 @@
   clear of other lines and arrowheads where there is room. For a connector on the edge of a shape the
   check also tries bend points and a small move of the shape, and it names only a way that brings no new
   problem.
-- In 3D more zones show their title, nearer to their own zone, and the bars of a Sankey have their
-  amounts with their names, under or after them, where there is room.
-- Under a picture with letters that are too small, one step is named for names of shapes, titles of
-  zones, names of layers and words of connectors together: a size at which all can be read, or a view
-  with its size. An export takes several shapes in one option, as in `--option "shapes=a,b"`.
+- In 3D more zones show their title, nearer to their own zone and beside its shapes, and the bars of a
+  Sankey have their amounts with their names, under or after them, where there is room.
+- Under a picture with letters that are too small, one step is named for names of shapes, titles of zones,
+  names of layers and words of connectors together: a size at which all can be read, or a view with its
+  size. The step leaves your drawing as it is wherever a larger picture is enough, and a layer is offered
+  only where there are several. An export takes several shapes in one option, as in
+  `--option "shapes=a,b"`.
 - In the list of commands a shape of your drawing is found when one letter of its name is missing,
   doubled, swapped or wrong, in words of five letters or more: `invntory` finds Inventory.
-- The online viewer that shows a diagram on your web page is up to date with this version. Pages that
-  you have already published go on working, and you change nothing in them. On those pages newer shapes
-  now show their icons, `--play auto` and `--screen` do what they say, a click anywhere on a shape that
-  holds a diagram goes inside, and in 3D some names stand in other places. A diagram with the hand-drawn
-  shapes has handwritten names. If the security policy of your page names the viewer script by its hash,
-  put in the new hash: the browser console prints it.
+- The online viewer that shows a diagram on your web page is up to date with this version. Pages that you
+  have already published go on working, and you change nothing in them. On those pages newer shapes now
+  show their icons, `--play auto` and `--screen` do what they say, a click anywhere on a shape that holds
+  a diagram goes inside, and in 3D some names stand in other places. In a diagram made for a phone or
+  computer screen the names keep clear of the bar of buttons. A low frame shows a short line on how to
+  turn the diagram, and the rest stands behind the question mark. A diagram with the hand-drawn shapes has
+  handwritten names. If the security policy of your page names the viewer script by its hash, put in the
+  new hash: the browser console prints it.
 - Connectors are easier to follow after a layout and in a file that you open. Two connectors that look
-  like one line with an arrow at each end are led apart, a connector keeps off the edge of a shape that
-  it does not join, and in an opened file the words on connectors move off the shapes. Where no free way
-  is found, the check names the connector and says what to do.
+  like one line with an arrow at each end are led apart, a connector keeps off the edge of a shape that it
+  does not join and stays off it when you tidy, and in an opened file the words on connectors move off the
+  shapes. Where no free way is found, the check names the connector and says what to do.
 - When you arrange some of the shapes, they stay near where they stood and in view, with few new
   crossings, and keep at least 24 units from the shapes that stay. Where there is no room for that, you
   are told which two shapes stand close. Where more connectors cross than before, you are told both
@@ -75,12 +86,12 @@
   flat view for a name that stands beside its shape. In 3D the name beside a bar of a Sankey keeps its
   side when you drag another bar.
 - The list of commands finds a shape in Basic by the words that the page of its pack lists, such as
-  "excel" for Spreadsheet and "payroll" for HR system. A row that has the word you typed stands above
-  rows that only have its letters: "ads" is Ads account. A shape with your word in its name stands above
-  one that only mentions it, in the Library too: "payments" is Payments and billing. More everyday words
-  find the business apps, such as "email marketing" and "procurement". The Library finds a name typed
-  with a space in it, such as "sales force". The list of commands, the Library and Find also find a name
-  of several words that is typed as one, such as "autoscaling" for AWS Auto Scaling.
+  "excel" for Spreadsheet and "payroll" for HR system. A row that has the word you typed stands above rows
+  that only have its letters: "ads" is Ads account. A shape with your word in its name stands above one
+  that only mentions it, in the Library and the catalogue search too: "payments" is Payments and billing.
+  More everyday words find the business apps, such as "email marketing" and "procurement". The Library
+  finds a name typed with a space in it, such as "sales force". The list of commands, the Library and Find
+  also find a name of several words that is typed as one, such as "autoscaling" for AWS Auto Scaling.
 - A picture in 3D places the names of its shapes for its own frame, so more of them can be read. What
   the app says about names that are hidden or too small agrees with the picture, and counts names that
   face the camera as well. Arranging some shapes puts none of them over the name of another.

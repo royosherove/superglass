@@ -392,6 +392,11 @@ name (each begins a word of its id, name or label) leads (`bedrock`, `queue`, `c
 words are, whole, its short word, its label, its name or its id, ignoring case and the words "Amazon" and "AWS":
 `s3` lists `aws-simple-storage-service` and then `storage`, `lambda` lists `aws-lambda` and then `function`. Then
 come the concepts of the catalogue that match every word, AWS's that match every word, and those that match some.
+A shape whose name has each word of the search whole comes before shapes that have a word only in their hint or inside
+another word (`payments` lists `abstract-payments-billing`, then `aws-payment-cryptography`). Where it takes the first
+place, an older shape whose everyday words or label say them goes before it (`jobs` lists `work-queue`, then
+`abstract-jobs-and-workflows`). An AWS concept named so comes before those that only have the letters (`route` lists
+`aws-route-53` before `openrouter`).
 Of the concepts of the catalogue that match equally well, one that names a product (`openclaw`, `datadog`,
 `cloudflare-workers`) comes after the general shapes, unless a word of the search is the product's own (`openclaw`,
 `workers`). A product whose whole label of several words is the search comes before a product that has one of those
@@ -401,9 +406,9 @@ its pack comes after the shapes that have the word themselves (`blocks` lists `h
 `text-blocks-title`); a shape of an older pack is still found first by the id of its pack (`part` lists
 `data-parts-record`).
 A shape that came to a built-in pack after the first set of that pack (today the pack Abstract bindings after
-its first fourteen) is the first answer only where the search is its whole name or its whole label, or says the
-folder of the pack as a word (`abstract`); for every other search it is listed behind every other shape that
-holds as many of the words.
+its first fourteen) is the first answer only where the search is its whole name or its whole label, says the
+folder of the pack as a word (`abstract`), or is whole words of its name that no other shape is called by; for every
+other search it is listed behind every other shape that holds as many of the words.
 "Amazon" and "AWS" find no AWS concept: with other words they are passed over (`aws queue` is AWS SQS first),
 and alone they find the concepts of the catalogue that are named so (`aws`: `bedrock`, `aws-context` and
 `codepipeline`, then the two whose hint says it; `amazon`, the word people learned for it, the first three). A concept of the catalogue is also found by the everyday words of its shape file, where a word of
@@ -919,7 +924,7 @@ whoever needs the findings alone.
 | `stacked` | shapes of different layers are on top of each other when the layers are overlaid (the 2D view, SVG, slides) |
 | `through` | a connector runs through a shape it is not attached to (or through the caption under one) |
 | `shared` | two connectors that share no shape run along one line, so they read as one connector |
-| `label` | a connector's label lies on a shape. Where [`fix`](#fix) knows a cure, the sentence ends in that one operation, to be copied into a file of operations: `Send { "op": "updateConnector", "connector": "e31", "labelAlong": 0.2 }: its label then stands clear.` So it does where a place along the line was tried and is free. Of such a label no `label-near` or `labels-crowded` stands beside the finding. Else, where the label's text is larger than 13 the sentence also names the property that makes it smaller: `fontSize` in the connector's `style`, else `connectorFontSize` in `setSettings`. The sentence names five shapes at the most and counts the rest, and `shapes` holds the ids of those it names |
+| `label` | a connector's label lies on a shape. Where [`fix`](#fix) knows a cure, the sentence ends in that one operation, to be copied into a file of operations: `Send { "op": "updateConnector", "connector": "e31", "labelAlong": 0.2 }: its label then stands clear.` So it does where a place along the line was tried and is free. Where no place was tried, in a large drawing or for a label that somebody placed, the sentence says so and names what to try: `No free place along its line was looked for: send { "op": "fix" }, which looks for one, or try { "op": "updateConnector", "connector": "e31", "labelAlong": 0.3 } or another number from 0 to 1, then check again.` It says that the connector is too short or hidden only where the places were tried and none is free. Of such a label no `label-near` or `labels-crowded` stands beside the finding. Else, where the label's text is larger than 13 the sentence also names the property that makes it smaller: `fontSize` in the connector's `style`, else `connectorFontSize` in `setSettings`. The sentence names five shapes at the most and counts the rest, and `shapes` holds the ids of those it names |
 | `words-over` | the labels of two connectors lie on each other in the flat view, so that neither can be read: their letters meet. `connectors` holds both. Where [`fix`](#fix) knows a cure the sentence ends in that one operation: `Send { "op": "updateConnector", "connector": "e4", "labelAlong": 0.9 }: both labels can then be read.` `fix` moves no label that somebody placed (`labelAlong`): the sentence gives the place for it all the same, and the cure has `"sure": false`. Labels that only stand close are the note `labels-crowded` |
 | `empty-zone` | a zone with no shape inside it |
 | `tight-label` | a label the app cannot fit on its shape: it wraps a name at the shape's room and shrinks its letters down to 60 per cent, and the label is still taller than the room, or a word is wider than the shape. The sentence says how much (`… it is 9 lines, 19 px taller than the shape's room`). A label the app fits is not reported |
@@ -947,9 +952,12 @@ one line, or that comes to it for 100 units or more along the line on which anot
 connectors with no shape in common that turn away from each other on one line, each to the arrowhead at its own
 shape, so that they read as one with a head at each end. `connectors` holds both, the one that arrives first, and
 `shapes` the shape where they meet, or those two shapes. The sentence ends in an `updateConnector`
-that was tried on the drawing: it leads the two apart, lays neither along the line of a third so, and leaves no more
-to fix. It ends in `Try another "fromSide" or "toSide"` where the drawing is too large to try. Of more than five in a
-diagram the last note counts the rest. Connectors that only share their last stretch are not named;
+that was tried on the drawing: it leads the two apart, lays neither along the line of a third so, and the check
+then finds nothing that it did not find before, sent with the operations of the notes above it or alone. It ends in
+`Try another "fromSide" or "toSide"` where the drawing is too large to try. A check of a file with many diagrams tries
+so many operations and no more: past that a note says to check its diagram alone. Of more than five in a diagram the
+last note counts the rest, and says which they are where none of the five has an operation. Connectors that only share
+their last stretch are not named;
 `along-edge`, a connector that runs along the edge of a shape that it does not join, so that it seems to come out of
 it: `connectors` holds the connector and `shapes` the shape. The sentence ends in an operation that was tried on the
 drawing: an `updateConnector` with another side or with bend points, or an `updateShape` that moves the shape a little
@@ -3098,7 +3106,8 @@ of the drawing, for shapes that no connector orders. Another name is refused.
 - Where connectors still cross as they are drawn, other orders are tried and the one with the fewest crossings is
   kept, if it leaves no more to fix. No shape leaves its layer, its step of the flow or its zone, and the same
   drawing always gets the same arrangement. The tries end at a fixed amount of work: a large drawing gains less,
-  and one of more than 400 connectors keeps its first order. In a drawing of more than 60 connectors the orders are
+  and one of more than 400 connectors keeps its first order. So does one whose names have more than about 200,000
+  letters together, and its connectors keep the sides that were chosen for them. In a drawing of more than 60 connectors the orders are
   compared by straight lines from shape to shape, which leaves work for many more tries. Laid out again, such a drawing stays as it stands but
   for a few, where the second layout may take another order.
 - Parts that are not connected to each other are set out separately; loose shapes go in rows.
@@ -3150,7 +3159,7 @@ of the drawing, for shapes that no connector orders. Another name is refused.
   fixed amount of work: `say` then says that the tidy ended early, and the same operation again may change
   connectors once more; where it did not end early, the same operation again changes nothing. A drawing whose
   connectors alone are more than that amount of work is answered at once: nothing changes, and `say` says that
-  the tidy ended early. It brings together no two connectors that [the check](#get-apidiagramsidcheck) then names as read for one: two that you led apart by its operation stay apart. For one connector use `updateConnector` with `fromSide`, `toSide` or `waypoints`.
+  the tidy ended early. It brings together no two connectors that [the check](#get-apidiagramsidcheck) then names as read for one: two that you led apart by its operation stay apart. A connector that you led off the edge of a shape stays off it too, unless that costs a crossing, a meeting of two connectors or the straight stretch before an arrowhead. For one connector use `updateConnector` with `fromSide`, `toSide` or `waypoints`.
 - `"connectors"` beside `"connectorsOnly": true` names the connectors to tidy, as a list of one id or more (ids
   only, no labels). They are tidied as Tidy the connectors does in the app with those connectors selected: each
   gives up its sides and its bend points and takes the best way anew, so there can be more crossings afterwards
@@ -3205,7 +3214,8 @@ of the drawing, for shapes that no connector orders. Another name is refused.
 - A tidy keeps the main line straight. A right-angled connector whose two shapes face each other with nothing in
   between runs straight, between two layers too as the flat view draws them, and an answer or a side line that comes against it goes round. All of these together may
   cost the drawing one crossing more; with `"connectorsOnly": true` and no connectors named, none more than it had.
-  One stays bent where straight it would leave more to fix, such as words with no room on the line.
+  One stays bent where straight it would leave more to fix, such as words with no room on the line, or would run along
+  the edge of another shape.
 - What is left is in `warnings`, a line that counts it and says what it needs, then one sentence each, and is counted in
   `findings`: `the arrangement leaves 1 thing that needs a shape moved (1 connector runs through a shape):`. A
   head-to-tail meeting that is left is not reported (the check lets connectors of one shape share a line).
@@ -4983,18 +4993,17 @@ the default size (about 5 px for a diagram 2,800 units wide). Three things make 
 overview that reads well at the same size; `layer` or `shapes`, which close in on a part; and a larger
 `viewport` (`{ "width": 3200, "height": 2000 }` doubles the size of everything in the picture).
 Where the words of connectors come out under 8 px high in a picture of the whole diagram or of a layer, from whatever camera it was asked, the header `X-Superglass-Said`
-says how high they are and what makes them 11 px: `The words of 9 connectors are too small to read in this
-picture (about 5 px high): { "op": "setSettings", "connectorFontSize": 31 } makes them 11 px and changes the drawing.` Where the text
-would have to grow to more than three times its size it names a larger picture instead, and past 4096 px a
-picture in parts. Where names of shapes are too small as well, one step is named for both: `The names of all 9 shapes are
+says how high they are and a larger picture that makes them 11 px, or readable where 11 px would take more than 4096 px: `The words of 9 connectors are too small to read in this
+picture (about 5 px high): a picture of 3600 x 2300 px makes them 11 px.` Only where no picture is large enough does it name the operation for a larger text: `{ "op": "setSettings", "connectorFontSize": 31 } makes them 11 px and changes the drawing: labels
+may then need more room.` Where the text would have to grow to more than three times its size it names a picture in parts instead. Where names of shapes are too small as well, one step is named for both: `The names of all 9 shapes are
 too small to read in this picture (about 6 px high), and so are the words of 8 connectors: a picture of 1700 x 1000 px makes both readable.` From a camera under 26 degrees over the ground it names a larger picture from the same camera where no shape stands before another or before
 words; else the camera `clearest` with the size that works there: `take it with the camera "clearest" at 1600 x 1000 px, where the least is hidden.` Where a picture is so small that names are under 8 px high on their plates too, flat or in 3D, one sentence counts
 the names that cannot be read, in a close-up those of its own shapes: `The names of 28 of the 30 shapes
 are too small to read in this picture (about 7 px high): a picture of 1600 x 1000 px makes them 11 px.` Where only some names
 stay small in a flat picture of the whole diagram or of a layer, the sentence counts those and names the first three: `The names of 16 of the
 120 shapes are too small to read in this picture (about 5 px high): "Stock", "Till", "Oven" and 13 more. Take the picture in
-parts ("options.shapes" or "options.layer").` A name that is drawn again beside its shape can be read and is not counted. Where every small
-name is drawn again, the sentence says how many are. In a larger 3D picture the names of shapes are said in the same way as the words of connectors, before those: `The names of 4 shapes are too small
+parts ("options.shapes" or "options.layer").` A picture that shows one layer alone is taken in parts by its shapes: `("options.shapes", some at a time)`. A name that is drawn again beside its shape can be read and is not counted. Where every small
+name is drawn again, nothing is said of names. In a larger 3D picture the names of shapes are said in the same way as the words of connectors, before those: `The names of 4 shapes are too small
 to read in this picture (about 5 px high): "Stock", "Till", "Oven" and 1 more. A picture of 3600 x 2300 px makes
 them 11 px.` That size is for the names that can be read in it. Where a shape stands before a tenth or more of the letters of
 such a name, the sentence says so, and it says so of a larger picture too: `The names of 2 shapes are partly hidden in this

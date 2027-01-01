@@ -285,7 +285,7 @@ describe('the options of a block, as flags of embed', () => {
 const elementsOf = (page: string): string[] => Array.from(new JSDOM(page).window.document.querySelectorAll('*'), (element) => element.localName)
 
 /** The elements of a page that -o writes, whatever the drawing holds. */
-const PAGE_ELEMENTS = ['html', 'head', 'meta', 'title', 'body', 'div', 'script']
+const PAGE_ELEMENTS = ['html', 'head', 'meta', 'meta', 'title', 'body', 'div', 'script']
 
 describe('embed -o', () => {
   it('writes one small page in plain ASCII: the name as its title, the block, and one script, which is the viewer', async () => {
@@ -303,6 +303,15 @@ describe('embed -o', () => {
     expect(document.querySelector('script')?.getAttribute('src')).toBe(VIEWER_ADDRESS)
     expect(held(page)).toEqual({ diagram: anew(orchard({ name })) })
     expect(page).toContain(made(orchard({ name })).block)
+  })
+
+  it('writes a page as wide as the screen that shows it, whatever screen it is made for', async () => {
+    const { folder, file } = await laid(orchard())
+    for (const asked of [[], ['--screen', 'phone']]) {
+      await line(folder, 'embed', file, '-o', 'look.html', ...asked)
+      const page = await readFile(path.join(folder, 'look.html'), 'utf8')
+      expect(new JSDOM(page).window.document.querySelector('meta[name="viewport"]')?.getAttribute('content'), asked.join(' ')).toBe('width=device-width, initial-scale=1')
+    }
   })
 
   it('gives a page a plain title where the drawing has no name', async () => {

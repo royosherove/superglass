@@ -1,5 +1,5 @@
 import { cutTo, oneLine } from '../../model/line'
-import { UNNAMED } from './blockPage'
+import { AS_WIDE_AS_THE_SCREEN, UNNAMED } from './blockPage'
 import { htmlText } from './blockText'
 
 /** What the page is called where it is given no title. */
@@ -47,7 +47,7 @@ export function pageOfMany(title: string, diagrams: readonly DiagramOnPage[], sc
     '<html lang="en">',
     '<head>',
     '<meta charset="utf-8">',
-    '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    AS_WIDE_AS_THE_SCREEN,
     `<title>${titled}</title>`,
     `<style>${STYLE}</style>`,
     '</head>',

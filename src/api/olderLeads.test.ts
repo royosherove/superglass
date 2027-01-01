@@ -59,13 +59,12 @@ const LED_BEFORE_THE_LATER_SET: readonly (readonly [typed: string, first: string
 ]
 
 /**
- * Fourteen typings that find one of the ten shapes that came later to the pack "Google Cloud services", at least one for each, with what the search
+ * Thirteen typings that find one of the ten shapes that came later to the pack "Google Cloud services", at least one for each, with what the search
  * listed first before they came and where the shape stands now: right under it, or under the shapes of a maker that are found alike.
  */
 const LED_BEFORE_THE_SECOND_SET_OF_GOOGLE_CLOUD: readonly (readonly string[])[] = [
   // A general shape or a shape of another pack, found by its name, by an everyday word or by its hint.
   ['batch', 'batch', 'azure-batch', 'gcp-batch'],
-  ['jobs', 'edelbyte-table', 'azure-batch', 'gcp-batch'],
   ['mount', 'strands-stash', 'azure-files', 'gcp-filestore'],
   ['in-memory cache', 'cache', 'azure-managed-redis', 'gcp-memorystore'],
   ['large', 'data-warehouse', 'text-blocks-title', 'gcp-bigquery', 'gcp-alloydb'],
@@ -83,14 +82,12 @@ const LED_BEFORE_THE_SECOND_SET_OF_GOOGLE_CLOUD: readonly (readonly string[])[] 
 ]
 
 /**
- * Twelve typings that find one of the seven shapes of the fourth set of the pack "Azure services", at least one for each, with what the search
+ * Ten typings that find one of the seven shapes of the fourth set of the pack "Azure services", at least one for each, with what the search
  * listed first before they came and the shape that now stands right under it.
  */
 const LED_BEFORE_THE_FOURTH_SET_OF_AZURE: readonly (readonly [typed: string, first: string, under: string])[] = [
   // A general shape or a shape of another pack, found by its name, by an everyday word or by its hint.
   ['directory', 'folder', 'azure-entra-id'],
-  ['sign-in', 'domain-owner', 'azure-entra-id'],
-  ['analytics', 'data-warehouse', 'azure-log-analytics'],
   ['agents built', 'strands-factory', 'azure-foundry'],
   ['learning', 'self-learning-loop', 'azure-machine-learning'],
   // A service of AWS.
@@ -214,7 +211,7 @@ const LED_BEFORE_CLOUD_MONITORING: readonly (readonly [typed: string, first: str
   ['metric', 'metric'],
   ['dashboard', 'dashboard'],
   ['alert', 'alarm'],
-  ['and', 'handoff'],
+  ['and', 'steering'],
   ['for', 'kiro-vscode'],
   ['everything', 'inbox'],
   ['that', 'chief-of-staff'],
@@ -295,7 +292,7 @@ const LED_BEFORE_GEMINI_PLATFORM: readonly (readonly [typed: string, first: stri
   ['google cloud g', 'gcp-cloud-run'],
   ['gcp g', 'gcp-cloud-run'],
   ['gcp v', 'gcp-cloud-vpn'],
-  ['ai', 'domain-owner'],
+  ['ai', 'agent'],
   ['ai g', 'incoming-email'],
   ['ai platform', 'edelbyte'],
   ['agent platform', 'abstract-platform-context-memory'],
@@ -311,7 +308,7 @@ const LED_BEFORE_GEMINI_PLATFORM: readonly (readonly [typed: string, first: stri
   ['gemini cli', 'gemini-cli'],
   ['claude platform', 'claude-platform'],
   ['runs', 'always-on-agent'],
-  ['and', 'handoff'],
+  ['and', 'steering'],
   ['on', 'always-on-agent'],
   ['google', 'gcp-cloud-run'],
   ['cloud', 'cloud-session'],

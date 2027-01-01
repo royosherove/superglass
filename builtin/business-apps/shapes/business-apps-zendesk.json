@@ -7,6 +7,5 @@
   "glyph": "ticket",
   "style": { "fill": "#17494d" },
   "words": "helpdesk support ticketing",
-  "run": { "by": "system", "takes": 0.02 },
   "order": 5755
 }

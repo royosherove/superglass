@@ -10,7 +10,7 @@ import { useDoc } from '../../../store/docStore'
 import { InsidePlate } from '../insidePlate'
 import { ReaderBar } from '../readerBar'
 import { takeBack, useWayInside } from '../wayInside'
-import { boxesThatStand, boxesThatStay } from './whatStands'
+import { boxesThatCome, boxesThatStand, boxesThatStay } from './whatStands'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
@@ -102,5 +102,19 @@ describe('what stands over the stage of an embedded diagram', () => {
     const plays = stayWith(<ReaderBar key="stays" stays />)
     act(() => useDoc.getState().setDocument(storeys(true)))
     expect([outside, drawn, plays, stayWith(<ReaderBar key="comes" />)]).toEqual([[], ['1', 0], ['toolbar'.length], ['group'.length]])
+  })
+
+  it('comes and goes where it is the bar that follows the pointer, with the same box while it is away; the bar of a diagram that plays by itself does not', () => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => ({ left: 0, top: 8, right: 200, bottom: 48 }) as DOMRect)
+    useDoc.getState().setDocument(storeys(true))
+    root = createRoot(document.body.appendChild(document.createElement('div')))
+    const comeWith = (bar: ReactNode) => {
+      act(() => root.render(bar))
+      return boxesThatCome(document)
+    }
+    const away = comeWith(<ReaderBar key="comes" />)
+    act(() => document.documentElement.dispatchEvent(Object.assign(new Event('pointermove', { bubbles: true }), { pointerType: 'mouse' })))
+    expect(document.querySelector<HTMLElement>('[role="toolbar"]')?.style.opacity).toBe('1')
+    expect([away, boxesThatCome(document), comeWith(<ReaderBar key="stays" stays />)]).toEqual([[{ left: 0, top: 8, right: 200, bottom: 48 }], away, []])
   })
 })

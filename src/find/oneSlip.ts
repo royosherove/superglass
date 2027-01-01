@@ -3,7 +3,7 @@
  * beside it ("balancr", "ballancer", "balamcer" and "balacner" are "balancer"). Read for the names on a drawing (./find.ts). Pure, no state.
  */
 
-/** Words of fewer letters than these are a slip away from too many others. */
+/** A word of a name of fewer letters is a slip away from too many others. A letter left out of one of five leaves four typed. */
 const FEWEST_LETTERS = 5
 
 /** A digit that differs is another name ("server 1", "server 2"), and so is a mark: a slip is of a letter. */
@@ -13,7 +13,7 @@ const BETWEEN_WORDS = /[^\p{L}\p{N}]+/u
 /** Whether `typed` is `word` with one slip in it; false where the two are the same. Both as they are compared. */
 export function isOneSlipOf(typed: string, word: string): boolean {
   const missing = word.length - typed.length
-  if (missing < -1 || missing > 1 || Math.min(typed.length, word.length) < FEWEST_LETTERS || typed === word) return false
+  if (missing < -1 || missing > 1 || word.length < FEWEST_LETTERS || typed === word) return false
   let at = 0
   while (at < typed.length && typed[at] === word[at]) at++
   if (missing === 1) return LETTER.test(word[at]) && typed.slice(at) === word.slice(at + 1)
@@ -29,7 +29,7 @@ export function isOneSlipOf(typed: string, word: string): boolean {
  * @param key the name as it is compared
  */
 export function wordSlippedFrom(key: string, typed: string): string | undefined {
-  if (typed.length < FEWEST_LETTERS) return undefined
+  if (typed.length < FEWEST_LETTERS - 1) return undefined
   for (const word of key.split(' ')) {
     if (word.length < FEWEST_LETTERS) continue
     if (isOneSlipOf(typed, word)) return word

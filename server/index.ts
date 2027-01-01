@@ -11,7 +11,7 @@
 export { API_VERSION, DEFAULT_HOST, DEFAULT_MAX_BODY, DEFAULT_PORT, startServer } from './app'
 export type { RunningServer, ServerOptions } from './app'
 export type { UpdateCheck } from './updateCheck'
-export { EXPORT_FORMATS, EXPORT_WHATS, Exporter, ExportError, isExportFormat, isExportWhat, isOfARun, notExportedAs, PARTS_OF_A_PICTURE } from './render'
+export { EXPORT_FORMATS, EXPORT_WHATS, Exporter, ExportError, isExportFormat, isExportWhat, isOfARun, notExportedAs, PARTS_OF_A_PICTURE, SHAPES_OF_A_PICTURE } from './render'
 export type { ExportedFile, ExporterOptions, ExportFormat, ExportRequestOptions, ExportWhat } from './render'
 export { readRunAsked } from './runs'
 export { cameraAsSent, cameraRead } from './cameraRead'

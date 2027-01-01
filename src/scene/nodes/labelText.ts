@@ -133,6 +133,37 @@ function graphemes(word: string): string[] {
   return Array.from(lettersOf(word))
 }
 
+/** So many parts of a line are measured one after another; only in a longer line is the place where it ends searched. */
+const WALKED_PARTS = 64
+
+/**
+ * How many of `parts` from `at` on still fit on a line that begins with `line`. Past `WALKED_PARTS` of them twice as
+ * many are measured until they do not fit, and then halfway between: a line of thousands of words is measured some
+ * eighty times, not once for every word. It ends where a walk ends, for no line is narrower than its beginning.
+ * The words of a picture and of a 3D model (../../export) are broken by it too.
+ */
+export function partsThatFit(line: string, parts: readonly string[], at: number, fits: (line: string) => boolean): number {
+  const left = parts.length - at
+  let most = 0
+  for (let walked = line; most < Math.min(WALKED_PARTS, left); most++) {
+    walked += parts[at + most]
+    if (!fits(walked)) return most
+  }
+  if (most === left) return most
+  const fit = (count: number): boolean => fits(line + parts.slice(at, at + count).join(''))
+  let tooMany = left + 1
+  for (let more = most * 2; more < tooMany; more *= 2) {
+    if (fit(more)) most = more
+    else tooMany = more
+  }
+  while (tooMany - most > 1) {
+    const halfway = (most + tooMany) >> 1
+    if (fit(halfway)) most = halfway
+    else tooMany = halfway
+  }
+  return most
+}
+
 /**
  * Wraps text at `maxWidth` by the rules of the scene's labels (textFit.ts): break after white space and
  * hyphens, keep a word that is wider than a whole line in one piece on a line of its own, or cut it where
@@ -141,27 +172,27 @@ function graphemes(word: string): string[] {
  */
 export function wrapLines(text: string, maxWidth: number, measure: Measure): string[] {
   const whole = wordsStayWhole(text)
+  const fits = (line: string): boolean => measure(line.trimEnd()) <= maxWidth
   const lines: string[] = []
   for (const paragraph of text.split('\n')) {
     let line = ''
-    for (const piece of pieces(paragraph)) {
-      if (measure((line + piece).trimEnd()) <= maxWidth) {
-        line += piece
-        continue
-      }
+    const words = pieces(paragraph)
+    for (let at = 0; at < words.length; at++) {
+      const more = partsThatFit(line, words, at, fits)
+      line += words.slice(at, at + more).join('')
+      at += more
+      if (at === words.length) break
       if (line.trimEnd() !== '') lines.push(line.trimEnd())
-      line = piece
+      line = words[at]
       if (whole) continue
-      // A word wider than a whole line is cut where the line ends.
-      let part = ''
-      for (const char of graphemes(piece)) {
-        if (part !== '' && measure((part + char).trimEnd()) > maxWidth) {
-          lines.push(part.trimEnd())
-          part = ''
-        }
-        part += char
+      // A word wider than a whole line is cut where the line ends; a line holds one letter at the least.
+      const letters = graphemes(words[at])
+      for (let from = 0; from < letters.length; ) {
+        if (from > 0) lines.push(line.trimEnd())
+        const next = from + 1 + partsThatFit(letters[from], letters, from + 1, fits)
+        line = letters.slice(from, next).join('')
+        from = next
       }
-      line = part
     }
     lines.push(line.trimEnd())
   }

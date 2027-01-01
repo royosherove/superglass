@@ -93,8 +93,7 @@ describe('a small picture whose names and words are both too small', () => {
     for (const mode of ['2d', '3d'] as const) for (const count of [6, 9]) {
       const [first, then] = await tried(shelves(count), width, height, { mode })
       expect(first, mode).toMatch(/^The names of all \d shapes are too small to read in this picture \(about \d px high\), and so are the words of \d connectors?: a picture of \d+ x \d+ px makes both readable\.$/)
-      // A flat picture still says which names stand beside their shapes: those can be read.
-      expect(then ?? '', `${mode} ${first}`).not.toContain('too small to read')
+      expect(then, `${mode} ${first}`).toBeUndefined()
       expect(smallWordsAmong(`Two stored pictures are not here. ${first}`)).toBe(first)
     }
   })
@@ -121,9 +120,17 @@ describe('a small picture whose names and words are both too small', () => {
     expect(await said(large, { mode: '3d', view: 'side' })).toMatch(/^The words of \d+ connectors are .*: take it with the camera "clearest" in parts \("options\.shapes" or "options\.layer"\)\.$/)
   })
 
-  it('names the larger text where the words alone are small, and that it changes the drawing', async () => {
-    taken(1600, 1000, 14)
-    for (const mode of ['2d', '3d'] as const) expect(await said(shelves(14), { mode }), mode).toMatch(/(^|names\. )The words of \d+ connectors are .*"connectorFontSize": \d+ } makes them 11 px and changes the drawing\.$/)
+  it('names a larger picture where the words alone are small, and that picture says nothing', async () => {
+    for (const mode of ['2d', '3d'] as const) {
+      const [first, then] = await tried(shelves(14), 1600, 1000, { mode })
+      expect(first, mode).toMatch(/^The words of \d+ connectors are .*: a picture of \d+ x \d+ px makes them (11 px|readable)\.$/)
+      expect(then, `${mode} ${first}`).toBeUndefined()
+    }
+  })
+
+  it('names the larger text only where the picture is as large as one may be', async () => {
+    taken(4096, 2560, 40)
+    expect(await said(shelves(40), { mode: '2d' })).toMatch(/^The words of \d+ connectors are .*"connectorFontSize": \d+ } makes them 11 px and changes the drawing: labels may then need more room\.$/)
   })
 })
 
@@ -163,11 +170,11 @@ describe('a picture whose shapes have names', () => {
   })
 
   it('names the options that take the picture in parts as an export takes them, where no picture is large enough', async () => {
-    const inParts = '"options.shapes" or "options.layer"'
     const names = await said(rows(16, 120))
     expect(names).toMatch(/^The names of \d+ shapes are too small to read in this picture /)
-    expect(names).toContain(`Take the picture in parts (${inParts}).`)
-    expect(await said(shelves(80), { mode: '2d' })).toContain(`take the picture in parts (${inParts}).`)
+    expect(names).toContain('Take the picture in parts ("options.shapes", some at a time).')
+    // These stand on two layers.
+    expect(await said(shelves(80), { mode: '2d' })).toContain('take the picture in parts ("options.shapes" or "options.layer").')
   })
 
   it('says those that stand over their boxes and face the camera too, by the labels that the picture was asked with', async () => {
@@ -241,19 +248,36 @@ describe('a flat picture of which some names stay small', () => {
   }
   const lies = (at: number, high: number) => ({ id: `b${at}`, high, onPlate: false })
   const plated = (at: number, high = 11) => ({ id: `b${at}`, high, onPlate: true })
-  const SMALL = 'The names of 4 of the 6 shapes are too small to read in this picture (about 5 px high): "Goods bay 0", "Goods bay 1", "Goods bay 2" and 1 more. Take the picture in parts ("options.shapes" or "options.layer").'
+  const BY_SHAPES = 'Take the picture in parts ("options.shapes", some at a time).'
+  const BY_LAYER_TOO = 'Take the picture in parts ("options.shapes" or "options.layer").'
+  const SMALL = `The names of 4 of the 6 shapes are too small to read in this picture (about 5 px high): "Goods bay 0", "Goods bay 1", "Goods bay 2" and 1 more. ${BY_SHAPES}`
 
   it('says how many, the first of them and the options that take it in parts, and does not count a name on a plate', async () => {
     page.names = [lies(0, 5.2), plated(4), lies(1, 5.2), lies(2, 6), lies(3, 7.9), lies(5, 8)]
     for (const doc of [boxes(3), boxes(32)]) for (const part of [{}, { layer: 'Layer 1' }, { layersApart: true }]) expect(await said(doc, { mode: '2d', ...part }), JSON.stringify(part)).toBe(SMALL)
     page.names = [lies(7, 5), lies(8, 9)]
-    expect(await said(boxes(3), { mode: '2d' })).toBe('The name of 1 of the 2 shapes is too small to read in this picture (about 5 px high): "Goods bay 7". Take the picture in parts ("options.shapes" or "options.layer").')
+    expect(await said(boxes(3), { mode: '2d' })).toBe(`The name of 1 of the 2 shapes is too small to read in this picture (about 5 px high): "Goods bay 7". ${BY_SHAPES}`)
   })
 
-  it('says how many stand beside their shapes where a plate shows each small name, and nothing where none is small', async () => {
-    page.names = [plated(0), plated(1), lies(2, 9)]
-    expect(await said(boxes(3), { mode: '2d' })).toBe('In this picture at least 2 names are under 11 px: they are drawn again beside their shapes, wider than them. Among them: "Goods bay 0", "Goods bay 1". Take the picture in parts ("options.shapes" or "options.layer") or shorten the names.')
-    for (const names of [[lies(0, 8), lies(1, 11)], [], undefined]) {
+  it('names the option of a layer only where the picture shows shapes of more than one', async () => {
+    const doc = boxes(3)
+    doc.layers.push({ ...doc.layers[0], id: 'up', name: 'Upstairs' }, { ...doc.layers[0], id: 'bare', name: 'Empty' })
+    page.names = [lies(0, 5), lies(1, 9)]
+    expect(await said(doc, { mode: '2d' })).toContain(BY_SHAPES)
+    doc.nodes.b8.layerId = 'up'
+    for (const part of [{}, { layer: ['Layer 1', 'Upstairs'] }]) expect(await said(doc, { mode: '2d', ...part }), JSON.stringify(part)).toContain(BY_LAYER_TOO)
+    for (const layer of ['Layer 1', ['Layer 1'], ['Layer 1', 'Empty']]) expect(await said(doc, { mode: '2d', layer }), JSON.stringify(layer)).toContain(BY_SHAPES)
+    doc.layers[1].visible = false
+    expect(await said(doc, { mode: '2d' })).toContain(BY_SHAPES)
+    // In 3D an empty layer takes room too, and a picture of the other alone is larger.
+    page.layers = [{ id: 'bare', high: 0 }]
+    expect(await said(doc, { mode: '3d' })).toContain(BY_LAYER_TOO)
+    doc.layers[2].visible = false
+    expect(await said(doc, { mode: '3d' })).toContain(BY_SHAPES)
+  })
+
+  it('says nothing where a plate shows each small name, and nothing where none is small', async () => {
+    for (const names of [[plated(0), plated(1), lies(2, 9)], [plated(0), plated(1)], [lies(0, 8), lies(1, 11)], [], undefined]) {
       page.names = names
       expect(await said(boxes(20), { mode: '2d' })).toBeUndefined()
     }
@@ -262,7 +286,7 @@ describe('a flat picture of which some names stay small', () => {
   it('stands before the words of connectors, and a tool finds it with them', async () => {
     const doc = boxes(20)
     doc.edges.e1 = createEdge({ id: 'e1', source: 'b0', target: 'b1', label: 'fills' })
-    for (const [names, told] of [[[lies(0, 5), lies(1, 9)], /^The name of 1 of the 2 shapes is too small .*: "Goods bay 0"\. So are the words of 1 connector\. Take the picture in parts \([^)]*\)\.$/], [[plated(0), lies(1, 9)], /^In this picture at least 1 name is under 11 px: it is drawn again .* The words of 1 connector are too small to read /]] as const) {
+    for (const [names, told] of [[[lies(0, 5), lies(1, 9)], /^The name of 1 of the 2 shapes is too small .*: "Goods bay 0"\. So are the words of 1 connector\. Take the picture in parts \([^)]*\)\.$/], [[plated(0), lies(1, 9)], /^The words of 1 connector are too small to read /]] as const) {
       page.names = names
       const all = await said(doc, { mode: '2d' })
       expect(all).toMatch(told)
@@ -304,7 +328,7 @@ describe('a 3D picture with titles of zones and names of layers that cannot be r
 
   it('takes them all in parts where one of them is left out', async () => {
     Object.assign(page, { width: 800, height: 500, names: [{ id: 's0', high: 5.5, onPlate: true }], layers: [{ id: 'low', high: 0 }] })
-    expect(await said(yard(), { mode: '3d' })).toMatch(/cannot be read either: take the picture in parts \("options\.shapes" or "options\.layer"\)\.$/)
+    expect(await said(yard(), { mode: '3d' })).toMatch(/cannot be read either: take the picture in parts \("options\.shapes", some at a time\)\.$/)
   })
 
   it('names one step from a low camera, with the zones among the names of shapes', async () => {

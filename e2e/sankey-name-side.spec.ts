@@ -13,6 +13,9 @@ import { paste, tableOf } from './sankeyKit.ts'
  *
  * Then the same on three examples as they open in 3D: one bar is dragged, and every other name that showed keeps
  * its side, but for a name whose old place is taken, by the moved bar or by the name of another that gave way to it.
+ *
+ * And while a bar is picked the names keep off the toolbar over it: once nothing is picked they are back on their
+ * sides, and after an undo every name is.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -214,3 +217,72 @@ for (const { sample, bar, by, gives } of DRAGS) {
     }
   })
 }
+
+/** Picks up a bar by its body and lets it go `to`, or clicks it where no place is given. */
+async function dropBar(page: Page, id: string, to?: { x: number; y: number }): Promise<void> {
+  const from = await barOnPage(page, id)
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  if (to) {
+    await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 })
+    await page.mouse.move(to.x, to.y, { steps: 4 })
+  }
+  await page.mouse.up()
+}
+
+/** Opens an example in 3D in the simple UI, as a person does who has looked at it for a while: nothing of its coming is left to be drawn. */
+async function openLooked(page: Page, sample: string): Promise<Record<string, string>> {
+  await openApp(page, `sample=${sample}&mode=3d&app=basic&shell=lean`)
+  await viewAtRest(page)
+  await page.waitForTimeout(4000)
+  return barsOf(page)
+}
+
+test.describe('with the toolbar of a picked bar over the place of a name', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+  // With the marker on what is selected, as a person has it: the stage is drawn at once as the selection is let go.
+  test.beforeEach(({ page }) => page.addInitScript(() => window.localStorage.setItem('superglass.marker', '{"shown":"always"}')))
+
+  /** What is done with Homes, the name that its toolbar moves, and, where it is dragged, how far under the middle of another bar it is let go. */
+  const PICKS: ReadonlyArray<{ title: string; moves: string; under?: readonly [string, number] }> = [
+    { title: 'Homes is clicked and let go', moves: 'Leakage' },
+    { title: 'Homes is dragged under Exhaust and let go, and after an undo', moves: 'Electricity', under: ['Exhaust', 62] },
+  ]
+  for (const { title, moves, under } of PICKS) {
+    test(`in energy-balance every name is back on its side once ${title}`, async ({ page }) => {
+      const bars = await openLooked(page, 'energy-balance')
+      const before = await sidesAtRest(page, bars)
+      const place = (await seenOf(page, bars[moves])).name!
+
+      const over = under && (await barOnPage(page, bars[under[0]]))
+      await dropBar(page, bars.Homes, over && { x: over.x, y: over.y + under[1] })
+      const toolbar = page.locator('.app__overlay [role="toolbar"][data-side]')
+      /** Whether the toolbar covers the place that the name had, and whether it covers the name. */
+      const covers = async (): Promise<boolean[]> => {
+        const stage = (await page.locator('canvas').first().boundingBox())!
+        const bar = (await toolbar.boundingBox())!
+        const { name } = await seenOf(page, bars[moves])
+        return [place, name].map((box) => box !== null && meet(box, { ...bar, x: bar.x - stage.x, y: bar.y - stage.y }))
+      }
+      await expect.poll(covers).toEqual([true, false])
+      expect((await sidesNow(page, bars))[moves]).not.toBe(before[moves])
+      // A person looks at the bar for a moment: the bars of the page were last read a while ago.
+      await page.waitForTimeout(900)
+
+      expect(await sidesAtRest(page, bars)).toEqual(before)
+      if (!under) return
+      await page.keyboard.press('ControlOrMeta+z')
+      expect(await sidesAtRest(page, bars)).toEqual(before)
+    })
+  }
+
+  test('in household-budget a name whose place a dragged bar takes is back there after an undo', async ({ page }) => {
+    const bars = await openLooked(page, 'household-budget')
+    const before = await sidesAtRest(page, bars)
+    const from = await barOnPage(page, bars.Transport)
+    await dropBar(page, bars.Transport, { x: from.x - 40, y: from.y + 20 })
+    expect((await sidesAtRest(page, bars)).Restaurants).not.toBe(before.Restaurants)
+    await page.keyboard.press('ControlOrMeta+z')
+    expect(await sidesAtRest(page, bars)).toEqual(before)
+  })
+})

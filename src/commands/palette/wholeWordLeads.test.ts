@@ -80,8 +80,6 @@ describe('a row that has the word typed whole', () => {
       // No shape has these words for everyday ones: a part of a joined word still stands above letters.
       expect(listed(list, 'workmail', [], toAddAShape)[0]?.command.title).toBe('AWS WorkMail')
     }
-    // Join has “sync” among its everyday words, and its title does not hold it.
-    expect(listed(list, 'sync')[0]?.command.title).toBe('AWS AppSync')
     if (state === 'BASIC') expect(listed(list, 'now')[0]?.command.title).toBe('ServiceNow')
   })
 
@@ -102,6 +100,23 @@ describe('a row that has the word typed whole', () => {
 })
 
 describe('a shape whose title has the typed word whole', () => {
+  it.each(LISTS)('leads over shapes that have it only as the end of a joined word, and so does a service of AWS (%s UI, %s)', (shell, state) => {
+    const list = listOf(shell, state)
+    const first: Readonly<Record<string, readonly string[]>> = {
+      docs: ['Docs portal', 'Docs release', 'AWS WorkDocs'],
+      sync: ['Realtime sync', 'AWS AppSync'],
+      fabric: ['AWS RTB Fabric', 'Elastic Fabric Adapter', 'AWS AppFabric'],
+      guru: ['AWS DevOps Guru', 'AWS CodeGuru'],
+    }
+    for (const toAddAShape of DOORS) {
+      for (const [typed, titles] of Object.entries(first)) expect(listed(list, typed, [], toAddAShape).slice(0, titles.length).map((row) => row.command.title), typed).toEqual(titles)
+      // The joined word typed out is its own name, and a command or a resource icon that has the word moves no shape.
+      expect(listed(list, 'workdocs', [], toAddAShape)[0]?.command.title).toBe('AWS WorkDocs')
+      expect(listed(list, 'house', [], toAddAShape)[0]?.command.title).toBe('ClickHouse')
+      expect(listed(list, 'route', [], toAddAShape)[0]?.command.title).toBe('OpenRouter')
+    }
+  })
+
   it.each(LISTS)('leads over shapes that hold it only in what is said about them (%s UI, %s)', (shell, state) => {
     const list = listOf(shell, state)
     const first: Readonly<Record<string, string>> = {

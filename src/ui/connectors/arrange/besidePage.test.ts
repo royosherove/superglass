@@ -218,6 +218,25 @@ describe('Undo while a plan is under way', () => {
     expect(doc().nodes.oven3.label).toBe('Oven 3')
   })
 
+  it.each([
+    ['the next undo', () => void press('Mod+Z')],
+    ['a change', () => rename('Till')],
+    ['a redo', () => void press('Shift+Mod+Z')],
+  ])('says that the next one takes the last change back until %s, and leaves what else is said', (_, step) => {
+    rename('Pay desk')
+    rename('Counter')
+    press('Mod+Z')
+    runCommand(RIGHT)
+    press('Mod+Z')
+    const says = stoppedByUndo(shortcutLabel('edit.undo'))
+    ui().toast('The bakery is open.')
+    select(['oven1'])
+    expect(toasts()).toEqual([says, 'The bakery is open.'])
+
+    step()
+    expect(toasts()).toEqual(['The bakery is open.'])
+  })
+
   it('can run where there is no change to take back, and only while the plan is under way', () => {
     const undo = () => isEnabled(getCommand('edit.undo')!)
     expect(undo()).toBe(false)

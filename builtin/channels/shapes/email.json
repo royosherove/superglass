@@ -6,6 +6,6 @@
   "style": { "fill": "#f2a100" },
   "size": { "width": 130, "depth": 70, "height": 34 },
   "sim": { "role": "source" },
-  "words": "mail inbox",
+  "words": "mail inbox channels",
   "order": 390
 }

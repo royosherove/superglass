@@ -1,3 +1,4 @@
+import { shortNameInMarks } from '../../commands/shortNameInMarks'
 import { breadcrumbs, trailOf } from '../../model/diagrams'
 import type { ArchDocument } from '../../model/types'
 
@@ -31,12 +32,7 @@ export function diagramPlace(doc: ArchDocument): DiagramPlace | null {
 }
 
 /**
- * Somebody's own name for something, set inside a sentence: on one line, in quotes so it cannot be read as part
- * of the sentence, and cut short when it would crowd the sentence out.
+ * Somebody's own name for something, set inside a sentence: on one line, between marks that it cannot close, and
+ * cut short, by whole letters, when it would crowd the sentence out.
  */
-export function quoteName(name: string, max = 32): string {
-  // By character, not by code unit: a cut must not land in the middle of an emoji.
-  const chars = Array.from(oneLine(name))
-  const shown = chars.length > max ? `${chars.slice(0, max - 1).join('').trimEnd()}…` : chars.join('')
-  return `“${shown}”`
-}
+export const quoteName = (name: string, max = 32): string => shortNameInMarks(oneLine(name), max)

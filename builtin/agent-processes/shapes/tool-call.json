@@ -6,7 +6,7 @@
   "style": { "fill": "#c6ccd8" },
   "size": { "width": 150, "depth": 84 },
   "sim": { "delay": 0.3 },
-  "words": "function calling",
+  "words": "function calling read",
   "run": { "by": "system", "tokens": 0, "cost": 0, "takes": 2 },
   "order": 140
 }

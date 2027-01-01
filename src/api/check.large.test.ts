@@ -115,7 +115,8 @@ describe('the steps of a check are counted', () => {
     checkReport(drawing(shapes, 200), {}, none)
     const some = checkSteps()
     const before = searchSteps()
-    expect(checkReport(drawing(shapes, 200, connectors), {}, some).findings.filter((finding) => finding.kind === 'too-large')).toEqual([])
+    // Its findings alone: what its notes try is searched for as well, and has a count of its own.
+    expect(checkReport(drawing(shapes, 200, connectors), {}, some, { notes: false }).findings.filter((finding) => finding.kind === 'too-large')).toEqual([])
     const ofConnectors = some.taken - none.taken - STEPS_OF_A_SEARCH_STEP * (searchSteps() - before)
     expect(ofConnectors).toBeGreaterThanOrEqual(connectors * (routeSteps(shapes, connectors) + shapes) + STEPS_OF_TWO_CONNECTORS * pairs(connectors))
     // A route here has twenty legs at the most: the count grows with the legs of the routes and with nothing else.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { standsBackFor } from '../model/arrivals'
 import { conceptById } from '../model/defaults'
+import { aProductGivesWay } from '../model/productShapes'
 import { metTooFew, namedWhole, shapesOfPack, walksPastFirstSets } from '../testing/pastFirstSetsWalk'
 import { findConcepts, isAwsConcept } from './catalogue'
 import type { ConceptInfo } from './catalogue'
@@ -25,8 +26,14 @@ function holdsEvery(concept: ConceptInfo, typed: readonly string[]): boolean {
   return typed.every((word) => own.includes(word) || everyday.some((part) => part.startsWith(word)))
 }
 
+/** Whether each typed word is a whole word of what a shape of the catalogue is called, of its name, its label and its everyday words, and none that it gives way for. */
+function isCalled(concept: ConceptInfo, typed: readonly string[]): boolean {
+  const called = partsOf(`${concept.name} ${concept.label} ${conceptById(concept.id)?.words ?? ''}`)
+  return !isAwsConcept(concept) && typed.every((word) => called.includes(word) && !aProductGivesWay(concept.id, word))
+}
+
 describe('a shape that came to a pack after the first set of that pack, in a search of the catalogue', () => {
-  it('is listed before no other shape that holds every typed word, for every typing short of its whole name, its whole label and the word of its pack', () => {
+  it('is listed before no other shape that holds every typed word, short of its whole name, its whole label and the word of its pack; with whole words of its name it is first only where no other is called so', () => {
     expect(WALKS.length).toBeGreaterThan(0)
     const few: string[] = []
     const ahead: string[] = []
@@ -40,7 +47,8 @@ describe('a shape that came to a pack after the first set of that pack, in a sea
         if (others.length > 0) besideAnother++
         if (at < 0) continue
         // The first of a list only where nothing else was found; and before no other shape that holds every word.
-        const passed = found.slice(at + 1).find((concept) => others.includes(concept) && holdsEvery(concept, words))
+        const inItsName = words.every((word) => [...wordsOf(walked.name), ...partsOf(walked.name)].includes(word))
+        const passed = found.slice(at + 1).find((concept) => others.includes(concept) && holdsEvery(concept, words) && (!inItsName || (at === 0 && isCalled(concept, words))))
         if (passed !== undefined) ahead.push(`${typed}: ${walked.shape} before ${passed.id}`)
         else if (at === 0 && others.length > 0 && !holdsEvery(found[0], words)) ahead.push(`${typed}: ${walked.shape} first with some of the words, before ${others[0].id}`)
       }

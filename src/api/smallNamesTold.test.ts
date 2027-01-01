@@ -28,7 +28,7 @@ const from = (doc: ArchDocument) => ({ ...readFrom(undefined, doc, PICTURE_SIZE)
 const said = (doc: ArchDocument, picture = USUAL) => smallNamesSaid(doc, from(doc), picture)?.message
 
 /** Words of so many connectors that would have to be so many times as large, with a sentence of their own. */
-const words = (count: number, grow: number) => ({ count, grow, said: (alone: boolean) => `THE WORDS ${alone ? 'ALONE' : 'TOO'}.` })
+const words = (count: number, grow: number) => ({ count, grow, said: () => 'THE WORDS.' })
 
 describe('names and words of connectors that are too small in one picture', () => {
   const SMALL = { ...USUAL, width: 800, height: 500 }
@@ -47,7 +47,7 @@ describe('names and words of connectors that are too small in one picture', () =
   })
 
   it('are told apart where a picture for the words would be too large, and go in parts together where one for the names would', () => {
-    expect(told(8, 8)).toBe(`${HEAD}: a picture of 1600 x 1000 px makes them 11 px. THE WORDS TOO.`)
+    expect(told(8, 8)).toBe(`${HEAD}: a picture of 1600 x 1000 px makes them 11 px. THE WORDS.`)
     expect(told(8, 6, { ...SMALL, most: 1000 })).toBe(`${HEAD}, and so are the words of 8 connectors: take the picture in parts ("shapes" or "layer").`)
   })
 
@@ -55,18 +55,18 @@ describe('names and words of connectors that are too small in one picture', () =
     expect(namesDrawnSmallSaid([on(5.5), on(5.5, 'c'), lies(2)], { ...SMALL, words: words(3, 2) })).toBe('The names of all 3 shapes are too small to read in this picture (about 5 px high), and so are the words of 3 connectors: a picture of 1600 x 1000 px makes 2 of them and the words readable.')
   })
 
-  it('go in parts together in a flat picture, and the words alone are told behind names that plates show', () => {
+  it('go in parts together in a flat picture, and names that plates show are not told', () => {
     const flat = (...drawn: Parameters<typeof flatNamesSaid>[0]) => flatNamesSaid(drawn, { words: words(4, 2) }, (id) => id)
     expect(flat(lies(5), on(11))).toBe('The name of 1 of the 2 shapes is too small to read in this picture (about 5 px high): "b". So are the words of 4 connectors. Take the picture in parts ("shapes" or "layer").')
-    expect(flat(on(11))).toMatch(/or shorten the names\. THE WORDS ALONE\.$/)
+    expect(flat(on(11))).toBeNull()
   })
 
   it('share the size of a larger 3D picture, which is not promised for a name that a shape stands before', () => {
     const beside = (doc: ArchDocument, picture = USUAL, grow = 2) => smallNamesSaid(doc, from(doc), { ...picture, words: words(9, grow) })?.message
     expect(beside(shelves(10, 150, 80))).toMatch(/ and \d+ more\. So are the words of 9 connectors\. A picture of 3100 x 2000 px makes both readable\.$/)
     expect(beside(shelves(9, 200, 70))).toMatch(/ more\. So are the words of 9 connectors\. A picture of 2700 x 1700 px makes 3 of them and the words readable\. A shape stands before a part of .* The camera "clearest" shows them whole\.$/)
-    expect(beside(shelves(9, 200, 70), USUAL, 9)).toMatch(/ makes 3 of them 11 px\. A shape stands .* whole\. THE WORDS TOO\.$/)
-    expect(beside(shelves(9, 200, 70), LARGE)).toMatch(/partly hidden in this picture .* whole\. THE WORDS ALONE\.$/)
+    expect(beside(shelves(9, 200, 70), USUAL, 9)).toMatch(/ makes 3 of them 11 px\. A shape stands .* whole\. THE WORDS\.$/)
+    expect(beside(shelves(9, 200, 70), LARGE)).toMatch(/partly hidden in this picture .* whole\. THE WORDS\.$/)
   })
 })
 
@@ -124,10 +124,10 @@ describe('the names of shapes that are too small to read in a 3D picture', () =>
     expect(smallNamesSaid(doc, seen, USUAL)?.names.length).toBeGreaterThan(5)
   })
 
-  it('are told as small and not as hidden, also where the plate of the title of a zone has the only room', () => {
+  it('are neither small nor hidden where the title of a zone gives its room to the plate of the name', () => {
     const view = opened(loadSample('agent-platform-2027')!, null)!
     const { small, faults } = readFrom(undefined, view, PICTURE_SIZE)!
-    expect(small.map(({ node }) => node.label)).toEqual(['Wait for\ndocuments'])
+    expect(small).toEqual([])
     expect(faults).toEqual(['the words "reads"'])
   })
 
@@ -197,7 +197,7 @@ describe('the names of a picture as the page drew them', () => {
     const told = (...drawn: Parameters<typeof flatNamesSaid>[0]) => flatNamesSaid(drawn, {}, (id) => labels[id])
     expect(told(on(11), lies(7.9), lies(5.4, 'c'), lies(6, 'd'), lies(5.5, 'e'))).toBe('The names of 4 of the 5 shapes are too small to read in this picture (about 5 px high): "Oat", "Spelt", "Wheat" and 1 more. Take the picture in parts ("shapes" or "layer").')
     expect(told(lies(5), lies(8, 'c'))).toBe('The name of 1 of the 2 shapes is too small to read in this picture (about 5 px high): "Oat". Take the picture in parts ("shapes" or "layer").')
-    expect(told(on(11), lies(8))).toBe('In this picture at least 1 name is under 11 px: it is drawn again beside its shape, wider than it. Among them: "Rye". Take the picture in parts ("shapes" or "layer") or shorten the names.')
+    expect(told(on(11), lies(8))).toBeNull()
     expect(told(lies(8), lies(11, 'c'))).toBeNull()
     expect(told()).toBeNull()
   })
@@ -237,7 +237,7 @@ describe('the titles of zones and the names of layers that cannot be read in a 3
   const words: WordsPictured = { count: 3, grow: 2.2, said: () => 'words' }
   type Drawn = { id: string; high: number; onPlate: boolean }[]
   const beside = (names: Drawn, layers: { id: string; high: number }[], more: WordsPictured | null = null) => withTitles(doc, { names, layers }, more, USUAL)
-  const told = (...of: Parameters<typeof beside>) => beside(...of)?.said(true)
+  const told = (...of: Parameters<typeof beside>) => beside(...of)?.said()
 
   it('are counted in one sentence, with the first three and a size at which the smallest can be read', () => {
     expect(told([lies('yard', 5.5)], [])).toBe('The title of 1 zone cannot be read in this picture: "Yard". A picture of 3200 x 2000 px makes it 11 px.')
@@ -254,7 +254,7 @@ describe('the titles of zones and the names of layers that cannot be read in a 3
   it('have one step with the words of connectors, by the smallest of them all, and the step that is handed to them', () => {
     expect(told([lies('yard', 5.5)], [], words)).toBe('The title of 1 zone cannot be read in this picture: "Yard". Nor can the words of 3 connectors. A picture of 3600 x 2200 px makes them all readable.')
     expect(told([lies('yard', 5.5)], [{ id: 'up', high: 0 }], words)).toMatch(/Nor can the words of 3 connectors\. Take the picture in parts \("shapes" or "layer"\)\.$/)
-    expect(beside([lies('yard', 5.5)], [])?.said(false, 'take another.')).toBe('The title of 1 zone cannot be read in this picture: "Yard". Take another.')
+    expect(beside([lies('yard', 5.5)], [])?.said('take another.')).toBe('The title of 1 zone cannot be read in this picture: "Yard". Take another.')
   })
 
   it('have one step with the names of shapes: the size that the smallest of them needs, or parts for them all', () => {

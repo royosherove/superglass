@@ -7,6 +7,5 @@
   "glyph": "factory",
   "style": { "fill": "#0a6ed1" },
   "words": "sap s4hana",
-  "run": { "by": "system", "takes": 0.02 },
   "order": 5757
 }

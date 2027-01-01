@@ -224,10 +224,24 @@ function stop(): void {
 
 export const planUnderWay = (): boolean => underWay !== null
 
+/** Takes `words` back at the next step of the history: an undo, a redo, a change or another drawing. */
+function untilNextStep(words: string): void {
+  const { past } = useDoc.getState()
+  const off = useDoc.subscribe((now) => {
+    if (now.past === past) return
+    off()
+    untoast(words)
+  })
+}
+
 /** Undo is the plan's first: it stops one that is under way and takes nothing back. Answers whether there was one. */
 export function undoStopsPlan(): boolean {
   if (underWay === null) return false
-  underWay.letGo(useDoc.getState().past.length > 0 ? stoppedByUndo(shortcutLabel('edit.undo')) : STOPPED)
+  if (useDoc.getState().past.length > 0) {
+    const says = stoppedByUndo(shortcutLabel('edit.undo'))
+    underWay.letGo(says)
+    untilNextStep(says)
+  } else underWay.letGo(STOPPED)
   return true
 }
 

@@ -160,11 +160,11 @@ const barIn = (stage: Frame): Promise<NameSeen['box'] & { drawn: string }> =>
   })
 const under = (names: readonly NameSeen[], bar: NameSeen['box']): string[] => names.filter(({ box }) => box.x < bar.x + bar.width && bar.x < box.x + box.width && box.y < bar.y + bar.height && bar.y < box.y + box.height).map(({ name }) => name)
 
-/** A market of four rows of three stalls, as a flat drawing whose top row stands at the head of a small frame. */
-function market(): object {
+/** A market of rows of stalls, as a flat drawing whose top row stands at the head of a small frame. */
+function market({ rows = 4, inARow = 3, apart = { x: 260, z: 170 }, size = { width: 160, depth: 80 } } = {}): object {
   const [stall] = Object.values(diagram.nodes)
-  const goods = ['Bread', 'Cheese', 'Honey', 'Apples', 'Flowers', 'Olives', 'Fish', 'Eggs', 'Tea', 'Soap', 'Candles', 'Baskets']
-  const nodes = Object.fromEntries(goods.map((label, nth) => [`n_${nth}`, { ...stall, id: `n_${nth}`, label, kind: 'roundedBox', position: { x: (nth % 3) * 260, z: Math.floor(nth / 3) * 170 }, size: { width: 160, depth: 80, height: 28 } }]))
+  const goods = ['Bread', 'Cheese', 'Honey', 'Apples', 'Flowers', 'Olives', 'Fish', 'Eggs', 'Tea', 'Soap', 'Candles', 'Baskets', 'Plums', 'Salt', 'Wool']
+  const nodes = Object.fromEntries(goods.slice(0, rows * inARow).map((label, nth) => [`n_${nth}`, { ...stall, id: `n_${nth}`, label, kind: 'roundedBox', position: { x: (nth % inARow) * apart.x, z: Math.floor(nth / inARow) * apart.z }, size: { ...size, height: 28 } }]))
   return { ...diagram, name: 'The market on Saturday', views: [], edges: {}, diagrams: {}, nodes }
 }
 
@@ -185,6 +185,22 @@ for (const screen of ['phone', 'computer'] as const) {
     expect(errors).toEqual([])
   })
 }
+
+test('in a block for a screen a name that would stand where the bar comes takes another place at its shape, and no name goes', async ({ page }) => {
+  // Three rows of five small stalls: the names of the top row hang where the bar comes, and two of them have room beside the bar.
+  const wide = (options: object): string => `<div style="width: 700px">${blockOf(market({ rows: 3, inARow: 5, apart: { x: 300, z: 200 }, size: { width: 60, depth: 40 } }), { view: '2d', height: 240, ...options }).div}</div>`
+  const errors = await opened(page, pageOf(wide({}), wide({ screen: 'computer' })))
+  const plain = await namesIn(await shown(blocks(page).nth(0)))
+  const stage = await shown(blocks(page).nth(1))
+  const named = await namesIn(stage)
+  const bar = await barIn(stage)
+  expect(named.map(({ name }) => name)).toEqual(plain.map(({ name }) => name))
+  expect([under(plain, bar).length, under(named, bar).length]).toEqual([3, 1])
+  await frameIn(blocks(page).nth(1)).hover({ position: { x: 350, y: 225 } })
+  await expect.poll(async () => (await barIn(stage)).drawn).toBe('1')
+  expect(await namesIn(stage)).toEqual(named)
+  expect(errors).toEqual([])
+})
 
 /** How tall a line of text stands in the part of the page that holds the block of the next case, in pixels. */
 const LINE = 24

@@ -7,6 +7,5 @@
   "glyph": "mail",
   "style": { "fill": "#5c4c9f" },
   "words": "email",
-  "run": { "by": "system", "takes": 0.02 },
   "order": 5765
 }

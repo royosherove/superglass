@@ -39,9 +39,10 @@ import { LONGEST_SHOWN, show, showSome } from './fields'
 import { homeLoopCrowded, homeLoopUnseen } from './homeLoopSaid'
 import type { LoopFound } from './homeLoopSaid'
 import { overIn } from './crowdedWords'
-import { edgeNotes } from './edgeNotes'
-import { joinNotes } from './joinNotes'
-import { loopCuresTried } from './loopCures'
+import { DIAGRAMS_TRIED } from './connectorNotes'
+import { edgeNotes, STEPS_OF_THE_EDGE_TRIES } from './edgeNotes'
+import { joinNotes, STEPS_OF_THE_TRIES } from './joinNotes'
+import { loopCuresTried, STEPS_OF_THE_LOOP_TRIES } from './loopCures'
 import type { Straightened } from './loopCures'
 import { layersOver, layersOverSaid, turnedToLayers, withCure } from './layersOver'
 import type { LayersOver } from './layersOver'
@@ -255,7 +256,7 @@ function labelCure(edge: EdgeItem, doc: ArchDocument): string {
   return `The connector is too short or hidden there: route it another way, make room, or lower the text size: ${textSizeSaidBy(edge)}.`
 }
 
-const textSizeSaidBy = (edge: EdgeItem): string => (edge.style.fontSize === undefined ? '"connectorFontSize" in setSettings' : '"fontSize" in the "style" of the connector')
+export const textSizeSaidBy = (edge: EdgeItem): string => (edge.style.fontSize === undefined ? '"connectorFontSize" in setSettings' : '"fontSize" in the "style" of the connector')
 
 /** How to mend two labels that lie on each other. */
 function wordsOverCure(edges: readonly EdgeItem[], doc: ArchDocument): string {
@@ -766,11 +767,8 @@ function readingLeftOut(rows: readonly DiagramChecked[], findings: readonly Find
 }
 
 /** The notes on connectors that meet so that one is taken for the other (./joinNotes.ts), and on those that run along the edge of a shape that they do not join (./edgeNotes.ts), held against what the check `found`. None where `reading` is spent: the note of what was left out says so. */
-const joinedNotes = (view: ArchDocument, diagram: ID | undefined, found: readonly Finding[], reading: CheckSteps): CheckNote[] =>
-  [
-    () => joinNotes(view, diagram, reading, (tried, tries) => checkOpen(tried, diagram, tries).length),
-    () => edgeNotes(view, diagram, reading, found, (tried, tries) => checkWhole(tried, diagram, tries)),
-  ].flatMap((notes) => measuredAs(view, () => withinSteps(notes)) ?? [])
+const joinedNotes = (view: ArchDocument, diagram: ID | undefined, found: readonly Finding[], reading: CheckSteps, { joins, edges }: CheckTries): CheckNote[] =>
+  ([[joinNotes, joins], [edgeNotes, edges]] as const).flatMap(([notesOn, triesOfAll]) => measuredAs(view, () => withinSteps(() => notesOn(view, diagram, reading, found, (tried, tries) => checkWhole(tried, diagram, tries), triesOfAll))) ?? [])
 
 /** How many shapes the note of the prompt names; the rest are counted. */
 const PROMPTS_NAMED = 3
@@ -851,9 +849,25 @@ const foundInOpen: Looked = (open, diagram, steps) => {
   return [...found, ...loopsWithNoRoom(open, diagram), ...sankeysCrowded(open, diagram), ...layersUnused(open, diagram), ...(steps.spent ? [] : namesUnread(open, diagram, steps))]
 }
 
+/** The steps of the operations that one check tries on the drawing before it says them, over every diagram. */
+export interface CheckTries {
+  /** Those that straighten loops (./loopCures.ts). */
+  loops: CheckSteps
+  /** Those that lead two connectors apart (./joinNotes.ts). */
+  joins: CheckSteps
+  /** Those that lead a connector clear of an edge (./edgeNotes.ts). */
+  edges: CheckSteps
+}
+
+export const checkTries = (): CheckTries => ({
+  loops: checkSteps(STEPS_OF_THE_LOOP_TRIES),
+  joins: checkSteps(DIAGRAMS_TRIED * STEPS_OF_THE_TRIES),
+  edges: checkSteps(DIAGRAMS_TRIED * STEPS_OF_THE_EDGE_TRIES),
+})
+
 /** What was found in one diagram, each loop with the operation that straightens it only where nothing else comes of it. */
-const loopsTried = (open: ArchDocument, found: Finding[], diagram: ID | undefined): Finding[] =>
-  found.some((finding) => straightenedBy.has(finding)) ? measuredAs(open, () => loopCuresTried(open, found, (finding) => straightenedBy.get(finding), (tried, tries) => checkOpen(tried, diagram, tries))) : found
+const loopsTried = (open: ArchDocument, found: Finding[], diagram: ID | undefined, { loops }: CheckTries): Finding[] =>
+  found.some((finding) => straightenedBy.has(finding)) ? measuredAs(open, () => loopCuresTried(open, found, (finding) => straightenedBy.get(finding), (tried, tries) => checkOpen(tried, diagram, tries), loops)) : found
 
 /** A diagram on its own as the flat view draws it: where the drawing says so, with its layers laid apart. */
 function drawnFlat(view: ArchDocument, steps: CheckSteps): ArchDocument {
@@ -1062,12 +1076,12 @@ export interface CheckReport {
  * The check of a document as every door gives it: the findings, and which diagrams they were looked for in.
  * With nothing asked, every diagram: the main one, then each diagram inside a shape.
  * `steps` are those of this one check, over all its diagrams, and `reading` those of its notes on what is hard to
- * read; a row hands its own to count them.
+ * read, and `tries` those of the operations that it tries; a row hands its own to count them.
  * `notes: false` is for a caller that reads the findings alone: how the drawing reads in 3D and which names a picture
  * draws small are not worked out, and the operations for loops are not tried on the whole drawing. The crossings are still looked for, for they take steps.
  * @throws AskedError for a `diagram` that names none
  */
-export function checkReport(doc: ArchDocument, asked: CheckAsked = {}, steps: CheckSteps = checkSteps(), { notes: withNotes = true, reading = checkSteps(READING_STEPS_AT_MOST) }: { notes?: boolean; reading?: CheckSteps } = {}): CheckReport {
+export function checkReport(doc: ArchDocument, asked: CheckAsked = {}, steps: CheckSteps = checkSteps(), { notes: withNotes = true, reading = checkSteps(READING_STEPS_AT_MOST), tries = checkTries() }: { notes?: boolean; reading?: CheckSteps; tries?: CheckTries } = {}): CheckReport {
   const flat = flattenToRoot(doc)
   const only = diagramAsked(flat, asked)
   const findings: Finding[] = []
@@ -1085,7 +1099,7 @@ export function checkReport(doc: ArchDocument, asked: CheckAsked = {}, steps: Ch
     // One view of the diagram for the whole row: the names of its picture are told from the routes that the check worked out.
     const view = openedFlat(flat, row.diagram, steps)
     const looked = view ? checkWhole(view, row.diagram ?? undefined, steps) : []
-    const found = view && withNotes && !steps.spent ? loopsTried(view, looked, row.diagram ?? undefined) : looked
+    const found = view && withNotes && !steps.spent ? loopsTried(view, looked, row.diagram ?? undefined, tries) : looked
     // One by one, so that the list may be of any length.
     for (const finding of found) findings.push(finding)
     const crossing = view && !steps.spent ? crossingsNote(view, row.diagram ?? undefined, steps) : []
@@ -1096,7 +1110,7 @@ export function checkReport(doc: ArchDocument, asked: CheckAsked = {}, steps: Ch
     }
     const content = row.diagram === null ? flat : flat.diagrams?.[row.diagram]
     if (content) notes.push(...notesOf(content, row.diagram ?? undefined), ...emptyNotes(content, row.diagram ?? undefined, openers.get(row.diagram ?? '') ?? [], flat.settings.showLayerPlanes), ...crossing)
-    if (view && withNotes) notes.push(...joinedNotes(view, row.diagram ?? undefined, found, reading))
+    if (view && withNotes) notes.push(...joinedNotes(view, row.diagram ?? undefined, found, reading, tries))
     const read = view && withNotes ? readOrLeftOut(flat, row.diagram, view, steps, reading) : { notes: [] }
     if (read) notes.push(...read.notes)
     else notRead.push(row)

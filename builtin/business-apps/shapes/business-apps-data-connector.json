@@ -7,6 +7,5 @@
   "glyph": "git-fork",
   "style": { "fill": "#5c5f66" },
   "words": "fivetran airbyte",
-  "run": { "by": "system", "takes": 0.02 },
   "order": 5709
 }

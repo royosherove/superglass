@@ -10,6 +10,7 @@ import { laidBy, waysOf } from './edgeWays'
 import type { Way } from './edgeWays'
 import { findingsApart } from './findingsApart'
 import { applyOps, createFromOps } from './ops'
+import { shelves } from './testing/shelfDrawings'
 
 /**
  * What the note of a connector along the edge of a shape names: an operation that brings nothing else to find, or what
@@ -25,21 +26,6 @@ const operationIn = ({ message }: CheckNote): Record<string, unknown> | null => 
   return found && (JSON.parse(found[1]) as Record<string, unknown>)
 }
 const sent = (doc: ArchDocument, operation: object): ArchDocument => applyOps(doc, [operation] as never).doc
-
-/** Shelves in rows with thirty connectors between them, by chance but the same each time. */
-function shelves(seed: number): object[] {
-  let at = seed
-  const any = (count: number): number => {
-    at = (at * 1103515245 + 12345) % 2147483648
-    return Math.floor((at / 2147483648) * count)
-  }
-  const shapes = Array.from({ length: 24 }, (_, i) => box(`s${i}`, `Shelf ${i}`, (i % 5) * 240 + 20 * any(4), Math.floor(i / 5) * 160 + 20 * any(3), 120 + 20 * any(4)))
-  const connectors = Array.from({ length: 30 }, (_, i) => {
-    const from = any(24)
-    return { op: 'connect', id: `c${i}`, from: `s${from}`, to: `s${(from + 1 + any(23)) % 24}` }
-  })
-  return [...shapes, ...connectors]
-}
 
 /** The line from the lamps to the pumps runs down the left edge of the till. */
 const TILL = [box('till', 'Till', 340, 20, 160), box('pumps', 'Pumps', 120, 180), box('tyres', 'Tyres', 200, 320), box('lamps', 'Lamps', 140, 40), { op: 'connect', id: 'e1', from: 'lamps', to: 'pumps', fromSide: 'e' }, { op: 'connect', id: 'e2', from: 'tyres', to: 'lamps', fromSide: 'n' }]
@@ -135,7 +121,7 @@ describe('a note without an operation', () => {
     const notes = edgeNotes(doc, undefined, checkSteps(), [], (_, tries) => {
       tries.count(steps)
       return [fault(['lamps', 'pumps'])]
-    })
+    }, checkSteps(Infinity))
     return notes[0].message.split('come out of that shape. ')[1]
   }
   const ROOM = 'move "Till" (till) or a shape beside it with updateShape "position", then check again.'

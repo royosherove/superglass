@@ -1,3 +1,4 @@
+import { nameInMarksWhole } from '../api/labelSaid'
 import type { Which } from './points'
 
 /**
@@ -54,7 +55,7 @@ export function isNoPlace(what: string): string {
  */
 export function removedThoughRead(which: Which, shapes: number, stillRead: number, name: string): string {
   const back = `“${setTitle(which)}” brings ${shapes === 1 ? 'it' : 'them'} back.`
-  if (shapes === 1) return `${name ? `“${name}”` : 'This shape'} is no longer ${which === 'start' ? 'a' : 'an'} ${POINT[which]}, though work ${DOES[which]} there. ${back}`
+  if (shapes === 1) return `${name ? nameInMarksWhole(name) : 'This shape'} is no longer ${which === 'start' ? 'a' : 'an'} ${POINT[which]}, though work ${DOES[which]} there. ${back}`
   const where = stillRead === shapes ? 'each of them' : `${stillRead} of them`
   return `${shapes} shapes are no longer ${POINT[which]}s, though work ${DOES[which]} at ${where}. ${back}`
 }

@@ -73,6 +73,8 @@ import type { NameBars, StageStood } from './nameBars'
 import { readableName } from './firstLine'
 import { penSeedOfName } from './nameByPen'
 import { sheetsSeen } from './sheetsSeen'
+import { homeAtRest } from './homeKept'
+import type { NameAside } from './homeKept'
 import { barsByHand, sidesAsLaid } from './sideAsLaid'
 import type { BarAsLaid } from './sideAsLaid'
 import { lineInRoom, lineUnderSaid, measuredLine, nameBlocks } from './nameLink'
@@ -80,7 +82,7 @@ import type { MeasuredLine, NameLines } from './nameLink'
 import { brandFontFor, loadNameFonts, measureName, monoFontsFor, pageHasMonoFace, paintName, plateOffset, plateOver, tabKey, tabReach } from './namePaint'
 import type { NameTab, NameWords } from './namePaint'
 import { roomBeforeMark, roomInZone, titleLines } from './titleMark'
-import { arcShare, atRest, awaitsSize, breakMeasure, cameraTaken, captureIsClip, choiceSeen, cornersOnFace, endsWork, forcedNames, isSmall, layOutNames, lineWidth, lingers, looksForTabs, NAME_GONE, namesArriving, NO_CHOICE, NAME_ORDER, NAME_REFRESH, NAME_REST, NAME_STILL_HIDDEN, NO_STAGE, nameBlock, nameDrawOrder, nameFades, nameGround, nameInMono, nameOrder, namesAlone, namesInHand, nameStageKey, nameTie, ownSize, rankedBy, readableSize, readAgainst, restsAsOpened, seenAcross, sizeBehind, sizeWaited, stageRemembered, stepClock, stepName, tabInZone, tabSeen, tieOutOf, titleInCorner, titleOnTabAt, whoseLine } from './nameRules'
+import { arcShare, atRest, awaitsSize, boxesMeet, breakMeasure, cameraTaken, captureIsClip, choiceSeen, cornersOnFace, endsWork, forcedNames, isSmall, layOutNames, lineWidth, lingers, looksForTabs, NAME_AIR, NAME_GONE, namesArriving, NO_CHOICE, NAME_ORDER, NAME_REFRESH, NAME_REST, NAME_STILL_HIDDEN, NO_STAGE, nameBlock, nameDrawOrder, nameFades, nameGround, nameInMono, nameOrder, namesAlone, namesInHand, nameStageKey, nameTie, ownSize, rankedBy, readableSize, readAgainst, restsAsOpened, seenAcross, sizeBehind, sizeWaited, stageRemembered, stepClock, stepName, tabInZone, tabSeen, tieOutOf, titleInCorner, titleOnTabAt, whoseLine } from './nameRules'
 import type { ChoiceKept, NameAsk, NameClock, NameLayout, NamePlace, NameRank, NameShown, NameSign, NameSpot, NameStage, NameTie, Pt, ZoneOfTab } from './nameRules'
 import { onPlate, pointedByItsName, useNamePointer } from './platePress'
 import { titleAgainst } from './standsOn'
@@ -226,6 +228,8 @@ interface Named {
   homeOut: number
   /** The same for a name that stood on two lines then: on one line it has none to go back to. */
   homeOnTwo: NamePlace | null
+  /** Why it stands elsewhere than at its own place (`homeKept.ts`). */
+  aside: NameAside
   /** In the drawing in hand: where its plate is pinned, as seen. */
   spot: Pt | null
   /** In the drawing in hand: what the sheets between its shape and the eye let through, 1 with none in between. */
@@ -596,6 +600,7 @@ function gather(doc: ArchDocument, links: WorkspaceNames, before: ReadonlyMap<ID
       home: was?.home ?? null,
       homeOut: was?.homeOut ?? 0,
       homeOnTwo: sameBlocks ? was.homeOnTwo : null,
+      aside: was?.aside ?? null,
       spot: null,
       through: 1,
       stepped: was?.stepped ?? null,
@@ -788,10 +793,11 @@ function Names() {
    * What the first layout of a drawing left for the second. `both`: a choice of "Shapes show" is on, and both
    * layouts were made at the first one's turn, before the lines (the names first, the lines after); `lines`:
    * where every line of that stage hangs once the names stand, under its shape or over it, and which wait;
+   * `toolbar`: the bar over a selection, where the names of that drawing keep off it;
    * `lent`: the shapes whose line came up with a hand in that drawing (the first layout of the next still finds
    * those lines in the book, as they were drawn).
    */
-  const hand = useRef<{ drawing: number; asks: NameAsk[]; stage: NameStage | null; layout: NameLayout | null; both: boolean; lines: LinesPlaced; done: number; settled: boolean; pointed: ID | null; whole: boolean; outlined: Set<ID>; lent: ReadonlySet<ID>; gave: ReadonlyMap<ID, readonly Box[]> }>({
+  const hand = useRef<{ drawing: number; asks: NameAsk[]; stage: NameStage | null; layout: NameLayout | null; both: boolean; lines: LinesPlaced; done: number; settled: boolean; toolbar: Box | null; pointed: ID | null; whole: boolean; outlined: Set<ID>; lent: ReadonlySet<ID>; gave: ReadonlyMap<ID, readonly Box[]> }>({
     drawing: -1,
     asks: [],
     stage: null,
@@ -800,6 +806,7 @@ function Names() {
     lines: NO_LINES_PLACED,
     done: -1,
     settled: false,
+    toolbar: null,
     pointed: null,
     whole: false,
     outlined: new Set(),
@@ -914,6 +921,7 @@ function Names() {
       named.home = was?.home ?? null
       named.homeOut = was?.homeOut ?? 0
       named.homeOnTwo = was?.homeOnTwo ?? null
+      named.aside = null
       named.leftAt = Number.NEGATIVE_INFINITY
     }
     unbar()
@@ -1131,6 +1139,7 @@ function Names() {
       seen.home.fill(0)
       seen.atHome = false
       for (const named of namedRef.current.values()) named.home = null
+      for (const named of namedRef.current.values()) named.aside = null
       // One drawing once it has arrived: the layout from the order alone that the stage then keeps.
       if (seen.opened !== null) window.clearTimeout(seen.opened)
       seen.opened = window.setTimeout(() => {
@@ -1551,12 +1560,17 @@ function Names() {
     // reduced nothing asks for the next drawing until the diagram has arrived.
     // The names of a picture open among the bars of the interface, as the names of the stage opened among them.
     if (!captionIsBare(ui) || (opens && !captionIsBare({ ...ui, exporting: false }))) before.push(...stageBars(seen.fresh))
-    // On a stage that is framed close a name is laid out clear of what stays over it. The bar of a reader that comes and goes takes no room from the names, and none moves for it.
-    const { close, forAPhone, stays } = handedToTheStage()
+    // On a stage that is framed close a name is laid out clear of what stays over it. Where the bar of a reader comes, and
+    // where the cube stands, a name lies only where it has no other place: the same whether the bar is drawn or not, so none moves for it.
+    const avoided: Box[] = []
+    const { close, forAPhone, stays, comes } = handedToTheStage()
     if (close || forAPhone) {
-      for (const { left, top, right, bottom } of stays?.() ?? []) before.push({ x: left, y: top, width: right - left, height: bottom - top })
+      const boxesOf = (read: typeof stays): Box[] => (read?.() ?? []).map(({ left, top, right, bottom }) => ({ x: left, y: top, width: right - left, height: bottom - top }))
+      before.push(...boxesOf(stays))
+      avoided.push(...boxesOf(comes))
       const cube = in3d ? cubeCorner({ width, height }) : null
-      if (cube) before.push(cube)
+      if (cube) avoided.push(cube)
+      before.push(...avoided)
     }
     // And the words of every text and note.
     for (const note of notes) before.push(note.words)
@@ -1617,7 +1631,18 @@ function Names() {
     // The bar over a selection, as `stageBars` read it in this very reading (never the page's box of this moment held against a reading a
     // quarter second old): the names of the selected shapes are laid out without it. The bar keeps off them, never they off the bar.
     const bar = selectionBarRead()
-    const stage: NameStage = { frame: { width, height }, before, rooms, signs, piles, tabs: quads, lines, shapes, standsIn: (id, other) => standsIn(doc.nodes[id], bases.get(id)!, doc.nodes[other], bases.get(other)!), covered, sheets, asDrawn: anyBehind ? asDrawn : undefined, words, ownBar: bar && { box: bar, over: new Set(ui.selection.nodeIds) }, tagsStand, ownNotes: notesStoodOn(asks, notes, state.gave) }
+    const stage: NameStage = { frame: { width, height }, before, rooms, avoided, signs, piles, tabs: quads, lines, shapes, standsIn: (id, other) => standsIn(doc.nodes[id], bases.get(id)!, doc.nodes[other], bases.get(other)!), covered, sheets, asDrawn: anyBehind ? asDrawn : undefined, words, ownBar: bar && { box: bar, over: new Set(ui.selection.nodeIds) }, tagsStand, ownNotes: notesStoodOn(asks, notes, state.gave) }
+    const toolbar = (state.toolbar = bar && before.includes(bar) ? bar : null)
+    const selected = selectionDrawn(ui)
+    const picked = selected.nodeIds.length > 0 || selected.edgeIds.length > 0
+    // Once the bar over a selection has gone, a name that it moved asks for its own place, and then for the first that is free, as one that comes.
+    if (!toolbar && !picked && !seen.moving)
+      for (const ask of asks) {
+        if (namedRef.current.get(ask.id)?.aside !== 'toolbar') continue
+        ask.was = null
+        ask.wasOut = 0
+        if (ask.onTwoLines) ask.onTwoLines.stands = null
+      }
     // The places each name does not try in this drawing (`nameBars.ts`). No ground while the camera moves or
     // has only just stopped, nor while a diagram arrives: there the names are laid out by another rule, and
     // what a name leaves then it has not left for anything of its own doing.
@@ -1679,9 +1704,9 @@ function Names() {
     // six, the selected shapes are not in hand, but in Build their lines come up and names give way to them: what
     // the stage shows then is not what it goes back to when the selection is dropped. Nor with a connector
     // selected: the bar that follows it has pushed names aside.)
+    // Nor while the bar of a selection that has just gone is still among the bars as they were last read: the names keep off it.
     // A recording that is shown has such rests of its own.
-    const selected = selectionDrawn(ui)
-    state.settled = resting && (!capture || recording) && inHand.size === 0 && selected.nodeIds.length === 0 && selected.edgeIds.length === 0
+    state.settled = resting && (!capture || recording) && !toolbar && !picked && inHand.size === 0
     // The first layout at rest is the one from the order alone: from here on a name keeps its place.
     if (resting && !capture && namesOpeningOver(now >= seen.freshUntil)) seen.fresh = false
     // The opening of a picture's names is this one drawing's.
@@ -1739,6 +1764,7 @@ function Names() {
     const inHand: Box[] = []
     const under = new Map<ID, Box>()
     const typed = nameBeingTyped(useUI.getState())
+    const asLaid = new Map(state.asks.map((ask) => [ask.id, ask.asLaid]))
     const delta = motion.current.delta
     // While the pointer has only just left a shape, one drawing more: its name stays for 0.3 s, then goes. And one
     // more where a line took a name from its place: the lines are laid out again for where the names stand now.
@@ -1751,15 +1777,13 @@ function Names() {
       const put = named.spot ? (layout.names.get(named.id) ?? null) : null
       const plate = named.plate
       const drawn = !!plate && plate.mesh.visible
-      if (state.settled && typed !== named.id) {
-        named.home = put && !put.twoLines ? put.place : null
-        named.homeOut = put?.out ?? 0
-        named.homeOnTwo = put?.twoLines ? put.place : null
-      }
+      if (state.settled && typed !== named.id) Object.assign(named, homeAtRest({ was: named, put, atHome: motion.current.atHome, asLaid: asLaid.get(named.id) }))
       // The layout's word: what the next layout keeps, what a line and a tag give way to, what hangs under a name.
       // A name that is being typed is in no layout: it keeps its place for when its field closes.
       if (typed !== named.id) {
         if (named.place !== null && !put) named.leftAt = motion.current.clock.now
+        // The bar over a selection has come to stand where it stood: it keeps the place it takes now no longer than that bar.
+        if (state.toolbar && named.place !== (put?.place ?? null) && named.shown.put && boxesMeet(named.shown.put.box, state.toolbar, NAME_AIR)) named.aside = 'toolbar'
         named.place = put ? put.place : null
         named.out = put?.out ?? 0
         named.onTwo = put?.twoLines === true

@@ -188,7 +188,7 @@ describe('finding and placing a Title', () => {
 
   it('leaves the first answer of the catalogue as it was for the words that an agent or a script asked before it came', () => {
     expect(['text', 'note', 'header', 'label', 'name', 'line', 'large', 'part', 'code', 'terminal'].map(first)).toEqual([
-      'context-compaction', 'notebook', 'abstract-definition', 'triage-agent', 'domain-owner', 'azure-pipelines', 'data-warehouse', 'data-parts-record', 'code-push', 'terminal-agent',
+      'sms', 'notebook', 'abstract-definition', 'triage-agent', 'domain-owner', 'terminal-agent', 'data-warehouse', 'data-parts-record', 'code-push', 'terminal-agent',
     ])
   })
 

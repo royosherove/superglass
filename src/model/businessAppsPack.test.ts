@@ -58,12 +58,12 @@ const IDS = SHAPES.map(([id]) => id)
 /** Words that names, hints and search words of the pack share with older shapes, each with what leads for it in the Library and in the search of the catalogue. */
 const STILL_LEAD: readonly (readonly [typed: string, inTheLibrary: string, inTheCatalogue: string])[] = [
   ['google', 'gemini-cli', 'gcp-cloud-run'],
-  ['analytics', 'azure-log-analytics', 'data-warehouse'],
+  ['analytics', 'azure-log-analytics', 'abstract-product-analytics'],
   ['connect', 'cloud-security-group', 'aws-connect'],
   ['account', 'cloud-account', 'cloud-account'],
   ['data', 'database', 'database'],
   ['sheet', 'everyday-letter', 'everyday-letter'],
-  ['payments', 'abstract-payments-billing', 'aws-payment-cryptography'],
+  ['payments', 'abstract-payments-billing', 'abstract-payments-billing'],
   ['requests', 'strands-factory', 'strands-factory'],
   ['tickets', 'work-queue', 'work-queue'],
   ['company', 'abstract-company-knowledge', 'external'],

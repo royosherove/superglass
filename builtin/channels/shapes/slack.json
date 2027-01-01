@@ -6,5 +6,6 @@
   "style": { "fill": "#4a154b" },
   "size": { "width": 130, "depth": 70, "height": 34 },
   "sim": { "role": "source" },
+  "words": "channels",
   "order": 340
 }

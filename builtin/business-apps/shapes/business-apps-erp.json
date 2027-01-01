@@ -7,6 +7,5 @@
   "glyph": "settings",
   "style": { "fill": "#5a5f9e" },
   "words": "purchasing purchase procurement",
-  "run": { "by": "system", "takes": 0.02 },
   "order": 5701
 }

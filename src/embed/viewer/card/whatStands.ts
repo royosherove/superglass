@@ -12,13 +12,16 @@ const STANDS = ['[role="toolbar"]', '[role="group"]', '[data-unopened]', '[data-
 /** What of it stays where it is whatever the reader does: the plate, and the bar of a diagram that plays by itself. */
 const STAYS = ['[role="toolbar"][data-stays]', '[role="group"]']
 
+/** The bar that comes and goes with the pointer. */
+const COMES = ['[role="toolbar"]:not([data-stays])']
+
 const boxesOf = (page: Document, which: readonly string[]): ScreenRect[] => [...page.querySelectorAll(which.join(', '))].map((stood) => stood.getBoundingClientRect())
 
 /** The boxes of what stands in a page now, in the frame. A bar that is not drawn stands all the same: it comes when the pointer is over the frame. */
 export const boxesThatStand = (page: Document): ScreenRect[] => boxesOf(page, STANDS)
 
-/**
- * The boxes that the names of a diagram framed close are laid out clear of. What comes and goes, as the bar does
- * with the pointer, takes no room from them: it lies over the names for its while, and no name moves for it.
- */
+/** The boxes that the names of a diagram framed close are laid out clear of. */
 export const boxesThatStay = (page: Document): ScreenRect[] => boxesOf(page, STAYS)
+
+/** The box of the bar that comes and goes, also while it is not drawn: there a name of a diagram framed close stands only where it has no other place. */
+export const boxesThatCome = (page: Document): ScreenRect[] => boxesOf(page, COMES)

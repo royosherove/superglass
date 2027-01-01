@@ -43,7 +43,7 @@ gateway, and the credential vault adds its secrets to them on the way out. For a
 - **Audit log** (`audit-log`): The record of who did what, and on whose authority.
   - Outline: box. Also found by: trail history compliance.
 - **Budget** (`budget`): A limit on what everything in its zone may spend.
-  - Outline: box. Takes no part when a diagram runs. Also found by: cost tokens money.
+  - Outline: box. Takes no part when a diagram runs. Also found by: cost tokens money spend.
 - **Kill switch** (`kill-switch`): A way for a person to stop an agent, a branch or the whole line at once.
   - Outline: hexagon. Takes no part when a diagram runs. Also found by: halt abort emergency pause off.
 

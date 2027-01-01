@@ -68,6 +68,10 @@ describe('the cost of wrapping a word that has no place to break', () => {
   })
 })
 
+it('5,000 words of one letter wrapped on one line hand the measure fewer than 200,000 letters', () => {
+  expect(lettersMeasured('a '.repeat(5000), 10_000)).toBeLessThan(200_000)
+})
+
 describe('the cost of fitting a text that has no room on its shape', () => {
   const inWords = (letters: number) => 'gateway of orders '.repeat(letters / 18)
   const oneWord = (letters: number) => 'a'.repeat(letters)

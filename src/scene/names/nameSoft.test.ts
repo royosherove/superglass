@@ -690,7 +690,10 @@ describe('where the names go back to when the stage changed with a shape in hand
     expect(drawing).toMatch(/\n    const letGo = seen\.guessed && !capture && !held\n    if \(letGo\) seen\.guessed = false\n/)
     expect(drawing).toMatch(/\n    const held = ui\.hoveredNodeId !== null \|\| pointer\.current\.last !== null \|\| ui\.selection\.nodeIds\.length > 0 \|\| ui\.selection\.edgeIds\.length > 0 \|\| \[\.\.\.pointer\.current\.left\.values\(\)\]\.some\(\(at\) => lingers\(now - at\)\)\n/)
     // A rest with a connector selected is no rest with nothing in hand: its bar has pushed names aside.
-    expect(drawing).toMatch(/\n    state\.settled = resting && \(!capture \|\| recording\) && inHand\.size === 0 && selected\.nodeIds\.length === 0 && selected\.edgeIds\.length === 0\n/)
+    expect(drawing).toMatch(/\n    state\.settled = resting && \(!capture \|\| recording\) && !toolbar && !picked && inHand\.size === 0\n/)
+    expect(drawing).toMatch(/\n    const picked = selected\.nodeIds\.length > 0 \|\| selected\.edgeIds\.length > 0\n/)
+    // Nor is one with that bar still among the boxes that the names keep off, as it is for a moment after the selection has gone.
+    expect(drawing).toMatch(/\n    const toolbar = \(state\.toolbar = bar && before\.includes\(bar\) \? bar : null\)\n/)
     // Which of two names lies over the other is the document's.
     expect(drawing).toMatch(/\n      plate\.mesh\.renderOrder = nameDrawOrder\(entry\.index\)\n/)
   })

@@ -9,7 +9,7 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import type { ViewMode } from '../../store/uiStore'
 import { SENTENCES } from '../loader/viewerSentences.ts'
-import { boxesThatStand, boxesThatStay } from './card/whatStands'
+import { boxesThatCome, boxesThatStand, boxesThatStay } from './card/whatStands'
 import { hearTheFrame } from './frameHearing'
 import { INSIDE_WORDS } from './insideWords'
 import { overTheBound, ROUTE_STEPS_BOUND } from './stillBound'
@@ -92,6 +92,7 @@ export function readerGoesInside(asked?: ViewMode): void {
     pointerLeaves: (left) => hearTheFrame(window, { away: left }),
     stands: () => boxesThatStand(document),
     stays: () => boxesThatStay(document),
+    comes: () => boxesThatCome(document),
   })
 }
 

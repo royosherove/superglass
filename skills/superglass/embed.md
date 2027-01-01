@@ -41,7 +41,7 @@ superglass embed checkout --json                         # the block and its fac
 
 `--view`, `--play` and `--height` take what `view`, `play` and `height` of the tool take. `--offline` goes with `-o`: it also
 writes the viewer and its licences beside the page, once for all pages of that folder, never over a file that is
-there. It alone needs the built viewer of this copy of Superglass.
+there. It alone needs the built viewer of this copy of Superglass. A page of your own needs `<meta name="viewport" content="width=device-width, initial-scale=1">` in its head for `--screen phone`; a page that `-o` writes has it.
 
 For a page of several diagrams, name them or give `--all`, with `-o`; `--offline` goes with it too. `--title` is its title. The answer names what
 is on the page: read that list, for `--all` takes every diagram of the workspace.

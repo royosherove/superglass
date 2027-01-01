@@ -9,7 +9,7 @@ import { rowNameGrowth, rowNames, rowNamesBox } from '../scene/stage/sheets/rowN
 import { fittedScale } from './fittedScale'
 import type { ScaleAt } from './fittedScale'
 import { NAME_FLOOR, READ_FROM } from './pictureNames'
-import { largerOrInParts, largerSize } from './smallNames'
+import { inPartsTaken, sizeToRead } from './smallNames'
 import type { NamesPictured, WordsPictured } from './smallNames'
 
 /**
@@ -26,7 +26,7 @@ export interface PictureTaken extends Omit<NamesPictured, 'words'> {
   pose?: CameraPose
 }
 
-/** Words that would have to be so many times as large are asked of a larger picture and not of the drawing. */
+/** Words that would have to be so many times as large are asked of parts of the drawing and not of a larger text. */
 const GROWS_AT_MOST = 3
 
 /** How often the scale is reckoned again with the names of the layers as large as the scale before has them, as the picture itself is fitted. */
@@ -49,9 +49,8 @@ function flatScale(view: ArchDocument, { width, height, layerNames }: PictureTak
 
 /**
  * The words of connectors that a picture draws too small to read. What is said of them is how high the smallest are,
- * and what makes them large enough. A
- * larger text of the drawing is named for words alone, and where no size of picture is large enough. Null where all of
- * them can be read. `view`: the diagram that the picture is of, as the open content of a document.
+ * and what makes them large enough: a larger picture, and a larger text of the drawing only where no picture that may be
+ * asked is large enough. Null where all of them can be read. `view`: the diagram that the picture is of, as the open content of a document.
  */
 export function wordsPictured(view: ArchDocument, picture: PictureTaken): WordsPictured | null {
   const edges = visibleEdges(view).filter(({ label }) => label.trim() !== '')
@@ -67,19 +66,17 @@ export function wordsPictured(view: ArchDocument, picture: PictureTaken): WordsP
   const small = drawn.filter(({ high }) => high < READ_FROM)
   if (small.length === 0) return null
   const least = small.reduce((a, b) => (b.high < a.high ? b : a))
-  const found = `The words of ${small.length === 1 ? '1 connector' : `${small.length} connectors`} are too small to read in this picture (about ${Math.max(1, Math.round(least.high))} px high)`
+  const found = `The words of ${small.length === 1 ? '1 connector' : `${small.length} connectors`} are too small to read in this picture (about ${Math.max(1, Math.floor(least.high))} px high)`
   const grow = NAME_FLOOR / least.high
   const own = small.some(({ edge }) => edge.style.fontSize !== undefined)
   const size = Math.ceil(connectorTextSize(least.edge, view.settings) * grow)
-  const said = (alone: boolean, step?: string): string => {
-    if (step !== undefined) return `${found}: ${step}`
-    const inTheDrawing = !own && grow <= GROWS_AT_MOST && size <= TEXT_SIZE_BOUNDS.most && (alone || largerSize(grow, picture) === null)
-    return `${found}: ${inTheDrawing ? `{ "op": "setSettings", "connectorFontSize": ${size} } makes them ${NAME_FLOOR} px and changes the drawing.` : largerOrInParts(grow, picture)}`
-  }
+  const inTheDrawing = !own && grow <= GROWS_AT_MOST && size <= TEXT_SIZE_BOUNDS.most
+  const noPicture = (): string => (inTheDrawing ? `{ "op": "setSettings", "connectorFontSize": ${size} } makes them ${NAME_FLOOR} px and changes the drawing: labels may then need more room.` : inPartsTaken(picture))
+  const said = (step?: string): string => `${found}: ${step ?? sizeToRead(grow, picture) ?? noPicture()}`
   return { count: small.length, grow, said }
 }
 
-const SMALL_AT = /(?:In this picture at least \d+ names? (?:is|are) under \d+ px: |The (?:(?:names? of (?:(?:all |\d+ of the )?\d+) shapes? (?:is|are)|words of \d+ connectors? are) too small to read in this picture \(about \d+ px high\)[:.,]|names? of \d+ shapes? (?:is|are) partly hidden in this picture by the shapes before them:|(?:titles? of \d+ zones?|names? of \d+ layers?)(?: and the names? of \d+ layers?)? cannot be read in this picture:)).*$/
+const SMALL_AT = /The (?:(?:names? of (?:(?:all |\d+ of the )?\d+) shapes? (?:is|are)|words of \d+ connectors? are) too small to read in this picture \(about \d+ px high\)[:.,]|names? of \d+ shapes? (?:is|are) partly hidden in this picture by the shapes before them:|(?:titles? of \d+ zones?|names? of \d+ layers?)(?: and the names? of \d+ layers?)? cannot be read in this picture:).*$/
 
 /** What is said of small names and small words out of all that is said with a picture, where it stands last; null where it is not there. For a tool that says the rest in its own words. */
 export const smallWordsAmong = (said: string | undefined): string | null => SMALL_AT.exec(said ?? '')?.[0] ?? null

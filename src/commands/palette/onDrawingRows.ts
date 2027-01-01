@@ -163,7 +163,7 @@ const A_SLIP: OnDrawingRow[] = (['B0', 'BASIC'] as const).flatMap((state): OnDra
   { typed: 'load-balancer', state, added: ['West load balancer'], leads: 'command', first: c('net-load-balancer'), items: ['West load balancer'], rule: TIE },
   { typed: 'rate limitr', state, added: ['Rate limiter'], leads: 'item', first: 'Rate limiter', items: ['Rate limiter'], rule: MEANT },
   { typed: 'find rate limitr', state, added: ['Rate limiter'], leads: 'item', first: 'Rate limiter', items: ['Rate limiter'], rule: AFTER_GOING },
-  { typed: 'bakr', state, added: ['Baker'], leads: 'command', first: 'view.background.paper', items: [], rule: 'a word of fewer than five letters is read as it is typed' },
+  { typed: 'bakr', state, added: ['Baker'], leads: 'item', first: 'Baker', items: ['Baker'], rule: 'a name of five letters is found with one left out' },
 ])
 
 export const ON_DRAWING_ROWS: readonly OnDrawingRow[] = [

@@ -4,7 +4,9 @@ import { loadSample } from '../samples'
 import { examples } from '../samples/list'
 import { checkDiagram, checkReport, describeCheck } from './check'
 import type { CheckNote } from './check'
+import { findingsApart } from './findingsApart'
 import { applyOps, createFromOps } from './ops'
+import { shelves } from './testing/shelfDrawings'
 
 /**
  * The check names two connectors that meet at a shape so that one is taken for the other, and the operation that
@@ -149,6 +151,19 @@ it('is nothing to fix: it stands among what is noted, and the check counts no fi
   expect(report.findings).toEqual([])
   expect(describeCheck(report)).toMatch(/Noted, nothing to fix:\n(- .*\n)*- Connector e1 /)
   expect(checkReport(doc, {}, undefined, { notes: false }).notes ?? []).toEqual([])
+})
+
+it.each([44, 49, 65])('no operation brings anything to find that was not there, sent in order and sent alone (drawing %i)', (seed) => {
+  const given = made(shelves(seed))
+  let now = given
+  const operations = notes(given).flatMap((note) => said(note) ?? [])
+  expect(operations.length).toBeGreaterThan(0)
+  for (const operation of operations) {
+    const next = send(now, [operation])
+    expect(findingsApart(checkReport(now).findings, checkReport(next).findings).more, JSON.stringify(operation)).toBe(false)
+    expect(findingsApart(checkReport(given).findings, checkReport(send(given, [operation])).findings).more, JSON.stringify(operation)).toBe(false)
+    now = next
+  }
 })
 
 it('names five one by one and counts the rest', () => {

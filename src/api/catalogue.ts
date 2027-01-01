@@ -1,6 +1,6 @@
 import { defaultShapeTheme, isShapeTheme, shapeThemes } from '../art/registry'
 import { lookAtPackSets } from '../extend/icons/packSetsHere'
-import { arrivalOf, cameFirstNamed, leadsOnlyNamed, olderLeadInSearch, packLettersCountLeast, shapesPastFirstSets, standsBackFor } from '../model/arrivals'
+import { arrivalOf, cameFirstNamed, leadsOnlyNamed, leavesEverydayWords, olderLeadInSearch, packLettersCountLeast, shapesPastFirstSets, standsBackFor } from '../model/arrivals'
 import { AWS_TODAY } from '../model/aws'
 import { AWS_RESOURCE_ROWS } from '../model/awsResources'
 import { BETWEEN_TYPE_WORDS, cfnTypes } from '../model/cfn'
@@ -371,6 +371,8 @@ interface AwsSearched {
   short: string
   /** Its label, its name and its id as they are compared whole. */
   names: string[]
+  /** What `heldBy` reads of it. */
+  said: Parameters<typeof heldBy>[1]
 }
 
 let awsSearched: AwsSearched[] | undefined
@@ -386,6 +388,7 @@ function awsForSearch(): readonly AwsSearched[] {
       category: wholeText(spec.aws?.category ?? '').split(' '),
       short: wholeText(short),
       names: [wholeText(spec.label), wholeText(spec.name), wholeText(spec.id)],
+      said: { name: spec.name, also: `${spec.label} ${short}`, id: spec.id, told: `${spec.hint} ${spec.aws?.category ?? ''}` },
     }
   })
   return awsSearched
@@ -482,6 +485,83 @@ function olderLeads<Found extends { concept: Pick<ConceptSpec, 'id'>; every: boo
   return at > 0 ? [found[at], ...found.slice(0, at), ...found.slice(at + 1)] : found
 }
 
+/** A word of fewer letters names no shape. */
+const NAME_LETTERS = 2
+
+/**
+ * How a shape holds the words of a query: each is a whole word of its name (`named`), or of what it is called (`called`); each at least begins a word of
+ * what it is called, of its id or of its kind, or stands for one (`begun`); one is only in what is said about it (`told`), or only inside another word
+ * (`letters`).
+ */
+type Held = 'named' | 'called' | 'begun' | 'told' | 'letters'
+
+/** The words of a text, one with a hyphen whole and in its parts. */
+const wordsWithin = (text: string): string[] => [...new Set([...wordsOf(text), ...text.toLowerCase().split(/[^a-z0-9]+/)])].filter(Boolean)
+
+/**
+ * How a shape holds the words of a query (`Held`).
+ * @param name its name; `also`: its label and its everyday words; `id`: its id and its kind; `told`: what is said about it
+ */
+function heldBy(words: readonly string[], { name, also, id, told }: Readonly<Record<'name' | 'also' | 'id' | 'told', string>>): Held {
+  const inName = wordsWithin(name)
+  if (words.every((word) => inName.includes(word))) return 'named'
+  const called = [...inName, ...wordsWithin(also)]
+  if (words.every((word) => called.includes(word))) return 'called'
+  const begun = [...called, ...wordsWithin(id)]
+  const begins = (own: readonly string[], word: string): boolean => own.some((one) => one.startsWith(word))
+  // The last word of a name says what the thing is, so its plural means it: "calls" is Tool call.
+  const plural = `${name.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).at(-1)}s`
+  const rest = words.filter((word) => word !== plural && ![word, ...alsoMeant(word)].some((one) => begins(begun, one)))
+  if (rest.length === 0) return 'begun'
+  const said = wordsWithin(told)
+  return rest.every((word) => begins(said, word)) ? 'told' : 'letters'
+}
+
+/** How a shape of the catalogue holds the words of a query. */
+const heldInCatalogue = ({ id, name, label, hint, group, kind, words: everyday = '' }: ConceptSpec, words: readonly string[]): Held =>
+  heldBy(words, { name, also: `${label} ${everyday}`, id: `${id} ${KINDS[kind].name}`, told: `${hint} ${group} ${kind}` })
+
+/** What was found, with the entries that are `lifted` laid above the first that `givesWay`: no other entry moves. */
+function above<Entry>(found: Entry[], lifted: (entry: Entry) => boolean, givesWay: (entry: Entry) => boolean): Entry[] {
+  const at = found.findIndex(givesWay)
+  if (at < 0) return found
+  const under = found.slice(at)
+  return [...found.slice(0, at), ...under.filter(lifted), ...under.filter((entry) => !lifted(entry))]
+}
+
+/** What `namedFirst` reads of an entry: how it holds the words, its name in small letters, and whether it is one of AWS's or a product that gives way for a typed word. */
+interface Named {
+  concept: Pick<ConceptSpec, 'id'>
+  name: string
+  held: Held
+  ofAws: boolean
+  givesWay: boolean
+}
+
+/**
+ * What was found, with the shapes of the catalogue that have each typed word whole in their name above every shape that holds a word only in what is said
+ * about it or inside another word: "payments" lists `abstract-payments-billing`, then `aws-payment-cryptography`. A service of AWS named so stands above
+ * those that only have the letters: "hub" lists `aws-security-hub` before `github`. A product that gives way for a typed word is not lifted. Where such a
+ * shape takes the first place, those that are called so are lifted with it, in their order, but for one that leads only where it is named: "jobs" lists `work-queue`, then `abstract-jobs-and-workflows`.
+ * Where no name has the words the order stands.
+ */
+function namedFirst<Found extends Named>(found: Found[], words: readonly string[]): Found[] {
+  // One letter, or a part of an id ("-block"), names no shape.
+  if (words.some((word) => word.length < NAME_LETTERS || word.startsWith('-') || word.endsWith('-'))) return found
+  const isNamed = ({ held, givesWay }: Found): boolean => held === 'named' && !givesWay
+  const isNamedShape = (entry: Found): boolean => isNamed(entry) && !entry.ofAws
+  const gives = ({ held }: Found): boolean => held === 'told' || held === 'letters'
+  const leads = found.some(isNamedShape) && gives(found[0])
+  const isCalledSo = (entry: Found): boolean => entry.held === 'called' && !entry.ofAws && !entry.givesWay && !standsBackFor(entry.concept.id, words)
+  const shapes = above(found, (entry) => isNamedShape(entry) || (leads && isCalledSo(entry)), gives)
+  const laid = above(shapes, isNamed, ({ held }) => held === 'letters')
+  if (!leads) return laid
+  // A name that is the query before one that says more, and last one of a pack that leaves everyday words to the shapes called so ("actor" is User).
+  const place = (entry: Found): number => (entry.name === words.join(' ') ? 0 : isNamed(entry) && leavesEverydayWords(arrivalOf(entry.concept.id) ?? 0) ? 2 : 1)
+  const end = laid.findIndex(gives)
+  return [...laid.slice(0, end).sort((a, b) => place(a) - place(b)), ...laid.slice(end)]
+}
+
 /**
  * Concepts that match the words of a query, best matches first, from the catalogue and from AWS's set. A word
  * also matches as the catalogue's own word for it ("nightly" finds `schedule`). A concept of the catalogue is
@@ -513,6 +593,8 @@ function olderLeads<Found extends { concept: Pick<ConceptSpec, 'id'>; every: boo
  * 5. A shape of the pack Text blocks or of a pack that came after it is listed under the shapes that bear a typed word themselves where it holds the
  *    word only in the letters of the id of its pack (`wordFound`, `packLettersCountLeast`): "blocks" lists `human-in-the-loop`, then
  *    `text-blocks-title`. The id of the pack typed whole finds its shapes first as before, and the older packs keep the typings that they took.
+ * 6. Last, a shape that has each word whole in its name comes before those that hold one only in what is said about them or inside another word
+ *    (`namedFirst`): "payments" lists `abstract-payments-billing`, though rule 4 lists it behind.
  *
  * An AWS concept comes as an `AwsConceptInfo` (`isAwsConcept`). An empty query lists the catalogue alone. A query
  * of more than `LONGEST_SEARCH` letters is not read: it is refused (a `RangeError` that says `SEARCH_TOO_LONG`).
@@ -538,6 +620,7 @@ export function findConcepts(query: string, theme?: string): ConceptInfo[] {
       return { concept, named, place, ...scoreOf(words, { title, rest, everyday, pack }) }
     })
     .filter((entry) => entry.score > 0)
+    .map((entry) => ({ ...entry, held: heldInCatalogue(entry.concept, words), ofAws: false, givesWay: words.some((word) => aProductGivesWay(entry.concept.id, word)), name: entry.concept.name.toLowerCase() }))
   // Of one score they stand by that place. Array.prototype.sort is stable, so the rest keeps catalogue order (and AWS's the library's).
   own.sort((a, b) => b.score - a.score || a.place - b.place)
   const named = own.some((entry) => entry.named && !waitsForOlder(entry.concept.id, words))
@@ -553,6 +636,7 @@ export function findConcepts(query: string, theme?: string): ConceptInfo[] {
           .filter((entry) => !ofCatalogue.has(entry.id))
           .map((entry) => ({ concept: entry, ...awsScoreOf(asked, entry) }))
           .filter((entry) => entry.score > 0)
+          .map((entry) => ({ ...entry, held: heldBy(asked, entry.concept.said), ofAws: true, givesWay: false, name: entry.concept.said.name.toLowerCase() }))
   aws.sort((a, b) => b.score - a.score)
 
   const inBands = [
@@ -562,7 +646,7 @@ export function findConcepts(query: string, theme?: string): ConceptInfo[] {
     ...own.filter((entry) => !entry.every),
     ...aws.filter((entry) => !entry.every),
   ]
-  const found = olderLeads(pastFirstSetsLast(inBands, words), words).map((entry) => entry.concept.id)
+  const found = namedFirst(olderLeads(pastFirstSetsLast(inBands, words), words), words).map((entry) => entry.concept.id)
   const lead = typedOut(query) ?? (named ? undefined : typedWhole(query))
   const answer = lead === undefined ? found : [lead, ...found.filter((id) => id !== lead)]
   // Scored by what a concept says; only what is answered is made as the theme draws it.

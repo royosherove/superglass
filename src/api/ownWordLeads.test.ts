@@ -40,7 +40,7 @@ const firstThree = (typed: string): string[] =>
 const OWN_WORD_LEADS: readonly (readonly [typed: string, ...answers: string[]])[] = [
   ['blo', CODE_BLOCK, 'azure-blob-storage', 'human-in-the-loop'],
   ['bloc', CODE_BLOCK, 'human-in-the-loop', TITLE],
-  ['block', CODE_BLOCK, 'human-in-the-loop', TITLE],
+  ['block', CODE_BLOCK, 'aws-elastic-block-store', 'human-in-the-loop'],
   ['blocks', 'human-in-the-loop', TITLE, CODE_BLOCK],
   ['lock', CODE_BLOCK, 'human-in-the-loop', 'everyday-door-key'],
   ['locks', 'human-in-the-loop', TITLE, CODE_BLOCK],
@@ -66,7 +66,7 @@ const STAYS: readonly (readonly [typed: string, ...answers: string[]])[] = [
   ['text blocks', TITLE, CODE_BLOCK, TERMINAL],
   ['text-blocks', TITLE, CODE_BLOCK, TERMINAL],
   ['text-blocks-title', TITLE, 'aws-bedrock-titan-text-embeddings', 'aws-textract'],
-  ['text', 'context-compaction', 'sms', 'aws-context'],
+  ['text', 'sms', 'aws-bedrock-titan-text-embeddings', 'context-compaction'],
   ['large', 'data-warehouse', TITLE, 'gcp-bigquery'],
   ['part', 'data-parts-record', 'data-parts-key', 'data-parts-pointer'],
 ]

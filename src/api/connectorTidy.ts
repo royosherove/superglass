@@ -1,6 +1,6 @@
 import { arrowOf, CORNERS_TOGETHER, cornersOf, countJoins, isLedApart, joinNamed, joinsBetween, shareAShape } from './arrowsJoined'
 import type { DrawnArrow, Join, Spot } from './arrowsJoined'
-import { bodyOf, checkContent, checkWork, hasCaption, labelBox, legsOf, SHARED_MIN, sharedLength, shrink, SIDE_STEP_WORK, SLACK } from './check'
+import { bodyOf, checkContent, hasCaption, labelBox, legsOf, SHARED_MIN, sharedLength, shrink, SIDE_STEP_WORK, SLACK } from './check'
 import { edgeRunsIn, hasLegs, runsAlongEdge } from './edgeRuns'
 import { segmentHits } from './segmentHits'
 import type { Leg } from './check'
@@ -23,6 +23,7 @@ import type { AnchorSide, ArchDocument, ArrowHead, EdgeEnd, EdgeItem, ID, Vec3 }
 import { countCrossings, cutsBetween, drawnConnectors, planLegs } from './connectorCrossings'
 import type { PlanLeg } from './connectorCrossings'
 import type { Count } from './layoutShapes'
+import { lookWork } from './lookWork'
 
 /**
  * "Tidy the connectors": the plan of one press. Pure: the document is read and never written.
@@ -56,7 +57,7 @@ import type { Count } from './layoutShapes'
  * crossings (`mended`).
  *
  * A STRAIGHT STEP is a right-angled connector between two shapes that face each other with nothing in between: by
- * itself it is one straight line. A reader follows those lines first, so where the drawing ends with one of them
+ * itself it is one straight line, through no shape and along the edge of none. A reader follows those lines first, so where the drawing ends with one of them
  * bent, the others that come against it make way (`straightened`). For all its steps together a drawing takes one
  * crossing more at the most, and nothing more for the check to find; with nothing selected no crossing more than
  * before the press, and a step that is straight is bent only for two crossings less. Straight is what the flat view
@@ -65,7 +66,8 @@ import type { Count } from './layoutShapes'
  * AN ARROWHEAD NEEDS A STRAIGHT STRETCH of its own length before the shape: one that lies round a corner is drawn
  * aslant. At the end a connector whose arrowhead has no such room takes other sides, where that costs the drawing
  * nothing (`givenRoom`); and nothing that stands well is changed for a way without it. A connector that runs along the
- * edge of a shape that it does not join (./edgeRuns.ts) is led clear of it in the same way.
+ * edge of a shape that it does not join (./edgeRuns.ts) is led clear of it in the same way, and one that somebody led
+ * clear stays so: back along the edge it costs more, unless that spares a crossing, a meeting or a cramped arrowhead.
  *
  * At the end two connectors that meet so that one is taken for the other (./arrowsJoined.ts) are led
  * apart (`parted`): one of them takes other sides, where the check then finds no more and the drawing gains by it, a
@@ -394,8 +396,9 @@ function edgesAlong(edge: EdgeItem, legs: readonly Leg[], bounds: Rect2, bodies:
 }
 
 /**
- * Whether a right-angled connector, given up and routed alone, is one straight line with no shape on it. A press
- * moves no shape, so the answer holds for all of it.
+ * Whether a right-angled connector, given up and routed alone, is one straight line with no shape on it and along the
+ * edge of none: one that lies on an edge is to be led clear of it, and bent for that. A press moves no shape, so the
+ * answer holds for all of it.
  */
 function isStraightStep(doc: ArchDocument, edge: EdgeItem, ground: Ground): boolean {
   if (edge.routing !== 'orthogonal' || isLoop(edge)) return false
@@ -403,7 +406,7 @@ function isStraightStep(doc: ArchDocument, edge: EdgeItem, ground: Ground): bool
   if (straight === undefined) {
     // An object of its own: the document's own connector is answered with its lane among the others.
     const route = routeEdge(doc, { ...givenUp(edge) }, waysOf(ground, edge.id))
-    straight = !!route && isStraight(route) && !runsThrough(edge, route, ground.bodies)
+    straight = !!route && isStraight(route) && !runsThrough(edge, route, ground.bodies) && edgesAlong(edge, legsOf(route.points), boundsOf(route.points), ground.bodies) === 0
     ground.straight.set(edge.id, straight)
   }
   return straight
@@ -437,7 +440,7 @@ function mayGoRound(edge: EdgeItem, points: readonly Vec3[]): boolean {
 
 /** The connectors of the drawing that loop over themselves, as the check finds them. */
 function goingRound(doc: ArchDocument, ground: Ground): ReadonlySet<ID> {
-  tell(ground, checkWork(doc))
+  tell(ground, lookWork(doc))
   // Every try is a drawing of its own, never changed in place, and its routes were just worked out: no copy is made.
   return new Set(checkContent(doc, doc, null, true).flatMap(({ kind, connectors }) => (kind === 'loop' ? connectors : [])))
 }
@@ -813,6 +816,21 @@ function straightened(drawing: Drawing, may: ReadonlySet<ID>, ground: Ground, we
 const WAYS_APART = 8
 
 /**
+ * A drawing with one connector on the first of its cheapest ways, as `weights` price them, that `gains`: null where none of the
+ * first `WAYS_APART` does. A way is rated alone, so a cheaper one before it may be no gain. `curvedToo` is as in `waysFor`.
+ */
+function firstGain({ now, reading }: Drawing, id: ID, ground: Ground, weights: TidyWeights, gains: (then: Reading) => boolean, curvedToo = false): Drawing | null {
+  const ways = waysFor(now, now.edges[id], reading, ground, withoutLoops(weights), curvedToo).sort((a, b) => a.cost - b.cost)
+  for (const { edge } of ways.slice(0, WAYS_APART)) {
+    if (sameRoute(edge, now.edges[id])) continue
+    const tried = withEdges(now, [edge])
+    const then = read(tried, ground)
+    if (gains(then)) return { now: tried, reading: then }
+  }
+  return null
+}
+
+/**
  * The connectors of a drawing that meet so that one is taken for the other (./arrowsJoined.ts), led apart. Of each two
  * the one that arrives and then the other is given the cheapest sides, a join priced, that leave fewer joins and no
  * more for the check to find, and the cheaper of the two drawings is taken, within `most`. A curved
@@ -825,20 +843,13 @@ function parted(drawing: Drawing, may: ReadonlySet<ID>, ground: Ground, most?: M
     const join = reading.joins.find((one) => !stays.has(joinNamed(one)))
     if (!join) break
     let best: Drawing | null = null
+    const stood: Drawing = { now, reading }
     for (const { id } of [join.arrives, join.other]) {
       if (!may.has(id)) continue
-      if (atBound(ground)) return best ?? { now, reading }
-      const ways = waysFor(now, now.edges[id], reading, ground, withoutLoops(weights), true).sort((a, b) => a.cost - b.cost)
-      for (const { edge } of ways.slice(0, WAYS_APART)) {
-        if (sameRoute(edge, now.edges[id])) continue
-        const tried = withEdges(now, [edge])
-        const then = read(tried, ground)
-        if (then.joins.length >= reading.joins.length || !withinMost(then, most) || !noMoreToFix(then, reading)) continue
-        // The first way that is a gain is taken: a way is rated alone, so a cheaper one before it may be none.
-        if (withSteps(then, weights) >= withSteps(best?.reading ?? reading, weights)) continue
-        best = { now: tried, reading: then }
-        break
-      }
+      if (atBound(ground)) return best ?? stood
+      const cost = withSteps((best ?? stood).reading, weights)
+      const gains = (then: Reading): boolean => then.joins.length < stood.reading.joins.length && withinMost(then, most) && noMoreToFix(then, stood.reading) && withSteps(then, weights) < cost
+      best = firstGain(stood, id, ground, weights, gains, true) ?? best
     }
     if (best) ({ now, reading } = best)
     else stays.add(joinNamed(join))
@@ -893,21 +904,15 @@ function putBack(drawing: Drawing, first: Drawing, ground: Ground): Drawing {
  */
 function givenRoom(drawing: Drawing, may: ReadonlySet<ID>, ground: Ground, most?: Most): Drawing {
   const costOfTight = ({ cramped, alongEdge }: Reading): number => cramped * ground.weights.cramped + alongEdge * ground.weights.alongEdge
+  const noMore = (then: Reading, was: Reading): boolean =>
+    then.crossings <= was.crossings && then.joins.length <= was.joins.length && then.bent.length <= was.bent.length && then.cramped <= was.cramped && noMoreToFix(then, was) && withinMost(then, most)
   let { now, reading } = drawing
   for (const line of drawing.reading.lines) {
     const { id } = line.edge
     if (line.cramped + line.alongEdge === 0 || !may.has(id)) continue
     if (atBound(ground)) break
-    const ways = waysFor(now, now.edges[id], reading, ground, withoutLoops(ground.weights)).sort((a, b) => a.cost - b.cost)
-    for (const { edge } of ways.slice(0, WAYS_APART)) {
-      if (sameRoute(edge, now.edges[id])) continue
-      const tried = withEdges(now, [edge])
-      const then = read(tried, ground)
-      const more = then.crossings > reading.crossings || then.joins.length > reading.joins.length || !withinMost(then, most) || then.bent.length > reading.bent.length || !noMoreToFix(then, reading)
-      if (more || then.cramped > reading.cramped || costOfTight(then) >= costOfTight(reading)) continue
-      ;({ now, reading } = { now: tried, reading: then })
-      break
-    }
+    const stood: Drawing = { now, reading }
+    ;({ now, reading } = firstGain(stood, id, ground, ground.weights, (then) => noMore(then, stood.reading) && costOfTight(then) < costOfTight(stood.reading)) ?? stood)
   }
   return { now, reading }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { hasGlyph } from '../glyphs'
-import { AWS_CONCEPTS, CONCEPT_GROUPS, CONCEPTS, conceptById, createDocument, createEdge, createNode, KINDS, layCopiedConcepts, runsLike } from './defaults'
+import { AWS_CONCEPTS, CONCEPT_GROUPS, CONCEPTS, conceptById, createDocument, createEdge, createNode, KINDS, layCopiedConcepts, runsLike, SHIPPED_PACKS } from './defaults'
 import type { ConceptSpec, NewNodeInput } from './defaults'
 import {
   AUTO_SOURCE,
@@ -203,8 +203,6 @@ const CONCEPT_ROWS: Array<[ids: string, differs: Differs, more?: { call?: string
   ['everyday-card-terminal', { by: 'system', takes: 5 }],
   ['everyday-parcel everyday-letter everyday-shopping-basket', { by: 'system', takes: 0 }],
   ['everyday-coin everyday-receipt everyday-door-key', { role: 'none' }],
-  // The pack "Business apps" (builtin/business-apps): an app that answers, as the shapes of Data platforms do.
-  ['business-apps-crm business-apps-erp business-apps-help-desk business-apps-accounting-app business-apps-hr-system business-apps-marketing-app business-apps-web-shop business-apps-web-analytics business-apps-spreadsheet business-apps-data-connector business-apps-ads-account business-apps-salesforce business-apps-hubspot business-apps-dynamics-365 business-apps-zoho-crm business-apps-pipedrive business-apps-zendesk business-apps-servicenow business-apps-sap business-apps-stripe business-apps-shopify business-apps-intercom business-apps-netsuite business-apps-workday business-apps-quickbooks business-apps-google-analytics business-apps-marketo business-apps-google-sheets business-apps-airtable business-apps-google-ads', { by: 'system', takes: 0.02 }],
 ]
 const NAMED = CONCEPT_ROWS.flatMap(([ids, differs, more]) => ids.split(' ').map((id) => ({ id, differs, more })))
 
@@ -398,6 +396,17 @@ describe('the concepts that differ from their family', () => {
   it('has exactly the rows of the design', () => {
     expect(Object.keys(CONCEPT_DEFAULTS).sort()).toEqual(NAMED.map((row) => row.id).sort())
     expect(new Set(NAMED.map((row) => row.id)).size).toBe(NAMED.length)
+  })
+
+  it('run each shape that comes with the app as its own file says, where the file says a run', () => {
+    const saying = SHIPPED_PACKS.flatMap((pack) => pack.shapes).flatMap(({ id, run }) => (run === undefined ? [] : [{ id, run }]))
+    expect(saying.length).toBeGreaterThan(0)
+    for (const { id, run } of saying) {
+      const { call, as, ...fields } = run
+      const { doc, node, factory } = alone({ concept: id })
+      expect(factory, id).toMatchObject({ ...(as !== undefined && FAMILY_ROW.get(as)), ...fields })
+      if (call !== undefined) expect(callKind(doc, node), id).toBe(call)
+    }
   })
 
   it.each(NAMED)('$id: the row of the design, number for number', ({ id, differs, more }) => {

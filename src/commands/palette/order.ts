@@ -667,6 +667,9 @@ export function hasItWhole({ match }: Found<Listed>, inItsTitle = false): boolea
 /** A typed word is only a part of a joined word of the row's title (“mail” of “AWS WorkMail”): what that word names is another thing. */
 const isInAJoinedWord = ({ match }: Found<Listed>): boolean => match.words?.some((word) => word.field === TITLE && word.inJoined) === true
 
+/** A row that arms a shape and has a typed word only as the end of a joined word of its title (“docs” of “AWS WorkDocs”). */
+export const endsAJoinedWord = ({ is, match }: Pick<Found<Listed>, 'is' | 'match'>): boolean => is.concept !== undefined && match.words?.some((word) => word.field === TITLE && word.inJoined && word.whole) === true
+
 /** Each typed word is, whole, one of the everyday words of the shape that a row arms, and its title holds the letters (“mail” of “Email”): asked of the shape, whatever found the row. */
 function isAShapesOwnWord({ is, row }: Found<Listed>, typed: string): boolean {
   if (is.concept === undefined || is.resource) return false
@@ -683,7 +686,9 @@ function isAShapesOwnWord({ is, row }: Found<Listed>, typed: string): boolean {
  * account, though it is also Azure Disk Storage). A row that belongs elsewhere waits, and so does a greyed one of a family that stands behind. The rows that have the word keep their order, and so do all others.
  * A resource icon of AWS passes letters and no more: where a row stands between that is found by a keyword or a begun word, the letters go under the icon instead.
  * A part of a joined word of a title is less than a word: such a row stands above letters, and under every shape that has the word among its everyday
- * words and its letters in its own title (“mail” is Email, with AWS WorkMail under it), but for one that stands behind until its own word is typed.
+ * words and its letters in its own title (“mail” is Email, with AWS WorkMail under it), but for one that stands behind until its own word is typed. Where the
+ * word ends a joined word of a shape's title, the shape stands under every shape and service whose title has it whole (“docs” is Docs portal, with AWS
+ * WorkDocs under it); a word that is only begun there (“route” of OpenRouter) moves none.
  * Read after the pairs and after what cannot run gave way: a pair puts no row of letters above a whole word, and what led by its own word or beginning leads still.
  */
 export function aWholeWordBeforeLetters<Row extends Listed>(found: Found<Row>[], typed: string): Found<Row>[] {
@@ -699,7 +704,8 @@ export function aWholeWordBeforeLetters<Row extends Listed>(found: Found<Row>[],
   const led = under(above(lifted, strong, (f) => unsaidBy(f, typed) !== undefined), icons, byLetters)
   if (!led.some(isInAJoinedWord)) return led
   const own = led.filter((f) => isAShapesOwnWord(f, typed) && !waitsElsewhere(f) && !standsBehind(f, said))
-  return above(led, own, (f) => isInAJoinedWord(f) && !own.includes(f))
+  const laid = above(led, own, (f) => isInAJoinedWord(f) && !own.includes(f))
+  return above(laid, laid.filter((f) => isNamedShape(f, typed) || isNamedService(f, typed)), (f) => endsAJoinedWord(f) && !own.includes(f))
 }
 
 /** What a shape is called: its title, its label, the name of the shape it is drawn as and its everyday words. */
@@ -715,15 +721,22 @@ export function isOnlyDescribed({ is, row, match, typedWhole, everyday }: Found<
   return typedWords(fold(typed)).some((word) => !called.some((own) => own.startsWith(word)) && !isPluralOfAName(row.command.title, word))
 }
 
+/** A row that can run and whose title has each typed word whole, none of them as a part of a joined word. */
+function titleHasIt(found: Found<Listed>): boolean {
+  // "access and" is on the way to a longer name: a typed "and" that the title has not got is no word of it.
+  return found.row.enabled && hasItWhole(found, true) && !isInAJoinedWord(found) && found.match.words?.every((word) => word.field === TITLE) === true
+}
+
+/** A service of AWS whose title has each typed word whole. A resource icon is none. */
+const isNamedService = (found: Found<Listed>, typed: string): boolean => found.is.kind === 'aws' && !found.is.resource && titleHasIt(found) && !standsBehind(found, saidOf(typed))
+
 /**
  * A row that arms a shape of the catalogue whose title has each typed word whole, but for a shape that names a product and for one of a family that stands
  * behind until its own word is typed: the tables of ./stepsAside.ts say what leads before those. One that stands behind until it is named is named so.
  */
 export const isNamedShape = (found: Found<Listed>, typed: string): boolean => {
-  const { is, row } = found
-  if (is.kind !== 'catalogue' || is.concept === undefined || !row.enabled || !hasItWhole(found, true) || isInAJoinedWord(found)) return false
-  // "access and" is on the way to a longer name: a typed "and" that the title has not got is no word of it.
-  if (found.match.words?.some((word) => word.field !== TITLE)) return false
+  const { is } = found
+  if (is.kind !== 'catalogue' || is.concept === undefined || !titleHasIt(found)) return false
   return !PRODUCT_SHAPES.includes(is.concept) && (familyOf(found)?.onlyNamed === true || !standsBehind(found, saidOf(typed)))
 }
 

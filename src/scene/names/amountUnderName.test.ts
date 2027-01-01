@@ -67,6 +67,13 @@ describe('an amount under a name', () => {
     expect(kept.map((more) => amountsOf(name, stageOf(more)))).toEqual(kept.map(() => []))
   })
 
+  it('takes the room clear of the boxes that a name avoids, and lies under one where there is no other', () => {
+    const bar = at(100, 120, { width: 40, height: 8 })
+    const lies = (before: Box[]) => amountsWithRoom([{ id: 'bar', ...WITH_AMOUNT, stood: null }], new Map([['bar', stands('bar', at(100, 100), 'right')]]), stageOf({ before, avoided: [bar] }), AT_REST).get('bar')?.lies
+    // Its first way is about the middle of the name.
+    expect([lies([]), lies([bar]), lies([bar, at(100, 88, { width: 40, height: 8 })])]).toEqual(['about', 'up', 'down'])
+  })
+
   it('stays off the body of another shape, by its outline and not by the box round it', () => {
     const box = { x: 60, y: 110, width: 200, height: 100 }
     const body = (corners: number[][]) => corners.map(([x, y]) => ({ x, y }))

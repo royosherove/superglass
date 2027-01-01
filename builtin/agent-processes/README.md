@@ -31,7 +31,7 @@ Every shape here but Session has the same outline: ellipse.
   - Also found by: react cycle.
 - **Planning** (`planning`): Breaks a goal into steps before acting.
 - **Tool call** (`tool-call`): Calls a tool and reads what comes back.
-  - Also found by: function calling.
+  - Also found by: function calling read.
 - **Reflection** (`reflection`): Checks its own work and tries again when it falls short.
   - Also found by: critique retry.
 - **Self-learning loop** (`self-learning-loop`): Studies its own results and updates its skills, rules or memory.

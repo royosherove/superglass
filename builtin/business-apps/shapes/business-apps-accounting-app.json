@@ -7,6 +7,5 @@
   "glyph": "clipboard-list",
   "style": { "fill": "#4f6d3a" },
   "words": "bookkeeping ledger xero invoicing expenses",
-  "run": { "by": "system", "takes": 0.02 },
   "order": 5703
 }

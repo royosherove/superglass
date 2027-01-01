@@ -363,6 +363,17 @@ async function optionsUnusedOf(client: Pick<ArchClient, 'get'>, name: string, op
   return optionsUnused(options, what, format, (typeof options.diagram === 'string' ? diagramAsDocument(document, options.diagram) : null) ?? document)
 }
 
+/**
+ * The name of the file of an export: after the diagram's id (and the sub-diagram's, or what of the factory, when one was asked for), with no spaces or
+ * brackets to quote. Of one phase by the id of the phase too, which the drawing says: a word that names none is refused by the server, and until then it
+ * stands in the id's place. The files of several diagrams, and of every level, are named in ./many.ts.
+ */
+async function nameOfExport(client: Pick<ArchClient, 'get'>, name: string, { kind, diagram, phase }: { kind?: ExportWhat; diagram?: string; phase?: string }, format: ExportFormat): Promise<string> {
+  const inner = diagram !== undefined ? `-${folded(diagram)}` : kind !== undefined && kind !== 'diagram' ? `-${kind}` : ''
+  const { extension } = EXPORT_FORMATS[format]
+  return phase === undefined ? `${name}${inner}.${extension}` : fileNameAsOf(name, inner, phaseNamed((await client.get(name)).document, phase)?.id ?? phase, extension)
+}
+
 /** What the answer says of the options of an export: which part of a run was worked out, and the options that changed nothing. */
 async function saidOfOptions(client: Pick<ArchClient, 'get'>, name: string, { kind, options, format }: { kind: ExportWhat | undefined; options: ExportRequestOptions | undefined; format: ExportFormat }): Promise<Pick<WroteExport, 'part' | 'unused'>> {
   // An export of a run of a drawing in which nothing says how work runs: the answer says which part was worked out, and on what.
@@ -1625,9 +1636,13 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       const read = sent === undefined ? { options: undefined } : cameraRead(sent)
       if ('refused' in read) throw new Error(read.refused)
       const exportOptions = read.options
+      // The kind is said by the field or, where the field is left out, by the key of the options, which go to the server as they came: the names of the files and the answer are the same either way.
+      // A word there that is no kind is no part of a name: the server refuses it.
+      const inOptions = exportOptions?.what
+      const kind = what ?? (isExportWhat(inOptions) ? inOptions : undefined)
+      const options = { ...exportOptions, ...(what === undefined ? {} : { what }) } as ExportRequestOptions & Record<string, unknown>
       if (several !== undefined || everyLevel === true) {
-        const inOptions = exportOptions?.what
-        const files = { format, what: what ?? (isExportWhat(inOptions) ? inOptions : undefined), options: { ...exportOptions, ...(what === undefined ? {} : { what }) } as ExportRequestOptions & Record<string, unknown> }
+        const files = { format, what: kind, options }
         refuseOfOneFile({ ...files, everyLevel: everyLevel === true, path: wanted })
         const keeps = format === 'json' ? JSON_KEEPS_WHAT_STANDS : undefined
         const said = async (client: ArchClient, name: string, file: ExportedFile, options: ExportRequestOptions): Promise<string[]> => {
@@ -1639,17 +1654,9 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         )
       }
       return onDiagram(oneOf(id), async (client, name, connection) => {
-        // Named after the diagram's id (and the sub-diagram's, or what of the factory, when one was asked for): no spaces or brackets to quote.
-        // The kind is said by the field or, where the field is left out, by the key of the options, which go to the server as they came: the name of the file and the answer are the same either way.
-        // A word there that is no kind is no part of a name: the server refuses it.
-        const inOptions = exportOptions?.what
-        const kind = what ?? (isExportWhat(inOptions) ? inOptions : undefined)
-        const inner = exportOptions?.diagram !== undefined ? `-${folded(exportOptions.diagram)}` : kind !== undefined && kind !== 'diagram' ? `-${kind}` : ''
-        const { extension } = EXPORT_FORMATS[format]
-        // Of one phase: named by the id of the phase, which the drawing says. A word that names none is refused by the server; until then it stands in the id's place.
         const word = exportOptions?.phase
-        const filename = word === undefined ? `${name}${inner}.${extension}` : fileNameAsOf(name, inner, phaseNamed((await client.get(name)).document, word)?.id ?? word, extension)
-        const { target, made: file } = await exportWritten(connection, { filename, asked: { path: wanted, format, neverOver: kind === 'definition' && EXPORT_WHATS.definition.formats.includes(format) } }, () => client.export(name, format, { ...exportOptions, ...(what === undefined ? {} : { what }) } as ExportRequestOptions))
+        const filename = await nameOfExport(client, name, { kind, diagram: exportOptions?.diagram, phase: word }, format)
+        const { target, made: file } = await exportWritten(connection, { filename, asked: { path: wanted, format, neverOver: kind === 'definition' && EXPORT_WHATS.definition.formats.includes(format) } }, () => client.export(name, format, options))
         const isText = format === 'svg' || format === 'json' || format === 'md' || format === 'yaml'
         const written = isText && file.bytes.byteLength <= INLINE_TEXT_LIMIT ? Buffer.from(file.bytes).toString('utf8') : undefined
         // The file of a drawing that keeps the files of a factory folder holds what they say: the answer names where it was written and hands none of it back.

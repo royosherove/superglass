@@ -1,6 +1,5 @@
 import type { ArchDocument, EdgeItem } from '../model/types'
 import type { Finding } from './check'
-import { checkSteps } from './checkBound'
 import type { CheckSteps } from './checkBound'
 import { findingKey, findingsApart } from './findingsApart'
 import { saidWith } from './layersOver'
@@ -17,7 +16,7 @@ export interface Straightened {
   fields: string
 }
 
-/** The most steps of all the tries of one diagram: less than a second. The check of 120 shapes and 200 connectors takes 30 million. */
+/** The most steps of all the tries of one check, over every diagram: less than a second. The check of 120 shapes and 200 connectors takes 30 million. */
 export const STEPS_OF_THE_LOOP_TRIES = 200_000_000
 
 const OTHER_WAY = 'Straightened it brings something else to fix. Give it other sides ("fromSide" / "toSide") or "waypoints", or move a shape.'
@@ -28,9 +27,8 @@ const unnamed = new WeakSet<Finding>()
 /** Whether the sentence of a loop names no operation. */
 export const namesNoOperation = (finding: Finding): boolean => unnamed.has(finding)
 
-/** `found`, what the check finds in the open diagram of `view`, with the sentence turned of each loop whose operation brings something else to fix or was not tried. `findingsIn` looks at the connectors and shapes of a drawing. */
-export function loopCuresTried(view: ArchDocument, found: readonly Finding[], straightened: (finding: Finding) => Straightened | undefined, findingsIn: (tried: ArchDocument, steps: CheckSteps) => Finding[]): Finding[] {
-  const tries = checkSteps(STEPS_OF_THE_LOOP_TRIES)
+/** `found`, what the check finds in the open diagram of `view`, with the sentence turned of each loop whose operation brings something else to fix or was not tried. `findingsIn` looks at the connectors and shapes of a drawing, and `tries` are the steps of every try of the check. */
+export function loopCuresTried(view: ArchDocument, found: readonly Finding[], straightened: (finding: Finding) => Straightened | undefined, findingsIn: (tried: ArchDocument, steps: CheckSteps) => Finding[], tries: CheckSteps): Finding[] {
   let now = view
   let stands: readonly Finding[] = found
   const turned = (finding: Finding, cure: string): Finding => {

@@ -51,11 +51,12 @@ export function amountsWithRoom(asks: readonly AmountAsk[], names: ReadonlyMap<I
   /** The name alone is clear of it, and the block with the amount is not. */
   const comesOn = (name: Box, block: Box, meets: (box: Box) => boolean): boolean => meets(block) && !meets(name)
 
-  const hasRoom = (id: ID, name: Box, block: Box, air: number): boolean => {
+  /** `under`: what it may lie under. */
+  const hasRoom = (id: ID, name: Box, block: Box, air: number, under: readonly Box[]): boolean => {
     const { frame } = stage
     if (block.x < 0 || block.y < 0 || block.x + block.width > frame.width || block.y + block.height > frame.height) return false
     const on = (meets: (box: Box) => boolean): boolean => comesOn(name, block, meets)
-    const boxes = [...stage.before, ...(stage.piles ?? []), ...stage.lines.map((line) => line.box), ...(stage.words ?? []), ...(stage.tagsStand?.boxes ?? [])]
+    const boxes = [...stage.before.filter((box) => !under.includes(box)), ...(stage.piles ?? []), ...stage.lines.map((line) => line.box), ...(stage.words ?? []), ...(stage.tagsStand?.boxes ?? [])]
     if (boxes.some((other) => on((box) => boxesMeet(box, other, air)))) return false
     if (stage.signs.some((sign) => on((box) => boxMeetsDisc(box, sign.x, sign.y, sign.reach, air) || (!!sign.text && boxesMeet(box, sign.text, air))))) return false
     if ([...stage.tabs, ...(stage.asDrawn ?? [])].some((quad) => on((box) => boxMeetsQuad(box, quad, air)))) return false
@@ -71,17 +72,20 @@ export function amountsWithRoom(asks: readonly AmountAsk[], names: ReadonlyMap<I
     })
   }
 
-  for (const ask of asks) {
+  const stand = (ask: AmountAsk, under: readonly Box[]): void => {
     const put = names.get(ask.id)
-    if (!put || put.forced || put.line || (moving && !refresh && !ask.stood)) continue
+    if (!put || stands.has(ask.id) || put.forced || put.line || (moving && !refresh && !ask.stood)) return
     const air = !moving ? NAME_AIR : ask.stood ? 0 : NAME_AIR_MOVING
     for (const lies of moving && ask.stood ? [ask.stood] : waysAt(put.place)) {
       if (lies === 'in row' && ask.inRow === undefined) continue
       const box = blockAt(put, lies === 'in row' ? { width: ask.inRow!, height: put.box.height } : ask, lies)
-      if (!hasRoom(ask.id, put.box, box, air)) continue
+      if (!hasRoom(ask.id, put.box, box, air, under)) continue
       stands.set(ask.id, { box, lies })
-      break
+      return
     }
   }
+  for (const ask of asks) stand(ask, [])
+  // Those with no room clear of the boxes that a name avoids take it under one, as a name does.
+  if (stage.avoided?.length) for (const ask of asks) stand(ask, stage.avoided)
   return stands
 }

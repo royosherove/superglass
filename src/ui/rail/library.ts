@@ -288,6 +288,67 @@ interface Match {
   namedWith: boolean
   /** A typed word is only in what is said about it (`isOnlyDescribed`). */
   described: boolean
+  /** What found it: what it says itself (`saysItself`), another word that it is found by, or nothing but its name typed as one or apart ('apart', which is told as 'also called'). */
+  by: 'itself' | 'apart' | BestBy
+}
+
+/** What was typed, as every entry is held against it: its words, and all of it in small letters. */
+interface Typing {
+  query: string
+  terms: readonly string[]
+  typed: string
+  /** Whether a shape leads by its whole label (`aWholeLabelLeads`). */
+  itsLabelLeads: (shape: string) => boolean
+}
+
+/** How an entry fits the typed words, each by itself: the sum of their fits, whether all are in its name, and whether one is in the title that it stands under alone. */
+function termsFit(entry: LibraryEntry, { terms, typed, itsLabelLeads }: Typing): { score: number; named: boolean; byTitle: boolean } {
+  // A shape that leads only where it is named gives way for no word of its whole label.
+  const byItsLabel = itsLabelLeads(entry.id) || (leadsOnlyNamed(entry.id) && isItsLabel(entry, typed))
+  let score = 0
+  let named = true
+  let byTitle = false
+  for (const term of terms) {
+    const fit = termScore(entry, term, byItsLabel)
+    score += fit
+    if (fit > IN_NAME) named = false
+    if (fit === BY_TITLE) byTitle = true
+  }
+  return { score, named, byTitle }
+}
+
+/** What finds an entry of which a typed word is found nowhere: its name typed apart or as one, and null where that does not either. */
+function byItsNameAlone(entry: LibraryEntry, { terms, typed }: Typing): 'apart' | 'begun as one' | 'ended as one' | null {
+  if (isNamedApart(entry, terms)) return 'apart'
+  if (!isNamedAsOne(entry, terms)) return null
+  return isWholeNameAsOne(entry, typed) ? 'ended as one' : 'begun as one'
+}
+
+/** An entry as a match that stands `at` this place of the list: null where what was typed does not find it. */
+function matchOf(entry: LibraryEntry, at: number, typing: Typing): Match | null {
+  const { query, terms, typed } = typing
+  const { score: sum, named, byTitle } = termsFit(entry, typing)
+  const by = sum === NO_MATCH ? byItsNameAlone(entry, typing) : saysItself(entry, terms) ? 'itself' : 'also called'
+  if (by === null) return null
+  const typedOut = isTypedOut(entry, typed)
+  let score = sum === NO_MATCH ? (by === 'ended as one' ? -1 : 0) : sum
+  // The name typed out in full beats every other match, wherever it stands in the list.
+  if (entry.name.toLowerCase() === typed) score = -1
+  else if (named && entry.kind === 'zone' && !isItsLabel(entry, typed)) score += REGION_GIVES_WAY
+  const since = arrivalOf(entry.id) ?? 0
+  return {
+    at,
+    shape: entry.id,
+    fit: { byTitle, score, place: entry.rank ?? at },
+    since,
+    by,
+    halfTyped: !typedOut && leadsOnlyTypedWhole(since) && !saysWhole(ownWords(entry), terms),
+    inItsName: !typedOut && named && saysWhole(words(entry.name), terms),
+    everyday: saysWhole(words(everydayWords(entry.id)), terms),
+    passedOver: isPassedOver(entry, typed),
+    namedWith: isNamedWith(entry, query),
+    described: isOnlyDescribed(entry, terms),
+  }
 }
 
 /** Whether `a` came before `b`, or with it and is the closer match. */
@@ -444,52 +505,18 @@ export function searchLibrary(entries: readonly LibraryEntry[], query: string): 
   const terms = words(query)
   if (terms.length === 0) return { entries: [...entries], best: entries.length > 0 ? 0 : -1 }
   const typed = query.trim().toLowerCase()
-  const itsLabelLeads = aWholeLabelLeads(query, (shape) => conceptById(shape)?.label)
+  const typing: Typing = { query, terms, typed, itsLabelLeads: aWholeLabelLeads(query, (shape) => conceptById(shape)?.label) }
   const matches: LibraryEntry[] = []
   const found: Match[] = []
-  /** The matches that are found by nothing but their name typed apart, and those found by nothing but its words typed as one, each by its place. */
-  const apart = new Set<number>()
-  const asOne = new Set<number>()
-  /** Those among them whose name was typed as one to its end, and the matches that say what was typed themselves. */
-  const ended = new Set<number>()
-  const saying = new Set<number>()
   for (const entry of entries) {
-    let score = 0
-    let named = true
-    let byTitle = false
-    // A shape that leads only where it is named gives way for no word of its whole label.
-    const byItsLabel = itsLabelLeads(entry.id) || (leadsOnlyNamed(entry.id) && isItsLabel(entry, typed))
-    for (const term of terms) {
-      const fit = termScore(entry, term, byItsLabel)
-      if (fit > IN_NAME) named = false
-      if (fit === BY_TITLE) byTitle = true
-      score += fit
-    }
-    if (score === NO_MATCH) {
-      const isApart = isNamedApart(entry, terms)
-      if (!isApart && !isNamedAsOne(entry, terms)) continue
-      const whole = !isApart && isWholeNameAsOne(entry, typed)
-      score = whole ? -1 : 0
-      ;(isApart ? apart : asOne).add(matches.length)
-      if (whole) ended.add(matches.length)
-    } else if (saysItself(entry, terms)) saying.add(matches.length)
-    const typedOut = isTypedOut(entry, typed)
-    // The name typed out in full beats every other match, wherever it stands in the list.
-    if (entry.name.toLowerCase() === typed) score = -1
-    else if (named && entry.kind === 'zone' && !isItsLabel(entry, typed)) score += REGION_GIVES_WAY
-    const since = arrivalOf(entry.id) ?? 0
-    const inItsName = !typedOut && named && saysWhole(words(entry.name), terms)
-    const halfTyped = !typedOut && leadsOnlyTypedWhole(since) && !saysWhole(ownWords(entry), terms)
-    const everyday = saysWhole(words(everydayWords(entry.id)), terms)
-    const passedOver = isPassedOver(entry, typed)
-    const namedWith = isNamedWith(entry, query)
-    const described = isOnlyDescribed(entry, terms)
-    found.push({ at: matches.length, shape: entry.id, fit: { byTitle, score, place: entry.rank ?? matches.length }, since, halfTyped, inItsName, everyday, passedOver, namedWith, described })
+    const match = matchOf(entry, matches.length, typing)
+    if (!match) continue
+    found.push(match)
     matches.push(entry)
   }
-  const spaced = found.filter((match) => !asOne.has(match.at))
-  const plain = spaced.filter((match) => !apart.has(match.at))
-  const typedToTheEnd = saying.size > 0 ? [] : found.filter((match) => ended.has(match.at))
+  const spaced = found.filter(({ by }) => by !== 'begun as one' && by !== 'ended as one')
+  const plain = spaced.filter(({ by }) => by !== 'apart')
+  const typedToTheEnd = found.some(({ by }) => by === 'itself') ? [] : found.filter(({ by }) => by === 'ended as one')
   const among = [typedToTheEnd, plain, spaced, found].find((some) => some.length > 0) ?? []
   const led = leading(among)
   const best = lit(among, led)
@@ -497,8 +524,9 @@ export function searchLibrary(entries: readonly LibraryEntry[], query: string): 
     ...(found[best]?.described && { described: true as const }),
     ...(best !== led && !found[led].passedOver && !found[led].fit.byTitle && { byItsName: true as const }),
   }
-  if (best < 0 || saying.has(best)) return { entries: matches, best, ...how }
-  return { entries: matches, best, ...how, bestBy: ended.has(best) ? 'ended as one' : asOne.has(best) ? 'begun as one' : 'also called' }
+  const by = found[best]?.by
+  if (by === undefined || by === 'itself') return { entries: matches, best, ...how }
+  return { entries: matches, best, ...how, bestBy: by === 'apart' ? 'also called' : by }
 }
 
 /** Heading of the section that repeats what was picked lately. (No group of the catalogue has this name.) */

@@ -8,7 +8,7 @@ import { kindName } from '../../model/shapeWords'
 import { expectNameSaidSafely, UNSEEN_NAME, UNSEEN_NAME_SAID } from '../../testing/namesSaid'
 import { changedToast } from '../turnInto/words'
 import { changesFromSays, HINTS, NO_LATER_PHASE_SHOWN, NO_SHAPES_SELECTED, noneChangesIn, SAME_ALREADY, sameInEverySays, TAKE_IT_BACK, takenBackSays } from './words'
-import { allOfPhaseShows, atTheEnd, changedInEveryPhaseSays, comesInWith, everythingOf, firstCard, firstCardFromTheFirst, fromPhaseOnSays, fromTheFirstSays, goneFrom, nameOfPhase, showingWhereComes, showingWhereStill, leftAsItWas, mergeInto, movedFromPhaseOnSays, ownColoursSays, renamedFromPhaseOnSays, sameAgainSays, stillFromSays, movedInEveryPhaseSays, placesGo, sizesFollowSay, sizesGo, NAME_ROOM_ALONE, newsLine, nextName, nowAlways, nowComeInWith, nowGoneFrom, placeLine, plannedOffer, refusalSays, removalSays, saidAsOfPhase, removeTitle, shapeChangesGo, removedSays, shortName, staysBeforeSays, storyDoesNotFit, TITLES, undoBringsBack, undoPutsBack, willBeDeleted, WINDOW , resizedFromPhaseOnSays, resizedInEveryPhaseSays, turnedInEveryPhaseSays } from './words'
+import { allOfPhaseShows, atTheEnd, changedInEveryPhaseSays, comesInWith, everythingOf, firstCard, firstCardFromTheFirst, fromPhaseOnSays, fromTheFirstSays, goneFrom, nameInRoom, nameOfPhase, showingWhereComes, showingWhereStill, leftAsItWas, mergeInto, movedFromPhaseOnSays, ownColoursSays, renamedFromPhaseOnSays, sameAgainSays, stillFromSays, movedInEveryPhaseSays, placesGo, sizesFollowSay, sizesGo, NAME_ROOM_ALONE, newsLine, nextName, nowAlways, nowComeInWith, nowGoneFrom, placeLine, plannedOffer, refusalSays, removalSays, saidAsOfPhase, removeTitle, shapeChangesGo, removedSays, shortName, staysBeforeSays, storyDoesNotFit, TITLES, undoBringsBack, undoPutsBack, willBeDeleted, WINDOW , resizedFromPhaseOnSays, resizedInEveryPhaseSays, turnedInEveryPhaseSays } from './words'
 
 const { today: TODAY, pilot: PILOT, scale: SCALE } = FIXTURE_PHASES
 const NO_NEWS = { comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [], reshaped: [], resized: [], renamed: [] }
@@ -272,6 +272,16 @@ describe('the words of the phases’ bar', () => {
     const writtenOut = 'Rev\\u200biew\\u202edetelED'
     expect(shapeChangesGo({ changes: 1, shapes: [thing(unseen)] })?.endsWith(`: “${writtenOut}”.`)).toBe(true)
     expect(willBeDeleted({ shapes: [thing(unseen)], connectors: [] })).toBe(`1 shape is in no other phase and will be deleted: “${writtenOut}”.`)
+  })
+
+  it('says a name in its room by whole letters as a person sees them, however many characters each letter takes', () => {
+    const family = String.fromCodePoint(0x1f468, 0x200d, 0x1f469, 0x200d, 0x1f467, 0x200d, 0x1f466)
+    for (const letter of [String.fromCodePoint(0x1f600), family]) {
+      expect(nameInRoom(letter.repeat(32))).toBe(`“${letter.repeat(32)}”`)
+      expect(nameInRoom(letter.repeat(33))).toBe(`“${letter.repeat(31)}…”`)
+      expect(nameInRoom(`x${letter.repeat(40)}`, 20)).toBe(`“x${letter.repeat(18)}…”`)
+    }
+    expect(nameInRoom('x'.repeat(60), 60)).toBe(`“${'x'.repeat(60)}”`)
   })
 
   it('says a long name by its first 48 characters and an ellipsis: a name of 4,000 in under 120 characters', () => {

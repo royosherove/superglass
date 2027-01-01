@@ -10,6 +10,8 @@ import { planLayerSplit } from '../model/layerSplit'
 import { leftEmptySentence } from '../model/layersLeft'
 import { noSuchPhase } from '../model/phases'
 import type { Layer } from '../model/types'
+import { quoteName } from '../scene/overlay/diagramPlace'
+import { removedThoughRead } from '../startEnd/words'
 import { sourcesOf } from '../testing/imports'
 import { CLOSES, expectNameSaidSafely } from '../testing/namesSaid'
 import { actAsText } from '../tutorials/told'
@@ -31,7 +33,7 @@ import { nowOn } from './voice/words'
 import { lostWaysToast, noMatch, wrappedToast } from './wrap/words'
 
 /** The folders whose sentences a person reads in the app; the words of src/api, which an agent reads too, are said by `quoted` of src/api/labelSaid.ts. */
-const FOLDERS = ['src/ui', 'src/commands', 'src/model', 'src/factory', 'src/tutorials', 'src/embed']
+const FOLDERS = ['src/ui', 'src/commands', 'src/model', 'src/factory', 'src/tutorials', 'src/embed', 'src/scene', 'src/drop', 'src/startEnd']
 /** What a source sets between two curly marks, up to the mark that closes them or the end of the line; and each value in it. A brace of a pattern, which has its backslash, holds none. */
 const BETWEEN_MARKS = /“([^”\n]*)/g
 const SET_BY_HAND = /(?<!\\p?)\$?\{([^{}]*)\}/g
@@ -48,11 +50,13 @@ const LEFT: Record<string, string> = {
   'src/ui/find/ItemRow.tsx: says.explained.runs': 'where the found letters stand in those words',
   'src/embed/block/blockText.ts: name': 'the name as `nameSaid` of that file made it ready: the script of a block carries no more than it needs',
   'src/commands/defs/slowTurnWords.ts: setsOne': 'the title of a command',
+  'src/drop/modelWords.ts: file': 'a name that a model asks for, of printed ASCII letters alone: src/solid/model/answerHeld.ts lets no other through',
   'src/factory/words/leanLines.ts: goTo': 'the title of a dialog',
   'src/factory/words/leanLines.ts: single': 'the title of a command',
   'src/factory/words/leanLines.ts: door': 'the name of a door of the app’s list',
   'src/factory/words/leanLines.ts: part': 'the heading of a part of a dialog',
   'src/factory/words/leanLines.ts: typed': 'what a person just typed, shown back to them',
+  'src/startEnd/words.ts: setTitle(which)': 'the title of a command',
   'src/tutorials/told.ts: act.type': 'what a lesson has a person type',
   'src/tutorials/told.ts: ranLast': 'the title of a command',
   'src/tutorials/told.ts: words[button]': 'the words of a button',
@@ -122,6 +126,8 @@ describe('a name between the curly marks of the app', () => {
     'a team that is new': newTeam,
     'the scenario beside a recorded run': (name) => sayBeside(60, name, 60),
     'the scenario of another view': (name) => sayElsewhere({ view: 'Simulate', scenario: name, chord: 'Shift+4' }),
+    'the shape that is no longer a start point': (name) => removedThoughRead('start', 1, 1, name),
+    'the shape that is no longer an end point': (name) => removedThoughRead('end', 1, 1, name),
     'the shape that a lesson selects': (name) => actAsText({ select: name }),
   }
   it.each(Object.entries(says))('%s: the name stays inside its marks, and a plain one is said to the letter', (_, sentence) => {
@@ -134,6 +140,12 @@ describe('a name between the curly marks of the app', () => {
     ['a phase that is there, and a word that names none', noSuchPhase({ phases: [{ id: 'opening', name: `Odd${CLOSES}  back` }] }, `Even${CLOSES}`), 'No phase “Even’”. The phases are “Odd’  back”.'],
   ])('%s: a mark that would close the place is said as the single one', (_, said, line) => {
     expect(said).toBe(line)
+  })
+
+  it('the diagram that the stage goes back to: the name stays inside its marks, in the room of a menu and of a hint', () => {
+    expectNameSaidSafely((name) => quoteName(name, 40))
+    expect(quoteName(`Odd${CLOSES} back`)).toBe('“Odd’ back”')
+    expect(quoteName('x'.repeat(41), 40)).toBe(`“${'x'.repeat(39)}…”`)
   })
 
   it.each([nameAlone, atWorkIn, openNamed])('the sign of an agent, by $name: so does the name as the sign shows it', (sentence) => {

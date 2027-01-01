@@ -17,4 +17,11 @@ describe('the wrap of a label of a 3D model file', () => {
     expect(lines.slice(0, -1).every((line) => line.length === onALine)).toBe(true)
     expect(handed).toBeLessThan(1_000_000)
   })
+
+  it('5,000 words of one letter on one line hand the measure fewer than 200,000 letters', () => {
+    const text = Array.from({ length: 5000 }, () => 'a').join(' ')
+    let handed = 0
+    expect(wrapLines(text, (line) => ((handed += line.length), line.length <= 10_000))).toEqual([text])
+    expect(handed).toBeLessThan(200_000)
+  })
 })

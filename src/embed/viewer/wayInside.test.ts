@@ -501,8 +501,8 @@ describe('the one question about the diagram inside a shape: whether the still s
     await expect(handedToTheStage().showsInside?.(now(), MILL, () => false)).rejects.toThrow('Nobody waits')
   })
 
-  it('the stage is handed the way in, the leave of the frame and the boxes of what stands and of what stays over it with the question', () => {
-    expect(Object.keys(handedToTheStage()).sort()).toEqual(['goesInside', 'markSwells', 'pointerLeaves', 'showsInside', 'stands', 'stays'])
+  it('the stage is handed the way in, the leave of the frame and the boxes of what stands, stays and comes over it with the question', () => {
+    expect(Object.keys(handedToTheStage()).sort()).toEqual(['comes', 'goesInside', 'markSwells', 'pointerLeaves', 'showsInside', 'stands', 'stays'])
   })
 })
 

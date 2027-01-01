@@ -6,6 +6,5 @@
   "like": "service",
   "glyph": "arrow-right",
   "style": { "fill": "#017737" },
-  "run": { "by": "system", "takes": 0.02 },
   "order": 5754
 }

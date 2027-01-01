@@ -1,6 +1,6 @@
 import { realpathSync } from 'node:fs'
 import path from 'node:path'
-import { cameraRead, EXPORT_FORMATS, EXPORT_WHATS, isExportFormat, NAMES_OF_THE_FLAT_VIEW, notExportedAs, PARTS_OF_A_PICTURE, refuseSecondFile, SHEET_CELLS_AT_MOST } from '../../server'
+import { cameraRead, EXPORT_FORMATS, EXPORT_WHATS, isExportFormat, NAMES_OF_THE_FLAT_VIEW, notExportedAs, PARTS_OF_A_PICTURE, refuseSecondFile, SHAPES_OF_A_PICTURE, SHEET_CELLS_AT_MOST } from '../../server'
 import type { ExportFormat, ExportRequestOptions, ExportWhat } from '../../server'
 import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LAYERS_APART_WAY, ONLY_WAY, PHASE_WAY, isFlatView } from '../../server/pictureNames'
 import { FACTORY_LENS_IDS, PICTURE_SIZE } from '../../src/api'
@@ -223,22 +223,23 @@ const CHANGE_THE_FILM: Readonly<Record<string, boolean>> = { hover: false, point
 /** The same as a person types them. */
 const FILM_TYPED = Object.entries(CHANGE_THE_FILM).map(([key, value]) => `--option ${key}=${value}`)
 
-/** The options that `export` has a flag for and `screenshot` has none: a script, the pages of a file and the length of a video. */
-const FLAGS_OF_EXPORT_ALONE = ['script', 'includeSubDiagrams', 'perLayer', 'duration', 'fps']
-
-/** The options that neither command has a flag for. */
-const ONLY_BY_KEY = ['quality', 'padding', 'pageSize', 'embedFont', 'fontFace', 'title', 'framing', 'motion', 'viewport', 'projection', 'runNumbers']
-
-/** Whether `command` takes an option of an export by its key alone, with no flag of its own. */
-const byKeyAlone = (field: string, command: string): boolean =>
-  field === 'slideTitles' || field === 'take' || field === 'layerNames' || field === 'sheets' || field === 'base' || field === 'camera' || ONLY_BY_KEY.includes(field) || Object.hasOwn(CHANGE_THE_FILM, field) || ((field === 'shapes' || field === 'labelMode') && command !== 'screenshot') || (FLAGS_OF_EXPORT_ALONE.includes(field) && command !== 'export')
-
-/** The keys of an export that a refusal names and the command line has a way to type: a flag, or --option. */
-const KEYS_SAID = `scenario|part|whatIf|lens|work|beat|time|what|movie|second|layersApart|layer|shapes|only|phase|slideTitles|includeView|take|script|hover|pointer|canvasTools|labels|labelMode|layerNames|sheets|base|view|camera|mode|width|height|scale|background|theme|diagram|includeSubDiagrams|perLayer|duration|fps|${ONLY_BY_KEY.join('|')}`
-const SAID_BY_KEY = new RegExp(`"options\\.(${KEYS_SAID})"`, 'g')
+/** An option of an export, as a sentence of the exporter names it. */
+const SAID_BY_KEY = /"options\.(\w+)"/g
 
 /** The flag of a key where the two are not one word. Two cross: the key view is --camera and the key mode is --view. */
 const FLAG_OF_KEY: Readonly<Record<string, string>> = { whatIf: 'what-if', includeView: 'include-view', labelMode: 'labels', view: 'camera', mode: 'view', diagram: 'in', includeSubDiagrams: 'include-inside', perLayer: 'per-layer', layersApart: 'layers-apart' }
+
+/** The flag of a key, where a command has one for it. */
+const flagOf = (field: string): string => (Object.hasOwn(FLAG_OF_KEY, field) ? FLAG_OF_KEY[field] : field)
+
+/** The keys whose own word is the flag of another key: --camera is of the key view, --labels of the key labelMode. */
+const FLAG_OF_ANOTHER_KEY = ['camera', 'labels']
+
+/** Whether `command` takes an option of an export by its key alone, with no flag of its own. */
+function byKeyAlone(field: string, command: string): boolean {
+  const { options } = command === 'screenshot' ? screenshotCommand : exportCommand
+  return FLAG_OF_ANOTHER_KEY.includes(field) || !Object.hasOwn(options, flagOf(field))
+}
 
 /** The letters of a `key=value` that a shell hands on as they are, with no marks around it. */
 const BARE_PAIR = /^[\w.=:#,%-]+$/
@@ -264,13 +265,13 @@ function typedByKey(args: Parsed): ReadonlyMap<string, string> {
 const SIZE_OF_THE_VIDEO = '"options.viewport" with "width" and "height"'
 const SIZE_AS_TYPED = '--option viewport.width=1920 --option viewport.height=1080'
 
-/** The two options that take a picture in parts, as `command` takes them, each with the place of its value. */
-const partsAsTyped = (command: string): string => `${byKeyAlone('shapes', command) ? '--option shapes=a,b' : '--shapes ...'} or --layer ...`
+/** The option that takes some shapes of a picture, as `command` takes it, with the place of its value. */
+const shapesAsTyped = (command: string): string => (byKeyAlone('shapes', command) ? '--option shapes=a,b' : '--shapes ...')
 
 /** A sentence of the exporter in the words of the command line. `args`: what was typed, where each option is named as it was typed. */
 export function optionsInFlags(message: string, command: string, args?: Parsed): string {
   const typed = args === undefined ? undefined : typedByKey(args)
-  return message.replaceAll(SIZE_OF_THE_VIDEO, SIZE_AS_TYPED).replaceAll(PARTS_OF_A_PICTURE, partsAsTyped(command)).replace(SAID_BY_KEY, (_all, field: string) => typed?.get(field) ?? (byKeyAlone(field, command) ? `--option ${field}` : `--${FLAG_OF_KEY[field] ?? field}`))
+  return message.replaceAll(SIZE_OF_THE_VIDEO, SIZE_AS_TYPED).replaceAll(PARTS_OF_A_PICTURE, `${shapesAsTyped(command)} or --layer ...`).replaceAll(SHAPES_OF_A_PICTURE, `${shapesAsTyped(command)}, some at a time`).replace(SAID_BY_KEY, (_all, field: string) => typed?.get(field) ?? (byKeyAlone(field, command) ? `--option ${showBare(field)}` : `--${flagOf(field)}`))
 }
 
 /** What the exporter says of a file, for whoever typed the command: by its flags, and with no word on labels that `screenshot` turned by itself. */
@@ -784,11 +785,11 @@ function sheetAsked(ctx: Context, args: Parsed): Promise<Outcome> {
   const options = exportOptions(args, 'screenshot')
   const shapes = names(args, 'shapes')
   const labels = oneOf(text(args, 'labels'), '--labels', LABELS_ASKED)
-  const flagOf = (key: string): string => {
+  const asTyped = (key: string): string => {
     const flagged = optionsInFlags(`"options.${key}"`, 'screenshot')
     return flagged.startsWith('--') ? flagged : `--option ${showBare(key)}`
   }
-  return sheetOfMany(ctx, args, { ...options, ...(shapes === undefined ? {} : { shapes }), ...(labels === undefined ? {} : { labelMode: labels }) }, flagOf, (sentence) => optionsInFlags(sentence, 'screenshot', args))
+  return sheetOfMany(ctx, args, { ...options, ...(shapes === undefined ? {} : { shapes }), ...(labels === undefined ? {} : { labelMode: labels }) }, asTyped, (sentence) => optionsInFlags(sentence, 'screenshot', args))
 }
 
 const screenshotCommand: Command = {

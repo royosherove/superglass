@@ -42,6 +42,7 @@ import { diagramAsDocument, flattenToRoot } from '../src/model/diagrams'
 import { fileEndWritten } from '../src/model/fileEnds'
 import { hasLoad, isTour } from '../src/model/factory'
 import { pictureSize } from '../src/files/pictureSize'
+import { visibleNodes } from '../src/model/layers'
 import { laidApart } from '../src/model/layersApart'
 import type { LaidCopy } from '../src/model/layersApart'
 import { cutTo } from '../src/model/line'
@@ -1420,13 +1421,22 @@ function viewAsked(root: ArchDocument, options: ExportRequestOptions): Parameter
 /** The options of an export that take a picture in parts, as the API takes them: every door turns them into its own words. */
 export const PARTS_OF_A_PICTURE = '"options.shapes" or "options.layer"'
 
+/** The same for a picture that shows one layer alone: that layer is no smaller part of it. */
+export const SHAPES_OF_A_PICTURE = '"options.shapes", some at a time'
+
+/** The options that take a picture of this drawing in parts. A layer with nothing on it takes room in a 3D picture, and none in a flat one. */
+function partsOf(doc: ArchDocument, flat: boolean): string {
+  const layers = flat ? new Set(visibleNodes(doc).map(({ layerId }) => layerId)).size : doc.layers.filter(({ visible }) => visible).length
+  return layers > 1 ? PARTS_OF_A_PICTURE : SHAPES_OF_A_PICTURE
+}
+
 /** The size of a picture that is fitted to what it shows, and the stage that it is taken of; null for any other file. */
-const sizeOfFitted = (format: ExportFormat, options: ExportRequestOptions, bytes: Uint8Array): NamesPictured | null => ((options.framing ?? 'fit') === 'fit' ? sizeOfPicture(format, options, bytes) : null)
+const sizeOfFitted = (doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, bytes: Uint8Array): NamesPictured | null => ((options.framing ?? 'fit') === 'fit' ? sizeOfPicture(doc, format, options, bytes) : null)
 
 /** The same of a picture in any frame. */
-function sizeOfPicture(format: ExportFormat, options: ExportRequestOptions, bytes: Uint8Array): NamesPictured | null {
+function sizeOfPicture(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, bytes: Uint8Array): NamesPictured | null {
   const size = PICTURES.includes(format) ? pictureSize(bytes) : null
-  return size && { ...size, most: STAGE_SIZE.most, stage: stageSize(options.viewport), layerNames: options.layerNames !== false, parts: PARTS_OF_A_PICTURE }
+  return size && { ...size, most: STAGE_SIZE.most, stage: stageSize(options.viewport), layerNames: options.layerNames !== false, parts: partsOf(doc, drawnFlat('diagram', format, viewAsked(doc, options))) }
 }
 
 /**
@@ -1436,7 +1446,7 @@ function sizeOfPicture(format: ExportFormat, options: ExportRequestOptions, byte
  */
 function smallWordsIn(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, bytes: Uint8Array, only: readonly string[] | undefined): WordsPictured | null {
   if (options.shapes !== undefined) return null
-  const size = sizeOfFitted(format, options, bytes)
+  const size = sizeOfFitted(doc, format, options, bytes)
   if (!size) return null
   const flat = drawnFlat('diagram', format, viewAsked(doc, options))
   const asked = !flat && (options.view !== undefined || options.projection !== undefined)
@@ -1457,10 +1467,10 @@ function smallWordsIn(doc: ArchDocument, format: ExportFormat, options: ExportRe
  * 3D picture of the whole diagram or of a layer the titles of zones and the names of layers that cannot be read are told with them.
  */
 function smallLettersSaid(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, bytes: Uint8Array, { names, low }: CameraTaken, { names: drawn, layerNames }: PageSaid, focus: ReadonlySet<string>, only: readonly string[] | undefined, words: WordsPictured | null): string | null {
-  const picture = sizeOfPicture(format, options, bytes)
+  const picture = sizeOfPicture(doc, format, options, bytes)
   if (!picture) return null
   const shown = drawn && (focus.size > 0 ? drawn.filter(({ id }) => focus.has(id)) : drawn)
-  const size = sizeOfFitted(format, options, bytes)
+  const size = sizeOfFitted(doc, format, options, bytes)
   const flat = size !== null && options.shapes === undefined && options.only === undefined && drawnFlat('diagram', format, viewAsked(doc, options))
   const whole = size !== null && !flat && options.shapes === undefined && options.only === undefined
   /** The words, with the names of layers and the titles of zones. Where the names of shapes are counted as they were drawn, the titles are among those. */
@@ -1472,9 +1482,9 @@ function smallLettersSaid(doc: ArchDocument, format: ExportFormat, options: Expo
     if (!others && !seen.some(({ high }) => high < READ_FROM)) return null
     // Where nothing is hidden a larger picture from the same camera is the nearest step.
     const step = low.hides() ? clearestStep(doc, { ...picture, flat: false }, low.clearest(), options.shapes !== undefined) : undefined
-    return namesDrawnSmallSaid(seen, { ...picture, words: others }, { step }) ?? others?.said(false, step) ?? null
+    return namesDrawnSmallSaid(seen, { ...picture, words: others }, { step }) ?? others?.said(step) ?? null
   }
-  const alone = beside(true)?.said(true) ?? null
+  const alone = beside(true)?.said() ?? null
   const counted = namesDrawnSmallSaid(told, { ...picture, words: beside(false) })
   if (counted || !size) return counted ?? alone
   if (flat) return (shown && flatNamesSaid(shown, { ...picture, words }, (id) => doc.nodes[id]?.label ?? id)) ?? alone

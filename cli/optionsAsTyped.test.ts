@@ -37,6 +37,36 @@ describe('an option in a sentence of the command line', () => {
     const inParts = 'Take the picture in parts ("options.shapes" or "options.layer").'
     expect(optionsInFlags(inParts, 'export')).toBe('Take the picture in parts (--option shapes=a,b or --layer ...).')
     expect(optionsInFlags(inParts, 'screenshot')).toBe('Take the picture in parts (--shapes ... or --layer ...).')
+    const byShapes = 'Take the picture in parts ("options.shapes", some at a time).'
+    for (const option of [[], ['shapes=oven,till']]) expect(optionsInFlags(byShapes, 'export', { values: { option }, positionals: [] })).toBe('Take the picture in parts (--option shapes=a,b, some at a time).')
+    expect(optionsInFlags(byShapes, 'screenshot')).toBe('Take the picture in parts (--shapes ..., some at a time).')
+  })
+
+  it('is the flag that the command has for it, and its key behind --option where the command has none', () => {
+    const inBoth = {
+      ...{ scenario: '--scenario', part: '--part', whatIf: '--what-if', lens: '--lens', work: '--work', beat: '--beat', time: '--time', movie: '--movie', second: '--second' },
+      ...{ view: '--camera', mode: '--view', width: '--width', height: '--height', scale: '--scale', background: '--background', theme: '--theme' },
+      ...{ diagram: '--in', phase: '--phase', layer: '--layer', only: '--only', layersApart: '--layers-apart' },
+    }
+    const ofExport = { what: '--what', script: '--script', includeView: '--include-view', includeSubDiagrams: '--include-inside', perLayer: '--per-layer', duration: '--duration', fps: '--fps' }
+    const ofScreenshot = { shapes: '--shapes', labelMode: '--labels' }
+    const byKey = [
+      ...['camera', 'labels', 'layerNames', 'sheets', 'base', 'slideTitles', 'take', 'hover', 'pointer', 'canvasTools', 'quality', 'padding', 'pageSize', 'embedFont', 'fontFace'],
+      ...['title', 'framing', 'motion', 'viewport', 'projection', 'runNumbers', 'settle', 'timeout', 'steps', 'run', 'scenarioName', 'sheetsOfOneSize', 'layerIds'],
+    ]
+    const keys = [...Object.keys({ ...inBoth, ...ofExport, ...ofScreenshot }), ...byKey]
+    expect(keys).toHaveLength(58)
+    for (const [command, flags] of [['export', { ...inBoth, ...ofExport }], ['screenshot', { ...inBoth, ...ofScreenshot }]] as const) {
+      const said = keys.map((key) => [key, optionsInFlags(`"options.${key}"`, command)])
+      expect(said).toEqual(keys.map((key) => [key, (flags as Record<string, string>)[key] ?? `--option ${key}`]))
+    }
+  })
+
+  it('is its key behind --option where no export has such an option, a long one cut short', () => {
+    for (const command of ['export', 'screenshot']) {
+      for (const key of ['glaze', 'constructor', 'toString']) expect(optionsInFlags(`"options.${key}" changed nothing.`, command)).toBe(`--option ${key} changed nothing.`)
+      expect(optionsInFlags(`"options.${'g'.repeat(5000)}" changed nothing.`, command).length).toBeLessThan(200)
+    }
   })
 
   it('is never named as the API has it, whatever changed nothing', () => {

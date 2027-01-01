@@ -5,6 +5,7 @@ import { readCheckAsked } from './asked'
 import { checkDocument } from './check'
 import { checkSteps } from './checkBound'
 import { CHECK_CURES_STEPS_AT_MOST, checkAnswer, fixableSaid, fixFor, operationWritten } from './checkCures'
+import { planCures } from './cures'
 import { FIXING_STEPS_AT_MOST } from './fixOperation'
 import { applyOps, createFromOps } from './ops'
 import { depot } from './testing/depotDrawings'
@@ -196,5 +197,50 @@ describe('the word "cures" of a check', () => {
     expect(readCheckAsked(new URLSearchParams('cures=false&diagram=g1'))).toEqual({ cures: false, diagram: 'g1' })
     expect(readCheckAsked({ cures: true })).toEqual({ cures: true })
     expect(() => readCheckAsked(new URLSearchParams('cures=no'))).toThrow('The check\'s "cures" must be true or false, not "no".')
+  })
+})
+
+describe('a label on a shape of which no place along its line was tried', () => {
+  /** The middle of the line lies on the shop; there is room near its ends. */
+  const across = (more: Raw = {}, line: Raw = {}): Raw[] => [box('mill', 0, 0, more), box('oven', 900, 0, more), box('shop', 450, 32, { size: { width: 120, depth: 60 }, ...more }), join('flour', 'mill', 'oven', { label: 'flour', style: { fontSize: 13 }, ...more, ...line })]
+  /** The ends of the sentences on labels, where the check before the plan took so many steps. */
+  const ends = (doc: ArchDocument, took: number, asked = {}): string[] => {
+    const steps = checkSteps()
+    steps.take(took)
+    return checkAnswer(doc, asked, steps).findings.filter(({ kind }) => kind === 'label').map(({ message }) => message.slice(message.indexOf('(shop). ') + '(shop). '.length))
+  }
+  const place = (labelAlong: number, diagram = ''): string => `try { "op": "updateConnector", ${diagram}"connector": "flour", "labelAlong": ${labelAlong} } or another number from 0 to 1, then check again.`
+  const UNLOOKED = 'No free place along its line was looked for: '
+
+  it('says so, gives no cause, and names fix and a place to try', () => {
+    expect(ends(made(...across()), CHECK_CURES_STEPS_AT_MOST)).toEqual([`${UNLOOKED}send { "op": "fix" }, which looks for one, or ${place(0.3)}`])
+    expect(ends(made(...across()), 0, { cures: false })).toEqual([`${UNLOOKED}send { "op": "fix" }, which looks for one, or ${place(0.3)}`])
+  })
+
+  it('names fix for the diagram that the label is in', () => {
+    const doc = made(box('bakery', 0, 0), { op: 'createSubDiagram', shape: 'bakery' }, ...across({ diagram: 'g1' }))
+    expect(ends(doc, CHECK_CURES_STEPS_AT_MOST)).toEqual([`${UNLOOKED}send { "op": "fix", "diagram": "g1" }, which looks for one, or ${place(0.3, '"diagram": "g1", ')}`])
+  })
+
+  it('does not name fix where the drawing is too large for it, or where somebody placed the label', () => {
+    expect(ends(made(...across()), FIXING_STEPS_AT_MOST)).toEqual([`${UNLOOKED}${place(0.3)}`])
+    expect(ends(made(...across({}, { labelAlong: 0.45 })), CHECK_CURES_STEPS_AT_MOST)).toEqual([`${UNLOOKED}${place(0.7)}`])
+  })
+
+  it('says with a large text that a smaller one takes less room', () => {
+    expect(ends(made(...across({}, { style: { fontSize: 30 } })), CHECK_CURES_STEPS_AT_MOST)[0]).toMatch(/, then check again\. A smaller text takes less room: "fontSize" in the "style" of the connector\.$/)
+  })
+
+  it('is told from one whose places were tried before the bound came', () => {
+    // Racks in rows that leave no room for the words between any two of them.
+    const racks = Array.from({ length: 25 }, (_, at) => box(`rack${at}`, (at % 5) * 140, Math.floor(at / 5) * 100))
+    const doc = made(...racks, join('flour', 'rack11', 'rack12', { label: 'rye flour from the mill' }))
+    const steps = checkSteps()
+    planCures(doc, { steps })
+    const left = (share: number) => planCures(doc, { stepsAtMost: Math.floor(steps.taken * share) }).left.filter(({ finding }) => finding.kind === 'label').map(({ why, placesTried }) => [why, placesTried])
+    expect(left(1)).toEqual([['no-way', undefined]])
+    expect(left(0.999)).toEqual([['bound', true]])
+    expect(left(0.1)).toEqual([['bound', undefined]])
+    expect(checkAnswer(doc).findings[0].message).toContain('The connector is too short or hidden there')
   })
 })

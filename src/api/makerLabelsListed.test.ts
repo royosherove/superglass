@@ -141,7 +141,7 @@ const LISTED: readonly (readonly [typed: string, ...shapes: string[]])[] = [
   ['gcp cloud tasks', 'gcp-cloud-tasks', 'gcp-cloud-run', 'gcp-cloud-run-functions'],
   ['cloud scheduler', 'gcp-cloud-scheduler', 'cloud-session', 'computer'],
   ['gcp cloud scheduler', 'gcp-cloud-scheduler', 'gcp-cloud-run', 'gcp-cloud-run-functions'],
-  ['workflows', 'cloudflare-workflows', 'gcp-workflows', 'agent-step'],
+  ['workflows', 'cloudflare-workflows', 'gcp-workflows', 'abstract-jobs-and-workflows'],
   ['gcp workflows', 'gcp-workflows', 'cloudflare-workflows', 'gcp-cloud-run'],
   ['apigee', 'gcp-apigee'],
   ['gcp apigee', 'gcp-apigee', 'gcp-cloud-run', 'gcp-cloud-run-functions'],

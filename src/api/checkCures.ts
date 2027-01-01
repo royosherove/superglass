@@ -1,7 +1,8 @@
+import { CONNECTOR_TEXT_SIZE, connectorTextSize } from '../model/textSize'
 import { flattenToRoot } from '../model/diagrams'
 import type { ArchDocument, EdgeItem, ID } from '../model/types'
 import type { CheckAsked } from './asked'
-import { checkAnswered } from './check'
+import { checkAnswered, textSizeSaidBy } from './check'
 import type { CheckNote, CheckReport, Finding, FindingKind } from './check'
 import { checkSteps, routeSteps } from './checkBound'
 import type { CopyOperation } from './copiesCheck'
@@ -9,6 +10,7 @@ import type { CheckSteps } from './checkBound'
 import { findingKey, planCures } from './cures'
 import type { ConnectorOperation, Cure, CureOperation, CurePlan, WhyLeft } from './cures'
 import { showWhole } from './fields'
+import { FIXING_STEPS_AT_MOST } from './fixOperation'
 import { labelsOnCards } from './labelOnCard'
 import { placedElsewhere } from './labelRoom'
 import type { CardOperation, LabelOnCard } from './labelOnCard'
@@ -70,14 +72,17 @@ export function checkAnswer(doc: ArchDocument, asked: CheckAsked = {}, steps: Ch
   const looked = checkAnswered(doc, asked, steps)
   const places = placesForLabels(looked)
   const report = { ...looked, findings: looked.findings.map((finding) => placedSaid(finding, places.get(labelOf(finding)))) }
-  if (asked.cures === false || report.findings.length === 0 || steps.spent) return withNotesBeside(report, places)
+  const flat = flattenToRoot(doc)
+  if (asked.cures === false || report.findings.length === 0 || steps.spent) {
+    const findings = report.findings.map((finding) => (finding.kind === 'label' && !places.has(labelOf(finding)) && !beforeTurned(finding) ? placeToTry(flat, finding, steps) : finding))
+    return withNotesBeside({ ...report, findings }, places)
+  }
   // A plan begins with a check of its own: one that would not end inside the bound is not begun.
   const curing = checkSteps(CHECK_CURES_STEPS_AT_MOST)
   const { cures, operations, left, ended } = steps.taken > CHECK_CURES_STEPS_AT_MOST ? NO_PLAN : planCures(doc, { ...(asked.diagram === undefined ? {} : { diagram: report.checked[0].diagram }), steps: curing })
-  const flat = flattenToRoot(doc)
   const labelOnCard = labelsOnCards(flat, checkSteps(Math.max(curing.left, CARDS_STEPS_AT_LEAST)))
   const cureOf = new Map(cures.flatMap((cure) => cure.gone.map((finding) => [findingKey(finding), cure] as const)))
-  const whyOf = new Map(left.map(({ finding, why }) => [findingKey(finding), why]))
+  const leftOf = new Map(left.map((one) => [findingKey(one.finding), one]))
   const findings = report.findings.map((finding): CuredFinding => {
     const alone = beforeTurned(finding)
     const key = findingKey(alone ?? finding)
@@ -87,11 +92,14 @@ export function checkAnswer(doc: ArchDocument, asked: CheckAsked = {}, steps: Ch
     const known: FindingCure[] = [...(alone ? [LAID_APART] : []), ...(cure ? [{ say: cureSaid(cure), sure: true, operations: [cure.operation] }] : place ? [{ say: placeSaid(place.labelAlong), sure: false, operations: [place] }] : [])]
     if (cure) return { ...(alone ? finding : curedSaid(finding, cure.operation)), cures: known }
     // A diagram that the plan did not come to has no reason but the bound.
-    const why = whyOf.get(key) ?? 'bound'
+    const { why, placesTried = why === 'no-way' } = leftOf.get(key) ?? { why: 'bound' as const }
     if (alone || place) return { ...finding, cures: known, why }
     if (finding.kind === 'name-unread') return { ...finding, cures: [inkCure(flat, finding)], why }
     if (finding.kind === 'words-over' && why === 'no-way') return { ...placedByHand(flat, finding, curing), why }
-    return finding.kind === 'label' && why === 'no-way' ? { ...onCard(flat, finding, labelOnCard), why } : { ...finding, why }
+    if (finding.kind !== 'label' || (why !== 'no-way' && why !== 'bound')) return { ...finding, why }
+    // No plan tries the places of a label that somebody placed.
+    const said = placesTried && edgeOf(flat, finding).labelAlong === undefined ? finding : placeToTry(flat, finding, steps)
+    return { ...(why === 'no-way' ? onCard(flat, said, labelOnCard) : said), why }
   })
   const moved = new Set([...places.keys(), ...findings.flatMap((finding) => (finding.kind === 'label' && cureOf.get(findingKey(beforeTurned(finding) ?? finding))?.way === 'label' ? [labelOf(finding)] : []))])
   return { ...withNotesBeside(report, moved), findings, fixable: findings.filter(({ cures: known }) => known?.some(({ sure }) => sure)).length, ...(ended ? { fixableAtLeast: true } : {}), operations }
@@ -115,6 +123,23 @@ function curedSaid(finding: Finding, operation: CureOperation): Finding {
   if (then === undefined) return finding
   const written = operationWritten(operation)
   return written.length <= LETTERS_IN_A_SENTENCE ? saidWith(finding, `Send ${written}: ${then}`) : finding
+}
+
+/** Where a sentence sends a label of which no place was tried: near the one end of its line, or near the other where it stands there. */
+const PLACES_TO_TRY = [0.3, 0.7] as const
+
+/**
+ * A finding about a label whose places along its line nobody tried: it gives no cause, and names what looks for a
+ * place. That is `fix`, where the check that it begins with ends inside its bound (`steps`: those of this one) and
+ * nobody placed the label by hand.
+ */
+function placeToTry(flat: ArchDocument, finding: Finding, steps: CheckSteps): Finding {
+  const edge = edgeOf(flat, finding)
+  const inside = finding.diagram === undefined ? {} : { diagram: finding.diagram }
+  const place: CureOperation = { op: 'updateConnector', ...inside, connector: edge.id, labelAlong: PLACES_TO_TRY[(edge.labelAlong ?? 0.5) < 0.5 ? 1 : 0] }
+  const fix = edge.labelAlong === undefined && steps.taken < FIXING_STEPS_AT_MOST ? `send ${operationWritten({ op: 'fix', ...inside })}, which looks for one, or ` : ''
+  const smaller = connectorTextSize(edge, flat.settings) > CONNECTOR_TEXT_SIZE ? ` A smaller text takes less room: ${textSizeSaidBy(edge)}.` : ''
+  return saidWith(finding, `No free place along its line was looked for: ${fix}try ${operationWritten(place)} or another number from 0 to 1, then check again.${smaller}`)
 }
 
 /** Of a label: its diagram and its connector. */

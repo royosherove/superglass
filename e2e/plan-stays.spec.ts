@@ -18,9 +18,9 @@ const stopButton = (page: Page) => page.locator('[data-command="arrange.stop"]')
 const TIDYING = /^Tidying \d+ connectors…$/
 
 /** The bakery with its connectors being tidied. */
-async function tidying(page: Page, shell: 'full' | 'simple'): Promise<string[]> {
+async function tidying(page: Page, shell: 'full' | 'simple', theme: 'light' | 'dark' = 'dark'): Promise<string[]> {
   await keepPlansAtWork(page)
-  const errors = await openApp(page, `sample=tiny&mode=2d&app=basic${shell === 'simple' ? '&shell=lean' : ''}`)
+  const errors = await openApp(page, `sample=tiny&mode=2d&app=basic&theme=${theme}${shell === 'simple' ? '&shell=lean' : ''}`)
   await layBakery(page)
   await run(page, 'arrange.tidyConnectors')
   await expect(said(page, TIDYING)).toBeVisible()
@@ -55,6 +55,21 @@ test('in the simple UI the line of a plan comes back with Stop after a file is s
   expect(errors).toEqual([])
 })
 
+for (const theme of ['light', 'dark'] as const) {
+  test(`in the simple UI Stop stands inside the plate of its line (${theme})`, async ({ page }) => {
+    const errors = await tidying(page, 'simple', theme)
+    // A wide page, where the line stands whole, and a narrow one, where its sentence has given way.
+    for (const width of [1280, 640]) {
+      await page.setViewportSize({ width, height: 720 })
+      const plate = (await page.getByTestId('lean-said').boundingBox())!
+      const stop = (await stopButton(page).boundingBox())!
+      const clear = [stop.x - plate.x, stop.y - plate.y, plate.x + plate.width - stop.x - stop.width, plate.y + plate.height - stop.y - stop.height]
+      for (const room of clear) expect(room, `${width} px wide: left, top, right, bottom ${clear.map(Math.round)}`).toBeGreaterThanOrEqual(1.5)
+    }
+    expect(errors).toEqual([])
+  })
+}
+
 test('in the full UI the line of a plan stays one pop-up at the same press, beside what is said meanwhile', async ({ page }) => {
   const errors = await tidying(page, 'full')
   await run(page, 'arrange.tidyConnectors')
@@ -84,6 +99,8 @@ for (const shell of ['full', 'simple'] as const) {
 
     await pressChord(page, 'Mod+Z', 'windows')
     await expect.poll(label).toBe('Oven 3')
+    // What it said of the next Undo is so no more.
+    await expect(said(page, /again takes back/)).toHaveCount(0, { timeout: 2_000 })
     expect(errors).toEqual([])
   })
 }

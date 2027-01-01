@@ -1,7 +1,7 @@
 import { CAP_HEIGHT, ITALIC_WIDTH_FACTOR } from './flat/metrics'
 import type { LabelPlacement } from '../model/defaults'
 import { bundledAdvance } from '../scene/nodes/fontMetrics'
-import { WHOLE_WORD_LETTERS, wordsStayWhole } from '../scene/nodes/labelText'
+import { partsThatFit, WHOLE_WORD_LETTERS, wordsStayWhole } from '../scene/nodes/labelText'
 
 /**
  * Text measuring and wrapping for the flat exporters (SVG / PPTX / PDF).
@@ -341,12 +341,13 @@ function wrap(paragraphs: readonly Piece[][], maxWidth: number, fontSize: number
       continue
     }
     let line = ''
-    for (const piece of pieces) {
-      const candidate = line ? `${line}${piece.spaced ? ' ' : ''}${piece.text}` : piece.text
-      if (fits(candidate)) {
-        line = candidate
-        continue
-      }
+    const joined = pieces.map(({ spaced, text }, at) => (at > 0 && spaced ? ` ${text}` : text))
+    for (let at = 0; at < pieces.length; at++) {
+      const more = partsThatFit(line, joined, at, fits)
+      line += joined.slice(at, at + more).join('')
+      at += more
+      if (at === pieces.length) break
+      const piece = pieces[at]
       if (line && ends(line)) return { lines, wideWords }
       // The piece starts a new line; when it is too wide even alone, peel off as many characters as fit,
       // unless words stay whole: then it is a line by itself, since nothing fits beside it.

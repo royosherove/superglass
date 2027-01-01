@@ -44,6 +44,6 @@ export function nameConnector(content: DiagramContent, edge: EdgeItem): string {
 /** A finding with the diagram it is in, where that is not the main one. */
 export const inDiagram = <Found extends Finding | CheckNote>(finding: Found, diagram: ID | undefined): Found => (diagram === undefined ? finding : { ...finding, diagram })
 
-/** How many a sentence on several of one kind names. */
+/** How many a sentence on several of one kind names, where it says no other number. */
 const FIRST_NAMED = 3
-export const firstOf = (all: readonly string[]): string => `${all.slice(0, FIRST_NAMED).join(', ')}${all.length > FIRST_NAMED ? ` and ${all.length - FIRST_NAMED} more` : ''}`
+export const firstOf = (all: readonly string[], most = FIRST_NAMED): string => `${all.slice(0, most).join(', ')}${all.length > most ? ` and ${all.length - most} more` : ''}`

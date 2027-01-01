@@ -7,6 +7,5 @@
   "glyph": "radar",
   "style": { "fill": "#b45309" },
   "words": "ga4 traffic visitors",
-  "run": { "by": "system", "takes": 0.02 },
   "order": 5764
 }

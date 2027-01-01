@@ -231,11 +231,13 @@ export interface CheckSteps {
   count(more: number): boolean
 }
 
-export function checkSteps(bound: number = CHECK_STEPS_AT_MOST): CheckSteps {
+/** `within`: the count of a caller that has one bound over several counts. Every step counts there too, and this one is spent once either is. */
+export function checkSteps(bound: number = CHECK_STEPS_AT_MOST, within?: CheckSteps): CheckSteps {
   let taken = 0
   const count = (more: number): boolean => {
     taken += more
-    return taken <= bound
+    const room = within === undefined || within.count(more)
+    return taken <= bound && room
   }
   return {
     whole: 0,
@@ -243,10 +245,10 @@ export function checkSteps(bound: number = CHECK_STEPS_AT_MOST): CheckSteps {
       return taken
     },
     get spent() {
-      return taken > bound
+      return taken > bound || within?.spent === true
     },
     get left() {
-      return Math.max(0, bound - taken)
+      return Math.max(0, Math.min(bound - taken, within?.left ?? Infinity))
     },
     take(more) {
       if (!count(more)) throw new CheckStopped()

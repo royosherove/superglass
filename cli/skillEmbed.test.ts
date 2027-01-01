@@ -12,6 +12,7 @@ import { DENIED_TOOLS } from '../server/agent/harnesses'
 import { VIEWER_ADDRESS } from '../src/embed/block/blockAddress.mjs'
 import { BLOCK_BOUND } from '../src/embed/block/blockForm'
 import { BLOCK_OPTIONS } from '../src/embed/block/blockOptions'
+import { AS_WIDE_AS_THE_SCREEN } from '../src/embed/block/blockPage'
 import { BLOCK_SAID } from '../src/embed/block/blockSaid'
 import { createDocument, createNode } from '../src/model/defaults'
 import type { ArchDocument } from '../src/model/types'
@@ -99,6 +100,12 @@ describe('the page of the skill that says how a diagram is put live into a web p
   it('says what a block holds in the sentence of the Export window, and names the row and the button there by their words', () => {
     expect(sentences()).toContain(BLOCK_SAID.holds)
     expect(sentences()).toContain(`${BLOCK_SAID.row}, ${BLOCK_SAID.copyBlock}`)
+  })
+
+  it('says what a page of your own needs in its head for a phone, as docs/cli.md says it, with the line that the written pages have', () => {
+    const SAID = `A page of your own needs \`${AS_WIDE_AS_THE_SCREEN}\` in its head for \`--screen phone\`; a page that \`-o\` writes has it.`
+    expect(sentences()).toContain(SAID)
+    expect(readFileSync(path.join(import.meta.dirname, '../docs/cli.md'), 'utf8').replace(/\s+/g, ' ')).toContain(SAID)
   })
 
   it('names the tool with exactly the arguments that its schema takes, and says from how many letters a block is a file as the tool says it', async () => {

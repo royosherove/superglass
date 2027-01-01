@@ -193,7 +193,7 @@ const SPARK = moved('spark', 'aws-emr', 'databricks')
 const ASA = moved('asa', 'aws-security-agent', 'mdf-recording')
 // A general shape leads for the word or the whole name that names it, before the service of AWS that led for it.
 const NAMED = [
-  moved('lake', 'aws-healthlake', 'data-lake'),
+  moved('lake', 'aws-lake-formation', 'data-lake'),
   moved('data lake', 'aws-lake-formation', 'data-lake'),
   moved('data catalog', 'aws-datazone', 'data-catalog'),
   moved('ingestion', 'aws-res-redshift-streaming-ingestion', 'ingestion-job'),

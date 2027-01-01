@@ -330,8 +330,8 @@ const EVERYDAY_WORDS: FirstRows[] = [
     approve: c('reviewer'),
     firehose: c('aws-data-firehose'),
     'data firehose': c('aws-data-firehose'),
-    sync: c('aws-appsync'),
   }),
+  { typed: 'sync', state: 'B0', first: [c('abstract-realtime-sync'), c('aws-appsync')], rule: 'a shape whose name has the word stands above one that has it as the end of a joined word' },
   // The row before it follows the run (the title of `run.follow` says "pointer" only while its key follows a piece of work).
   { typed: 'pointer', state: 'B0', first: [], listed: ['tool.select'], rule: AS_IT_WAS },
   { typed: 'mail', state: 'B0', first: [c('email')], listed: [c('aws-workmail')], rule: A_PART_OF_A_JOINED_WORD },
