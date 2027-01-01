@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.15.0
 
 - `superglass check` and the tool `check_diagram` end in something you can do. Small names come with the
   size of a picture in which they can be read, where there is one. A long label of a connector is cut at
