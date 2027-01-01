@@ -906,7 +906,7 @@ view), `colour` (a colour is yours to choose), `no-way` (no way is clear while t
 `locked` (an end on a locked layer), `later` (not there in the first phase) or `bound` (the plan ended before it). `fixable` is how many can be cured, and
 `operations` is all of that in the order to send it: each was tried with those before it, so one of them alone is
 likely to help and not certain. The plan of a check is short: in a large drawing `"fixableAtLeast": true` says that
-`fix` may cure more. A label that nothing cures has a way that `fix` never takes, with `"sure": false`: its words go off
+`fix` may cure more. A label that `fix` did not come to, and that has a free place along its line, has that place with `"sure": false`. A label that nothing cures has a way that `fix` never takes, with `"sure": false`: its words go off
 the picture and onto the connector's card, under the explanation that stands there. It is left out where the words would
 read otherwise there, and for the rest of the labels where a drawing has very many of them. So has a name that cannot be
 read, where the app chooses its colour, and a finding that comes from layers over one another: its first cure is the
@@ -919,11 +919,11 @@ whoever needs the findings alone.
 | `stacked` | shapes of different layers are on top of each other when the layers are overlaid (the 2D view, SVG, slides) |
 | `through` | a connector runs through a shape it is not attached to (or through the caption under one) |
 | `shared` | two connectors that share no shape run along one line, so they read as one connector |
-| `label` | a connector's label lies on a shape. Where [`fix`](#fix) knows a cure, the sentence ends in that one operation, to be copied into a file of operations: `Send { "op": "updateConnector", "connector": "e31", "labelAlong": 0.2 }: its label then stands clear.` Else, where the label's text is larger than 13 the sentence also names the property that makes it smaller: `fontSize` in the connector's `style`, else `connectorFontSize` in `setSettings`. The sentence names five shapes at the most and counts the rest, and `shapes` holds the ids of those it names |
+| `label` | a connector's label lies on a shape. Where [`fix`](#fix) knows a cure, the sentence ends in that one operation, to be copied into a file of operations: `Send { "op": "updateConnector", "connector": "e31", "labelAlong": 0.2 }: its label then stands clear.` So it does where a place along the line was tried and is free. Of such a label no `label-near` or `labels-crowded` stands beside the finding. Else, where the label's text is larger than 13 the sentence also names the property that makes it smaller: `fontSize` in the connector's `style`, else `connectorFontSize` in `setSettings`. The sentence names five shapes at the most and counts the rest, and `shapes` holds the ids of those it names |
 | `empty-zone` | a zone with no shape inside it |
 | `tight-label` | a label the app cannot fit on its shape: it wraps a name at the shape's room and shrinks its letters down to 60 per cent, and the label is still taller than the room, or a word is wider than the shape. The sentence says how much (`… it is 9 lines, 19 px taller than the shape's room`). A label the app fits is not reported |
 | `name-covered` | the name written under a shape is covered in the flat view by another shape of its layer: a quarter or more of the letters of one of its lines. `shapes` holds the shape of the name, then the one that covers it. The sentence ends in an operation that moves one of the two to a free place in its zone, such as `{ "op": "updateShape", "shape": "n4", "position": { "x": 440, "z": 140 } }`. The first ten names of a diagram get such a place, each tried with those before it. Where none is free near by, or the layers lie apart in the flat view, the sentence says to move one of the two or to use `layout`. Not reported: two shapes that overlap (`overlap` says so), and a shape that is seen through, a text or a zone over a name |
-| `loop` | a connector loops over itself: it doubles back on itself, crosses itself (two of its legs cut each other, or one ends on or runs along another), or goes round its own end (a side of it is held, or its bend points lead it past one of its own two shapes on both sides, and the line runs round that shape where the app's own way would be shorter: usual after an operation moved a shape). The sentence ends in the operation that was tried and straightens it, such as `{ "op": "updateConnector", "diagram": "g2", "connector": "e3", "fromSide": "auto", "toSide": "auto" }`. A way round that a person laid out corner by corner with bend points, and two connectors that cross each other, are not reported |
+| `loop` | a connector loops over itself: it doubles back on itself, crosses itself (two of its legs cut each other, or one ends on or runs along another), or goes round its own end (a side of it is held, or its bend points lead it past one of its own two shapes on both sides, and the line runs round that shape where the app's own way would be shorter: usual after an operation moved a shape). The sentence ends in the operation that straightens it, such as `{ "op": "updateConnector", "diagram": "g2", "connector": "e3", "fromSide": "auto", "toSide": "auto" }`. It was tried on the whole drawing, with those named before it: the loop goes and nothing else comes. Where something else would come, the sentence says so and what else to do; in a very large drawing it names the fields to try. A way round that a person laid out corner by corner with bend points, and two connectors that cross each other, are not reported |
 | `crowded-loop` | a loop has no room: a loop is the thing that runs from one shape out to another and back, and this one lies over another loop at a shape that the two share, or cannot be seen because its two shapes lie on each other. The sentence names the loops and the shape to move, and the finding carries `loops`, the ids of the loops it names |
 | `sankey-crowded` | a column of a Sankey holds more bars than its frame has room to name: the sentence says the column, how many bars it holds and how many names have room, and how many bands are thinner than 1 and drawn as a line |
 | `empty-layer` | the layer that a diagram started with (`Layer 1`) is shown and holds nothing, while something is drawn in the diagram: it stands as a blank sheet in 3D. The sentence ends in the operation that removes it, such as `{ "op": "removeLayer", "diagram": "g1", "layer": "l3" }`, and the finding carries `layers`, the id of that layer. Not reported: a hidden layer, a diagram with nothing drawn in it yet, a layer that a later phase fills |
@@ -1010,9 +1010,9 @@ shape it stands beside the shape, wider than it. So each diagram's line of `Chec
 picture of the whole of it, at the usual 1600 x 1000, draws so (the row's `smallNames`), and how many of them find no
 room beside their shapes and stay small (`smallNamesLeft`, left out where every one has room):
 `- g1 "Inside Platform" (inside "Platform"): 43 shapes, 0 connectors: nothing to fix. In a picture of the whole diagram at least 42 names are under 11 px: they are drawn again beside their shapes, wider than them. Take the picture in parts or shorten the names.`
-("At least": the picture's scale is reckoned as a bound, from its size and the export's margin.) The same is said
-under a flat picture of a whole diagram or of one layer, at that picture's size and with the
-first six names. The MCP tool `screenshot_diagram` says under a 3D picture whose names face the camera that they stand on plates above their
+("At least": the picture's scale is reckoned as a bound, from its size and the export's margin.) Under a flat picture
+itself a sentence counts the names that stay small there, as the page drew them
+([exports](#exports)). The MCP tool `screenshot_diagram` says under a 3D picture whose names face the camera that they stand on plates above their
 shapes, with the ones of more than one line. In 3D a name that the shape before it hides is drawn on a plate at its own
 shape too, up to 16 px high: beside it, or up to 28 px further out with a line to it. It is then not counted as
 hidden. No plate lies mostly on another shape: a name with no other place is left out, and counted. So is a name that
@@ -3136,7 +3136,7 @@ of the drawing, for shapes that no connector orders. Another name is refused.
   fixed amount of work: `say` then says that the tidy ended early, and the same operation again may change
   connectors once more; where it did not end early, the same operation again changes nothing. A drawing whose
   connectors alone are more than that amount of work is answered at once: nothing changes, and `say` says that
-  the tidy ended early. It never ends with more connectors taken for one another than the drawing had. For one connector use `updateConnector` with `fromSide`, `toSide` or `waypoints`.
+  the tidy ended early. It brings together no two connectors that [the check](#get-apidiagramsidcheck) then names as read for one: two that you led apart by its operation stay apart. For one connector use `updateConnector` with `fromSide`, `toSide` or `waypoints`.
 - `"connectors"` beside `"connectorsOnly": true` names the connectors to tidy, as a list of one id or more (ids
   only, no labels). They are tidied as Tidy the connectors does in the app with those connectors selected: each
   gives up its sides and its bend points and takes the best way anew, so there can be more crossings afterwards
@@ -3185,7 +3185,8 @@ of the drawing, for shapes that no connector orders. Another name is refused.
   another under its words, so that it seems to end at them, and one that arrives at a shape at the point where
   another leaves it, or that turns away beside another that leaves and lies on one line with it. It gives one of the two another side, which may cost a crossing: a curved connector too, which keeps its automatic
   sides otherwise. Connectors that only
-  share their last stretch into a shape are left so. Not every such meeting can go.
+  share their last stretch into a shape are left so. Not every such meeting can go. Two that run along one line for a long
+  stretch, one to a shape and one from it, it does not lead apart; the check names them and gives the operation that does.
 - A tidy gives each arrowhead a straight stretch of its own length before the shape, where that costs no crossing.
 - A tidy keeps the main line straight. A right-angled connector whose two shapes face each other with nothing in
   between runs straight, between two layers too as the flat view draws them, and an answer or a side line that comes against it goes round. All of these together may
@@ -3253,7 +3254,8 @@ operations before it left it, so it can stand in the middle of a batch or end it
 
 A `layout` makes the same cures for what it arranged. Where it leaves something that a `fix` may still cure, the batch
 says so once, as [the next step](#the-next-step): `2 of what is left may go with no shape moved: { "op": "fix" }.` In a very
-large drawing it looks at a part of what the layouts left, and the sentence begins with `At least`.
+large drawing it looks at a part of what the layouts left, and the sentence begins with `At least`. Where a `fix` would
+come to its bound before it had cured anything, the batch does not name it.
 
 Result: `ids` (the connectors that changed), `removedLayers` (the empty layers that went; left out where none did),
 `fixed` (how many findings are gone), `findings` (how many stay; left out where the operation came to its bound before it
@@ -4972,8 +4974,11 @@ would have to grow to more than three times its size it names a larger picture i
 picture in parts. From a camera under 26 degrees over the ground it names no size, since shapes may hide the words in a larger picture too: it names
 the camera `clearest` and the flat view. Where a picture is so small that names are under 8 px high on their plates too, flat or in 3D, one sentence counts
 the names that cannot be read, in a close-up those of its own shapes: `The names of 28 of the 30 shapes
-are too small to read in this picture (about 7 px high): a picture of 1600 x 1000 px makes them 11 px.` Under a larger flat picture of the whole diagram or of a layer
-a sentence says how many names are drawn again beside their shapes and how many find no room there, with six of them by name ([an example](#get-apidiagramsidcheck)). In a larger 3D picture the names of shapes are said in the same way as the words of connectors, before those: `The names of 4 shapes are too small
+are too small to read in this picture (about 7 px high): a picture of 1600 x 1000 px makes them 11 px.` Where only some names
+stay small in a flat picture of the whole diagram or of a layer, the sentence counts those and names the first three: `The names of 16 of the
+120 shapes are too small to read in this picture (about 5 px high): "Stock", "Till", "Oven" and 13 more. Take the picture in
+parts ("options.shapes" or "options.layer").` A name that is drawn again beside its shape can be read and is not counted. Where every small
+name is drawn again, the sentence says how many are. In a larger 3D picture the names of shapes are said in the same way as the words of connectors, before those: `The names of 4 shapes are too small
 to read in this picture (about 5 px high): "Stock", "Till", "Oven" and 1 more. A picture of 3600 x 2300 px makes
 them 11 px.` That size is for the names that can be read in it. Where a shape stands before a tenth or more of the letters of
 such a name, the sentence says so, and it says so of a larger picture too: `The names of 2 shapes are partly hidden in this

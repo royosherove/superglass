@@ -2,18 +2,20 @@ import { flattenToRoot } from '../model/diagrams'
 import type { ArchDocument, EdgeItem, ID } from '../model/types'
 import type { CheckAsked } from './asked'
 import { checkAnswered } from './check'
-import type { CheckReport, Finding } from './check'
+import type { CheckNote, CheckReport, Finding } from './check'
 import { checkSteps } from './checkBound'
 import type { CopyOperation } from './copiesCheck'
 import type { CheckSteps } from './checkBound'
 import { findingKey, planCures } from './cures'
-import type { Cure, CureOperation, CurePlan, WhyLeft } from './cures'
+import type { ConnectorOperation, Cure, CureOperation, CurePlan, WhyLeft } from './cures'
 import { showWhole } from './fields'
 import { labelsOnCards } from './labelOnCard'
 import type { CardOperation, LabelOnCard } from './labelOnCard'
 import { beforeTurned, LAY_APART, saidWith } from './layersOver'
+import { namesNoOperation } from './loopCures'
 import { inkOfFinding, inkWritten } from './namesRead'
 import type { InkOperation } from './namesRead'
+import { placeGiven } from './readingNotes'
 
 /**
  * The check as every door answers it: what `checkAnswered` finds and, where it finds something, how each of it can
@@ -24,7 +26,7 @@ import type { InkOperation } from './namesRead'
 /** One way to cure a finding, in words and as what is to be sent. */
 export interface FindingCure {
   say: string
-  /** True for one that the plan tried and kept, which `fix` sends. False for one that whoever draws decides on: it takes something off the picture, gives a name another colour than was chosen, or turns a setting of the drawing. */
+  /** True for one that the plan tried and kept, which `fix` sends. False for one that the plan did not come to, and for one that whoever draws decides on: it takes something off the picture, gives a name another colour than was chosen, or turns a setting of the drawing. */
   sure: boolean
   operations: Array<CureOperation | CardOperation | InkOperation | CopyOperation | typeof LAY_APART>
 }
@@ -63,8 +65,10 @@ const LAID_APART: FindingCure = { say: 'The layers lie apart in the flat view, a
 
 /** The check with its cures. `steps` are those of the check alone, as `checkReport` takes them. */
 export function checkAnswer(doc: ArchDocument, asked: CheckAsked = {}, steps: CheckSteps = checkSteps()): CheckAnswer {
-  const report = checkAnswered(doc, asked, steps)
-  if (asked.cures === false || report.findings.length === 0 || steps.spent) return report
+  const looked = checkAnswered(doc, asked, steps)
+  const places = placesForLabels(looked)
+  const report = { ...looked, findings: looked.findings.map((finding) => placedSaid(finding, places.get(labelOf(finding)))) }
+  if (asked.cures === false || report.findings.length === 0 || steps.spent) return withNotesBeside(report, places)
   // A plan begins with a check of its own: one that would not end inside the bound is not begun.
   const curing = checkSteps(CHECK_CURES_STEPS_AT_MOST)
   const { cures, operations, left, ended } = steps.taken > CHECK_CURES_STEPS_AT_MOST ? NO_PLAN : planCures(doc, { ...(asked.diagram === undefined ? {} : { diagram: report.checked[0].diagram }), steps: curing })
@@ -76,16 +80,18 @@ export function checkAnswer(doc: ArchDocument, asked: CheckAsked = {}, steps: Ch
     const alone = beforeTurned(finding)
     const key = findingKey(alone ?? finding)
     const cure = cureOf.get(key)
+    const place = finding.kind === 'label' ? places.get(labelOf(finding)) : undefined
     // What comes from layers over one another is cured by laying them apart first of all, whatever else would do.
-    const known: FindingCure[] = [...(alone ? [LAID_APART] : []), ...(cure ? [{ say: cureSaid(cure), sure: true, operations: [cure.operation] }] : [])]
-    if (cure) return { ...(finding.kind === 'label' && !alone ? labelSaid(finding, cure) : finding), cures: known }
+    const known: FindingCure[] = [...(alone ? [LAID_APART] : []), ...(cure ? [{ say: cureSaid(cure), sure: true, operations: [cure.operation] }] : place ? [{ say: placeSaid(place.labelAlong), sure: false, operations: [place] }] : [])]
+    if (cure) return { ...(alone ? finding : curedSaid(finding, cure)), cures: known }
     // A diagram that the plan did not come to has no reason but the bound.
     const why = whyOf.get(key) ?? 'bound'
-    if (alone) return { ...finding, cures: known, why }
+    if (alone || place) return { ...finding, cures: known, why }
     if (finding.kind === 'name-unread') return { ...finding, cures: [inkCure(flat, finding)], why }
     return finding.kind === 'label' && why === 'no-way' ? { ...onCard(flat, finding, labelOnCard), why } : { ...finding, why }
   })
-  return { ...report, findings, fixable: findings.filter(({ cures: known }) => known?.some(({ sure }) => sure)).length, ...(ended ? { fixableAtLeast: true } : {}), operations }
+  const moved = new Set([...places.keys(), ...findings.flatMap((finding) => (finding.kind === 'label' && cureOf.get(findingKey(beforeTurned(finding) ?? finding))?.way === 'label' ? [labelOf(finding)] : []))])
+  return { ...withNotesBeside(report, moved), findings, fixable: findings.filter(({ cures: known }) => known?.some(({ sure }) => sure)).length, ...(ended ? { fixableAtLeast: true } : {}), operations }
 }
 
 /** The most letters of an operation that a sentence holds: longer ones stand in the answer's fields alone. */
@@ -93,10 +99,47 @@ const LETTERS_IN_A_SENTENCE = 400
 
 const ON_CARD = 'keep the words on its card alone'
 
-/** A finding about a label with the operation that cures it at the end of its sentence, as it is to be copied; one too long for a sentence stands in the fields alone. */
-function labelSaid(finding: Finding, cure: Cure): Finding {
-  const written = operationWritten(cure.operation)
-  return written.length <= LETTERS_IN_A_SENTENCE ? saidWith(finding, `Send ${written}: its label then stands clear.`) : finding
+/** What a label then does, and a connector that no longer loops. */
+const STANDS_CLEAR = 'its label then stands clear.'
+const RUNS_STRAIGHT = 'it straightens the connector, and nothing else comes of it.'
+
+/**
+ * A finding about a label with the operation that cures it at the end of its sentence, as it is to be copied; one too
+ * long for a sentence stands in the fields alone. So has a connector that loops and whose sentence names none.
+ */
+function curedSaid(finding: Finding, { operation }: Cure): Finding {
+  if (finding.kind !== 'label' && !namesNoOperation(finding)) return finding
+  const written = operationWritten(operation)
+  return written.length <= LETTERS_IN_A_SENTENCE ? saidWith(finding, `Send ${written}: ${finding.kind === 'label' ? STANDS_CLEAR : RUNS_STRAIGHT}`) : finding
+}
+
+/** Of a label: its diagram and its connector. */
+const labelKey = (diagram: ID | undefined, connector: ID): string => JSON.stringify([diagram ?? null, connector])
+const labelOf = ({ diagram, connectors: [id] }: Finding): string => labelKey(diagram, id)
+
+/** The places along their lines that the notes of a check give to labels which a finding says lie on a shape. */
+function placesForLabels({ findings, notes = [] }: CheckReport): Map<string, ConnectorOperation> {
+  const lying = new Set(findings.filter(({ kind }) => kind === 'label').map(labelOf))
+  return new Map(
+    notes.flatMap((note): Array<[string, ConnectorOperation]> => {
+      const place = placeGiven(note)
+      const key = place && labelKey(note.diagram, place.connector)
+      return place && key && lying.has(key) ? [[key, { op: 'updateConnector', ...(note.diagram === undefined ? {} : { diagram: note.diagram }), ...place }]] : []
+    }),
+  )
+}
+
+/** A finding about a label with the place that a note gives it. One that laying the layers apart cures keeps that. */
+const placedSaid = (finding: Finding, place: ConnectorOperation | undefined): Finding =>
+  finding.kind === 'label' && place && !beforeTurned(finding) ? saidWith(finding, `Send ${operationWritten(place)}: ${STANDS_CLEAR}`) : finding
+
+/** A check without the notes on labels that its findings already say where to put (`moved`): one label has one word on it. */
+function withNotesBeside<Report extends CheckReport>(report: Report, moved: { has(label: string): boolean }): Report {
+  const beside = ({ kind, diagram, connectors = [] }: CheckNote, place: { connector: ID } | undefined): boolean => !moved.has(labelKey(diagram, place?.connector ?? (kind === 'label-near' && connectors.length === 1 ? connectors[0] : '')))
+  const notes = report.notes?.filter((note) => beside(note, placeGiven(note)))
+  if (notes?.length === report.notes?.length) return report
+  const { notes: _all, ...rest } = report
+  return { ...rest, ...(notes?.length ? { notes } : {}) } as Report
 }
 
 /** A finding about a label that nothing cures, with the way that is whoever draws's to take: the words go off the picture and onto the connector's card. */
@@ -124,11 +167,13 @@ const edgeOf = (flat: ArchDocument, { connectors: [id], diagram }: Finding): Edg
 function cureSaid(cure: Cure): string {
   if (cure.way === 'layer') return 'The empty layer is taken out.'
   const { fromSide, toSide, waypoints = [], labelAlong } = cure.operation
-  if (cure.way === 'label') return `Its label stands at ${labelAlong} of the way along it.`
+  if (cure.way === 'label') return placeSaid(labelAlong)
   if (cure.way === 'bends' && waypoints.length > 0) return `It bends at ${waypoints.map(({ x, z }) => `${x},${z}`).join(' and ')}.`
   const sides = [...(fromSide === undefined ? [] : [`leaves by ${sideSaid(fromSide)}`]), ...(toSide === undefined ? [] : [`arrives by ${sideSaid(toSide)}`])]
   return `It ${[...sides, ...(cure.bendPointsGone ? ['loses its bend points'] : [])].join(' and ') || 'takes its place along the side by itself'}.`
 }
+
+const placeSaid = (labelAlong: number | undefined): string => `Its label stands at ${labelAlong} of the way along it.`
 
 const sideSaid = (side: string): string => (side === 'auto' ? 'the side that the app chooses' : `side ${side}`)
 

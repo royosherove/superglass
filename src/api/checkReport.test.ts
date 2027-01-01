@@ -259,19 +259,19 @@ describe('layout does not count a loop', () => {
     const before = moved()
     const applied = applyOps(before, [{ op: 'layout', diagram: 'g2' }])
     expect(applied.doc.diagrams?.g2.nodes).toEqual(before.diagrams?.g2.nodes)
-    expect(applied.warnings.filter((warning) => warning.includes('loop'))).toEqual(['ops[0] (layout): arranging does not straighten the 2 connectors that loop over themselves: the check names the operation that does, for each.'])
+    expect(applied.warnings.filter((warning) => warning.includes('loop'))).toEqual(['ops[0] (layout): arranging does not straighten the 2 connectors that loop over themselves: the check says what to do, for each.'])
   })
 
   it('aimed at the main diagram while the loops stand in a diagram inside: nothing moves, and the clause says where they are', () => {
     const before = moved()
     const applied = applyOps(before, [{ op: 'layout' }])
     expect(applied.doc.nodes).toEqual(before.nodes)
-    expect(applied.warnings.filter((warning) => warning.includes('loop'))).toEqual(['ops[0] (layout): arranging does not straighten the 2 connectors that loop over themselves (in g2): the check names the operation that does, for each.'])
+    expect(applied.warnings.filter((warning) => warning.includes('loop'))).toEqual(['ops[0] (layout): arranging does not straighten the 2 connectors that loop over themselves (in g2): the check says what to do, for each.'])
   })
 
   it('two connectors that operations bend into loops in a diagram inside, between two layouts of the main diagram, are in what the second layout says', () => {
     const applied = applyOps(drawn(), [{ op: 'layout' }, ...MOVED, { op: 'layout' }])
-    expect(applied.warnings.filter((warning) => warning.includes('loop'))).toEqual([`ops[${MOVED.length + 1}] (layout): arranging does not straighten the 2 connectors that loop over themselves (in g2): the check names the operation that does, for each.`])
+    expect(applied.warnings.filter((warning) => warning.includes('loop'))).toEqual([`ops[${MOVED.length + 1}] (layout): arranging does not straighten the 2 connectors that loop over themselves (in g2): the check says what to do, for each.`])
   })
 
   it('says nothing of loops where there is none', () => {
@@ -346,7 +346,6 @@ const WIDE = [
 
 describe('what a picture does to names is said, and is no finding', () => {
   const wide = (): ArchDocument => createFromOps('Wide', WIDE).doc
-  const firstRow = (node: { id: string }): boolean => ['n3', 'n4', 'n5', 'n6', 'n7', 'n8'].includes(node.id)
 
   it('the margin of a fitted picture is the export\'s own, and the size reckoned with is the size a picture is taken at', () => {
     expect(EXPORT_MARGIN).toBe(FIT_MARGIN)
@@ -365,11 +364,9 @@ describe('what a picture does to names is said, and is no finding', () => {
     )
   })
 
-  it('a flat picture says them under it with the first six of those that stay small; a picture twice as large has the names on the faces and no sentence', () => {
-    expect(pictureNames(wide(), { diagram: 'g1', width: 1280, height: 800, flat: true, facing: false })).toBe(
-      'In this picture at least 42 names are under 11 px: they are drawn again beside their shapes, wider than them, but at least 10 find no room there and stay that small. Among them: "Service 10 payer account switch controller prod eu", "Service 13 payer account switch controller prod eu", "Service 16 payer account switch controller prod eu", "Service 19 payer account switch controller prod eu", "Service 25 payer account switch controller prod eu", "Service 28 payer account switch controller prod eu" and 4 more. Take the picture in parts ("shapes", "layer") or shorten the names.',
-    )
-    expect(pictureNames(wide(), { diagram: 'g1', width: 3200, height: 2000, flat: true, facing: false })).toBeNull()
+  it('a picture twice as large has the names on the faces, and one of the diagram outside has none', () => {
+    expect(smallNames(wide(), 'g1', { width: 1280, height: 800 })).toHaveLength(42)
+    expect(smallNames(wide(), 'g1', { width: 3200, height: 2000 })).toEqual([])
     expect(smallNames(wide(), null, { width: 1600, height: 1000 })).toEqual([])
   })
 
@@ -380,9 +377,6 @@ describe('what a picture does to names is said, and is no finding', () => {
     expect(row.smallNamesLeft).toBeGreaterThan(100)
     expect(row.smallNamesLeft).toBeLessThan(160)
     expect(describeCheck(checkReport(shelves))).toContain(`In a picture of the whole diagram at least 300 names are under 11 px: they are drawn again beside their shapes, wider than them, but at least ${row.smallNamesLeft} find no room there and stay that small. Take the picture in parts or shorten the names.\n`)
-    // The first names that the sentence under the picture spells out are those that stay small.
-    const said = pictureNames(shelves, { diagram: null, ...PICTURE_SIZE, flat: true, facing: false })
-    expect(said).toContain(`at least ${row.smallNamesLeft} find no room there and stay that small. Among them: "`)
   })
 
   it('says it of one name, and of names that all stay small', () => {
@@ -401,21 +395,17 @@ describe('what a picture does to names is said, and is no finding', () => {
     expect(smallNames(far, null, PICTURE_SIZE).map((node) => node.label)).toEqual(shapes.map((shape) => shape.label))
   })
 
-  it('a flat picture closed in on some shapes is not reckoned: no sentence', () => {
-    expect(pictureNames(wide(), { diagram: 'g1', width: 1280, height: 800, flat: true, facing: false, framed: firstRow })).toBeNull()
-  })
-
   it('a 3D picture with the names turned to the camera says that they stand on plates, and which have more than one line', () => {
     expect(standingNames(wide(), 'g1')).toHaveLength(42)
-    expect(pictureNames(wide(), { diagram: 'g1', width: 1280, height: 800, flat: false, facing: true, framed: (node) => node.id === 'n3' })).toBe(
+    expect(pictureNames(wide(), { diagram: 'g1', facing: true, framed: (node) => node.id === 'n3' })).toBe(
       'Names written on their shapes stand on plates above them in this picture; 1 has more than one line and may lie over what stands behind: "Service 1 payer account switch controller prod eu"; a name under a picture shape lies on its layer. For names on the faces: "labels": "flat" or "view": "2d".',
     )
-    expect(pictureNames(wide(), { diagram: null, width: 1280, height: 800, flat: false, facing: true })).toBe('Names written on their shapes stand on plates above them in this picture; a name under a picture shape lies on its layer. For names on the faces: "labels": "flat" or "view": "2d".')
-    expect(pictureNames(wide(), { diagram: 'g1', width: 1280, height: 800, flat: false, facing: false })).toBeNull()
+    expect(pictureNames(wide(), { diagram: null, facing: true })).toBe('Names written on their shapes stand on plates above them in this picture; a name under a picture shape lies on its layer. For names on the faces: "labels": "flat" or "view": "2d".')
+    expect(pictureNames(wide(), { diagram: 'g1', facing: false })).toBeNull()
   })
 
   it('a 3D picture of a diagram that shows a text or a sticky note says what a plate does there: the name is plain words on or beside its shape', () => {
-    const facing = { diagram: null, width: 1280, height: 800, flat: false, facing: true }
+    const facing = { diagram: null, facing: true }
     const desk = (words: string): ArchDocument =>
       createFromOps('Desk', [
         { op: 'addShape', kind: 'box', label: 'Clerk' },
@@ -437,7 +427,7 @@ describe('what a picture does to names is said, and is no finding', () => {
       { op: 'addShape', concept: 'agent', label: 'Planner' },
       { op: 'addShape', concept: 'agent', label: 'Coder' },
     ])
-    expect(pictureNames(doc, { diagram: null, width: 1280, height: 800, flat: false, facing: true })).toBeNull()
+    expect(pictureNames(doc, { diagram: null, facing: true })).toBeNull()
   })
 })
 

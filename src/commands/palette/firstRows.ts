@@ -2586,17 +2586,18 @@ const A_LOOP_COLOURED_FROM_THE_LIST: FirstRows[] = [
  * than the connector tool's that begins with “conn”, and its second line says “what answers”: it STANDS BEHIND (a family of ./stepsAside.ts) until the
  * part's name is typed whole, so “conn” on its way to “connect” leads with what it led with, with nothing selected, with one shape and with several, and
  * so do “connecti” and “what answers”. “connection” and “connections” LEAD WITH IT: a person who types the part's name means the part, and the shape of
- * AWS that led those two words stands right under it.
+ * AWS that led those two words stands under it, and for “connection” the Tool connection between the two: its name has the word.
  */
 const BEHIND_UNTIL_THE_PARTS_NAME = 'the command of the part “Connections” stands behind until the part’s name is typed whole: what led leads'
 const THE_PARTS_NAME = 'the part’s name typed whole leads with its command, the shape of AWS that led right under it'
+const THEN_THE_SHAPE_NAMED_SO = 'the part’s name typed whole leads with its command, then the shape whose name has the word, then the shape of AWS that only says it of itself'
 const THE_PART_CONNECTIONS: FirstRows[] = [
   ...inStates(['B0', 'BASIC'], 'conn', ['tool.connect'], BEHIND_UNTIL_THE_PARTS_NAME),
   { typed: 'conn', state: 'B1', first: ['insert.connectTo', 'tool.connect'], rule: BEHIND_UNTIL_THE_PARTS_NAME },
   { typed: 'conn', state: 'B2', first: ['insert.connector', 'tool.connect'], rule: BEHIND_UNTIL_THE_PARTS_NAME },
   { typed: 'connecti', state: 'B0', first: [c('aws-interconnect'), 'settings.connections'], rule: BEHIND_UNTIL_THE_PARTS_NAME },
   { typed: 'what answers', state: 'B0', first: [c('aws-bedrock-guardrails'), 'settings.connections'], whole: true, rule: BEHIND_UNTIL_THE_PARTS_NAME },
-  ...inStates(['B0', 'BASIC'], 'connection', ['settings.connections', c('aws-interconnect')], THE_PARTS_NAME),
+  ...inStates(['B0', 'BASIC'], 'connection', ['settings.connections', c('abstract-tool-connectivity'), c('aws-interconnect')], THEN_THE_SHAPE_NAMED_SO),
   ...inStates(['B0', 'BASIC'], 'connections', ['settings.connections', c('aws-interconnect')], THE_PARTS_NAME, { whole: true }),
 ]
 
@@ -2664,7 +2665,7 @@ const THE_C4_NODES: FirstRows[] = [
   ...inStates(['B0', 'BASIC'], 'node', [...ADD_CONNECTED, 'insert.roundedBox'], THE_C4_NODES_STAND_BEHIND, { greyed: ADD_CONNECTED, listed: C4_NODES }),
   { typed: 'node', state: 'B1', first: [...ADD_CONNECTED, 'insert.roundedBox'], listed: C4_NODES, rule: THE_C4_NODES_STAND_BEHIND },
   ...inStates(['B0', 'BASIC'], 'deployment', [c('smoke-tests'), ...C4_NODES, c('aws-sagemaker-ai-model-registry')], THE_C4_NODES_STAND_BEHIND),
-  ...inStates(['B0', 'BASIC'], 'infrastructure', [c('aws-infrastructure-composer'), c('aws-managed-services')], THE_C4_NODES_STAND_BEHIND, { listed: [c('c4-infrastructure-node')] }),
+  ...inStates(['B0', 'BASIC'], 'infrastructure', [c('aws-infrastructure-composer'), c('abstract-release-infrastructure-apply')], THE_C4_NODES_STAND_BEHIND, { listed: [c('c4-infrastructure-node')] }),
 ]
 
 /*
@@ -2920,6 +2921,7 @@ const PROGRAMS_UNDER_A_COMMAND: readonly FirstRows[] = [
  * Event stream for "cdc", an everyday word of both.
  */
 const DATA_PARTS_STEP_ASIDE = 'steps aside for the row that led for these letters before the shape came, and stands right under it'
+export const A_NAME_BEFORE_A_DESCRIPTION = 'a shape whose name has the word stands above the shape that only says it of itself'
 const DATA_PARTS_UNDER_A_COMMAND: readonly FirstRows[] = [
   ...inStates(['B0'], 'record', ['factory.lens.record', c('data-parts-record')], MEASURE_STEPS_ASIDE),
   ...inStates(['BASIC'], 'record', ['view.record', c('data-parts-record')], MEASURE_STEPS_ASIDE),
@@ -2927,7 +2929,7 @@ const DATA_PARTS_UNDER_A_COMMAND: readonly FirstRows[] = [
   ...inStates(['BASIC'], 'pointer', ['tool.select', c('data-parts-pointer')], MEASURE_STEPS_ASIDE),
   ...inStates(['B0', 'BASIC'], 'key fa', ['help.tutorial.factoryByKeys', c('data-parts-key')], DATA_PARTS_STEP_ASIDE),
   ...inStates(['B0', 'BASIC'], 'current', ['phase.start', c('data-parts-pointer')], DATA_PARTS_STEP_ASIDE),
-  ...inStates(['B0', 'BASIC'], 'entry', ['view.reachTo', c('azure-front-door'), c('data-parts-record')], DATA_PARTS_STEP_ASIDE, { greyed: ['view.reachTo'] }),
+  ...inStates(['B0', 'BASIC'], 'entry', ['view.reachTo', c('abstract-guarded-entry-point'), c('azure-front-door'), c('data-parts-record')], A_NAME_BEFORE_A_DESCRIPTION, { greyed: ['view.reachTo'] }),
   ...inStates(['B0', 'BASIC'], 'column', ['arrange.shapes.right', c('data-parts-column')], MEASURE_STEPS_ASIDE),
   ...inStates(['B0'], 'attribute', [c('aws-res-dynamodb-attribute'), c('data-parts-column')], DATA_PARTS_STEP_ASIDE),
   ...inStates(['B0', 'BASIC'], 'schema', ['theme.schematic', c('data-parts-schema')], MEASURE_STEPS_ASIDE),

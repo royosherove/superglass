@@ -17,6 +17,7 @@ import type { CheckSteps } from './checkBound'
 import { candidateOf, givenUp, measureDrawing, sameRoute, TIDY_WEIGHTS } from './connectorTidy'
 import type { TidyWeights } from './connectorTidy'
 import { roomOnLine, labelsApart } from './labelRoom'
+import { findingKey, findingsApart } from './findingsApart'
 import { opened } from './pictureNames'
 
 /**
@@ -61,6 +62,8 @@ import { opened } from './pictureNames'
  *
  * TO ADD A KIND: its name in `CURED_KINDS`, in the place where it is to be cured, and its ways in `waysOf`.
  */
+
+export { findingKey, findingsApart }
 
 /** The kinds of finding that a plan can cure, in the order it takes them. */
 export const CURED_KINDS = ['empty-layer', 'loop', 'through', 'shared', 'label'] as const satisfies readonly FindingKind[]
@@ -337,23 +340,6 @@ function findingsOf(level: Level, now: ArchDocument, steps: CheckSteps): Finding
     throw new CheckStopped(overlap && (overlap.diagram ?? null))
   }
   return findings.filter((finding) => (finding.diagram ?? null) === level.id)
-}
-
-/** What makes a finding the same one after a connector changed: of connectors its kind and its ids, since its sentence measures the line; of two shapes over one another those, since its sentence may name another cure; of anything else its sentence. */
-export function findingKey({ kind, shapes, connectors, message }: Finding): string {
-  return JSON.stringify(connectors.length > 0 ? [kind, shapes, connectors] : kind === 'stacked' ? [kind, shapes] : [kind, message])
-}
-
-/** The findings of `was` that are not in `now`, and whether `now` holds one that was not there. */
-export function findingsApart<Found extends Finding>(was: readonly Found[], now: readonly Finding[]): { gone: Found[]; more: boolean } {
-  const stands = new Map<string, number>()
-  for (const finding of now) stands.set(findingKey(finding), (stands.get(findingKey(finding)) ?? 0) + 1)
-  const gone = was.filter((finding) => {
-    const count = stands.get(findingKey(finding)) ?? 0
-    if (count > 0) stands.set(findingKey(finding), count - 1)
-    return count === 0
-  })
-  return { gone, more: [...stands.values()].some((count) => count > 0) }
 }
 
 /** The findings that are gone, where there are fewer now and none that was not there; else null. */

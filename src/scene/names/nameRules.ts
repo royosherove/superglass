@@ -1731,6 +1731,8 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
   const walks = (ask: NameAsk): boolean => {
     if (!inDepth) return ask.behind ? ordinary(ask, null, NO_ROOMS, true) || besideWithLine(ask) || ordinary(ask) : ordinary(ask)
     touching = []
+    // The side it has in the drawing as laid is kept as the place of a name that stands is (`stays`): with its very edge on another shape too.
+    if (ask.asLaid && ordinary(ask, [ask.asLaid], NO_ROOMS, true)) return true
     if (ordinary(ask, null, NO_ROOMS, 'first')) return true
     const onOthers = touching.length > 0 || keptOff.has(ask.id) || ask.behind === true
     return (onOthers && besideWithLine(ask)) || touching.some((spot) => standsAt(ask, spot))

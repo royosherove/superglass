@@ -881,7 +881,7 @@ cannot happen); "${NAME.command} factory" has the rest.
 
 It ends with what it checked: the main diagram and each diagram inside a shape, with what it found in each.
 A connector that loops over itself (it doubles back, crosses itself or goes round its own end) is named with
-the operation that straightens it. A label is reported only where the app cannot fit it on its shape. A name that
+what to do about it. A label is reported only where the app cannot fit it on its shape. A name that
 cannot be read is named with the operation that lets the app choose its colour; --fix leaves it, since a colour is
 yours to choose.
 

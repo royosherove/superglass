@@ -8,7 +8,7 @@ import type { ConceptSpec } from '../../model/defaults'
 import { MAKER_SHAPES } from '../../testing/makerPacks'
 import { NAMED_AGENTS } from '../../testing/namedAgents'
 import { NAMED_SERVICES } from '../../testing/namedServices'
-import { awsForLibrary } from './aws'
+import { awsForLibrary, searchWithAws } from './aws'
 import {
   beginsAWord,
   everydayWords,
@@ -491,6 +491,59 @@ describe('searchLibrary, when a shape that names a product and a shape that name
       return result.entries[result.best]?.id
     }
     expect(['open', 'opencl'].map(lit)).toEqual(['a-harness', 'openclaw'])
+  })
+})
+
+describe('searchLibrary, when a typed word stands whole in a name and elsewhere only in what is said about a shape', () => {
+  const real = libraryEntries()
+  const litId = (query: string): string | undefined => {
+    const result = searchWithAws(real, awsForLibrary(), query)
+    return result.entries[result.best]?.id
+  }
+
+  it('lights the shape that is named so, also one that leads only where it is named', () => {
+    expect(litId('ads')).toBe('business-apps-ads-account')
+    expect(litId('payments')).toBe('abstract-payments-billing')
+    expect(litId('gpu')).toBe('abstract-gpu-capacity')
+    // Another shape of the catalogue held the word in its hint, and a service of AWS begins with it.
+    expect(litId('document')).toBe('abstract-document-parsing')
+    // Sandbox only says the word in its hint.
+    expect(litId('workspace')).toBe('abstract-agent-workspace')
+  })
+
+  it('lights it for several words that its name has', () => {
+    expect(litId('payments and billing')).toBe('abstract-payments-billing')
+    expect(litId('sensitive data')).toBe('abstract-sensitive-data')
+  })
+
+  it('lights the first of several such shapes by category, in a list by pack too', () => {
+    const byPack = groupedEntries(packGroups())
+    for (const typed of ['ads', 'payments', 'stop', 'read']) {
+      const result = searchWithAws(byPack, awsForLibrary(), typed)
+      expect(result.entries[result.best]?.id, typed).toBe(litId(typed))
+    }
+  })
+
+  it('leaves the lead where it was for a word that is only begun', () => {
+    expect(litId('quer')).toBe('azure-sql-database')
+    expect(litId('payment')).toBe('everyday-card-terminal')
+  })
+
+  it('leaves the lead with a shape that is called so, by its label or by an everyday word', () => {
+    expect(litId('actor')).toBe('user')
+    expect(litId('browser')).toBe('client')
+    // The plural of the last word of a name: a Tool call is called so.
+    expect(litId('calls')).toBe('tool-call')
+  })
+
+  it('leaves the lead where the name is that of a product, of a service of AWS or of a resource icon', () => {
+    expect(litId('tasks')).toBe('work-queue')
+    expect(litId('servers')).toBe('net-load-balancer')
+    expect(litId('tables')).toBe('gcp-bigquery')
+  })
+
+  it('leaves the lead where no name has each typed word', () => {
+    expect(litId('support tickets')).toBe('abstract-intake-customer-voice')
   })
 })
 
@@ -1127,7 +1180,6 @@ describe('the parts of an AI factory (the core, section 6)', () => {
       fan: 'spawn-sub-agents',
       bundle: 'plugin',
       quota: 'llm-gateway',
-      workspace: 'sandbox',
     }
     for (const [word, id] of Object.entries(led)) expect(best(word), word).toBe(id)
     // The new ones are still found by the same words, further down the list.
@@ -1407,8 +1459,8 @@ describe('the library by pack', () => {
   it('holds a row found by its pack’s name behind every row found without it, however well the rest of it fits', () => {
     // “zed q”: the first row fits “zed” by its title alone and “q” by its name; the second fits both by its hint.
     const rows = [row('by-title', 'Queue', { under: 'Zed', rank: 1 }), row('by-hint', 'Thing', { hint: 'zed q', under: 'Other', rank: 0 })]
-    expect(searchLibrary(rows, 'zed q')).toEqual({ entries: rows, best: 1 })
-    expect(searchLibrary(rows, 'zed')).toEqual({ entries: rows, best: 1 })
+    expect(searchLibrary(rows, 'zed q')).toMatchObject({ entries: rows, best: 1 })
+    expect(searchLibrary(rows, 'zed')).toMatchObject({ entries: rows, best: 1 })
     expect(searchLibrary([rows[0]], 'zed q')).toMatchObject({ entries: [rows[0]], best: 0 })
   })
 

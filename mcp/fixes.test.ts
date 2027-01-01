@@ -124,7 +124,7 @@ describe('the check, by all three doors', () => {
     const dir = await freshWorkspace(LOOPS)
     const told = await byMcp(dir, { tool: 'apply_ops', args: { ops: [{ op: 'layout', diagram: 'g2' }] } })
     expect(told.ok).toBe(true)
-    expect(told.text).toContain('arranging does not straighten the 2 connectors that loop over themselves: the check names the operation that does, for each.')
+    expect(told.text).toContain('arranging does not straighten the 2 connectors that loop over themselves: the check says what to do, for each.')
     expect((await byMcp(dir, checkAsked('g2').mcp)).text).toContain('2 things to look at: 2 connectors loop over themselves.')
   })
 })

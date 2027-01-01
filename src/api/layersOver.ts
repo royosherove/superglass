@@ -45,7 +45,12 @@ export function withCure({ kind, ...of }: Omit<Finding, 'message'>, fact: string
 }
 
 /** A finding whose sentence names another cure in the place of its own. */
-export const saidWith = (finding: Finding, cure: string): Finding => ({ ...finding, message: `${facts.get(finding) ?? finding.message} ${cure}` })
+export function saidWith(finding: Finding, cure: string): Finding {
+  const fact = facts.get(finding) ?? finding.message
+  const made = { ...finding, message: `${fact} ${cure}` }
+  facts.set(made, fact)
+  return made
+}
 
 /** What a finding was before its sentence named the layers. */
 const found = new WeakMap<Finding, Finding>()

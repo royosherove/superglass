@@ -2,34 +2,12 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { openApp, ui } from './helpers.ts'
 import { pressChord } from './keys.ts'
+import { layBakery, OVENS } from './largeBakery.ts'
 
 /*
  * A large drawing is arranged beside the page: a line says so with the button that stops it, the view moves under
  * the pointer meanwhile, and the result is one step of Undo. A bakery of 100 ovens on three floors, made up here.
  */
-
-const OVENS = 100
-
-/** Lays the bakery on the page: each oven hands on to the next, and most to one further on too. */
-const layBakery = (page: Page) =>
-  page.evaluate((count) => {
-    const { useDoc } = window.__app
-    const doc = structuredClone(useDoc.getState().doc) as {
-      name: string
-      layers: Array<{ id: string; name: string }>
-      nodes: Record<string, { id: string; layerId: string; label: string; kind: string; position: { x: number; z: number } }>
-      edges: Record<string, { id: string; label: string; source: object; target: object }>
-    }
-    const oven = Object.values(doc.nodes).find((node) => node.kind !== 'zone')!
-    const joint = Object.values(doc.edges)[0]
-    const [ground] = doc.layers
-    doc.name = 'Bakery'
-    doc.layers = [0, 1, 2].map((floor) => ({ ...ground, id: floor === 0 ? ground.id : `floor${floor}`, name: `Floor ${floor + 1}` }))
-    doc.nodes = Object.fromEntries(Array.from({ length: count }, (_, n) => [`oven${n}`, { ...oven, id: `oven${n}`, label: `Oven ${n}`, layerId: doc.layers[n % 3].id, position: { x: ((n * 7) % 10) * 220, z: Math.floor(n / 10) * 200 } }]))
-    const joined = (from: number, to: number) => [`e${from}-${to}`, { ...joint, id: `e${from}-${to}`, label: '', source: { nodeId: `oven${from}`, side: 'auto' }, target: { nodeId: `oven${to}`, side: 'auto' } }] as const
-    doc.edges = Object.fromEntries(Array.from({ length: count }, (_, n) => [n + 1 < count ? [joined(n, n + 1)] : [], n % 3 && n + 5 < count ? [joined(n, n + 5)] : []].flat()).flat())
-    useDoc.getState().setDocument(doc as never)
-  }, OVENS)
 
 const arrange = (page: Page) => page.evaluate(() => void window.__app.runCommand('arrange.shapes.right'))
 const drawing = (page: Page) => page.evaluate(() => JSON.stringify([window.__app.useDoc.getState().doc.nodes, window.__app.useDoc.getState().doc.edges]))

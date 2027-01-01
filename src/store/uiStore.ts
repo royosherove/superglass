@@ -52,6 +52,8 @@ export interface Toast {
   tone: 'info' | 'success' | 'error'
   /** The id of the one command that the message offers: a button beside it for as long as that command can run. */
   action?: string
+  /** It stays until whoever said it takes it back: no time of its own ends it. */
+  stays?: true
 }
 
 /** What the side panel shows. 'view' is the open AI factory view's own tab (Build has none: it shows Design). */
@@ -818,7 +820,7 @@ export const useUI = create<UIState>()((set, get) => ({
     if (!up) {
       // A toast that makes way for this one leaves the pile with its timer.
       for (const pushed of get().toasts.slice(0, -3)) stopToastTimer(pushed.id)
-      set((s) => ({ toasts: [...s.toasts.slice(-3), { id, message, tone, ...(action !== undefined && { action }) }] }))
+      set((s) => ({ toasts: [...s.toasts.slice(-3), { id, message, tone, ...(action !== undefined && { action }), ...(stays && { stays }) }] }))
     }
     stopToastTimer(id)
     if (stays) return

@@ -284,6 +284,10 @@ interface Match {
   everyday: boolean
   /** Its shape leads only for its whole name or label, and what was typed is neither (`isPassedOver`). */
   passedOver: boolean
+  /** Its name has each typed word whole, and it gives way for none of them (`isNamedWith`). */
+  namedWith: boolean
+  /** A typed word is only in what is said about it (`isOnlyDescribed`). */
+  described: boolean
 }
 
 /** Whether `a` came before `b`, or with it and is the closer match. */
@@ -299,12 +303,21 @@ function first(found: readonly Match[], before: (a: Match, b: Match) => boolean,
 }
 
 /**
- * The match that Enter picks, −1 where nothing matches: the closest, but for a half-typed shape where a shape that came before it matches too. Where
+ * The match that Enter picks, by the one that leads (`leading`): that one, but where it holds a typed word only in what is said about it, the first in the
+ * order by category whose name has each typed word whole, one that is passed over too.
+ */
+function lit(matched: readonly Match[], led: number): number {
+  if (matched.find((match) => match.at === led)?.described !== true) return led
+  return first(matched, (a, b) => a.fit.place < b.fit.place, (match) => match.namedWith)?.at ?? led
+}
+
+/**
+ * The match that leads, −1 where nothing matches: the closest, but for a half-typed shape where a shape that came before it matches too. Where
  * each typed word is a whole word of its name, the eldest match that is named so; and where that one leaves everyday words (`leavesEverydayWords`),
  * the eldest shape before it that has each typed word among its own. A match that is passed over (`isPassedOver`) is none of these while another matches;
  * where every match is passed over, it is the one whose shape came first among such shapes (`cameFirstNamed`), wherever it stands in the list.
  */
-function lit(matched: readonly Match[]): number {
+function leading(matched: readonly Match[]): number {
   const found = matched.filter((match) => !match.passedOver)
   if (found.length === 0) {
     const eldest = cameFirstNamed(matched.map((match) => match.shape))
@@ -338,6 +351,22 @@ const isTypedOut = (entry: LibraryEntry, typed: string): boolean => entry.name.t
  */
 export const isPassedOver = (entry: LibraryEntry, typed: string): boolean => leadsOnlyNamed(entry.id) && !isTypedOut(entry, typed) && standsBackFor(entry.id, words(typed))
 
+/** Whether the entry's name has each typed word whole. A shape that names a product has a word so only where it does not give way for it (`aProductGivesWay`). */
+export function isNamedWith(entry: LibraryEntry, query: string): boolean {
+  const terms = words(query)
+  return terms.length > 0 && saysWhole(words(entry.name), terms) && !terms.some((term) => aProductGivesWay(entry.id, term))
+}
+
+/** The worst place of a term that an entry is called by: its name, its label, the name of its kind or an everyday word. */
+const IN_WHAT_IT_IS_CALLED = 2
+
+/** Whether a typed word is the plural of the last word of a name, which says what the thing is: “calls” of Tool call, and not “payments” of Payment Cryptography. */
+export const isPluralOfAName = (name: string, term: string): boolean => term.endsWith('s') && words(name).at(-1) === term.slice(0, -1)
+
+/** Whether a typed word is no plural of its name and stands in nothing that the entry is called by: only in its hint, or in the name of its section or of its pack. */
+const isOnlyDescribed = (entry: LibraryEntry, terms: readonly string[]): boolean =>
+  terms.some((term) => foundBy(entry, term) > IN_WHAT_IT_IS_CALLED && !isPluralOfAName(entry.name, term))
+
 export interface LibrarySearch<Entry extends LibraryEntry = LibraryEntry> {
   /** Matching entries, still in catalogue order so rows only ever disappear as the query grows. */
   entries: Entry[]
@@ -345,6 +374,10 @@ export interface LibrarySearch<Entry extends LibraryEntry = LibraryEntry> {
   best: number
   /** Set where the closest match does not say what was typed itself (`BestBy`). */
   bestBy?: BestBy
+  /** Set where the closest match holds a typed word only in what is said about it (`isOnlyDescribed`). */
+  described?: true
+  /** Set where the closest match leads by the whole words of its name alone, before a shape that is not passed over. */
+  byItsName?: true
 }
 
 /**
@@ -394,6 +427,10 @@ export function keepsTheLead(found: Lead, after: Lead): boolean {
  * else matches: "secret manager" lights Google Cloud Secret Manager, "secret manage" the shape that it lit before that one came. Where two such
  * shapes alone match, the one that came first is lit: "google cloud sec" is Google Cloud Secret Manager, as before Google Cloud Security Command
  * Center came.
+ *
+ * A name that has each typed word whole leads before a shape that holds one of them only in its hint or in the name of its section: "payments" lights Payments
+ * and billing, though the hint of an older shape says the word. This holds for a shape that leads only where it is named too. A word that is only begun, a
+ * word that the older shape is called by, and a product that gives way for the word leave the lead where it was.
  *
  * A name of one word that was typed with a space in it (`isNamedApart`), and a name of several that was typed as one (`isNamedAsOne`), is listed too, and lit
  * where nothing else is found. One that was typed as one to its end is lit too where the others are only called so, as in the list of commands: "killswitch"
@@ -445,15 +482,23 @@ export function searchLibrary(entries: readonly LibraryEntry[], query: string): 
     const halfTyped = !typedOut && leadsOnlyTypedWhole(since) && !saysWhole(ownWords(entry), terms)
     const everyday = saysWhole(words(everydayWords(entry.id)), terms)
     const passedOver = isPassedOver(entry, typed)
-    found.push({ at: matches.length, shape: entry.id, fit: { byTitle, score, place: entry.rank ?? matches.length }, since, halfTyped, inItsName, everyday, passedOver })
+    const namedWith = isNamedWith(entry, query)
+    const described = isOnlyDescribed(entry, terms)
+    found.push({ at: matches.length, shape: entry.id, fit: { byTitle, score, place: entry.rank ?? matches.length }, since, halfTyped, inItsName, everyday, passedOver, namedWith, described })
     matches.push(entry)
   }
   const spaced = found.filter((match) => !asOne.has(match.at))
   const plain = spaced.filter((match) => !apart.has(match.at))
   const typedToTheEnd = saying.size > 0 ? [] : found.filter((match) => ended.has(match.at))
-  const best = lit([typedToTheEnd, plain, spaced, found].find((some) => some.length > 0) ?? [])
-  if (best < 0 || saying.has(best)) return { entries: matches, best }
-  return { entries: matches, best, bestBy: ended.has(best) ? 'ended as one' : asOne.has(best) ? 'begun as one' : 'also called' }
+  const among = [typedToTheEnd, plain, spaced, found].find((some) => some.length > 0) ?? []
+  const led = leading(among)
+  const best = lit(among, led)
+  const how = {
+    ...(found[best]?.described && { described: true as const }),
+    ...(best !== led && !found[led].passedOver && !found[led].fit.byTitle && { byItsName: true as const }),
+  }
+  if (best < 0 || saying.has(best)) return { entries: matches, best, ...how }
+  return { entries: matches, best, ...how, bestBy: ended.has(best) ? 'ended as one' : asOne.has(best) ? 'begun as one' : 'also called' }
 }
 
 /** Heading of the section that repeats what was picked lately. (No group of the catalogue has this name.) */

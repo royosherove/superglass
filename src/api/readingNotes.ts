@@ -8,7 +8,7 @@ import { STEPS_OF_TWO_CONNECTORS, withinSteps } from './checkBound'
 import type { CheckSteps } from './checkBound'
 import { bodyOf, firstOf, inDiagram, name, nameConnector, shrink, SLACK } from './checkShared'
 import { crowdedWords } from './crowdedWords'
-import type { Sight } from './crowdedWords'
+import type { CrowdedWords, Sight } from './crowdedWords'
 import { hiddenIn3d, namesStandLow } from './hiddenIn3d'
 import type { SeenIn3d } from './hiddenIn3d'
 import { labelsNear } from './labelNear'
@@ -86,6 +86,15 @@ function smallNotes(view: ArchDocument, { small, pose }: SeenIn3d, of: ID | unde
   return said ? [inDiagram({ kind: 'small-in-3d' as const, message: `In 3D the${said.message.slice('The'.length)}`, shapes: said.names.map(({ node }) => node.id) }, of)] : []
 }
 
+/** The places that notes give to labels: each was tried, and lays its label on no shape. */
+const places = new WeakMap<CheckNote, LabelPlace>()
+
+/** Where a label is to stand along its connector. */
+export type LabelPlace = NonNullable<CrowdedWords['cure']>
+
+/** The place along its connector that a note gives a label; undefined for a note that gives none. */
+export const placeGiven = (note: CheckNote): LabelPlace | undefined => places.get(note)
+
 /** The labels of connectors that read as one in either view, and those that nearly touch something in the flat view, as notes. */
 function closeLabelNotes(judged: ArchDocument, view: ArchDocument, eye: SeenIn3d['eye'], of: ID | undefined, reading: CheckSteps): CheckNote[] {
   // Both views of the diagram are looked at, so that what takes two labels apart in one crowds none in the other.
@@ -96,11 +105,15 @@ function closeLabelNotes(judged: ArchDocument, view: ArchDocument, eye: SeenIn3d
     .map((node) => (node.kind === 'zone' ? { node, box: footprintBounds(node), body: null } : { node, box: bodyOf(node), body: shrink(bodyOf(node), SLACK) }))
   const crowds = crowdedWords(above, from, taken.flatMap(({ body }) => body ?? []), IN_3D_NAMED, { steps: reading })
   const way = (cure: (typeof crowds)[number]['cure'], what: string): string => (cure ? `${sent({ op: 'updateConnector', ...within(of), ...cure })} takes ${what} apart.` : 'More room between their shapes, or fewer words.')
-  const crowded = crowds.map(({ one, other, in3d, cure }) => inDiagram({ kind: 'labels-crowded' as const, message: `${in3d ? 'In 3D the' : 'The'} labels of ${nameConnector(judged, one)} and ${nameConnector(judged, other)} stand so close that they read as one. ${way(cure, 'them')}`, shapes: [], connectors: [one.id, other.id] }, of))
+  const giving = (cure: LabelPlace | null, note: CheckNote): CheckNote => {
+    if (cure) places.set(note, cure)
+    return note
+  }
+  const crowded = crowds.map(({ one, other, in3d, cure }) => giving(cure, inDiagram({ kind: 'labels-crowded' as const, message: `${in3d ? 'In 3D the' : 'The'} labels of ${nameConnector(judged, one)} and ${nameConnector(judged, other)} stand so close that they read as one. ${way(cure, 'them')}`, shapes: [], connectors: [one.id, other.id] }, of)))
   const near = labelsNear(above, from, taken, crowds.flatMap(({ cure }) => cure ?? []), IN_3D_NAMED - crowded.length, reading).map(({ one, other, cure }): CheckNote => {
     const label = nameConnector(judged, one)
-    if ('source' in other) return inDiagram({ kind: 'label-near' as const, message: `The labels of ${label} and ${nameConnector(judged, other)} nearly touch. ${way(cure, 'them')}`, shapes: [], connectors: [one.id, other.id] }, of)
-    return inDiagram({ kind: 'label-near' as const, message: `The label of ${label} nearly touches ${other.kind === 'zone' ? 'the edge of ' : ''}${name(other)}. ${way(cure, 'the two')}`, shapes: [other.id], connectors: [one.id] }, of)
+    if ('source' in other) return giving(cure, inDiagram({ kind: 'label-near' as const, message: `The labels of ${label} and ${nameConnector(judged, other)} nearly touch. ${way(cure, 'them')}`, shapes: [], connectors: [one.id, other.id] }, of))
+    return giving(cure, inDiagram({ kind: 'label-near' as const, message: `The label of ${label} nearly touches ${other.kind === 'zone' ? 'the edge of ' : ''}${name(other)}. ${way(cure, 'the two')}`, shapes: [other.id], connectors: [one.id] }, of))
   })
   return [...crowded, ...near]
 }

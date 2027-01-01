@@ -47,10 +47,10 @@ describe('the check of a drawing whose connectors say a size for their text', ()
   })
 
   /** The sentence up to its last part, which says how to mend it. */
-  const UP_TO_THE_CURE = /^The label "reads" of connector ab lies on [^:]+: the connector is too short or hidden there\. /
-  const AS_ALWAYS = 'Route it another way, or make room.'
-  const BY_THE_CONNECTOR = 'Route it another way, make room, or lower the text size: "fontSize" in the "style" of the connector.'
-  const BY_THE_DRAWING = 'Route it another way, make room, or lower the text size: "connectorFontSize" in setSettings.'
+  const UP_TO_THE_CURE = /^The label "reads" of connector ab lies on [^:]+\. /
+  const AS_ALWAYS = 'The connector is too short or hidden there: route it another way, or make room.'
+  const BY_THE_CONNECTOR = 'The connector is too short or hidden there: route it another way, make room, or lower the text size: "fontSize" in the "style" of the connector.'
+  const BY_THE_DRAWING = 'The connector is too short or hidden there: route it another way, make room, or lower the text size: "connectorFontSize" in setSettings.'
 
   it.each([
     ['the connector’s own size', 60, undefined, WITH_ROOM, BY_THE_CONNECTOR],
@@ -93,7 +93,7 @@ describe('the shapes that the check names under one text', () => {
     const made = heaped(3)
     const [finding] = labelFindings(made)
     expect([...finding.shapes].sort()).toEqual(['a', 'b', 'h0', 'h1', 'h2'])
-    expect(finding.message).toContain(` lies on ${named(made, finding.shapes)}: the connector is too short`)
+    expect(finding.message).toContain(` lies on ${named(made, finding.shapes)}. The connector is too short`)
   })
 
   it('names five shapes and counts the rest where the text lies on six, and its list holds the five that the sentence names', () => {
@@ -101,6 +101,6 @@ describe('the shapes that the check names under one text', () => {
     const [finding] = labelFindings(made)
     expect(finding.shapes).toHaveLength(5)
     expect(new Set(finding.shapes).size).toBe(5)
-    expect(finding.message).toContain(` lies on ${named(made, finding.shapes)} and 1 more: the connector is too short`)
+    expect(finding.message).toContain(` lies on ${named(made, finding.shapes)} and 1 more. The connector is too short`)
   })
 })

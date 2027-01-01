@@ -9,16 +9,17 @@ import { drawnConnectors } from './connectorCrossings'
 
 /**
  * Two connectors that meet so that a reader takes one for the other. Pure: whoever asks hands over the
- * lines as they are drawn, the check and the tidying of connectors alike.
+ * lines as they are drawn, the check and the tidying of connectors alike: what the one names the other counts.
  *
  * Connectors that share their last stretch into a shape read as a bracket, and most drawings have some: nothing is
- * said of those. Three ways to meet at a shape do not read:
+ * said of those. Four ways to meet at a shape do not read:
  *  - IN THE WORDS: a connector comes onto the line of another where the words of that one stand. Its last stretch,
  *    with its arrow, is then the line of the other: it seems to point at the words.
  *  - AT ONE POINT: a connector arrives at a shape where another leaves it, so its arrowhead lies on the start of
  *    that line.
  *  - ONE BEHIND THE OTHER: a connector that arrives and one that leaves turn away from the same side of a shape, a
  *    lane or two apart, and run on along one line in opposite directions. The two read as one line that passes the shape by.
+ *  - ALONG ONE LINE: a connector arrives at a shape along a long stretch of the line on which another leaves it.
  *
  * And one between shapes, of two connectors that have no shape in common:
  *  - TWO HEADS: they turn away from each other on one line, each to a shape of its own, and their corners there lie
@@ -49,7 +50,7 @@ export interface DrawnArrow {
   words: Rect2 | null
 }
 
-export type JoinWay = 'in-words' | 'at-one-point' | 'one-behind-the-other' | 'two-heads'
+export type JoinWay = 'in-words' | 'at-one-point' | 'one-behind-the-other' | 'two-heads' | 'along'
 
 export interface Join {
   way: JoinWay
@@ -61,7 +62,12 @@ export interface Join {
   shape: ID
   /** Of two heads: the shape where the other one stands. */
   otherShape?: ID
+  /** Of two along one line: how far they go so, in world units. */
+  length?: number
 }
+
+/** What makes a meeting the same one in two drawings of the same connectors: which of them meet, and where. */
+export const joinNamed = ({ arrives, other, shape }: Join): string => `${arrives.id} ${other.id} ${shape}`
 
 /** How far apart two lines, or two ends, may lie and still be drawn as one: about the width of a line. */
 const AS_ONE = 3
@@ -178,13 +184,39 @@ export const shareAShape = ({ source, target }: EdgeItem, b: EdgeItem): boolean 
 const isPair = ({ source, target }: EdgeItem, b: EdgeItem): boolean =>
   (source.nodeId === b.source.nodeId && target.nodeId === b.target.nodeId) || (source.nodeId === b.target.nodeId && target.nodeId === b.source.nodeId)
 
+/** So long at the least is the stretch on which two connectors go along one line, each its own way, and are named for it. */
+const LONG_STRETCH = 100
+
+/** How far two ways go along one line in opposite directions. */
+function against(a: readonly Spot[], b: readonly Spot[]): number {
+  let length = 0
+  for (let i = 1; i < a.length; i++) {
+    const [from, own] = [a[i - 1], apart(a[i - 1], a[i])]
+    const way = { x: (a[i].x - from.x) / own, z: (a[i].z - from.z) / own }
+    const at = ({ x, z }: Spot): number => way.x * (x - from.x) + way.z * (z - from.z)
+    const beside = ({ x, z }: Spot): number => Math.abs(way.x * (z - from.z) - way.z * (x - from.x))
+    for (let j = 1; j < b.length; j++) {
+      if (beside(b[j - 1]) > AS_ONE || beside(b[j]) > AS_ONE) continue
+      length += Math.max(0, Math.min(own, at(b[j - 1])) - Math.max(0, at(b[j])))
+    }
+  }
+  return length
+}
+
+/** How far an end that arrives at a shape goes along the line on which another leaves it: 0 where it does not arrive, or the other does not leave. */
+const alongTheOther = (end: End, other: End): number => (end.head && other.name === 'source' && !other.head ? against([...end.corners].reverse(), other.corners) : 0)
+
 /** How two ends at one shape meet, whichever of them arrives. */
 function joinAt(a: DrawnArrow, end: End, b: DrawnArrow, other: End): Join | null {
   const shape = end.shape
   const way = joinOf(end, other, b.words)
   if (way) return { way, arrives: a.edge, other: b.edge, shape }
   const back = joinOf(other, end, a.words)
-  return back && { way: back, arrives: b.edge, other: a.edge, shape }
+  if (back) return { way: back, arrives: b.edge, other: a.edge, shape }
+  const length = alongTheOther(end, other)
+  if (length >= LONG_STRETCH) return { way: 'along', arrives: a.edge, other: b.edge, shape, length }
+  const theirs = alongTheOther(other, end)
+  return theirs >= LONG_STRETCH ? { way: 'along', arrives: b.edge, other: a.edge, shape, length: theirs } : null
 }
 
 /**
@@ -237,51 +269,11 @@ export function joinsIn(doc: ArchDocument, routes: ReadonlyMap<ID, RoutedEdge> =
   return joinsAmong(arrowsIn(doc, routes), took)
 }
 
-/** So long at the least is the stretch on which two connectors go along one line, each its own way, and are named for it. */
-const LONG_STRETCH = 100
-
-/** Two connectors of which one arrives at a shape along the line on which the other leaves it. */
-export interface Along extends Omit<Join, 'way'> {
-  way: 'along'
-  /** How far they go so, in world units. */
-  length: number
-}
-
-/** How far two ways go along one line in opposite directions. */
-function against(a: readonly Spot[], b: readonly Spot[]): number {
-  let length = 0
-  for (let i = 1; i < a.length; i++) {
-    const [from, own] = [a[i - 1], apart(a[i - 1], a[i])]
-    const way = { x: (a[i].x - from.x) / own, z: (a[i].z - from.z) / own }
-    const at = ({ x, z }: Spot): number => way.x * (x - from.x) + way.z * (z - from.z)
-    const beside = ({ x, z }: Spot): number => Math.abs(way.x * (z - from.z) - way.z * (x - from.x))
-    for (let j = 1; j < b.length; j++) {
-      if (beside(b[j - 1]) > AS_ONE || beside(b[j]) > AS_ONE) continue
-      length += Math.max(0, Math.min(own, at(b[j - 1])) - Math.max(0, at(b[j])))
-    }
-  }
-  return length
-}
-
 /**
- * The connectors of the open diagram that arrive at a shape along a long stretch of the line on which another leaves
- * it, each with that other: the two read as one line. Of two that join the same two shapes nothing is said, nor of
- * lines that both arrive or both leave: those read as a bracket.
+ * Whether a tidy leads two that meet so apart of its own accord. Two along one line it only does not bring together:
+ * a large drawing has many, and the work that they take would be missing where connectors cross.
  */
-export function alongIn(doc: ArchDocument, routes: ReadonlyMap<ID, RoutedEdge> = getRoutes(doc)): Along[] {
-  const arrows = arrowsIn(doc, routes)
-  const leaving = new Map<ID, Array<{ edge: EdgeItem; end: End }>>()
-  for (const { edge, ends } of arrows) for (const end of ends) if (end.name === 'source' && !end.head) leaving.set(end.shape, [...(leaving.get(end.shape) ?? []), { edge, end }])
-  return arrows.flatMap(({ edge: arrives, ends }) =>
-    ends.flatMap(({ shape, head, corners }) => {
-      const inwards = [...corners].reverse()
-      return (head ? (leaving.get(shape) ?? []) : []).flatMap(({ edge: other, end }): Along[] => {
-        const length = isPair(arrives, other) ? 0 : against(inwards, end.corners)
-        return length < LONG_STRETCH ? [] : [{ way: 'along', arrives, other, shape, length }]
-      })
-    }),
-  )
-}
+export const isLedApart = ({ way }: Join): boolean => way !== 'along'
 
-/** How many meetings of the open diagram do not read. */
-export const countJoins = (doc: ArchDocument): number => joinsIn(doc).length
+/** How many meetings of the open diagram a tidy would lead apart. */
+export const countJoins = (doc: ArchDocument): number => joinsIn(doc).filter(isLedApart).length

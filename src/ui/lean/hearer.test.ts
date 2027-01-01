@@ -17,6 +17,7 @@ import { leanGivesDocksBack } from '../factory/leanDocks'
 import { BUILD_ONLY_ENDED } from '../modes/words'
 import { leanGivesSidePanelBack } from '../sidePanel/away'
 import '../modes/buildOnly'
+import { MIN_READING_MS } from '../chrome/toastTiming'
 import { showSaidEarlier, startHearer, useSaid } from './hearer'
 import { notRead, NOTHING_SAID } from './lineSays'
 
@@ -186,5 +187,33 @@ describe('the hearer of the place line', () => {
     await turn()
     expect([rows(), right(), said().told, held()]).toEqual([['Nothing to paste.', 'The file could not be opened.', 'Copied.'], null, [], ['Nothing to paste.', 'The file could not be opened.', 'Copied.']])
     expect(vi.mocked(messageLeft)).not.toHaveBeenCalled()
+  })
+
+  it('brings a message that stays back when the later one was read, with its button, until the app takes it back', async () => {
+    vi.useFakeTimers()
+    try {
+      speaking()
+      const STAYS = 'Files were updated.'
+      useUI.getState().toast(STAYS, 'info', { stays: true, action: 'page.reload' })
+      await turn()
+      toast('Copied.')
+      await turn()
+      expect(right()).toBe('Copied.')
+      vi.advanceTimersByTime(MIN_READING_MS - 1)
+      expect(right()).toBe('Copied.')
+      vi.advanceTimersByTime(1)
+      expect([right(), said().standing?.action, held()]).toEqual([STAYS, 'page.reload', [STAYS]])
+
+      // The later one said again has its whole time again.
+      toast('Copied.')
+      await turn()
+      vi.advanceTimersByTime(MIN_READING_MS - 1)
+      expect(right()).toBe('Copied.')
+      untoast(STAYS)
+      vi.advanceTimersByTime(60_000)
+      expect(right()).toBe('Copied.')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

@@ -8,7 +8,7 @@ import { libraryEntries, searchLibrary } from '../../ui/rail/library'
 import { fold } from '../fuzzy'
 import type { Command } from '../registry'
 import type { ListState } from './firstRows'
-import { foundHow, known, readsWhatIsMeant, whatRowIs } from './order'
+import { foundHow, isNamedShape, isOnlyDescribed, known, readsWhatIsMeant, whatRowIs } from './order'
 import { enter, offered } from './tableStates'
 import { listed } from './testkit'
 
@@ -64,14 +64,21 @@ export const hintTypingsOf = (shapes: readonly string[]): string[] => [
  * that has the word whole (`aWholeWordBeforeLetters`), and to no other: `givesWayTo` says which. Found only with the hyphens of the typing as breaks between
  * words (`readingsOf` of src/find/asOneWord.ts) it gives way to a row that is written so.
  */
-export function leadsTo(commands: readonly Command[], typed: string, toAddAShape: boolean): { first?: Command; to?: Command; givesWay?: boolean; letters?: boolean; wholeWord?: boolean; apart?: boolean } {
+export function leadsTo(commands: readonly Command[], typed: string, toAddAShape: boolean): { first?: Command; to?: Command; givesWay?: boolean; letters?: boolean; wholeWord?: boolean; apart?: boolean; described?: boolean; named?: boolean } {
   const rows = listed(commands, typed, [], toAddAShape)
   const led = rows[0]?.enabled ? rows[0] : rows.find((row) => row.enabled)
   const givesWay = led?.asOne !== undefined || (led?.also !== undefined && !readsWhatIsMeant())
   const apart = led !== undefined && readingsOf(typed).length > 1 && foundHow(known(led.command), typed)?.match.loose !== false
-  return { first: rows[0]?.command, to: led?.scattered ? undefined : led?.command, givesWay, letters: led?.letters, wholeWord: led?.wholeWord, apart }
+  const [read] = readingsOf(typed)
+  const how = led && foundHow(known(led.command), read)
+  const described = how != null && isOnlyDescribed({ ...how, row: led! }, read)
+  const named = how != null && isNamedShape({ ...how, row: led! }, read)
+  return { first: rows[0]?.command, to: led?.scattered ? undefined : led?.command, givesWay, letters: led?.letters, wholeWord: led?.wholeWord, apart, described, named }
 }
 type Led = ReturnType<typeof leadsTo>
+
+/** True where what led before holds a typed word only in what is said about its shape, and what leads now has each in its title (`aNameBeforeADescription` of ./order.ts). */
+export const isNamedOverADescription = (was: Led, now: Led): boolean => was.described === true && now.named === true
 
 /** True where what led before gives way to what leads now: by the rules of `leadsTo`. */
 export const givesWayTo = (was: Led, now: Led): boolean => was.givesWay === true || (was.letters === true && now.wholeWord === true) || (was.apart === true && now.apart === false)

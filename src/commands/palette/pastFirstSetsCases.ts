@@ -6,7 +6,7 @@ import { insideDealt, namedWhole, packsWithAWord, shapesOfPack, walksPastFirstSe
 import type { Command } from '../registry'
 import type { ListState } from './firstRows'
 import { MAX_RESULTS } from './model'
-import { AS_LONG_AS_IT_TAKES, givesWayTo, leadsTo } from './packLeads'
+import { AS_LONG_AS_IT_TAKES, givesWayTo, isNamedOverADescription, leadsTo } from './packLeads'
 import { STANDS_BEHIND } from './stepsAside'
 import { enter, offered } from './tableStates'
 import { listed } from './testkit'
@@ -16,7 +16,7 @@ import { listed } from './testkit'
  * (../../testing/pastFirstSetsWalk.ts), typed into the list of commands on the real registry, in the classic and the simple UI, in AI factory
  * and in Basic, with the list opened for anything and by "/" to add a shape. A typing leads to its first row, or to the first row that can run
  * where the first is greyed; scattered letters alone lead to nothing, and in the classic UI's Basic an everyday word alone leads to a row that gives way. Where the list without these shapes leads to a row, the list with them
- * leads to none of them.
+ * leads to none of them, but for a typing that a name of theirs has whole where that row only says it of its shape (`aNameBeforeADescription`).
  *
  * Letters from inside a word of a name ("rag" of "storage") are much of the walk, and the least that a person types on purpose. They are
  * dealt out among the four lists, each asked in one of them, so that every order of the rows meets some; every other typing is asked in all four.
@@ -71,7 +71,7 @@ export function pastFirstSetsStandBehind(shell: Shell, state: ListState): void {
           const leads = leadsTo(now, typed, toAddAShape)
           if (!isPast(leads.to)) return []
           const was = leadsTo(before, typed, toAddAShape)
-          return was.to === undefined || givesWayTo(was, leads) || NO_LONGER_BY_INITIALS.has(typed) ? [] : [`${typed}: ${was.to.id} -> ${leads.to?.id}`]
+          return was.to === undefined || givesWayTo(was, leads) || isNamedOverADescription(was, leads) || NO_LONGER_BY_INITIALS.has(typed) ? [] : [`${typed}: ${was.to.id} -> ${leads.to?.id}`]
         })
         expect(taken).toEqual([])
       }, AS_LONG_AS_IT_TAKES)

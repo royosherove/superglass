@@ -9,7 +9,7 @@ import { toastsRunningOut, useUI } from '../../store/uiStore'
 import type { Toast } from '../../store/uiStore'
 import { layDoors, lineSpeaks, onVoiceChange, placeLineHasFailed, popupsLogStands, takeHeardEarly } from '../chrome/leanStands'
 import { wasPushedOut } from '../chrome/toastTiming'
-import { anotherDrawing, crossedToLine, handedOver, heard, historyMoved, NOTHING_SAID, stopsForGood, takenBack, turnEnded, wasRead } from './lineSays'
+import { anotherDrawing, crossedToLine, handedOver, heard, historyMoved, laterIsOver, laterStandsFor, NOTHING_SAID, stopsForGood, takenBack, turnEnded, wasRead } from './lineSays'
 import type { Deeds, Said } from './lineSays'
 import { inSimpleWords } from './simpleWords'
 
@@ -70,10 +70,10 @@ function act([said, deeds]: [Said, Deeds]): void {
   }
   // Persistence is told that a message left by whoever shows it: in the classic UI the pop-ups do.
   if (leanInUse()) for (const words of deeds.left) messageLeft(words)
-  for (const { message, tone } of deeds.say) {
+  for (const { message, tone, ...more } of deeds.say) {
     resaying = true
     try {
-      useUI.getState().toast(message, tone)
+      useUI.getState().toast(message, tone, more)
     } finally {
       resaying = false
     }
@@ -101,7 +101,7 @@ function hear(toast: Toast, at: number, speaks: boolean, logged: boolean): void 
   if (toast.id <= lastHeard) return
   lastHeard = toast.id
   const past = useDoc.getState().past
-  act(heard(now(), { id: toast.id, asSaid: toast.message, shown: inSimpleWords(toast.message), tone: toast.tone, at, speaks, turn: turnNow(), stepped: past !== pastNoted, past, undoKey: shortcutLabel(UNDO), saysAnew, logged, own: resaying, ...(toast.action !== undefined && { action: toast.action }) }))
+  act(heard(now(), { id: toast.id, asSaid: toast.message, shown: inSimpleWords(toast.message), tone: toast.tone, at, speaks, turn: turnNow(), stepped: past !== pastNoted, past, undoKey: shortcutLabel(UNDO), saysAnew, logged, own: resaying, stays: toast.stays, ...(toast.action !== undefined && { action: toast.action }) }))
 }
 
 /** The list "Said earlier" is opened, or closed: closing it tells the model that what it showed was read. */
@@ -119,6 +119,18 @@ export function wordsAreCut(cut: boolean): void {
 /** The line's regions were told every hearing up to this one. */
 export function toldUpTo(delivered: number): void {
   useSaid.setState({ delivered })
+}
+
+/** The later saying that stands before one that lasts, and the timer of its time there. */
+let later: { order: number; timer: number } | null = null
+
+/** Gives a later saying its time, once for each hearing, where one that lasts waits for the place. */
+function timeTheLater(said: Said): void {
+  const time = laterStandsFor(said)
+  const order = time === null ? null : said.standing!.order
+  if (order === (later?.order ?? null)) return
+  if (later) window.clearTimeout(later.timer)
+  later = order === null ? null : { order, timer: window.setTimeout(() => act(laterIsOver(now())), time!) }
 }
 
 let started = false
@@ -140,6 +152,9 @@ export function startHearer(): void {
   const kept = takeHeardEarly().map((early) => (early.logged ? early : { ...early, at: startedAt }))
   const stillHeld = useUI.getState().toasts.filter((toast) => !kept.some((early) => early.id === toast.id)).map((toast) => ({ ...toast, at: startedAt, logged: popupsLogStands() }))
   for (const early of [...kept, ...stillHeld].sort((a, b) => a.id - b.id)) hear(early, early.at, false, early.logged)
+
+  timeTheLater(now())
+  useSaid.subscribe(({ said }) => timeTheLater(said))
 
   useUI.subscribe((state, before) => {
     if (state.toasts === before.toasts) return

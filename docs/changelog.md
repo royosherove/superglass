@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The online viewer that shows a diagram on your web page is up to date with this version. Pages that
+  you have already published go on working, and you change nothing in them. On those pages newer shapes
+  now show their icons, `--play auto` and `--screen` do what they say, a click anywhere on a shape that
+  holds a diagram goes inside, and in 3D some names stand in other places. A diagram with the hand-drawn
+  shapes has handwritten names. If the security policy of your page names the viewer script by its hash,
+  put in the new hash: the browser console prints it.
 - Connectors are easier to follow after a layout and in a file that you open. Two connectors that look
   like one line with an arrow at each end are led apart, a connector keeps off the edge of a shape that
   it does not join, and in an opened file the words on connectors move off the shapes. Where no free way
@@ -11,18 +17,22 @@
   before, you are told both numbers.
 - What is said under a picture is what you see in it. It counts the names that are too small to read and
   gives a size that works. From a low camera it names a better view. The command line says it of flat
-  pictures too. A picture of a large drawing has every name at its full strength.
+  pictures too, and names three of those shapes. A picture of a large drawing has every name at its full
+  strength.
 - In 3D the title of a zone keeps clear of names, shapes and layer sheets that are not its own. The eye
   of a layer stands at the name of the layer while the phases are shown.
 - You can type a name with hyphens between its words: `load-balancer` finds Load balancer in the list of
   commands, in the shape list of the simple UI and among the shapes of your drawing. `mail` finds Email
   first.
 - While a large drawing is arranged or tidied you can go on moving the view. A line says how many shapes
-  are being arranged, and Stop or Esc ends it. Arrange the shapes also tidies the connectors of a drawing
-  whose shapes stand well already, where that makes it clearer.
-- A layout and Tidy the connectors lead apart two connectors that look like one, curved ones too, and
-  they stay apart when you tidy again. A drawing of more than 60 connectors comes out with about a third
-  fewer crossings. The check names two connectors that run along one line, each its own way.
+  are being arranged until that is done. Stop, Esc or Undo ends it, and so does opening another drawing:
+  the app then says so. Arrange the shapes also tidies the connectors of a drawing whose shapes stand
+  well already, where that makes it clearer.
+- A layout and Tidy the connectors lead apart two connectors that look like one, curved ones too, and they
+  stay apart when you tidy again. A drawing of more than 60 connectors comes out with about a third
+  fewer crossings. The check names two connectors that run along one line, each its own way. An
+  operation that the check names to straighten a connector was tried on the drawing first. A label that
+  lies on a shape is named once, with a place where it fits.
 - Small pictures show every connector whole, and a connector reaches its shape where a flat picture puts
   the name beside it. When no name in a picture can be read, one sentence says so and gives a size that
   works. A picture of one layer shows the whole name of the layer.
@@ -50,10 +60,11 @@
   side when you drag another bar.
 - The list of commands finds a shape in Basic by the words that the page of its pack lists, such as
   "excel" for Spreadsheet and "payroll" for HR system. A row that has the word you typed stands above
-  rows that only have its letters: "ads" is Ads account. More everyday words find the business apps, such
-  as "email marketing" and "procurement". The Library finds a name typed with a space in it, such as
-  "sales force". The list of commands, the Library and Find also find a name of several words that is
-  typed as one, such as "autoscaling" for AWS Auto Scaling.
+  rows that only have its letters: "ads" is Ads account. A shape with your word in its name stands above
+  one that only mentions it, in the Library too: "payments" is Payments and billing. More everyday words
+  find the business apps, such as "email marketing" and "procurement". The Library finds a name typed
+  with a space in it, such as "sales force". The list of commands, the Library and Find also find a name
+  of several words that is typed as one, such as "autoscaling" for AWS Auto Scaling.
 - A picture in 3D places the names of its shapes for its own frame, so more of them can be read. What
   the app says about names that are hidden or too small agrees with the picture, and counts names that
   face the camera as well. Arranging some shapes puts none of them over the name of another.

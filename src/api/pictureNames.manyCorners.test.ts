@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createNode } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
-import { pictureNames } from './pictureNames'
+import { smallNames } from './pictureNames'
 
 const CONNECTORS = 640
 const BEND_POINTS = 200
@@ -24,9 +24,9 @@ function drawingOfManyBendPoints(): ArchDocument {
 }
 
 describe('the names of a flat picture of a drawing with very many corner points', () => {
-  it('are said for a file of 640 connectors of 200 bend points, which is read without a repair', () => {
+  it('are reckoned for a file of 640 connectors of 200 bend points, which is read without a repair', () => {
     const read = parseDocument(serializeDocument(drawingOfManyBendPoints()))
     expect(read.warnings).toEqual([])
-    expect(pictureNames(read.doc, { diagram: null, width: 1280, height: 800, flat: true, facing: false })).toContain('"From", "To"')
+    expect(smallNames(read.doc, null, { width: 1280, height: 800 }).map((node) => node.label)).toEqual(['From', 'To'])
   })
 })

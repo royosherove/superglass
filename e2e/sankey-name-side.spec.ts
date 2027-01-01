@@ -10,6 +10,9 @@ import { paste, tableOf } from './sankeyKit.ts'
  * 3D: once the second bar of the last column stands by hand west of its column, every name that showed beside
  * another bar is on the side it had before, also after the names are laid afresh, and the moved bar still has
  * its name.
+ *
+ * Then the same on three examples as they open in 3D: one bar is dragged, and every other name that showed keeps
+ * its side, but for a name whose old place is taken, by the moved bar or by the name of another that gave way to it.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -138,6 +141,76 @@ for (const mode of ['2d', '3d'] as const) {
       const after = await sidesAtRest(page, bars)
       expect(after[MOVED]).not.toBeNull()
       for (const name of others) expect(after[name], `${name}${afresh ? ', laid afresh' : ''}`).toBe(before[name])
+    }
+  })
+}
+
+interface Rect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/** The ids of the bars of the drawing that is open, by their names. */
+const barsOf = (page: Page): Promise<Record<string, string>> =>
+  page.evaluate(() => {
+    const { nodes, edges } = window.__app.useDoc.getState().doc
+    const bands = (Object.values(edges) as Array<{ sankey?: string; source: { nodeId: string }; target: { nodeId: string } }>).filter((edge) => typeof edge.sankey === 'string')
+    return Object.fromEntries([...new Set(bands.flatMap((edge) => [edge.source.nodeId, edge.target.nodeId]))].map((id) => [nodes[id].label as string, id]))
+  })
+
+/** Where the readable name of a bar stands on the stage, and where the block of the bar itself is seen. */
+const seenOf = (page: Page, id: string): Promise<{ name: Rect | null; block: Rect }> =>
+  page.evaluate((id) => {
+    const group = window.__app.bridge.root!.scene.getObjectByName('shape-names')!
+    const plate = group.getObjectByName(`name:${id}`)
+    return { name: plate?.visible ? (plate.userData.box as Rect) : null, block: (group.userData.shapes as Array<{ id: string; box: Rect }>).find((shape) => shape.id === id)!.box }
+  }, id)
+
+const meet = (one: Rect, other: Rect): boolean => one.x < other.x + other.width && other.x < one.x + one.width && one.y < other.y + other.height && other.y < one.y + one.height
+
+/** The drags, in pixels of the page. `gives`: the bars whose names lose their place by it. */
+const DRAGS: ReadonlyArray<{ sample: string; bar: string; by: readonly [number, number]; gives: readonly string[] }> = [
+  { sample: 'household-budget', bar: 'Salary', by: [-70, 30], gives: [] },
+  { sample: 'energy-balance', bar: 'Homes', by: [60, -40], gives: [] },
+  { sample: 'household-budget', bar: 'Rent', by: [-70, 30], gives: ['Food', 'Transport', 'Restaurants'] },
+  { sample: 'shop-funnel', bar: 'Baskets', by: [-70, 30], gives: ['Products'] },
+]
+
+for (const { sample, bar, by, gives } of DRAGS) {
+  test(`in ${sample} the names keep their sides when ${bar} is dragged${gives.length > 0 ? `, but for ${gives.join(', ')}, whose places are taken` : ''}`, async ({ page }) => {
+    await openApp(page, `sample=${sample}&mode=3d`)
+    await viewAtRest(page)
+    await settled(page)
+    const bars = await barsOf(page)
+    const before = await sidesAtRest(page, bars)
+    const others = Object.keys(bars).filter((name) => name !== bar && before[name] !== null)
+    expect(others.length).toBeGreaterThan(2)
+    const stood = new Map<string, Rect>()
+    for (const name of gives) stood.set(name, (await seenOf(page, bars[name])).name!)
+
+    const from = await barOnPage(page, bars[bar])
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(from.x + by[0] / 2, from.y + by[1] / 2, { steps: 4 })
+    await page.mouse.move(from.x + by[0], from.y + by[1], { steps: 4 })
+    await page.mouse.up()
+    await settled(page)
+
+    // As the hand left it, and once more with the names laid afresh.
+    for (const afresh of [false, true]) {
+      if (afresh) await laidAfresh(page, '3d')
+      const after = await sidesAtRest(page, bars)
+      for (const name of others.filter((name) => !gives.includes(name))) expect(after[name], `${name}${afresh ? ', laid afresh' : ''}`).toBe(before[name])
+      const moved = (await seenOf(page, bars[bar])).block
+      const gone = new Map<string, Rect | null>()
+      for (const name of gives) gone.set(name, (await seenOf(page, bars[name])).name)
+      for (const name of gives) {
+        const taken = [moved, ...[...gone].filter(([other]) => other !== name).map(([, box]) => box)].some((box) => box !== null && meet(stood.get(name)!, box))
+        expect(taken, `the place of ${name} is taken`).toBe(true)
+        expect(after[name]).not.toBe(before[name])
+      }
     }
   })
 }

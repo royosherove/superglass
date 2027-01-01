@@ -26,6 +26,7 @@ import { sayOfStep } from './saidOfStep'
 import {
   ARRANGE_ALREADY,
   ARRANGE_CHANGED,
+  ARRANGE_LEFT,
   ARRANGE_DOWN_TITLE,
   ARRANGE_HINT,
   ARRANGE_LAYER_DOWN_TITLE,
@@ -51,6 +52,7 @@ import {
   pastTheDrawing,
   TIDY_ALREADY,
   TIDY_CHANGED,
+  TIDY_LEFT,
   TIDY_HINT,
   TIDY_LOOPS_STAY,
   TIDY_TITLE,
@@ -100,7 +102,7 @@ export function tidyConnectors(): void | Promise<void> {
     toast(tidyRefusedSays(aside))
     return
   }
-  return whenPlanned({ of: 'tidy', doc: currentDoc(), ids, whole }, { underWay: tidyingNow(ids.length), changed: TIDY_CHANGED }, (plan) => writeTidy(plan, ids, left))
+  return whenPlanned({ of: 'tidy', doc: currentDoc(), ids, whole }, { underWay: tidyingNow(ids.length), changed: TIDY_CHANGED, left: TIDY_LEFT }, (plan) => writeTidy(plan, ids, left))
 }
 
 /**
@@ -178,7 +180,7 @@ function arranging(): Arranging {
 function arranged(asked: Omit<ArrangementAsked, 'of'>, write: (plan: ArrangePlan, asAsked: boolean) => void): void | Promise<void> {
   const request = laterPhaseInHand() ? { ...asked.request, shapesAlone: true } : asked.request
   const whole: ArrangementAsked = { of: 'arrangement', ...asked, request }
-  return whenPlanned(whole, { underWay: arrangingNow(shapesAsked(whole)), changed: ARRANGE_CHANGED }, ({ plan, asAsked }) => write(plan, asAsked))
+  return whenPlanned(whole, { underWay: arrangingNow(shapesAsked(whole)), changed: ARRANGE_CHANGED, left: ARRANGE_LEFT }, ({ plan, asAsked }) => write(plan, asAsked))
 }
 
 export function arrangeShapes(direction: LayoutDirection): void | Promise<void> {

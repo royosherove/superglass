@@ -40,6 +40,8 @@ import { homeLoopCrowded, homeLoopUnseen } from './homeLoopSaid'
 import type { LoopFound } from './homeLoopSaid'
 import { edgeNotes } from './edgeNotes'
 import { joinNotes } from './joinNotes'
+import { loopCuresTried } from './loopCures'
+import type { Straightened } from './loopCures'
 import { layersOver, layersOverSaid, turnedToLayers, withCure } from './layersOver'
 import type { LayersOver } from './layersOver'
 import { levelsOf, openersOf } from './levels'
@@ -244,9 +246,9 @@ export function sharedLength(a: readonly Leg[], b: readonly Leg[]): number {
  * way more, said with the property that holds the size: the connector's own where it says one, else the drawing's.
  */
 function labelCure(edge: EdgeItem, doc: ArchDocument): string {
-  if (connectorTextSize(edge, doc.settings) <= CONNECTOR_TEXT_SIZE) return 'Route it another way, or make room.'
+  if (connectorTextSize(edge, doc.settings) <= CONNECTOR_TEXT_SIZE) return 'The connector is too short or hidden there: route it another way, or make room.'
   const saidBy = edge.style.fontSize === undefined ? '"connectorFontSize" in setSettings' : '"fontSize" in the "style" of the connector'
-  return `Route it another way, make room, or lower the text size: ${saidBy}.`
+  return `The connector is too short or hidden there: route it another way, make room, or lower the text size: ${saidBy}.`
 }
 
 /** Where a connector's label is drawn: the one measure that the laying of bundles holds a text against too. */
@@ -377,8 +379,11 @@ const LOOP_CURES: ReadonlyArray<{ say: string; fields: string; applies: (edge: E
   },
 ]
 
-/** The sentence for a connector that loops over itself in the `way` that `loopWay` found, ending in the operation that was tried and straightens it. */
-function loopWords(doc: ArchDocument, edge: EdgeItem, points: readonly Vec3[], diagram: ID | undefined, way: LoopWay): string {
+/** Of the findings on connectors that loop over themselves: how the operation that ends the sentence leaves the connector. None where nothing straightens it. */
+const straightenedBy = new WeakMap<Finding, Straightened>()
+
+/** The finding for a connector that loops over itself in the `way` that `loopWay` found. Its sentence ends in the operation that straightens the connector; whether the drawing gains by it is tried in ./loopCures.ts. */
+function loopFinding(doc: ArchDocument, edge: EdgeItem, points: readonly Vec3[], where: Pick<Finding, 'diagram'>, way: LoopWay): Finding {
   const cure = LOOP_CURES.find((one) => {
     if (!one.applies(edge)) return false
     const tried = one.make(edge)
@@ -391,8 +396,10 @@ function loopWords(doc: ArchDocument, edge: EdgeItem, points: readonly Vec3[], d
       : way === 'cross'
         ? 'crosses itself'
         : `goes round its own end: ${roundWords(doc, edge, points)}, and the line is ${Math.round(planLength(points) - planLength(appsOwnWay(doc, edge) ?? points))} units longer than the app's own way between the two shapes`
-  const op = cure ? `${cure.say}: { "op": "updateConnector", ${diagram === undefined ? '' : `"diagram": "${diagram}", `}"connector": "${edge.id}", ${cure.fields} }` : 'Move a shape or its bend points ("waypoints"): no change of its sides or bend points alone straightens it.'
-  return `Connector ${nameConnector(doc, edge)} ${what}. ${op}`
+  const op = cure ? `${cure.say}: { "op": "updateConnector", ${where.diagram === undefined ? '' : `"diagram": "${where.diagram}", `}"connector": "${edge.id}", ${cure.fields} }` : 'Move a shape or its bend points ("waypoints"): no change of its sides or bend points alone straightens it.'
+  const finding = withCure({ kind: 'loop', shapes: [], connectors: [edge.id], ...where }, `Connector ${nameConnector(doc, edge)} ${what}.`, op)
+  if (cure) straightenedBy.set(finding, { edge: cure.make(edge), fields: cure.fields })
+  return finding
 }
 
 /** What leads a connector round its own end: `"fromSide" is held at "e" and "toSide" at "w"`, or `its bend points lead it past "P" (n1) on both sides`. */
@@ -588,7 +595,7 @@ function lookOpen(doc: ArchDocument, diagram: ID | undefined, steps: CheckSteps,
     if (way !== null) {
       // The cures are routes of this connector, counted before one is tried; the one that frees a held side keeps the bend points.
       if (sideHeld(edge) || bent(edge)) steps.take(ROUTES_OF_A_LOOP * aRoute + (sideHeld(edge) ? STEPS_OF_A_BEND_POINT * bends(edge) + ofItsLegs : 0))
-      add('loop', loopWords(doc, edge, route.points, diagram, way), [], [edge.id])
+      keep(loopFinding(doc, edge, route.points, where, way))
       // The cures are found by searches of their own: what those took is counted once the loop is said.
       steps.take(ofSearches())
     }
@@ -603,7 +610,7 @@ function lookOpen(doc: ArchDocument, diagram: ID | undefined, steps: CheckSteps,
           named.push(node.id)
           return name(node)
         })
-        addCured('label', `The label ${show(label)} of connector ${edge.id} lies on ${names}: the connector is too short or hidden there.`, labelCure(edge, doc), named, [edge.id])
+        addCured('label', `The label ${show(label)} of connector ${edge.id} lies on ${names}.`, labelCure(edge, doc), named, [edge.id])
       }
     }
   }
@@ -825,6 +832,10 @@ const foundInOpen: Looked = (open, diagram, steps) => {
   return [...found, ...loopsWithNoRoom(open, diagram), ...sankeysCrowded(open, diagram), ...layersUnused(open, diagram), ...(steps.spent ? [] : namesUnread(open, diagram, steps))]
 }
 
+/** What was found in one diagram, each loop with the operation that straightens it only where nothing else comes of it. */
+const loopsTried = (open: ArchDocument, found: Finding[], diagram: ID | undefined): Finding[] =>
+  found.some((finding) => straightenedBy.has(finding)) ? measuredAs(open, () => loopCuresTried(open, found, (finding) => straightenedBy.get(finding), (tried, tries) => checkOpen(tried, diagram, tries))) : found
+
 /** A diagram on its own as the flat view draws it: where the drawing says so, with its layers laid apart. */
 function drawnFlat(view: ArchDocument, steps: CheckSteps): ArchDocument {
   return view.settings.layersApart && steps.count(layingSteps(view.nodes)) ? openLaidApart(view) : view
@@ -920,7 +931,7 @@ export interface LoopsKept {
 }
 
 /** How the clause of `loopsLeft` ends where the check stopped at its bound before it had looked through every diagram, with some seen. */
-const MORE_NOT_SEEN = ', and this drawing is too large or too crowded to look through whole for more: the check names those it finds and the operation that straightens each.'
+const MORE_NOT_SEEN = ', and this drawing is too large or too crowded to look through whole for more: the check names those it finds and says what to do for each.'
 
 /**
  * What a layout says where the check stopped at its bound before it had seen a connector that loops over itself:
@@ -959,7 +970,7 @@ export function loopsLeft(doc: ArchDocument, arranged: ID | null, kept?: LoopsKe
   if (loops.length === 0) return steps.spent ? LAYOUT_NOT_CHECKED : null
   const places = [...new Set(loops.map((finding) => finding.diagram ?? MAIN_DIAGRAM))]
   const elsewhere = places.length === 1 && places[0] === (arranged ?? MAIN_DIAGRAM) ? '' : ` (${places.length === 1 ? `in ${places[0]}` : places.map((place) => `${loops.filter((finding) => (finding.diagram ?? MAIN_DIAGRAM) === place).length} in ${place}`).join(', ')})`
-  const ending = steps.spent ? MORE_NOT_SEEN : ': the check names the operation that does, for each.'
+  const ending = steps.spent ? MORE_NOT_SEEN : ': the check says what to do, for each.'
   return `arranging does not straighten ${loops.length === 1 ? 'the connector that loops over itself' : `the ${loops.length} connectors that loop over themselves`}${elsewhere}${ending}`
 }
 
@@ -1033,7 +1044,7 @@ export interface CheckReport {
  * `steps` are those of this one check, over all its diagrams, and `reading` those of its notes on what is hard to
  * read; a row hands its own to count them.
  * `notes: false` is for a caller that reads the findings alone: how the drawing reads in 3D and which names a picture
- * draws small are not worked out. The crossings are still looked for, for they take steps.
+ * draws small are not worked out, and the operations for loops are not tried on the whole drawing. The crossings are still looked for, for they take steps.
  * @throws AskedError for a `diagram` that names none
  */
 export function checkReport(doc: ArchDocument, asked: CheckAsked = {}, steps: CheckSteps = checkSteps(), { notes: withNotes = true, reading = checkSteps(READING_STEPS_AT_MOST) }: { notes?: boolean; reading?: CheckSteps } = {}): CheckReport {
@@ -1053,7 +1064,8 @@ export function checkReport(doc: ArchDocument, asked: CheckAsked = {}, steps: Ch
     const before = steps.taken
     // One view of the diagram for the whole row: the names of its picture are told from the routes that the check worked out.
     const view = openedFlat(flat, row.diagram, steps)
-    const found = view ? checkWhole(view, row.diagram ?? undefined, steps) : []
+    const looked = view ? checkWhole(view, row.diagram ?? undefined, steps) : []
+    const found = view && withNotes && !steps.spent ? loopsTried(view, looked, row.diagram ?? undefined) : looked
     // One by one, so that the list may be of any length.
     for (const finding of found) findings.push(finding)
     const crossing = view && !steps.spent ? crossingsNote(view, row.diagram ?? undefined, steps) : []

@@ -1,4 +1,4 @@
-import { arrowOf, CORNERS_TOGETHER, cornersOf, countJoins, joinsBetween, shareAShape } from './arrowsJoined'
+import { arrowOf, CORNERS_TOGETHER, cornersOf, countJoins, isLedApart, joinNamed, joinsBetween, shareAShape } from './arrowsJoined'
 import type { DrawnArrow, Join, Spot } from './arrowsJoined'
 import { bodyOf, checkContent, checkWork, hasCaption, labelBox, legsOf, SHARED_MIN, sharedLength, shrink, SIDE_STEP_WORK, SLACK } from './check'
 import { edgeRunsIn, hasLegs, runsAlongEdge } from './edgeRuns'
@@ -70,7 +70,7 @@ import type { Count } from './layoutShapes'
  * At the end two connectors that meet so that one is taken for the other (./arrowsJoined.ts) are led
  * apart (`parted`): one of them takes other sides, where the check then finds no more and the drawing gains by it, a
  * meeting priced above one crossing and below two. With nothing selected that leaves no more crossings than before
- * the press, and never more such meetings: a press does not bring back one that was led apart (`careful`).
+ * the press, and no such meeting that was not there before it: two that somebody led apart stay so (`careful`).
  *
  * A drawing in which the check finds nothing and no connector crosses is clean: with nothing selected a connector of
  * it then stays as it is, its bend points too, unless the drawing gains by the prices above. A tie leaves it alone.
@@ -262,8 +262,12 @@ interface Reading extends TidyMeasure {
   pairs: Array<[ID, ID]>
   /** The straight steps that are bent. */
   bent: ID[]
-  /** The meetings that do not read: none are looked for where they have no price. */
+  /** The meetings that are to be led apart: none are looked for where they have no price. */
   joins: Join[]
+  /** All that do not read: those, and the connectors that run along one line. */
+  all: Join[]
+  /** All of them by name. */
+  met: ReadonlySet<string>
 }
 
 /** What one press holds: the shapes, what was worked out for a route, and the count of its work. */
@@ -477,7 +481,7 @@ function read(doc: ArchDocument, ground: Ground): Reading {
   const round = lines.filter((line) => line.round).length
   const bent = lines.filter((line) => line.bent).map((line) => line.edge.id)
   const pairs: Array<[ID, ID]> = []
-  const joins: Join[] = []
+  const all: Join[] = []
   let crossings = 0
   for (let i = 0; i < lines.length; i++) {
     const a = lines[i]
@@ -487,13 +491,13 @@ function read(doc: ArchDocument, ground: Ground): Reading {
       crossings += cutsBetween(a.plan, b.plan)
       // Connectors that share a shape may share a line on their way to it: a bracket.
       if (!shareAShape(a.edge, b.edge) && sharedLength(a.legs, b.legs) >= SHARED_MIN) pairs.push([a.edge.id, b.edge.id])
-      if (ground.weights.joined > 0) joins.push(...joinsBetween(a.arrow, b.arrow))
+      if (ground.weights.joined > 0) all.push(...joinsBetween(a.arrow, b.arrow))
     }
   }
   tell(ground, measured * ground.bodies.length + (lines.length * (lines.length - 1)) / 2)
   const { weights } = ground
   const shared = pairs.length
-  return { lines, pairs, bent, joins, through, shared, label, round, crossings, cramped, alongEdge, cost: through * weights.through + shared * weights.shared + label * weights.label + round * weights.round + crossings * weights.crossing }
+  return { lines, pairs, bent, joins: all.filter(isLedApart), all, met: new Set(all.map(joinNamed)), through, shared, label, round, crossings, cramped, alongEdge, cost: through * weights.through + shared * weights.shared + label * weights.label + round * weights.round + crossings * weights.crossing }
 }
 
 function measureOf({ through, shared, label, round, crossings, cramped, alongEdge, cost }: Reading): TidyMeasure {
@@ -579,7 +583,7 @@ function rate(doc: ArchDocument, base: EdgeItem, source: AnchorSide, target: Anc
     if (!near(bounds, other.bounds)) continue
     crossings += cutsBetween(mine, other.plan)
     const theirs = other.edge
-    if (weights.joined > 0) joined += joinsBetween(arrow, other.arrow).length
+    if (weights.joined > 0) joined += joinsBetween(arrow, other.arrow).filter(isLedApart).length
     if (shareAShape(base, theirs)) {
       // One that arrives at a shape along the line on which another leaves it reads as one arrow with two
       // heads; two connectors between the same two shapes, there and back, are a pair and may look like one.
@@ -720,11 +724,14 @@ function turnedTo(now: ArchDocument, edge: EdgeItem, reading: Reading, ground: G
 /** What a press with nothing selected leaves at the most. */
 interface Most {
   crossings: number
-  /** Meetings in which one connector is taken for another. */
-  joins: number
+  /** Whether the meetings in which one connector is taken for another may stand so: absent for any. */
+  holds?: (reading: Reading) => boolean
 }
 
-const withinMost = ({ crossings, joins }: Reading, most: Most | undefined): boolean => !most || (crossings <= most.crossings && joins.length <= most.joins)
+/** Whether all the meetings of a reading are among these. */
+const metAmong = ({ met }: Reading, those: ReadonlySet<string>): boolean => [...met].every((name) => those.has(name))
+
+const withinMost = (reading: Reading, most: Most | undefined): boolean => !most || (reading.crossings <= most.crossings && (!most.holds || most.holds(reading)))
 
 /** A pair on one line weighed above any number of crossings, and a shape run through above any number of pairs. */
 function pairsFirst(weights: TidyWeights): TidyWeights {
@@ -808,15 +815,14 @@ const WAYS_APART = 8
 /**
  * The connectors of a drawing that meet so that one is taken for the other (./arrowsJoined.ts), led apart. Of each two
  * the one that arrives and then the other is given the cheapest sides, a join priced, that leave fewer joins and no
- * more for the check to find, and the cheaper of the two drawings is taken, with no more crossings than `most`. A curved
+ * more for the check to find, and the cheaper of the two drawings is taken, within `most`. A curved
  * connector takes other sides for this too, and for nothing else. At the bound of the work no further connector is asked.
  */
-function parted(drawing: Drawing, may: ReadonlySet<ID>, ground: Ground, most = Infinity, weights = ground.weights): Drawing {
-  const named = ({ arrives, other, shape }: Join): string => [arrives.id, other.id, shape].join(' ')
+function parted(drawing: Drawing, may: ReadonlySet<ID>, ground: Ground, most?: Most, weights = ground.weights): Drawing {
   const stays = new Set<string>()
   let { now, reading } = drawing
   while (reading.joins.length > 0) {
-    const join = reading.joins.find((one) => !stays.has(named(one)))
+    const join = reading.joins.find((one) => !stays.has(joinNamed(one)))
     if (!join) break
     let best: Drawing | null = null
     for (const { id } of [join.arrives, join.other]) {
@@ -827,7 +833,7 @@ function parted(drawing: Drawing, may: ReadonlySet<ID>, ground: Ground, most = I
         if (sameRoute(edge, now.edges[id])) continue
         const tried = withEdges(now, [edge])
         const then = read(tried, ground)
-        if (then.joins.length >= reading.joins.length || then.crossings > most || !noMoreToFix(then, reading)) continue
+        if (then.joins.length >= reading.joins.length || !withinMost(then, most) || !noMoreToFix(then, reading)) continue
         // The first way that is a gain is taken: a way is rated alone, so a cheaper one before it may be none.
         if (withSteps(then, weights) >= withSteps(best?.reading ?? reading, weights)) continue
         best = { now: tried, reading: then }
@@ -835,18 +841,57 @@ function parted(drawing: Drawing, may: ReadonlySet<ID>, ground: Ground, most = I
       }
     }
     if (best) ({ now, reading } = best)
-    else stays.add(named(join))
+    else stays.add(joinNamed(join))
   }
   return { now, reading }
 }
 
 /**
+ * A drawing without the meetings that were not there in `first`: of the two connectors of each, one is put back as it
+ * stood there, or both are. Of those drawings the cheapest is taken that has fewer such meetings, with no more crossings
+ * and no more for the check to find than `first`. Where no meeting is left that has such a drawing, both go back. Two
+ * that stand as they did may still run otherwise, for the ends at one shape share its sides: then the others at their
+ * shapes go back. So it comes to an end, at worst with the drawing as `first`. These are
+ * readings of the drawing and no search, so the bound does not end it.
+ */
+function putBack(drawing: Drawing, first: Drawing, ground: Ground): Drawing {
+  const isNew = (name: string): boolean => !first.reading.met.has(name)
+  const newIn = ({ met }: Reading): number => [...met].filter(isNew).length
+  const passed = new Set<string>()
+  let { now, reading } = drawing
+  for (;;) {
+    const fresh = reading.all.filter((one) => isNew(joinNamed(one)))
+    const next = fresh.find((one) => !passed.has(joinNamed(one)))
+    const join = next ?? fresh[0]
+    const moved = join ? Object.values(first.now.edges).filter((edge) => now.edges[edge.id] !== edge) : []
+    if (!join || moved.length === 0) return { now, reading }
+    const [arrives, other] = [first.now.edges[join.arrives.id], first.now.edges[join.other.id]]
+    let best: Drawing | null = null
+    let both: Drawing | null = null
+    const ends = new Set([arrives, other].flatMap(({ source, target }) => [source.nodeId, target.nodeId]))
+    const beside = moved.filter(({ source, target }) => ends.has(source.nodeId) || ends.has(target.nodeId))
+    for (const edges of moved.includes(arrives) || moved.includes(other) ? [[arrives], [other], [arrives, other]] : [beside.length > 0 ? beside : moved]) {
+      const tried = withEdges(now, edges)
+      const then = read(tried, ground)
+      both = { now: tried, reading: then }
+      if (newIn(then) >= newIn(reading) || then.crossings > first.reading.crossings || !noMoreToFix(then, first.reading)) continue
+      if (!best || withSteps(then, ground.weights) < withSteps(best.reading, ground.weights)) best = both
+    }
+    if (next && !best) passed.add(joinNamed(next))
+    else {
+      ;({ now, reading } = best ?? both!)
+      passed.clear()
+    }
+  }
+}
+
+/**
  * The arrowheads of a drawing that are cramped, given a straight stretch before their shape, and the connectors that
  * run along the edge of a shape that they do not join led clear of it: each connector that has such a place takes the
- * cheapest sides that leave less of both by their prices, no arrowhead more without room and nothing more of what the drawing is judged by. At the bound of the work
+ * cheapest sides that leave less of both by their prices, no arrowhead more without room and nothing more of what the drawing is judged by, within `most`. At the bound of the work
  * no further connector is asked.
  */
-function givenRoom(drawing: Drawing, may: ReadonlySet<ID>, ground: Ground): Drawing {
+function givenRoom(drawing: Drawing, may: ReadonlySet<ID>, ground: Ground, most?: Most): Drawing {
   const costOfTight = ({ cramped, alongEdge }: Reading): number => cramped * ground.weights.cramped + alongEdge * ground.weights.alongEdge
   let { now, reading } = drawing
   for (const line of drawing.reading.lines) {
@@ -858,7 +903,7 @@ function givenRoom(drawing: Drawing, may: ReadonlySet<ID>, ground: Ground): Draw
       if (sameRoute(edge, now.edges[id])) continue
       const tried = withEdges(now, [edge])
       const then = read(tried, ground)
-      const more = then.crossings > reading.crossings || then.joins.length > reading.joins.length || then.bent.length > reading.bent.length || !noMoreToFix(then, reading)
+      const more = then.crossings > reading.crossings || then.joins.length > reading.joins.length || !withinMost(then, most) || then.bent.length > reading.bent.length || !noMoreToFix(then, reading)
       if (more || then.cramped > reading.cramped || costOfTight(then) >= costOfTight(reading)) continue
       ;({ now, reading } = { now: tried, reading: then })
       break
@@ -883,7 +928,9 @@ function givenRoom(drawing: Drawing, may: ReadonlySet<ID>, ground: Ground): Draw
  * connector is asked, so a connector is asked whole, its candidate and the reading that judges it, or not at
  * all. At the bound the plan ends with what it took: no further round, no second try and no mend begins, and a
  * selection is given up whole all the same. `due` hears how many connectors were due an asking in the round
- * that the bound cut and did not get it: 0 where no round was cut. Without a bound the plan is the same with a
+ * that the bound cut and did not get it: 0 where no round was cut. `hold`: with nothing selected, each two connectors that
+ * were not taken for one another before the press are not so after it; for an arrangement, whose connectors nobody led
+ * apart yet, their number holds and not which they are. Without a bound the plan is the same with a
  * hearer and without.
  */
 export function planTidy(
@@ -894,6 +941,7 @@ export function planTidy(
   told?: Count,
   workAtMost = Infinity,
   due?: (connectors: number) => void,
+  hold: 'each' | 'number' = 'each',
 ): TidyPlan {
   const { isBand } = readSankeys(doc)
   const set = [...new Set(ids)].filter((id) => !!doc.edges[id] && !isLoop(doc.edges[id]) && !isBand(doc.edges[id])).sort()
@@ -916,7 +964,9 @@ export function planTidy(
 
   /** The connectors that were due an asking in the round that the bound cut. */
   let notAsked = 0
-  /** With nothing selected: the drawing as it last stood with no more meetings of connectors than before the press. */
+  /** Whether a drawing has no meeting that was not there before the press; of an arrangement, no more of them than there were. */
+  const holds = (reading: Reading): boolean => (hold === 'each' ? metAmong(reading, before.met) : reading.joins.length <= before.joins.length)
+  /** With nothing selected: the drawing as it last stood with no meeting of connectors that was not there before the press. */
   let held: Drawing = { now: start, reading: startReading }
   /** One try: in rounds, each connector of `asking` takes its candidate where the drawing gains by it. */
   const settle = (asking: readonly ID[], from: Drawing = held, most?: Most): Drawing & { rounds: number } => {
@@ -944,7 +994,7 @@ export function planTidy(
         if (!better) continue
         now = tried
         reading = then
-        if (reading.joins.length <= before.joins.length) held = { now, reading }
+        if (holds(reading)) held = { now, reading }
         taken++
       }
       if (taken === 0) break
@@ -978,7 +1028,7 @@ export function planTidy(
     }
     /** It then leads apart those that meet so that one is taken for the other, gives the arrowheads room, and settles once more: taken where the drawing as it comes to rest is cheaper, so that a second press finds nothing to do here either. */
     const partedWithCare = (last: Drawing & { rounds: number }): Drawing & { rounds: number } => {
-      const next = givenRoom(parted(last, may, ground, most.crossings), may, ground)
+      const next = givenRoom(parted(last, may, ground, most), may, ground, most)
       if (next.now === last.now || atBound(ground)) return { ...next, rounds: last.rounds }
       const again = settle(order, next, most)
       const rest = mendedWithCare({ ...again, rounds: Math.max(last.rounds, again.rounds) })
@@ -987,17 +1037,20 @@ export function planTidy(
     return partedWithCare(mendedWithCare(settle(order, from, most)))
   }
   /**
-   * A meeting may be taken on the way for two crossings less. Where the press would end with more of them than there
-   * were before it, they are led apart for whatever crossings the drawing had, and it goes on taking none; and where
-   * that does not reach the count, it goes on from where the drawing last held no more.
+   * A meeting may be taken on the way for two crossings less. Where the press would end with one that was not there
+   * before it, those are led apart for whatever crossings the drawing had, or their connectors are put back as they
+   * stood (`putBack`), and it goes on taking none; and where one still stands, or that drawing is the dearer, it goes
+   * on from where the drawing last held none. So the operation of the check that leads two connectors apart holds when the drawing is tidied after
+   * it, for the check names the same meetings (./joinNotes.ts).
    */
   const careful = (): Drawing & { rounds: number } => {
-    const most: Most = { crossings: before.crossings, joins: Infinity }
+    const most: Most = { crossings: before.crossings }
     const end = withCare(held, most)
-    if (end.reading.joins.length <= before.joins.length) return end
-    const apart = parted(end, may, ground, before.crossings, joinsFirst(weights))
-    const from = apart.reading.joins.length <= before.joins.length ? apart : held
-    const rest = withCare(from, { ...most, joins: before.joins.length })
+    if (holds(end.reading)) return end
+    const apart = parted(end, may, ground, most, joinsFirst(weights))
+    const back = hold === 'each' && !holds(apart.reading) ? putBack(apart, { now: drawn, reading: before }, ground) : apart
+    const fits = holds(back.reading) && back.reading.crossings <= before.crossings && noMoreToFix(back.reading, before)
+    const rest = withCare(fits && (hold === 'number' || withSteps(back.reading, weights) <= withSteps(held.reading, weights)) ? back : held, { ...most, holds })
     return { ...rest, rounds: Math.max(end.rounds, rest.rounds) }
   }
   const { now, reading, rounds } = whole ? pointedAt() : careful()

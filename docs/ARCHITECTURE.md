@@ -5254,8 +5254,8 @@ These five plan first and write once. A plan that may take longer than a third o
 src/ui/connectors/arrange/planAsked.ts: told from the shapes and connectors that are due, never by a clock) is
 reckoned in a worker of its own (`whenPlanned`, besidePage.ts, and arrange.worker.ts), which is handed the drawing and
 the pictures of its shapes, for its build holds none. Meanwhile a line says how many shapes or connectors it is about,
-and `arrange.stop` (Esc, or the line's button) ends it. A plan is let go where the drawing or the phase in hand changed
-meanwhile, waits for the end of a gesture, and is one undo step. With no worker to be had the page plans once the line
+and `arrange.stop` (Esc, or the line's button) ends it. So does `edit.undo`, which then takes nothing back. A plan is let go where the drawing or the phase in hand changed
+meanwhile or another drawing came to the front (said then, and once more when the drawing is back), waits for the end of a gesture, and is one undo step. With no worker to be had the page plans once the line
 is drawn; with no stage on the page, and for a small drawing, it plans in the press.
 Where an arrangement moves no shape, the connectors of the shapes that were asked for are tidied by the careful rules
 of Tidy with nothing selected, and only where the drawing is clearer by it (`clearedUp`, arrangeShapes.ts): the next

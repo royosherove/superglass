@@ -20,6 +20,56 @@ const made = (...ops: Raw[]): ArchDocument => createFromOps('Bakery', ops).doc
 const row = (of = '', more: Raw = {}): Raw[] => [box(`mill${of}`, 0, 0, more), box(`oven${of}`, 220, 0, more), box(`shop${of}`, 440, 0, more), join(`flour${of}`, `mill${of}`, `shop${of}`, { routing: 'straight', ...more })]
 const inside = (): ArchDocument => made(...row(), { op: 'createSubDiagram', shape: 'mill' }, ...row('1', { diagram: 'g1' }))
 
+/** Two connectors whose sides are held so that they go round their own ends, and one laid by hand where the app would lead the first straight. */
+const roundTwice = (laid = true): ArchDocument =>
+  made(
+    ...['a', 'b'].flatMap((row, at) => [box(`mill${row}`, 0, at * 600), box(`shop${row}`, 600, at * 600), join(`flour${row}`, `mill${row}`, `shop${row}`, { fromSide: 'w', toSide: 'e' })]),
+    ...(laid ? [box('oven', 200, -300), box('bin', 400, 300), join('bread', 'oven', 'bin', { fromSide: 's', toSide: 'n', waypoints: [{ x: 200, z: 0 }, { x: 400, z: 0 }] })] : []),
+  )
+
+describe('the operation that straightens a connector which goes round its own end', () => {
+  const loops = (doc: ArchDocument): string[] => checkAnswer(doc, { cures: false }).findings.filter(({ kind }) => kind === 'loop').map(({ message }) => message)
+  const freed = (connector: string): string => `Let the app choose its sides: { "op": "updateConnector", "connector": "${connector}", "fromSide": "auto", "toSide": "auto" }`
+
+  it('is said where the loop goes and nothing else comes', () => {
+    expect(loops(roundTwice(false)).map((said) => said.slice(said.indexOf('Let the app')))).toEqual([freed('floura'), freed('flourb')])
+  })
+
+  it('is left out where something else comes of it, and the sentence says what to do', () => {
+    const doc = roundTwice()
+    const [first, second, ...others] = loops(doc)
+    expect(others).toEqual([])
+    expect(first).toMatch(/ goes round its own end: .* between the two shapes\. Straightened it brings something else to fix\. Give it other sides \("fromSide" \/ "toSide"\) or "waypoints", or move a shape\.$/)
+    expect(second.endsWith(freed('flourb'))).toBe(true)
+    // What was tried: the loop goes, and two connectors then lie on one line.
+    const sent = applyOps(doc, [{ op: 'updateConnector', connector: 'floura', fromSide: 'auto', toSide: 'auto' }]).doc
+    expect(checkDocument(sent).map(({ kind }) => kind).sort()).toEqual(['loop', 'shared'])
+  })
+
+  it('is the one that the plan found where that is known', () => {
+    const answer = checkAnswer(roundTwice())
+    const [first] = answer.findings.filter(({ kind }) => kind === 'loop')
+    expect(first.cures).toHaveLength(1)
+    expect(first.message.endsWith(`. Send ${operationWritten(first.cures![0].operations[0])}: it straightens the connector, and nothing else comes of it.`)).toBe(true)
+  })
+})
+
+describe('a label on a shape that a place along its line takes off it', () => {
+  /** A connector down to a shop whose words just reach the edge of a stall beside its line, and have room further along. */
+  const stalled = (): ArchDocument => made(box('oven', 0, 0), box('shop', 0, 800), box('stall', 76, 400), join('bread', 'oven', 'shop', { label: 'bread', routing: 'straight' }))
+
+  it('has one word on it: the finding gives the place that was tried, and no note names the label again', () => {
+    for (const asked of [{ cures: false }, {}]) {
+      const { findings, notes = [] } = checkAnswer(stalled(), asked)
+      expect(findings.map(({ kind }) => kind)).toEqual(['label'])
+      const said = /^The label "bread" of connector bread lies on "stall" \(stall\)\. Send (\{.*\}): its label then stands clear\.$/.exec(findings[0].message)
+      expect(said).not.toBeNull()
+      expect(notes.filter(({ connectors = [] }) => connectors.includes('bread'))).toEqual([])
+      expect(checkDocument(applyOps(stalled(), [JSON.parse(said![1])]).doc)).toEqual([])
+    }
+  })
+})
+
 describe('the check with its cures', () => {
   it('gives each finding what cures it, in words and as the operation, and all of them in the order to send', () => {
     const doc = inside()

@@ -75,8 +75,8 @@ describe.each(STATES)('the list of commands of the %s UI in the state %s, with t
     }
   })
 
-  it.each(DOORS)('still leads to Budget for “limit” and to Monitoring for “metrics”, opened %s', (_door, toAddAShape) => {
-    expect(leadsTo(enterList(), 'limit', toAddAShape).to?.id).toBe(c('budget'))
+  it.each(DOORS)('leads to Hard spending limit for “limit”, whose name has the word, and still to Monitoring for “metrics”, opened %s', (_door, toAddAShape) => {
+    expect(leadsTo(enterList(), 'limit', toAddAShape).to?.id).toBe(c('abstract-budget-envelope'))
     expect(leadsTo(enterList(), 'metrics', toAddAShape).to?.id).toBe(c('monitoring'))
   })
 })
@@ -134,7 +134,7 @@ describe('the Library with the five shapes for measures and limits', () => {
     }
   })
 
-  it('still leads where it led for “limit”, “metrics” and “dial”', () => {
-    expect(['limit', 'metrics', 'dial'].map(leads)).toEqual(['ci-fixer-agent', 'monitoring', undefined])
+  it('leads to Hard spending limit for “limit”, whose name has the word, and still where it led for “metrics” and “dial”', () => {
+    expect(['limit', 'metrics', 'dial'].map(leads)).toEqual(['abstract-budget-envelope', 'monitoring', undefined])
   })
 })

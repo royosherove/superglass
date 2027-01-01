@@ -18,6 +18,7 @@ import { lineSpeaks } from '../../ui/chrome/leanStands'
 import { leftEmptyBy } from '../../ui/layers/leftEmpty'
 import { shownAlone } from '../../ui/layers/tickedOps'
 import { NOTE_DOC } from '../../ui/noteDoc/noteDocCommands'
+import { planUnderWay, undoStopsPlan } from '../../ui/connectors/arrange/besidePage'
 import { FROM_EVERY_PHASE, staysBeforeSays, undoPutsBack } from '../../ui/phases/words'
 import { applyBurst } from '../burst'
 import { canMakeSankey, canPasteAsText, copyFromMenu, cutFromMenu, duplicateSelection, MAKE_SANKEY, makeSankeyInstead, PASTE_AS_TEXT, pasteAsTextInstead, pasteFromMenu } from '../clipboard'
@@ -307,8 +308,10 @@ export function editCommands(): CommandDef[] {
       group: 'Edit',
       keys: ['Mod+Z'],
       keywords: 'back revert history step',
-      run: () => stepHistory('undo'),
-      enabled: () => useDoc.getState().past.length > 0,
+      run: () => {
+        if (!undoStopsPlan()) stepHistory('undo')
+      },
+      enabled: () => planUnderWay() || useDoc.getState().past.length > 0,
     },
     {
       // Mod+Z right after New or Open: the history starts afresh there, so undo has nothing to take back, and

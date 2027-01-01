@@ -1203,7 +1203,7 @@ function Names() {
     const ranks: Array<NameRank & { ask: NameAsk }> = []
     /** In a picture: the names that are large enough on their tags, each with what it is asked with should its tag give way. */
     const onTags: Array<{ id: ID; shape: Box; tag: Box; rank: NameRank & { ask: NameAsk } }> = []
-    // The bars of a Sankey that stand by hand, and each as it would be seen where the layout lays it.
+    // The bars of a Sankey that lie elsewhere with no bar by hand, and each as it would be seen there.
     const byHand = barsByHand(doc)
     const barsLaid = new Map<ID, BarAsLaid>()
     const waits: Array<{ id: ID; sign: NonNullable<ReturnType<typeof stationLook>['wait']> }> = []

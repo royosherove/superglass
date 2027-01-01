@@ -159,6 +159,8 @@ describe('what a server says with a picture', () => {
       return (await call('screenshot_diagram', {})).text.split('\n').at(-1)
     }
     expect(await answered(names)).toBe(names)
+    const again = (inParts: string): string => `In this picture at least 2 names are under 11 px: they are drawn again beside their shapes, wider than them. Among them: "Oven", "Till". Take the picture in parts (${inParts}) or shorten the names.`
+    expect(await answered(again('"options.shapes" or "options.layer"'))).toBe(again('"shapes" or "layer"'))
     // The two options are named as this tool takes them.
     expect(await answered(`${names} ${words('"options.shapes" or "options.layer"')}`)).toBe(`${names} ${words('"shapes" or "layer"')}`)
   })

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { deletedSays } from '../../factory/words/deleted'
 import { leftEmptySentence } from '../../model/layersLeft'
-import { anotherDrawing, crossedToLine, handedOver, heard, historyMoved, listed, namesUndo, notRead, NOTHING_SAID, ROWS_KEPT, stopsForGood, takenBack, turnEnded, wasRead, withoutWayBack } from './lineSays'
+import { MIN_READING_MS, OFFER_READING_MS } from '../chrome/toastTiming'
+import { anotherDrawing, crossedToLine, handedOver, heard, historyMoved, laterIsOver, laterStandsFor, listed, namesUndo, notRead, NOTHING_SAID, ROWS_KEPT, stopsForGood, takenBack, turnEnded, wasRead, withoutWayBack } from './lineSays'
 import type { Deeds, Heard, Said } from './lineSays'
 
 /*
@@ -86,6 +87,11 @@ class Line {
     this.take(wasRead(this.said, id))
   }
 
+  /** The time of the later saying that stands before one that stays is over. */
+  later(): void {
+    this.take(laterIsOver(this.said))
+  }
+
   get now(): number {
     return this.at
   }
@@ -117,7 +123,7 @@ describe('what the place line says at its right, and what “Said earlier” kee
 
   it('lets a saying replace what stood at the right and nothing else: the model holds no left part, no chip and no part of the classic UI; heard while the line speaks it stands; of one turn the last error stands, else the last', () => {
     const line = new Line()
-    expect(Object.keys(NOTHING_SAID).sort()).toEqual(['front', 'inTurn', 'nextKey', 'order', 'popped', 'rows', 'standing', 'told', 'turn', 'turnFrom'])
+    expect(Object.keys(NOTHING_SAID).sort()).toEqual(['front', 'inTurn', 'lasting', 'nextKey', 'order', 'popped', 'rows', 'standing', 'told', 'turn', 'turnFrom'])
     line.say('Copied.')
     expect(line.right).toBe('Copied.')
     line.say('Saved.')
@@ -167,6 +173,19 @@ describe('what the place line says at its right, and what “Said earlier” kee
     expect([line.right, line.number, line.said.rows.length, line.said.rows.every((row) => row.read)]).toEqual([null, 0, 3, true])
     // Persistence is told that each left: the plain one as it was taken back, each error as it was read.
     expect(line.deeds.left).toEqual(['This is the simple UI.', 'A newer error.', 'An older error.'])
+  })
+
+  it('gives the place back to what was covered in the same turn when the app takes the covering saying back in it, and to no saying of a turn before', () => {
+    const line = new Line()
+    line.say('Copied.')
+    line.hear('Tidying stopped when you left the drawing.')
+    line.hear('Started a new diagram.')
+    line.back({ words: 'Started a new diagram.' })
+    line.next()
+    expect([line.right, line.number]).toEqual(['Tidying stopped when you left the drawing.', 0])
+    line.hear('Started another.')
+    line.back({ words: 'Started another.' })
+    expect(line.right).toBeNull()
   })
 
   it('tells the line’s regions no more of a saying that the app takes back, by its id and by its words, an error among them: what they were told of another saying stays; one that still stands, heard again under a later id, is still told; said again after a taking back it is told again', () => {
@@ -385,5 +404,108 @@ describe('a saying that offers a command', () => {
     expect(line.said.standing?.action).toBe('edit.pasteAsText')
     line.say('Copied.')
     expect(line.said.standing !== null && 'action' in line.said.standing).toBe(false)
+  })
+})
+
+describe('a saying that stays until what it tells of ends', () => {
+  const PLAN = 'Tidying 240 connectors…'
+  const STAYS = { stays: true, action: 'arrange.stop' } as const
+
+  it('comes back with its button when the later saying is over, and is not forgotten in the store meanwhile', () => {
+    const line = new Line()
+    const plan = line.say(PLAN, 'info', STAYS)
+    const later = line.say('Downloaded bakery.json')
+    expect([line.right, line.deeds.forget]).toEqual(['Downloaded bakery.json', []])
+
+    line.later()
+    expect([line.right, line.said.standing?.action, line.said.standing?.id]).toEqual([PLAN, 'arrange.stop', plan])
+    expect([line.deeds.forget, line.deeds.left, line.number]).toEqual([[later], ['Downloaded bakery.json'], 0])
+  })
+
+  it('does not come back once it was taken back, by its words or by its id', () => {
+    for (const by of ['words', 'id'] as const) {
+      const line = new Line()
+      const id = line.say(PLAN, 'info', STAYS)
+      line.say('Downloaded bakery.json')
+      line.back(by === 'id' ? { id } : { words: PLAN })
+      expect(laterStandsFor(line.said)).toBeNull()
+      line.later()
+      expect(line.right).toBe('Downloaded bakery.json')
+    }
+  })
+
+  it('gives a later saying its reading time, and more to one with a button and to an error', () => {
+    const line = new Line()
+    line.say(PLAN, 'info', STAYS)
+    expect(laterStandsFor(line.said)).toBeNull()
+    line.say('Copied.')
+    expect(laterStandsFor(line.said)).toBe(MIN_READING_MS)
+    line.say('Made a Sankey from 8 rows.', 'info', { action: 'edit.pasteAsText' })
+    expect(laterStandsFor(line.said)).toBe(OFFER_READING_MS)
+    line.say('The file could not be written.', 'error')
+    expect(laterStandsFor(line.said)).toBe(OFFER_READING_MS)
+  })
+
+  it('leaves an error that it takes the place of among what was not read, and gives it the place when it ends', () => {
+    const line = new Line()
+    line.say(PLAN, 'info', STAYS)
+    line.say('The file could not be written.', 'error')
+    line.later()
+    expect([line.right, line.number]).toEqual([PLAN, 1])
+    line.back({ words: PLAN })
+    expect(line.right).toBe('The file could not be written.')
+  })
+
+  it('changes nothing of a saying that no other waits behind', () => {
+    const line = new Line()
+    line.say('Copied.')
+    line.say('Downloaded bakery.json')
+    expect(laterStandsFor(line.said)).toBeNull()
+    line.later()
+    expect(line.right).toBe('Downloaded bakery.json')
+  })
+
+  it('of two that stay lets the newest stand, and the other when that one ends', () => {
+    const line = new Line()
+    line.say('Files were updated.', 'info', { stays: true, action: 'page.reload' })
+    line.say(PLAN, 'info', STAYS)
+    expect(laterStandsFor(line.said)).toBeNull()
+    line.back({ words: PLAN })
+    expect([line.right, line.said.standing?.action]).toEqual(['Files were updated.', 'page.reload'])
+  })
+
+  it('stands on over another drawing, for only its own end ends it', () => {
+    const line = new Line()
+    line.say('Files were updated.', 'info', { stays: true, action: 'page.reload' })
+    line.drawing()
+    expect(line.right).toBe('Files were updated.')
+    line.say('Opened Bakery.')
+    line.drawing()
+    line.next()
+    line.drawing()
+    expect(line.right).toBe('Files were updated.')
+  })
+
+  it('comes to the line at a crossing however long ago it was said, and goes with the person where the line stops for good', () => {
+    const line = new Line()
+    line.say(PLAN, 'info', { ...STAYS, speaks: false })
+    line.crossing(line.now + 60_000)
+    expect([line.right, line.said.standing?.action]).toEqual([PLAN, 'arrange.stop'])
+
+    line.say('Copied.')
+    line.stops(false, line.now + 10)
+    expect(line.deeds.say).toEqual([{ message: PLAN, tone: 'info', stays: true, action: 'arrange.stop' }])
+    const again = line.say(PLAN, 'info', { ...STAYS, speaks: false, own: true })
+    line.crossing(line.now + 60_000)
+    line.later()
+    expect([line.right, line.said.standing?.id]).toEqual([PLAN, again])
+  })
+
+  it(`is kept among the ${ROWS_KEPT} rows while it lasts`, () => {
+    const line = new Line()
+    line.say(PLAN, 'info', STAYS)
+    for (let n = 0; n <= ROWS_KEPT; n++) line.say(`Copied ${n}.`)
+    line.later()
+    expect([line.right, line.said.rows.length]).toEqual([PLAN, ROWS_KEPT])
   })
 })

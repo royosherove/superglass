@@ -2,11 +2,11 @@ import { startsWord } from '../../find/asOneWord'
 import { asTyped, BY_A_BEGINNING, nameRung } from '../../find/find'
 import type { Rung } from '../../find/find'
 import { conceptById, KINDS } from '../../model/defaults'
-import { aWholeLabelLeads } from '../../model/productShapes'
+import { aWholeLabelLeads, PRODUCT_SHAPES } from '../../model/productShapes'
 import type { ShapeKind } from '../../model/types'
 import { leanInUse } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
-import { everydayWords } from '../../ui/rail/library'
+import { everydayWords, isPluralOfAName } from '../../ui/rail/library'
 import { isSetCommand } from '../defs/themes'
 import { fold, matchQuery, matchWord, SCORE_EXACT, typedAsOneAt, typedWords } from '../fuzzy'
 import type { QueryMatch, SearchField, WordFound } from '../fuzzy'
@@ -700,6 +700,43 @@ export function aWholeWordBeforeLetters<Row extends Listed>(found: Found<Row>[],
   if (!led.some(isInAJoinedWord)) return led
   const own = led.filter((f) => isAShapesOwnWord(f, typed) && !waitsElsewhere(f) && !standsBehind(f, said))
   return above(led, own, (f) => isInAJoinedWord(f) && !own.includes(f))
+}
+
+/** What a shape is called: its title, its label, the name of the shape it is drawn as and its everyday words. */
+const calledOf = (concept: string, title: string): string[] => {
+  const spec = conceptById(concept)
+  return typedWords(fold([title, spec?.label ?? '', spec ? KINDS[spec.kind].name : '', spec?.aws?.short ?? '', everydayWords(concept)].join(' ')))
+}
+
+/** A row that arms a shape and holds a typed word only in what is said about the shape: the word begins nothing that the shape is called. */
+export function isOnlyDescribed({ is, row, match, typedWhole, everyday }: Found<Listed>, typed: string): boolean {
+  if (is.concept === undefined || typedWhole || everyday || !match.words?.some((word) => word.field >= HINT && word.field <= GROUP)) return false
+  const called = calledOf(is.concept, row.command.title)
+  return typedWords(fold(typed)).some((word) => !called.some((own) => own.startsWith(word)) && !isPluralOfAName(row.command.title, word))
+}
+
+/**
+ * A row that arms a shape of the catalogue whose title has each typed word whole, but for a shape that names a product and for one of a family that stands
+ * behind until its own word is typed: the tables of ./stepsAside.ts say what leads before those. One that stands behind until it is named is named so.
+ */
+export const isNamedShape = (found: Found<Listed>, typed: string): boolean => {
+  const { is, row } = found
+  if (is.kind !== 'catalogue' || is.concept === undefined || !row.enabled || !hasItWhole(found, true) || isInAJoinedWord(found)) return false
+  // "access and" is on the way to a longer name: a typed "and" that the title has not got is no word of it.
+  if (found.match.words?.some((word) => word.field !== TITLE)) return false
+  return !PRODUCT_SHAPES.includes(is.concept) && (familyOf(found)?.onlyNamed === true || !standsBehind(found, saidOf(typed)))
+}
+
+/**
+ * A NAME STANDS ABOVE A DESCRIPTION. A shape whose title has each typed word whole stands above every shape that holds one of them only in what is said about it:
+ * “payments” is Payments and billing, with AWS Payment Cryptography under it. So it is for a shape that came later and stands behind until it is named. A
+ * word that is only begun moves no row, and a service of AWS, a resource icon and a shape that names a product are lifted by none. A shape that is
+ * called so, by its label or by an everyday word, is more than described and keeps its place, and so does every command.
+ */
+export function aNameBeforeADescription<Row extends Listed>(found: Found<Row>[], typed: string): Found<Row>[] {
+  if (typed.trim().length < NAME_LETTERS) return found
+  const named = found.filter((f) => isNamedShape(f, typed))
+  return named.length === 0 ? found : above(found, named, (f) => isOnlyDescribed(f, typed))
 }
 
 /** A list with the rows that give way to some of its rows laid under the last of those. No other row moves. */

@@ -375,7 +375,7 @@ describe('what arranging says of the connectors that loop over themselves, past 
     Object.values(doc.diagrams ?? {}).forEach((inside, at) => Object.assign(inside, loops(labelledDrawing(150 + at, 10_000).nodes, inside.groundLayerId)))
     const looked: number[] = []
     const kept: LoopsKept = { found: new Map(), looking: (open) => looked.push(Object.keys(open.nodes).length) }
-    const said = 'arranging does not straighten the 2 connectors that loop over themselves (1 in main, 1 in g1), and this drawing is too large or too crowded to look through whole for more: the check names those it finds and the operation that straightens each.'
+    const said = 'arranging does not straighten the 2 connectors that loop over themselves (1 in main, 1 in g1), and this drawing is too large or too crowded to look through whole for more: the check names those it finds and says what to do for each.'
     expect(loopsLeft(doc, null)).toBe(said)
     expect(loopsLeft(doc, null, kept)).toBe(said)
     expect(loopsLeft(doc, null, kept)).toBe(said)

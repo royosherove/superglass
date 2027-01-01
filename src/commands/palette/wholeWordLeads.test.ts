@@ -11,7 +11,7 @@ import { enter, offered } from './tableStates'
 import { listed } from './testkit'
 
 /*
- * A WHOLE WORD STANDS ABOVE LETTERS (`aWholeWordBeforeLetters` of ./order.ts), on the real registry and on a few commands of its own: a row that has what was
+ * A NAME STANDS ABOVE A DESCRIPTION (`aNameBeforeADescription`), further down. First: A WHOLE WORD STANDS ABOVE LETTERS (`aWholeWordBeforeLetters` of ./order.ts), on the real registry and on a few commands of its own: a row that has what was
  * typed as a word of its title, of another name or of the everyday words of its shape stands above every row that only has its letters somewhere.
  */
 
@@ -98,6 +98,35 @@ describe('a row that has the word typed whole', () => {
     const rows = ['Broadside', 'Two sides', 'Side by side', 'Set it down early'].map((title) => command(title))
     expect(titlesOf(rows, 'side')).toEqual(['Side by side', 'Two sides', 'Set it down early', 'Broadside'])
     expect(titlesOf([command('Broad oats'), command('Bake on a tray'), command('Loaf of oat')], 'oat')).toEqual(['Loaf of oat', 'Broad oats', 'Bake on a tray'])
+  })
+})
+
+describe('a shape whose title has the typed word whole', () => {
+  it.each(LISTS)('leads over shapes that hold it only in what is said about them (%s UI, %s)', (shell, state) => {
+    const list = listOf(shell, state)
+    const first: Readonly<Record<string, string>> = {
+      payments: 'Payments and billing',
+      gpu: 'GPU capacity',
+      framework: 'Agent framework',
+      online: 'Online shop',
+      'sensitive data': 'Sensitive data masking',
+    }
+    for (const toAddAShape of DOORS) for (const [typed, title] of Object.entries(first)) expect(listed(list, typed, [], toAddAShape)[0]?.command.title, typed).toBe(title)
+    expect(listed(list, 'payments').map((row) => row.command.title)).toContain('AWS Payment Cryptography')
+  })
+
+  it.each(LISTS)('moves no row for a word that is only begun, or that the title has without another typed word (%s UI, %s)', (shell, state) => {
+    const list = listOf(shell, state)
+    expect(listed(list, 'quer')[0]?.command.title).toBe('AWS HealthLake')
+    expect(listed(list, 'run it')[0]?.command.title).not.toBe('Run log')
+  })
+
+  it.each(LISTS)('takes no row where it is a product, a service of AWS or a resource icon, nor from a shape that is called so (%s UI, %s)', (shell, state) => {
+    const list = listOf(shell, state)
+    expect(listed(list, 'machines')[0]?.command.title).not.toContain('Azure')
+    expect(listed(list, 'metrics')[0]?.command.title).toBe('Monitoring')
+    expect(listed(list, 'sql')[0]?.command.title).not.toBe('Azure SQL Database')
+    expect(listed(list, 'tasks')[0]?.command.title).not.toBe('Google Cloud Tasks')
   })
 })
 

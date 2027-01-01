@@ -6,7 +6,7 @@ import { FACTORY_VIEW_INFO } from '../../ui/factory/views'
 import { commandHint, commandMeta, commandUnavailable } from '../meta'
 import { COMMAND_GROUPS, isEnabled, isHeldBack } from '../registry'
 import type { Command } from '../registry'
-import { aDebuggersWordLeads, aNameAfter, aShapeBegunLeads, aWholeWordBeforeLetters, asOneOf, foundHow, foundByPageWords, hasItWhole, inOrder, known, solidOnly, steppedAside, takesAwayOnlyWhereAsked, theSetInUseLeads, theViewsOwnFirst, theWordBeforeWordsAsOne, unsaidBy, whatCanRunFirst, whatRowIs, withoutArticle, withoutQuestion } from './order'
+import { aDebuggersWordLeads, aNameAfter, aNameBeforeADescription, aShapeBegunLeads, aWholeWordBeforeLetters, asOneOf, foundHow, foundByPageWords, hasItWhole, inOrder, known, solidOnly, steppedAside, takesAwayOnlyWhereAsked, theSetInUseLeads, theViewsOwnFirst, theWordBeforeWordsAsOne, unsaidBy, whatCanRunFirst, whatRowIs, withoutArticle, withoutQuestion } from './order'
 import type { Known } from './order'
 import { cutButFor, namedAtOnce, shapesNamed } from './named'
 import { isCopiedShapeId } from '../../packs/id'
@@ -225,7 +225,7 @@ export interface Searched<Row = PaletteItem> {
  * everyday word of its shape; scattered letters give way to a real match; the rows stand by their shelf, their
  * score and the tie-breaks; words of a title typed as one stand under the rows that have the word; a command of the open view keeps the first row from a word that is also said; the
  * first row steps aside where it is said to; a debugger's word typed whole leads with the first command of its row that can run and takes nothing away; in the simple UI, and among rows of scattered letters, a row that cannot run stands after those that can; a row that has what was typed
- * whole stands above those that only have its letters; a command
+ * whole stands above those that only have its letters, and a shape whose title has it above the shapes that only what is said about them found; a command
  * that takes something away gives the first row away unless what was typed asks for it; the icon set in use takes the first row from another set where what was typed names no set, read last
  * of the rules of one search; what follows "go to" is a name where no row is found that those
  * words are the own words of; "a" or "an" before a name is left out; and in a list opened to add a shape a command gives the first row to the shape whose name
@@ -245,7 +245,7 @@ function searchRows(commands: readonly Command[], query: string, toAddAShape: bo
   const search = (typed: string) => {
     const found = all.flatMap((one) => foundAs(one, typed))
     const stepped = steppedAside(theViewsOwnFirst(theWordBeforeWordsAsOne(solidOnly(found), typed), found, typed), typed, find)
-    const led = takesAwayOnlyWhereAsked(aWholeWordBeforeLetters(whatCanRunFirst(aDebuggersWordLeads(stepped, typed), typed), typed), typed)
+    const led = takesAwayOnlyWhereAsked(aNameBeforeADescription(aWholeWordBeforeLetters(whatCanRunFirst(aDebuggersWordLeads(stepped, typed), typed), typed), typed), typed)
     return theSetInUseLeads(led, all)
   }
   // The opening words of a question are not part of what is sought (`withoutQuestion` of ./order.ts): read here, once, before every other rule.

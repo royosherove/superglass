@@ -47,11 +47,17 @@ export const STOPPED = 'Stopped. Nothing was changed.'
 /** Where the drawing was changed while a plan of it was reckoned: it is not written over what is new. */
 export const ARRANGE_CHANGED = 'The drawing changed meanwhile, so nothing was arranged.'
 export const TIDY_CHANGED = 'The drawing changed meanwhile, so nothing was tidied.'
+/** Where another drawing came to the front meanwhile. */
+export const ARRANGE_LEFT = 'Arranging stopped when you left the drawing.'
+export const TIDY_LEFT = 'Tidying stopped when you left the drawing.'
 
 /** "Ctrl+Z", or the plain word where the chord is not known. */
 function undoWord(undo: string | undefined): string {
   return undo || 'Undo'
 }
+
+/** Where Undo stopped the plan: that press took nothing back. */
+export const stoppedByUndo = (undo: string | undefined): string => `Stopped. ${undoWord(undo)} again takes back the last change.`
 
 /** The first toast of a tidy: what was done, and the way back. */
 export function tidiedToast(connectors: number, handMade: number, undo: string | undefined): string {

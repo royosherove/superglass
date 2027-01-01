@@ -66,7 +66,7 @@ line-to-finish/check 0 2 4f53cda18c2baa0c
 line-to-finish/texts 3 333 482563c06f47bef8
 tiny/check 0 2 4f53cda18c2baa0c
 tiny/texts 0 2 4f53cda18c2baa0c
-kitchen/check 11 2985 307f173ee49ca2ec
+kitchen/check 11 2985 d709524acd4b0580
 kitchen/texts 5 534 06ffa3d5591d6e65
 art-test/check 0 2 4f53cda18c2baa0c
 art-test/texts 3 399 85e526dc9aba7c4a

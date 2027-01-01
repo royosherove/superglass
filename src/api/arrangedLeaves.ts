@@ -291,7 +291,7 @@ function clearestWay(view: ArchDocument, stands: Led, loops: Led['edges'], moved
     const plan = planTidy(from, touched, whole, TIDY_WEIGHTS, (units) => {
       left -= units
       told?.(units)
-    }, left)
+    }, left, undefined, 'number')
     return (left > 0 || many) && Object.keys(plan.edges).length > 0 ? tidied(from, plan) : null
   }
   /** The connectors that stand otherwise in a drawing than in `view`. Their words go where they were: the cures slide them anew. */

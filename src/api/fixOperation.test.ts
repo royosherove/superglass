@@ -281,6 +281,24 @@ describe('the end of a batch whose layout left something', () => {
     expect(leftToFix(doc, new Map(each), checkSteps(0))).toBeNull()
   })
 
+  it('leaves it out where a fix comes to its bound before it has cured anything', () => {
+    /** A street of stalls, and a connector laid by hand through one of them. */
+    const street = (stalls: number): ArchDocument => {
+      const ids = Array.from({ length: stalls }, (_, at) => `stall${at}`)
+      const way = (from: string, to: string, more: Raw = {}): Raw => ({ op: 'connect', id: `${from}-${to}`, from, to, ...more })
+      return createFromOps('Street', [
+        ...ids.map((id, at): Raw => ({ op: 'addShape', id, kind: 'box', label: id, position: { x: (at % 25) * 240, z: Math.floor(at / 25) * 240 } })),
+        ...ids.slice(1).flatMap((id, at) => (at % 25 === 24 ? [] : [way(ids[at], id)])),
+        way(ids[0], ids[2], { routing: 'straight' }),
+      ]).doc
+    }
+    for (const [stalls, cured] of [[50, 1], [600, 0]] as const) {
+      const doc = street(stalls)
+      expect(applyOps(doc, [{ op: 'fix' }]).results[0].fixed, `${stalls}`).toBe(cured)
+      expect(leftToFix(doc, new Map([[null, 1]]))?.count ?? 0, `${stalls}`).toBe(cured)
+    }
+  })
+
   it('says nothing where a fix came after it, or what was left went by another operation', () => {
     const { doc } = left()
     const lines = (...ops: Raw[]): NextFacts[] => [applyOps(doc, [{ op: 'layout', force: true }, ...ops]).next].filter((next) => next !== undefined)

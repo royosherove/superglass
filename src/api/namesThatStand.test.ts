@@ -43,7 +43,7 @@ const WIDE = '"Counter where parcels wait for the second round of the day"'
 describe.each(['main', 'inside'] as const)('the sentence under a 3D picture counts the names that stand on a tag: the %s diagram', (where) => {
   const diagram = where === 'main' ? null : 'g_room'
   /** The sentence under a picture of the diagram: `facing` where "billboard" was asked, else as the drawing handed in says. */
-  const said = (doc: ArchDocument, facing: boolean): string | null => pictureNames(doc, { diagram, width: 1600, height: 1000, flat: false, facing })
+  const said = (doc: ArchDocument, facing: boolean): string | null => pictureNames(doc, { diagram, facing })
 
   it('every name on a face floats: the sentence is as it was', () => {
     const whole = `${ALL}; 2 have more than one line and may lie over what stands behind: ${LONG}, ${WIDE}; a name under a picture shape lies on its layer.${END}`
@@ -76,7 +76,7 @@ describe.each(['main', 'inside'] as const)('the sentence under a 3D picture coun
   it('a picture closed in on some shapes counts among those alone', () => {
     const doc = drawing(where, 'flat', { d_wide: 'billboard' })
     const framed = (node: { id: ID }): boolean => node.id === 'd_wide' || node.id === 'd_till'
-    expect(pictureNames(doc, { diagram, width: 1600, height: 1000, flat: false, facing: false, framed })).toBe(
+    expect(pictureNames(doc, { diagram, facing: false, framed })).toBe(
       `1 of the 2 names written on their shapes stands on a plate above its shape in this picture; 1 has more than one line and may lie over what stands behind: ${WIDE}; the other lies on its shape, and a name under a picture shape lies on its layer.${END}`,
     )
   })

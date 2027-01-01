@@ -5,7 +5,7 @@ import { loadSample } from '../samples'
 import { checkAnswered } from './check'
 import { clearestView, readFrom } from './clearestView'
 import { opened, PICTURE_MOST, PICTURE_SIZE } from './pictureNames'
-import { LARGER_HIDES_TOO, namesDrawn, namesDrawnSmallSaid, smallNamesSaid, withoutPlated } from './smallNames'
+import { flatNamesSaid, LARGER_HIDES_TOO, namesDrawn, namesDrawnSmallSaid, smallNamesSaid, withoutPlated } from './smallNames'
 import { smallWordsAmong } from './smallWords'
 
 /** The names of shapes that a 3D picture draws too small to read, and no plate shows. The bakery is made up. */
@@ -146,6 +146,16 @@ describe('the names of a picture as the page drew them', () => {
 
   it('are not told where every one can be read, where there is none, and where those that are small lie beside others, which are told by name', () => {
     for (const drawn of [[on(8), lies(8)], [], [on(11), lies(5)]]) expect(namesDrawnSmallSaid(drawn, SMALL)).toBeNull()
+  })
+
+  it('of a flat picture are counted and named where they stay small beside others, and one on a plate is none of them', () => {
+    const labels: Record<string, string> = { a: 'Rye', b: 'Oat', c: 'Spelt', d: 'Wheat', e: 'Malt' }
+    const told = (...drawn: Parameters<typeof flatNamesSaid>[0]) => flatNamesSaid(drawn, {}, (id) => labels[id])
+    expect(told(on(11), lies(7.9), lies(5.4, 'c'), lies(6, 'd'), lies(5.5, 'e'))).toBe('The names of 4 of the 5 shapes are too small to read in this picture (about 5 px high): "Oat", "Spelt", "Wheat" and 1 more. Take the picture in parts ("shapes" or "layer").')
+    expect(told(lies(5), lies(8, 'c'))).toBe('The name of 1 of the 2 shapes is too small to read in this picture (about 5 px high): "Oat". Take the picture in parts ("shapes" or "layer").')
+    expect(told(on(11), lies(8))).toBe('In this picture at least 1 name is under 11 px: it is drawn again beside its shape, wider than it. Among them: "Rye". Take the picture in parts ("shapes" or "layer") or shorten the names.')
+    expect(told(lies(8), lies(11, 'c'))).toBeNull()
+    expect(told()).toBeNull()
   })
 
   it('are promised no size from a low camera but for those that a plate shows', () => {

@@ -548,13 +548,10 @@ describe('the words under a picture and what a picture asks the server for (held
     for (const asked of [{ camera: 'Plan' }, { camera: 'v-plan' }, { camera: 'Plan', projection: 'orthographic' as const }]) expect(linesOf(document, { view: '2d', ...asked }, [])).toEqual(flat)
   })
 
-  it('says which names stay small in a flat picture of one layer as in one of the whole diagram, and nothing of a close-up', async () => {
+  it('leaves the names of a flat picture to what the server says of it, which counts them as the page drew them', async () => {
     const bays = Array.from({ length: 400 }, (_, at): Op => ({ op: 'addShape', id: `b${at}`, kind: 'box', label: `Goods bay ${at}`, layer: 'Bays', position: { x: (at % 20) * 170, z: 2000 + Math.floor(at / 20) * 90 }, size: { width: 140, depth: 60, height: 20 } }))
     const document = await documentIn(await freshWorkspace([{ op: 'addLayer', name: 'Bays' }, ...bays]))
-    const said = (asked: Parameters<typeof pictureLines>[1]): string[] => linesOf(document, { view: '2d', ...asked }, []).filter((line) => line.startsWith('In this picture '))
-    expect(said({})).toEqual([expect.stringMatching(/^In this picture at least 400 names are under 11 px: /)])
-    expect(said({ layer: 'Bays' })).toEqual([expect.stringMatching(/^In this picture at least 315 names are under 11 px: .* Take the picture in parts \("shapes", "layer"\) or shorten the names\.$/)])
-    for (const asked of [{ layer: 'Layer 1' }, { shapes: ['b0', 'b1'] }]) expect(said(asked)).toEqual([])
+    for (const asked of [{}, { layer: 'Bays' }, { shapes: ['b0', 'b1'] }]) expect(linesOf(document, { view: '2d', ...asked }, []).filter((line) => line.includes('names'))).toEqual([])
   })
 
   it('says which word of the tool changed nothing in the picture, by the name that the tool gives it', async () => {

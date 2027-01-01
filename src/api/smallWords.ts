@@ -75,7 +75,7 @@ export function smallWordsSaid(view: ArchDocument, picture: PictureTaken): strin
   return `${said}: ${largerOrInParts(grow, picture)}`
 }
 
-const SMALL_AT = /The (?:(?:names? of (?:(?:all |\d+ of the )?\d+) shapes? (?:is|are)|words of \d+ connectors? are) too small to read in this picture \(about \d+ px high\)[:.,]|names? of \d+ shapes? (?:is|are) partly hidden in this picture by the shapes before them:).*$/
+const SMALL_AT = /(?:In this picture at least \d+ names? (?:is|are) under \d+ px: |The (?:(?:names? of (?:(?:all |\d+ of the )?\d+) shapes? (?:is|are)|words of \d+ connectors? are) too small to read in this picture \(about \d+ px high\)[:.,]|names? of \d+ shapes? (?:is|are) partly hidden in this picture by the shapes before them:)).*$/
 
 /** What is said of small names and small words out of all that is said with a picture, where it stands last; null where it is not there. For a tool that says the rest in its own words. */
 export const smallWordsAmong = (said: string | undefined): string | null => SMALL_AT.exec(said ?? '')?.[0] ?? null

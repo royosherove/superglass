@@ -93,7 +93,7 @@ describe('the names that the sentence under a picture spells out', () => {
   const said = (label: string): string | null => {
     const doc = applyOps(createDocument('Test'), [{ op: 'addShape', id: 'a', label: 'A' }]).doc
     doc.nodes.a.label = label
-    return pictureNames(doc, { diagram: null, width: 1280, height: 800, flat: false, facing: true })
+    return pictureNames(doc, { diagram: null, facing: true })
   }
 
   it('have their unseen marks written out', () => {

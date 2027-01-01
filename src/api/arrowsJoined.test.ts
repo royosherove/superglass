@@ -3,7 +3,7 @@ import type { ArchDocument, ArrowHead, EdgeItem, ID } from '../model/types'
 import { createEdge } from '../model/defaults'
 import { labelBox } from '../geometry/connectorText'
 import { openLaidApart } from '../model/layersApart'
-import { arrowOf, countJoins, joinsAmong, joinsBetween } from './arrowsJoined'
+import { arrowOf, countJoins, isLedApart, joinsAmong, joinsBetween } from './arrowsJoined'
 import type { DrawnArrow } from './arrowsJoined'
 import { countCrossings } from './connectorCrossings'
 import { planTidy, tidied } from './connectorTidy'
@@ -138,6 +138,23 @@ describe('two connectors with no shape in common that turn away from each other 
     let pairs = 0
     expect(joinsAmong([up, down(0), line('salt', 'barn', 'yard', [[0, 900], [200, 900]])], (more) => void (pairs += more)).map(({ way }) => way)).toEqual(['two-heads'])
     expect(pairs).toBe(1)
+  })
+})
+
+describe('a connector that comes to a shape along the line on which another leaves it', () => {
+  /** From the oven to the left side of the counter, and from under the counter back along the last stretch of it. */
+  const back = (until: number, more = {}): DrawnArrow => line('crumbs', 'counter', 'bin', [[240, 40], [240, 90], [200 - 20, 90], [200 - 20, 0], [until, 0], [until, 300]], more)
+
+  it('is found where they go so for a long stretch, with how far, whichever of the two is asked first', () => {
+    expect(found(straight, back(60))).toEqual(['along bread crumbs counter'])
+    expect(found(back(60), straight)).toEqual(['along bread crumbs counter'])
+    expect(joinsBetween(straight, back(60))[0].length).toBe(120)
+    expect(isLedApart(joinsBetween(straight, back(60))[0])).toBe(false)
+  })
+
+  it('is none for a short stretch, and where the other has an arrowhead at the shape', () => {
+    expect(found(straight, back(81))).toEqual([])
+    expect(found(straight, back(60, { heads: ['arrow', 'none'] }))).toEqual([])
   })
 })
 

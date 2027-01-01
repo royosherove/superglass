@@ -1,8 +1,9 @@
+import { searchSteps } from '../geometry/path'
 import { contentOf, newSubDiagram, subDiagramsOf } from '../model/diagrams'
 import type { ArchDocument, DiagramContent, ID } from '../model/types'
 import { checkReport, summarizeFindings } from './check'
 import type { Finding, FindingKind } from './check'
-import { checkSteps, CheckStopped, layoutWritten, PICTURE_OF_A_PART } from './checkBound'
+import { checkSteps, CheckStopped, layoutWritten, PICTURE_OF_A_PART, routeSteps, STEPS_OF_A_SEARCH_STEP } from './checkBound'
 import type { CheckSteps } from './checkBound'
 import { CURED_KINDS, planCures, withoutPictures } from './cures'
 import type { Cure, CuredKind, CurePlan, WhyLeft } from './cures'
@@ -214,19 +215,32 @@ export interface LeftToFix {
 
 /**
  * What the layouts of a batch left that a `fix` may cure and that still stands (src/api/next.ts says it).
- * `left`: how many in each diagram (null: the main one). Null where none stands.
+ * `left`: how many in each diagram (null: the main one). Null where none stands, or where a `fix` comes to its bound
+ * in each of those diagrams before it has cured anything.
  * `steps`: one count for all of those diagrams. Where it is spent the rest is not looked at, and the count is "at least".
  */
 export function leftToFix(doc: ArchDocument, left: ReadonlyMap<ID | null, number>, steps: CheckSteps = fixingSteps()): LeftToFix | null {
   const subs = subDiagramsOf(doc)
   const standing = [...left].flatMap(([diagram, most]) => {
     const content = diagram === null ? doc : subs[diagram]
-    const count = content && !steps.spent ? Math.min(most, curedKindsIn(doc, content, steps)) : 0
+    const [before, searched] = [steps.taken, searchSteps()]
+    const found = content && !steps.spent ? Math.min(most, curedKindsIn(doc, content, steps)) : 0
+    const count = content && mayCureOne(content, steps.taken - before, STEPS_OF_A_SEARCH_STEP * (searchSteps() - searched)) ? found : 0
     return count > 0 ? [{ diagram, count }] : []
   })
   if (standing.length === 0) return null
   const count = standing.reduce((sum, one) => sum + one.count, 0)
   return { count, atLeast: steps.spent, diagram: standing.length === 1 ? standing[0].diagram : 'everywhere' }
+}
+
+/**
+ * Whether a `fix` of one diagram may cure a thing before its bound: it checks the diagram, lays every line of it once
+ * more, and checks it again before it keeps its first cure. `aCheck`: the steps that one check of it took, and
+ * `searches` those of them that went to finding ways round shapes.
+ */
+function mayCureOne({ nodes, edges }: DiagramContent, aCheck: number, searches: number): boolean {
+  const connectors = Object.keys(edges).length
+  return STEPS_OF_A_FIX + 2 * aCheck + searches + connectors * routeSteps(Object.keys(nodes).length, connectors) <= FIXING_STEPS_AT_MOST
 }
 
 /** How many things of a kind that `fix` cures the check finds in one diagram. The empty layer, which no layout leaves, is not counted. */

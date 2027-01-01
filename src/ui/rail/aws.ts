@@ -4,7 +4,7 @@ import { cfnType } from '../../model/cfn'
 import { cfnTypesByName, cfnTypesByWords, namesCfnType, soughtCfnTypes } from '../../model/cfnFind'
 import { AWS_CATEGORIES, AWS_CONCEPTS, AWS_RESOURCE_CONCEPTS, conceptById, conceptLook } from '../../model/defaults'
 import type { ConceptSpec } from '../../model/defaults'
-import { everydayWords, isPassedOver, keepsTheLead, searchLibrary } from './library'
+import { everydayWords, isNamedWith, isPassedOver, keepsTheLead, searchLibrary } from './library'
 import type { BestBy, IndexEntry, LibraryEntry, LibrarySearch } from './library'
 import type { PickEntry } from './pick'
 
@@ -266,7 +266,9 @@ export function typedWhole(entries: readonly LibraryEntry[], query: string): num
  *
  * A shape of the catalogue that leads only for its whole name or label and was not typed so (`isPassedOver`) keeps no lead where AWS has a match:
  * "secrets m" is the Secrets Manager of AWS, though Google Cloud Secret Manager is the one shape of the catalogue that fits. Such a shape names
- * nothing for rule 1 either: "kms" is the Key Management Service of AWS, though the name of Google Cloud KMS holds the word.
+ * nothing for rule 1 either: "kms" is the Key Management Service of AWS, though the name of Google Cloud KMS holds the word. Such a shape whose
+ * name has each typed word whole (`isNamedWith`) keeps the lead where AWS's match holds one of them only in what is said about it, and where another shape
+ * of the catalogue would have kept it: "ads" is Ads account, "document" Document parsing.
  *
  * A name whose words were typed as one, on either side, leads before no match that is found without that: "agentc" is Bedrock AgentCore, though it
  * begins Agent console typed as one. Typed to its end it leads before one that is only called so: "autoscaling" is Auto Scaling, though people call
@@ -287,7 +289,8 @@ export function searchWithAws(catalogue: readonly LibraryEntry[], aws: readonly 
     const name = words(entry.name)
     return terms.every((term) => name.some((word) => word.startsWith(term)))
   })
-  const waits = own.best >= 0 && more.best >= 0 && ((more.bestBy !== 'begun as one' && isPassedOver(own.entries[own.best], typedAs)) || !keepsTheLead(own, more))
+  const isCalledSo = own.best >= 0 && isNamedWith(own.entries[own.best], query) && (more.described === true || own.byItsName === true)
+  const waits = !isCalledSo && own.best >= 0 && more.best >= 0 && ((more.bestBy !== 'begun as one' && isPassedOver(own.entries[own.best], typedAs)) || !keepsTheLead(own, more))
   if (named && !waits) return { entries, best: own.best }
   // A resource icon typed whole takes no lead: the services stand first among AWS's matches, in the same order.
   const typed = typedWhole(more.entries.filter((entry) => !resources.has(entry.id)), query)

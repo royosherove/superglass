@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { conceptById } from '../../model/defaults'
 import { registerEveryCommand } from '../defs/everyCommand'
 import { getCommand } from '../registry'
 import { A_DEBUGGERS_WORDS, ALSO_ASKED, ALSO_SAID, ASKED_IN_BASIC_TOO, ASKED_WHILE_TICKED } from './alsoSaid'
-import { FIRST_ROWS } from './firstRows'
+import { A_NAME_BEFORE_A_DESCRIPTION, FIRST_ROWS } from './firstRows'
 import type { FirstRows, ListState } from './firstRows'
 import type { PaletteItem } from './model'
 import { STEPS_ASIDE, THE_ROW_UNDER_IT } from './stepsAside'
@@ -62,7 +63,10 @@ describe('the table of what is typed and what must come first', () => {
     // A pair for the row under it names no command: a row of one of its wordings holds it, the command that steps aside under the first row: second, or
     // with none between but commands that step aside for the row under it as well (several that came one after another).
     // A pair that holds under rows that wait is held by the rows that can run: the greyed rows above them keep their places.
-    const asked = (pair: (typeof STEPS_ASIDE)[number], row: FirstRows) => (pair.underRowsThatWait ? row.first.filter((id) => !row.greyed?.includes(id)) : row.first)
+    // Where a row of the table says that a shape stands first by its name alone, a pair is held by the rows after that shape.
+    const nameHasIt = (id: string, typed: string) => conceptById(id.replace('insert.concept.', ''))?.name.toLowerCase().split(' ').includes(typed) === true
+    const asked = (pair: (typeof STEPS_ASIDE)[number], row: FirstRows) =>
+      row.first.filter((id) => !(pair.underRowsThatWait && row.greyed?.includes(id)) && !(row.rule === A_NAME_BEFORE_A_DESCRIPTION && nameHasIt(id, row.typed)))
     const leads = (pair: (typeof STEPS_ASIDE)[number], row: FirstRows) => (pair.for === THE_ROW_UNDER_IT ? pair.upTo?.includes(row.typed) === true : asked(pair, row)[0] === pair.for)
     const late = (id: string) => STEPS_ASIDE.some((pair) => pair.for === THE_ROW_UNDER_IT && pair.aside === id)
     const under = (pair: (typeof STEPS_ASIDE)[number], row: FirstRows) => asked(pair, row)[1] === pair.aside || (pair.for === THE_ROW_UNDER_IT && row.first.indexOf(pair.aside) > 1 && row.first.slice(1, row.first.indexOf(pair.aside)).every(late))

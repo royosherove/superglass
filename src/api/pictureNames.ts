@@ -244,41 +244,27 @@ function lieWords(lying: number): string {
   return `${lying === 1 ? 'the other lies on its shape' : 'the others lie on their shapes'}, and `
 }
 
-/** One picture of a diagram, as far as its names go. */
+/** One 3D picture of a diagram, as far as its names go. */
 export interface Pictured {
   /** The diagram it shows: null for the main one. */
   diagram: ID | null
-  width: number
-  height: number
-  /** True for the flat view from above; false for the 3D view. */
-  flat: boolean
   /**
-   * In 3D: true where the names were asked turned to face the camera: a shape that says no label mode of its own
+   * True where the names were asked turned to face the camera: a shape that says no label mode of its own
    * stands on a plate above its shape, whatever the drawing handed in says. False: the drawing handed in says it.
    * A shape that says its own label mode is drawn by that word either way.
    */
   facing: boolean
   /** The shapes it closes in on; absent for a picture of the whole diagram. */
   framed?: (node: NodeItem) => boolean
-  /** The options that take the picture in parts, as whoever hands the sentence on names them. */
-  parts?: string
 }
 
 /**
- * What ONE picture does to the names of the diagram it shows, for whoever is handed the picture: a sentence,
+ * What ONE 3D picture does to the names of the diagram it shows, for whoever is handed the picture: a sentence,
  * or null where the names are on the faces of their shapes. It is no finding of the check, which is of the
  * drawing as the document draws it.
  */
 export function pictureNames(doc: ArchDocument, picture: Pictured): string | null {
   const flat = flattenToRoot(doc)
-  if (picture.flat) {
-    // A flat picture closed in on some shapes is not reckoned: see `smallNames`.
-    const view = picture.framed ? null : opened(flat, picture.diagram)
-    const small = view ? smallNamesIn(view, picture) : []
-    if (!view || small.length === 0) return null
-    const left = leftSmallIn(view, picture, small)
-    return `In this picture ${smallWords(small.length, left.length)} Among them: ${namesSaid(left.length > 0 ? left : small)}. Take the picture in parts (${picture.parts ?? '"shapes", "layer"'}) or shorten the names.`
-  }
   // Only a name written on its shape's face is turned to the camera: one under a picture shape lies on its layer, and nothing is said of it.
   const faces = faceNamedIn(flat, picture.diagram, picture.framed)
   const drawn = picture.facing ? { settings: { ...flat.settings, labelMode: 'billboard' as const } } : flat

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { sankeyLaid } from '../../geometry/sankeyLaid'
+import { withSankeysSettled } from '../../geometry/sankeySettle'
 import { budget } from '../../model/testing/sankeys'
 import type { ArchDocument, ID, SankeyHand } from '../../model/types'
 import type { Box } from '../factory/plateLayout'
@@ -36,6 +37,15 @@ const named = (id: ID, shape: Box, index: number): Named => ({
 const stageOf = (shapes: readonly Named[]): NameStage => ({ frame: FRAME, before: [], signs: [], tabs: [], lines: [], shapes: shapes.map(({ id, ask }) => ({ id, box: ask.shape })) })
 const sidesOf = (places: ReadonlyMap<ID, NamePlace>): Record<ID, NamePlace> => Object.fromEntries(places)
 
+const corners = ({ x, y, width, height }: Box) => [
+  { x, y },
+  { x: x + width, y },
+  { x: x + width, y: y + height },
+  { x, y: y + height },
+]
+/** The stage of the 3D view: every bar has its body where it is seen. */
+const inDepth = (shapes: readonly Named[]): NameStage => ({ ...stageOf(shapes), shapes: shapes.map(({ id, ask }) => ({ id, box: ask.shape, body: corners(ask.shape) })) })
+
 /** Three bars of one column. The first has no room under it, the second none under it nor over it, the last has. */
 const column = (): Named[] => [named('top', inColumn(0), 0), named('middle', inColumn(1), 1), named('last', inColumn(2), 2)]
 /** The same three with the top bar 200 px west of its column, as a hand left it. */
@@ -58,14 +68,6 @@ describe('the side of a name in the drawing as laid', () => {
   })
 
   it('in the 3D view is worked out with the body of a bar that stands by hand where the layout lays it, and as large as it is seen there', () => {
-    const corners = ({ x, y, width, height }: Box) => [
-      { x, y },
-      { x: x + width, y },
-      { x: x + width, y: y + height },
-      { x, y: y + height },
-    ]
-    /** The stage of the 3D view: every bar has its body where it is seen. */
-    const inDepth = (shapes: readonly Named[]): NameStage => ({ ...stageOf(shapes), shapes: shapes.map(({ id, ask }) => ({ id, box: ask.shape, body: corners(ask.shape) })) })
     // The top bar is wide, and the name over the middle bar would touch its body.
     const beside: Box = { x: 400, y: inColumn(1).y - 34, width: 200, height: 30 }
     const asLaid = column().map((bar) => (bar.id === 'top' ? { ...bar, ask: { ...bar.ask, shape: beside } } : bar))
@@ -112,6 +114,20 @@ describe('the name of a bar beside a bar that a hand moved out of the column', (
     expect(put(asks, shapes)).toEqual(byTheOrder)
   })
 
+  it('in the 3D view keeps that side with its very edge on another bar, and leaves it where more of it would lie there', () => {
+    const [, middle] = column()
+    /** The place of the middle name with a bar over its right side that reaches so many pixels down onto it. */
+    const placed = (reach: number, asLaid?: NamePlace): NamePlace | undefined => {
+      const over = named('other', { x: 616, y: 120, width: 60, height: 36 + reach }, 3)
+      const shapes = [middle, over]
+      return layOutNames([{ ...middle.ask, asLaid }], inDepth(shapes)).names.get('middle')?.place
+    }
+    expect(placed(0, 'right')).toBe('right')
+    expect(placed(1)).not.toBe('right')
+    expect(placed(1, 'right')).toBe('right')
+    expect(placed(6, 'right')).not.toBe('right')
+  })
+
   it('keeps the place it stands at before the side it has as laid: a name that stands does not change sides', () => {
     const shapes = topMoved()
     const asks = shapes.map((bar) => ({ ...bar.ask, asLaid: 'right' as const, was: bar.id === 'middle' ? ('over' as const) : null }))
@@ -120,23 +136,51 @@ describe('the name of a bar beside a bar that a hand moved out of the column', (
 })
 
 describe('the bars of a drawing that keep the side of their names', () => {
+  const asLaid = (): ArchDocument => withSankeysSettled(undefined, budget())
   const byHand = (hand: Record<ID, SankeyHand>): ArchDocument => {
-    const doc = budget()
-    return { ...doc, sankeys: { ...doc.sankeys, sk1: { ...doc.sankeys!.sk1, hand } } }
+    const doc = asLaid()
+    return withSankeysSettled(undefined, { ...doc, sankeys: { ...doc.sankeys, sk1: { ...doc.sankeys!.sk1, hand } } })
   }
 
   it('are none in a drawing with no bar by hand', () => {
     expect(barsByHand(budget())).toEqual({ back: new Map(), bars: new Set() })
   })
 
-  it('are every bar of a Sankey with a bar by hand, which lies as far back as the hand moved it', () => {
+  it('are every bar of a Sankey with a bar by hand, and each goes back to where it lies with none by hand', () => {
     const doc = byHand({ Rent: { x: -60, z: 30 } })
-    expect(sankeyLaid(doc, 'sk1')!.hand.get('Rent')!.followed).toBe(true)
+    const stands = sankeyLaid(doc, 'sk1')!
+    expect(stands.hand.get('Rent')!.followed).toBe(true)
     const { back, bars } = barsByHand(doc)
-    expect([...back.keys()]).toEqual(['Rent'])
-    expect(back.get('Rent')!.x).toBeCloseTo(60)
-    expect(back.get('Rent')!.z).toBeCloseTo(-30)
     expect([...bars].sort()).toEqual(Object.keys(doc.nodes).sort())
+    // Not the moved bar alone: the layout pulls others about it.
+    expect(back.has('Rent')).toBe(true)
+    expect(back.size).toBeGreaterThan(1)
+    const before = sankeyLaid(asLaid(), 'sk1')!.layout.bars
+    for (const [bar, at] of stands.layout.bars) {
+      const by = back.get(bar) ?? { x: 0, z: 0 }
+      expect(at.x + by.x, bar).toBeCloseTo(before.get(bar)!.x, 1)
+      expect(at.z + by.z, bar).toBeCloseTo(before.get(bar)!.z, 1)
+    }
+  })
+
+  it('go back to the order of their column where the hand carried one past its neighbours', () => {
+    const settled = byHand({ Rent: { x: -60, z: 200 } })
+    expect(sankeyLaid(settled, 'sk1')!.hand.get('Rent')!.followed).toBe(true)
+    const { back } = barsByHand(settled)
+    const before = sankeyLaid(asLaid(), 'sk1')!.layout.bars
+    for (const [bar, at] of sankeyLaid(settled, 'sk1')!.layout.bars) expect(at.z + (back.get(bar)?.z ?? 0), bar).toBeCloseTo(before.get(bar)!.z, 1)
+  })
+
+  it('are laid once for a drawing, however often it is drawn', () => {
+    const doc = byHand({ Rent: { x: -60, z: 30 } })
+    let reads = 0
+    const nodes = new Proxy(doc.nodes, { ownKeys: (of) => ((reads += 1), Reflect.ownKeys(of)) })
+    const drawn = { ...doc, nodes }
+    const { back } = barsByHand(drawn)
+    const once = reads
+    expect(once).toBeGreaterThan(0)
+    expect(barsByHand(drawn).back).toEqual(back)
+    expect(reads).toBe(once)
   })
 
   it('are none where the place by hand is not followed, nor where a hand set the height of a bar alone', () => {

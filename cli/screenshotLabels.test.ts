@@ -90,9 +90,9 @@ describe('what screenshot prints of labels that changed nothing', () => {
 })
 
 it('says under the file which names stay small in a flat picture, with the flags that take it in parts', async () => {
-  const names = 'In this picture at least 3 names are under 11 px: they are drawn again beside their shapes, wider than them. Among them: "Rye", "Oat", "Spelt".'
-  answers = `${names} Take the picture in parts (${PARTS_OF_A_PICTURE}) or shorten the names.`
+  const names = 'The names of 3 of the 9 shapes are too small to read in this picture (about 5 px high): "Rye", "Oat", "Spelt".'
+  answers = `${names} Take the picture in parts (${PARTS_OF_A_PICTURE}).`
   const { code, out } = await commandLine(place, ['screenshot', 'plan', '--server', address, '--view', '2d', '--out', path.join(place, 'names.png')])
   answers = ''
-  expect([code, out.trimEnd().split('\n')[1]]).toEqual([EXIT.ok, `${names} Take the picture in parts (--shapes ... or --layer ...) or shorten the names.`])
+  expect([code, out.trimEnd().split('\n')[1]]).toEqual([EXIT.ok, `${names} Take the picture in parts (--shapes ... or --layer ...).`])
 })

@@ -432,14 +432,12 @@ describe('finding the abstract bindings', () => {
     ['gate', 'llm-gateway'],
     ['approval', 'approval-gate'],
     ['queue', 'queue'],
-    ['workspace', 'sandbox'],
     ['triage', 'triage-agent'],
     ['review', 'reviewer-agent'],
     ['plan', 'planning'],
     ['rollback', 'rollback'],
     ['environments', 'cd-pipeline'],
     ['metrics', 'monitoring'],
-    ['migration', 'domain-owner'],
     ['capability', 'mcp-server'],
     ['issue', 'production-issue'],
     ['develop', 'developer'],
@@ -448,6 +446,14 @@ describe('finding the abstract bindings', () => {
     ['approve', 'reviewer'],
     ['ops', 'on-call'],
   ])('"%s" still leads to the shape it led to before the pack came', (typed, id) => {
+    expect(leads(typed)).toBe(id)
+  })
+
+  it.each([
+    ['workspace', 'abstract-agent-workspace'],
+    ['migration', 'abstract-schema-migration'],
+    ['payments', 'abstract-payments-billing'],
+  ])('"%s", a whole word of the name of a shape of the pack that the older shapes only say of themselves, leads to it in the Library', (typed, id) => {
     expect(leads(typed)).toBe(id)
   })
 

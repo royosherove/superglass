@@ -1,16 +1,18 @@
 // @vitest-environment jsdom
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../../commands/defs'
 import { doc, press, resetApp, select, toasts, ui } from '../../../commands/defs/testkit'
 import { getCommand, installHotkeys, isEnabled, runCommand, shortcutLabel } from '../../../commands/registry'
 import { createDocument, createEdge, createNode } from '../../../model/defaults'
 import type { ArchDocument } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
+import { startShell } from '../../../store/shellChoice'
 import { useUI } from '../../../store/uiStore'
+import { asWhereNoFolderCame, folderHasCome } from '../../chrome/leanStands'
 import type { ToWorker } from './arrange.worker'
 import { STOP_ARRANGING } from './besidePage'
 import { mayTakeLong, planAsked } from './planAsked'
-import { ARRANGE_CHANGED, arrangedToast, arrangingNow, STOPPED, TIDY_CHANGED, tidyingNow } from './sentences'
+import { ARRANGE_CHANGED, ARRANGE_LEFT, arrangedToast, arrangingNow, STOPPED, stoppedByUndo, TIDY_CHANGED, TIDY_LEFT, tidyingNow } from './sentences'
 
 vi.mock('../../../export', async () => (await import('../../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../../persistence', async () => (await import('../../../commands/defs/standIns')).persistenceStandIn())
@@ -76,6 +78,10 @@ beforeEach(() => {
   stage.shown = true
   StandIn.made = []
   vi.stubGlobal('Worker', StandIn)
+})
+afterEach(() => {
+  startShell(null)
+  asWhereNoFolderCame()
 })
 
 describe('a large drawing that is arranged', () => {
@@ -169,6 +175,19 @@ describe('a large drawing that is arranged', () => {
     expect(toasts()).toEqual([arrangingNow(SHAPES)])
   })
 
+  it.each([
+    ['anew in the simple UI, where another message may have its place', 'lean', 1],
+    ['as the one pop-up that it is in the full UI', 'full', 0],
+  ] as const)('says its line again at the same press, %s', (_, shell, newer) => {
+    startShell(shell)
+    folderHasCome()
+    runCommand(RIGHT)
+    const first = line()!.id
+    runCommand(RIGHT)
+    expect(toasts()).toEqual([arrangingNow(SHAPES)])
+    expect([line()!.id - first, line()!.action]).toEqual([newer, STOP_ARRANGING])
+  })
+
   it('is not moved under a hand: the plan is written once the gesture is over', () => {
     const was = doc()
     runCommand(RIGHT)
@@ -177,6 +196,89 @@ describe('a large drawing that is arranged', () => {
     expect(doc()).toBe(was)
     ui().setGesture(null)
     expect(doc()).not.toBe(was)
+  })
+})
+
+describe('Undo while a plan is under way', () => {
+  const rename = (name: string) => useDoc.getState().apply((draft) => void (draft.nodes.oven3.label = name))
+
+  it.each([
+    ['its keys', () => void press('Mod+Z')],
+    ['the command, as the menu and the buttons run it', () => void runCommand('edit.undo')],
+  ])('by %s stops the plan and takes nothing back; the next one takes the last change back', (_, undo) => {
+    rename('Pay desk')
+    const was = doc()
+    runCommand(RIGHT)
+    undo()
+
+    expect(worker().ended).toBe(true)
+    expect(toasts()).toEqual([stoppedByUndo(shortcutLabel('edit.undo'))])
+    expect(doc()).toBe(was)
+    undo()
+    expect(doc().nodes.oven3.label).toBe('Oven 3')
+  })
+
+  it('can run where there is no change to take back, and only while the plan is under way', () => {
+    const undo = () => isEnabled(getCommand('edit.undo')!)
+    expect(undo()).toBe(false)
+    runCommand(RIGHT)
+    expect(undo()).toBe(true)
+    press('Mod+Z')
+    expect(toasts()).toEqual([STOPPED])
+    expect(undo()).toBe(false)
+  })
+
+  it('leaves Redo what it is: the change comes back, and the plan of the drawing before it is let go', () => {
+    rename('Pay desk')
+    press('Mod+Z')
+    runCommand(RIGHT)
+    press('Shift+Mod+Z')
+    expect(doc().nodes.oven3.label).toBe('Pay desk')
+    expect(toasts()).toEqual([ARRANGE_CHANGED])
+  })
+})
+
+describe('a drawing that is left while a plan of it is under way', () => {
+  /** Another drawing comes to the front, and the page has done all that it does of itself. */
+  const open = async (drawing: ArchDocument): Promise<void> => {
+    useDoc.getState().setDocument(drawing)
+    await new Promise((done) => setTimeout(done, 0))
+  }
+
+  it('ends the plan and says so, and says it once more when it is back', async () => {
+    const left = doc()
+    runCommand(RIGHT)
+    await open(createDocument('Another'))
+    expect(worker().ended).toBe(true)
+    expect(toasts()).toEqual([ARRANGE_LEFT])
+
+    useUI.setState({ toasts: [] })
+    await open(createDocument('A third'))
+    expect(toasts()).toEqual([])
+    await open(left)
+    expect(toasts()).toEqual([ARRANGE_LEFT])
+
+    useUI.setState({ toasts: [] })
+    await open(createDocument('Another'))
+    await open(left)
+    expect(toasts()).toEqual([])
+  })
+
+  it('has a sentence of its own for each of two drawings that were left', async () => {
+    const shapes = doc()
+    runCommand(RIGHT)
+    const connectors = bakery(24)
+    await open(connectors)
+    runCommand(TIDY)
+    useUI.setState({ toasts: [] })
+    await open(createDocument('Another'))
+    expect(toasts()).toEqual([TIDY_LEFT])
+    useUI.setState({ toasts: [] })
+    await open(shapes)
+    expect(toasts()).toEqual([ARRANGE_LEFT])
+    useUI.setState({ toasts: [] })
+    await open(connectors)
+    expect(toasts()).toEqual([TIDY_LEFT])
   })
 })
 

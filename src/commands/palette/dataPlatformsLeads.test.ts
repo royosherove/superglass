@@ -101,7 +101,7 @@ const STILL_LEADS: Readonly<Record<string, string>> = {
   external: c('external'),
   // The whole name of the shape Warehouse of the pack "Everyday things", which came later.
   warehouse: c('everyday-warehouse'),
-  workspace: c('sandbox'),
+  workspace: c('abstract-agent-workspace'),
   platform: c('tenant'),
   engine: c('on-call'),
   log: c('audit-log'),
@@ -262,8 +262,8 @@ describe('the Library with the pack “Data platforms”', () => {
     for (const [typed, shape] of [...FOUND_BY, ...EVERYDAY_WORDS, ['spark', 'databricks'], ['dataset', 'dataset'], ['open table format', 'iceberg-table'], ['jupyter', 'notebook'], ['airflow', 'ingestion-job'], ['etl', 'ingestion-job']]) expect(leads(typed), typed).toBe(shape)
   })
 
-  it('still leads where it led for “table”, “data”, “database”, “storage”, “store”, “workspace”, “platform”, “log”, “can” and “map”', () => {
+  it('still leads where it led for “table”, “data”, “database”, “storage”, “store”, “platform”, “log”, “can” and “map”, and to Task workspace for “workspace”, whose name has the word', () => {
     const typed = ['table', 'data', 'database', 'storage', 'store', 'workspace', 'platform', 'log', 'can', 'map']
-    expect(typed.map(leads)).toEqual(['table', 'database', 'database', 'storage', 'database', 'sandbox', 'claude-platform', 'audit-log', 'abstract-station-release', 'context-graph'])
+    expect(typed.map(leads)).toEqual(['table', 'database', 'database', 'storage', 'database', 'abstract-agent-workspace', 'claude-platform', 'audit-log', 'abstract-station-release', 'context-graph'])
   })
 })

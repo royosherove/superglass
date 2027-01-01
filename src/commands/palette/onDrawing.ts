@@ -2,6 +2,8 @@ import { asTyped, BY_A_BEGINNING, BY_EXPLANATION, nameRung } from '../../find/fi
 import type { Found, Rung } from '../../find/find'
 import { ALL_LISTS_HERE, ALL_OPENS, allOfThem, allOfThemHere, COMMANDS, elsewhereSays, GO_TO, inFull, MORE_COMMANDS, onThisDrawing, SHOW_ALL } from '../../find/words'
 import type { Elsewhere, RowSays } from '../../find/words'
+import { leadsOnlyNamed } from '../../model/arrivals'
+import { conceptById } from '../../model/defaults'
 import { nameKey } from '../../model/shapeFilter'
 import { BY_NAME } from '../../ui/connectTo/commands'
 import { ALSO_SAID } from './alsoSaid'
@@ -160,6 +162,12 @@ function commandRung(row: PaletteItem, typed: string): Rung | null {
   return better(title, row.also === undefined ? null : nameRung(nameKey(row.also), typed))
 }
 
+/** Whether a row arms a shape that leads only where it is named, by a part of its name: it takes no row from a name on the open drawing that says the typing as well. */
+function isAskedByAWordOfItsName({ command }: PaletteItem, typed: string): boolean {
+  const shape = whatRowIs(command.id).concept
+  return shape !== undefined && leadsOnlyNamed(shape) && ![command.title, conceptById(shape)?.label ?? ''].some((name) => nameKey(name) === typed)
+}
+
 /** Whether the first command keeps the first row from the best name on the open drawing. */
 function commandLeads(first: PaletteRow | undefined, best: Found, found: ItemsFound, query: string): boolean {
   if (first?.type !== 'command') return false
@@ -168,7 +176,7 @@ function commandLeads(first: PaletteRow | undefined, best: Found, found: ItemsFo
   // After words that mean going, with a name, the finder's own command is the items themselves.
   if (found.afterGoing && first.command.id === found.dialog) return false
   const rung = commandRung(first, asTyped(query))
-  return rung !== null && rung <= best.rung
+  return rung !== null && (isAskedByAWordOfItsName(first, asTyped(query)) ? rung < best.rung : rung <= best.rung)
 }
 
 /** True for a command that the typing finds by a word's beginning or whole: its row says every typed word from the beginning of a word. */
