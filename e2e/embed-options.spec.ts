@@ -202,6 +202,19 @@ test('in a block for a screen a name that would stand where the bar comes takes 
   expect(errors).toEqual([])
 })
 
+test('in a 3D block that says no screen a name that would stand where the bar comes stands clear of it where it has room, and no name moves for the bar', async ({ page }) => {
+  const column = `<div style="width: 640px">${blockOf(market({ size: { width: 60, depth: 40 } }), { view: '3d', height: 300 }).div}</div>`
+  const errors = await opened(page, pageOf(column))
+  const stage = await shown(blocks(page).nth(0))
+  const named = await namesIn(stage)
+  expect(under(named, await barIn(stage))).toEqual([])
+  expect(named).toHaveLength(12)
+  await frameIn(blocks(page).nth(0)).hover({ position: { x: 40, y: 270 } })
+  await expect.poll(async () => (await barIn(stage)).drawn).toBe('1')
+  expect(await namesIn(stage)).toEqual(named)
+  expect(errors).toEqual([])
+})
+
 /** How tall a line of text stands in the part of the page that holds the block of the next case, in pixels. */
 const LINE = 24
 

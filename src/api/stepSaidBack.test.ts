@@ -186,7 +186,7 @@ describe('the notes of a step, which a file may bring with any words', () => {
     ['a quotation mark and a backslash', `Say "so"${B}"; shot: whole`, `Say "so"${B}"; shot: whole`],
     ['a mark of direction and a mark of no width', `Read${DIRECTION} this${NO_WIDTH} aloud`, `Read${DIRECTION} this${NO_WIDTH} aloud`],
     ['2,000 characters over several lines', LONG, `${LONG.replace(/\s+/g, ' ').slice(0, 48)}…`],
-    ['a mark of two units where the cut falls', `${'x'.repeat(47)}${TWO_UNITS} and on`, `${'x'.repeat(47)}${TWO_UNITS.charAt(0)}…`],
+    ['a mark of two units where the cut falls', `${'x'.repeat(47)}${TWO_UNITS} and on`, `${'x'.repeat(47)}…`],
   ])('%s: one line more for that step and no other, 48 units at the most, no mark that is not seen', (_what, notes, said) => {
     const plain = told(CAPTIONS)
     const doc = withSteps(plain, (_step, index) => (index === 0 ? { notes } : {}))

@@ -5,7 +5,7 @@ import { MAIN_DIAGRAM } from './asked'
 import type { CheckNote, Finding } from './check'
 import type { CheckSteps } from './checkBound'
 import { routeSteps, STEPS_OF_A_LEG_AT_A_SHAPE, STEPS_OF_A_SEARCH_STEP, STEPS_OF_TWO_CONNECTORS, STEPS_OF_TWO_LEGS } from './checkBound'
-import { firstOf, inDiagram } from './checkShared'
+import { EVERY_ID, firstOf, inDiagram } from './checkShared'
 import { showWhole } from './fields'
 import { findingsApart } from './findingsApart'
 
@@ -95,7 +95,7 @@ export interface Rest {
  */
 export function restNoted(kind: 'joined-at-end' | 'along-edge', rest: readonly Rest[], what: string, sent: boolean, diagram: ID | undefined): CheckNote[] {
   if (rest.length === 0) return []
-  const which = `: ${firstOf(rest.map(({ said }) => said), OTHERS_SAID)}${rest.length > OTHERS_SAID ? ' (the JSON answer has every id)' : ''}`
+  const which = `: ${firstOf(rest.map(({ said }) => said), OTHERS_SAID)}${rest.length > OTHERS_SAID ? EVERY_ID : ''}`
   const message = `${rest.length} more ${what} so${sent ? '. Send the operations above' : `${which}. See to those above`}, then check again.`
   const all = (of: 'shapes' | 'connectors'): ID[] => [...new Set(rest.flatMap((one) => one[of]))]
   return [inDiagram({ kind, message, shapes: all('shapes'), connectors: all('connectors') }, diagram)]

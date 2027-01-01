@@ -76,7 +76,7 @@ export function wordsPictured(view: ArchDocument, picture: PictureTaken): WordsP
   return { count: small.length, grow, said }
 }
 
-const SMALL_AT = /The (?:(?:names? of (?:(?:all |\d+ of the )?\d+) shapes? (?:is|are)|words of \d+ connectors? are) too small to read in this picture \(about \d+ px high\)[:.,]|names? of \d+ shapes? (?:is|are) partly hidden in this picture by the shapes before them:|(?:titles? of \d+ zones?|names? of \d+ layers?)(?: and the names? of \d+ layers?)? cannot be read in this picture:).*$/
+const SMALL_AT = /The (?:(?:names? of (?:(?:all |\d+ of the )?\d+) shapes? (?:is|are)|words of \d+ connectors? are) too small to read in this picture \(about \d+ px high\)[:.,]|names? of \d+ shapes? (?:is|are) partly hidden in this picture by the shapes before them:|titles? of \d+ zones? (?:is|are) (?:partly )?hidden in this picture by the shapes before (?:it|them):|(?:titles? of \d+ zones?|names? of \d+ layers?)(?: and the names? of \d+ layers?)? cannot be read in this picture:).*$/
 
-/** What is said of small names and small words out of all that is said with a picture, where it stands last; null where it is not there. For a tool that says the rest in its own words. */
+/** What is said of hidden titles, small names and small words out of all that is said with a picture, where it stands last; null where it is not there. For a tool that says the rest in its own words. */
 export const smallWordsAmong = (said: string | undefined): string | null => SMALL_AT.exec(said ?? '')?.[0] ?? null

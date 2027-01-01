@@ -5,6 +5,7 @@ import { CONCEPT_GROUPS, conceptById, CONCEPTS, conceptLook, KINDS } from '../..
 import { typedAsOne } from '../../find/asOneWord'
 import type { ConceptSpec } from '../../model/defaults'
 import { aProductGivesWay, aWholeLabelLeads } from '../../model/productShapes'
+import { isPluralOfAName, shortNamesOf } from '../../model/shapeNameWords'
 import type { Color, ShapeKind } from '../../model/types'
 import { isCopiedShapeId } from '../../packs/id'
 
@@ -333,7 +334,7 @@ function matchOf(entry: LibraryEntry, at: number, typing: Typing): Match | null 
   const typedOut = isTypedOut(entry, typed)
   let score = sum === NO_MATCH ? (by === 'ended as one' ? -1 : 0) : sum
   // The name typed out in full beats every other match, wherever it stands in the list.
-  if (entry.name.toLowerCase() === typed) score = -1
+  if (isItsName(entry, typed)) score = -1
   else if (named && entry.kind === 'zone' && !isItsLabel(entry, typed)) score += REGION_GIVES_WAY
   const since = arrivalOf(entry.id) ?? 0
   return {
@@ -401,8 +402,15 @@ const ownWords = (entry: LibraryEntry): string[] => words([entry.name, conceptBy
 /** True where what was typed is the whole label that the entry's shape starts with, for a shape that comes with the app: a copied pack's zone gives way as ever. */
 const isItsLabel = (entry: LibraryEntry, typed: string): boolean => !isCopiedShapeId(entry.id) && conceptById(entry.id)?.label.toLowerCase() === typed
 
-/** True where what was typed is the entry's whole name or the whole label that its shape starts with. */
-const isTypedOut = (entry: LibraryEntry, typed: string): boolean => entry.name.toLowerCase() === typed || isItsLabel(entry, typed)
+/** True where what was typed is the entry's whole name, or what people call its shape for short (`shortNamesOf`): "hub" is GitHub. */
+function isItsName(entry: LibraryEntry, typed: string): boolean {
+  if (entry.name.toLowerCase() === typed) return true
+  const concept = conceptById(entry.id)
+  return concept !== undefined && shortNamesOf(concept).includes(typed)
+}
+
+/** True where what was typed is the entry's whole name, as `isItsName` reads it, or the whole label that its shape starts with. */
+const isTypedOut = (entry: LibraryEntry, typed: string): boolean => isItsName(entry, typed) || isItsLabel(entry, typed)
 
 /**
  * True where an entry is passed over as the closest match while another entry matches: its shape leads only where it is named (`standsBackFor`:
@@ -420,9 +428,6 @@ export function isNamedWith(entry: LibraryEntry, query: string): boolean {
 
 /** The worst place of a term that an entry is called by: its name, its label, the name of its kind or an everyday word. */
 const IN_WHAT_IT_IS_CALLED = 2
-
-/** Whether a typed word is the plural of the last word of a name, which says what the thing is: “calls” of Tool call, and not “payments” of Payment Cryptography. */
-export const isPluralOfAName = (name: string, term: string): boolean => term.endsWith('s') && words(name).at(-1) === term.slice(0, -1)
 
 /** Whether a typed word is no plural of its name and stands in nothing that the entry is called by: only in its hint, or in the name of its section or of its pack. */
 const isOnlyDescribed = (entry: LibraryEntry, terms: readonly string[]): boolean =>

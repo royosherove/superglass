@@ -4,6 +4,7 @@ import type { ArchDocument, ExplanationBlock } from '../model/types'
 import { checkDocument, describeCheck } from './check'
 import { checkAnswer, operationWritten } from './checkCures'
 import { checkSteps } from './checkBound'
+import { saidTo } from './checkShared'
 import { labelsOnCards } from './labelOnCard'
 import { applyOps, createFromOps } from './ops'
 
@@ -74,8 +75,10 @@ describe('a label that no way cures', () => {
     const answer = checkAnswer(doc)
     const [{ cures = [], message }] = answer.findings
     expect(cures[0].operations).toMatchObject([{ diagram: 'g1', connector: 'flour' }])
-    expect(message).toMatch(/Or keep the words on its card alone: the operation is in its "cures", in the JSON answer\.$/)
+    expect(message).toMatch(/Or keep the words on its card alone: the operation is in its "cures"\.$/)
     expect(describeCheck(answer)).toContain(message)
+    expect(saidTo('command', message)).toMatch(/alone: the operation is in its "cures", with --json\.$/)
+    expect(saidTo('tool', message)).toMatch(/alone: in updateConnector send "label": "" and add the words to its "explanation"\.$/)
     expect(checkDocument(applyOps(doc, cures[0].operations).doc)).toEqual([])
   })
 })

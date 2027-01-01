@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { EXPORT_FORMATS, isExportFormat } from '../server'
 import type { ExportRequestOptions } from '../server'
 import { optionsUnused } from '../server/optionsUnused'
+import { NAMES_TO_THE_CAMERA } from '../src/api/titlesBehind'
 import { createDocument } from '../src/model/defaults'
 import { optionsInFlags } from './commands/output'
 
@@ -31,6 +32,13 @@ describe('an option in a sentence of the command line', () => {
   it('stands between marks where a shell would part it, and without its value where that is long or not for a shell', () => {
     expect(printed('"options.view" changed nothing.', 'view=Along the floor')).toBe('--option "view=Along the floor" changed nothing.')
     for (const title of [`${DOLLAR}HOME`, 'a'.repeat(400)]) expect(printed('"options.title" changed nothing.', `title=${title}`)).toBe('--option title changed nothing.')
+  })
+
+  it('turns the names to the camera as each command takes it, whatever was typed of them', () => {
+    const shows = `${NAMES_TO_THE_CAMERA} shows it.`
+    expect(optionsInFlags(shows, 'export')).toBe('--option labelMode=billboard shows it.')
+    expect(printed(shows, 'labelMode=flat')).toBe('--option labelMode=billboard shows it.')
+    expect(optionsInFlags(shows, 'screenshot')).toBe('--labels billboard shows it.')
   })
 
   it('says how a picture is taken in parts as each command takes it', () => {

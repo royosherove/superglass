@@ -882,7 +882,8 @@ const CUT_OFF: Vec2[] = []
  * worth travelling on. With `careful`, the path keeps its distance from every shape in `avoid` except along
  * that shape's own stub. With `berth` (a distance) it also goes round `others`, the bounds of shapes that
  * stand in the way, passing no nearer to them than that. With `maxBends`, it answers `CUT_OFF` instead of
- * looking for a path with more bends than that.
+ * looking for a path with more bends than that. `looked` hears how many bends each look that gave the answer had to
+ * allow: a search that allows more looks the same way up to there. Of a look without such a step it hears Infinity.
  *
  * A search among walls does not look at every way through the grid. It asks for a path with the fewest
  * bends the two ends allow, then with two more, and so on, and each time leaves alone whatever could not
@@ -896,6 +897,7 @@ function searchPath(
   berth = -1,
   others: readonly Rect2[] = NO_RECTS,
   maxBends = Infinity,
+  looked?: (bends: number) => void,
 ): Vec2[] | null {
   const tight = job.obstacles?.tight?.bind(job.obstacles)
   const rects = job.avoid.map((end) => end.rect)
@@ -1077,10 +1079,17 @@ function searchPath(
     // Ends that look along one line are joined with an even number of bends, ends at right angles with an odd one.
     const fewest = startDir >> 1 === goalDir >> 1 ? 0 : 1
     goal = -2
-    for (let most = fewest; goal === -2 && most <= Math.min(maxBends, DEEPEST_BENDS); most += 2) goal = look(most)
-    if (goal === -2 && maxBends > DEEPEST_BENDS) goal = look(maxBends)
+    for (let most = fewest; goal === -2 && most <= Math.min(maxBends, DEEPEST_BENDS); most += 2) {
+      goal = look(most)
+      if (goal !== -2) looked?.(most)
+    }
+    if (goal === -2 && maxBends > DEEPEST_BENDS) {
+      goal = look(maxBends)
+      looked?.(Infinity)
+    }
   } else {
     goal = look(maxBends)
+    looked?.(Infinity)
   }
   if (goal < 0) return goal === -2 ? CUT_OFF : null
 
@@ -1108,9 +1117,9 @@ function search(job: SearchJob, options: OrthogonalOptions): Vec2[] {
  * `path`, or when it runs through one of the job's obstacles, the path that goes round them: at the usual
  * distance where there is room, squeezing past where there is not. A route that cannot be had without going
  * through a shape stays as it was: shapes packed that closely leave no better one. Null when going round
- * would take more than `maxBends` bends.
+ * would take more than `maxBends` bends. `looked` hears the looks of its searches (`searchPath`).
  */
-function roundObstacles(path: Vec2[], job: SearchJob, options: OrthogonalOptions, maxBends = Infinity): Vec2[] | null {
+function roundObstacles(path: Vec2[], job: SearchJob, options: OrthogonalOptions, maxBends = Infinity, looked?: (bends: number) => void): Vec2[] | null {
   const obstacles = job.obstacles
   if (!obstacles) return path
   const through = obstacles.inWay(path, 0)
@@ -1120,7 +1129,7 @@ function roundObstacles(path: Vec2[], job: SearchJob, options: OrthogonalOptions
     // others: they join in and the search is made again, until a path is clear of everything.
     const round = new Set(through)
     for (let attempt = 0; attempt < ROUND_ATTEMPTS && round.size <= ROUND_SHAPES; attempt++) {
-      const found = searchPath(job, options, true, berth, [...round], maxBends)
+      const found = searchPath(job, options, true, berth, [...round], maxBends, looked)
       if (found === CUT_OFF) return null
       if (!found) break
       const before = round.size
@@ -1154,7 +1163,8 @@ export function orthogonalPath(a: PlanEnd, b: PlanEnd, options: OrthogonalOption
 /**
  * `orthogonalPath`, for a caller that has a route already and wants this one only if it is no worse: null
  * when the path would have to go round shapes with more than `maxBends` bends. Looking no further than
- * that is what keeps trying many pairs of sides cheap.
+ * that is what keeps trying many pairs of sides cheap. A path that is found is the answer, in as many steps, to
+ * every asking that allows as many bends as `looked` heard at the most; where it heard Infinity, to this one alone.
  */
 export function orthogonalPathWithin(
   a: PlanEnd,
@@ -1162,10 +1172,11 @@ export function orthogonalPathWithin(
   options: OrthogonalOptions,
   obstacles: Obstacles | undefined,
   maxBends: number,
+  looked?: (bends: number) => void,
 ): Vec2[] | null {
   if (samePlanPoint(a.point, b.point)) return [a.point, b.point]
   const job: SearchJob = { from: a.point, heading: a.dir, to: b.point, arrive: b.dir, source: a, target: b, avoid: [a, b], obstacles }
-  return roundObstacles(facingPath(a, b) ?? search(job, options), job, options, maxBends)
+  return roundObstacles(facingPath(a, b) ?? search(job, options), job, options, maxBends, looked)
 }
 
 /**

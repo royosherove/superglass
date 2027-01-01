@@ -3833,17 +3833,26 @@ and connectors' labels are not names.
 - **A title stands at its own zone.** In 3D the title of a zone keeps `TITLE_OFF` (6 px) from the body of every shape
   that does not stand in the zone, as it would be read as the name of that shape. A title that has to leave its place
   so waits until every name of a shape has its own. Then it takes another of its four places, or one round the zone as
-  it is seen (`placesRound`): at its edge, or a line further out where no other zone is as near.
-  Out of its corner it also keeps `TITLE_OFF_NAMES` from the names of shapes outside the zone and from other titles, and
-  it lies over the sheet of no other layer (`sheetsSeen.ts`; the picture on a server is not told of the sheets). Of the
-  free places those come first where no shape of the zone, no name of one and no other zone is, and where no other zone
-  is as near as its own (`readsAsOther`): that is
-  a preference, so no title is left out for it. The place is chosen as the view comes to rest, and kept.
-  A title that finds no such place takes the one that is the least amiss (`leastAmiss`): on no name, 3 px or more from
-  every shape outside its zone, and with a quarter of itself at the most over the sheet of another layer
-  (`TITLE_ON_SHEET`). Where the title of another zone has the only room, that one moves if it finds another place. A
-  title is left out only where none of this is free. Beside a shape that is drawn without its name a title makes room for
-  that name, or goes elsewhere at its zone (`notAsName`); it stays where neither has another place.
+  it is seen (`placesRound`): at its edge, or a line further out where no other zone is as near. Out of its corner it
+  also keeps `TITLE_OFF_NAMES` from the names of shapes outside the zone and from other titles, and it lies over the
+  sheet of no other layer (`sheetsSeen.ts`; the picture on a server is not told of the sheets). The sheet over the
+  middle of its own zone does not count (`onOtherSheet`), as under it the title has no other place. There it stands
+  only where no shape outside the zone is nearer to it than the zone is (`readOverAnother`). Of the free places those
+  come first where no shape of the zone, no name of one and no other zone is, and where no other zone is as near as
+  its own (`readsAsOther`): that is a preference, so no title is left out for it. The place is chosen as the view
+  comes to rest, and kept. A title that finds no such place takes the one that is the least amiss (`leastAmiss`): on
+  no name, 3 px or more from every shape outside its zone, and with a quarter of itself at the most over the sheet of
+  another layer (`TITLE_ON_SHEET`). Where the title of another zone has the only room, that one moves if it finds
+  another place. A title is left out only where none of this is free. It lies on a shape of its own zone only where no
+  place beside it is free (`offItsShapes`). The name of a shape that found no place takes the room of a title out of
+  its corner, which then goes elsewhere or, where it did not stand before, is left out (`beforeTitles`). Beside a
+  shape that is drawn without its name a title makes room for that name, or goes elsewhere at its zone (`notAsName`);
+  it stays where neither has another place.
+- **A name keeps clear of the reader's bar and of the cube.** The boxes where they come are `avoided` of `NameStage`,
+  whether they are shown or not, so no name moves as the bar comes. Every name and every title looks for a place clear of
+  them first. At the end those with no other place have a turn with these boxes open. An amount under the name of a bar
+  of a Sankey does the same. While the view turns an amount that loses its room lies another way in the same drawing,
+  and one that went comes again only at rest or `NAME_REFRESH` later (`amountUnderName.ts`).
 - **What gives way** (the stage's texts know of each other through the book of `src/scene/factory/stageText.ts`).
   A line under a shape that is not kept gives way to a name in hand; the tags of a connector give way to the
   names; a name keeps off the words beside a sign and off the work that rests at a shape, and off every text and

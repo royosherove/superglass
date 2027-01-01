@@ -1,6 +1,7 @@
 import { countCrossings } from '../../../api/connectorCrossings'
 import { connectorsThrough, isHandMade, writeRoute } from '../../../api/connectorTidy'
 import type { TidyPlan } from '../../../api/connectorTidy'
+import { sankeysStanding } from '../../../api/layout'
 import type { LayoutDirection } from '../../../api/layout'
 import { currentDoc, phaseForNew, reachableEdges, reachableNodes, toast } from '../../../commands/context'
 import { inFactory } from '../../../commands/interface'
@@ -8,6 +9,7 @@ import type { CommandDef } from '../../../commands/meta'
 import { runCommand, shortcutLabel } from '../../../commands/registry'
 import { shortNameInMarks } from '../../../commands/shortNameInMarks'
 import { useRun } from '../../../factory/runStore'
+import { capital } from '../../../factory/story/captions'
 import { isNodeEditable, layerById } from '../../../model/layers'
 import { isLoop } from '../../../model/loopLogic'
 import { drawnBefore } from '../../../model/phases'
@@ -55,6 +57,7 @@ import {
   noRoom,
   pastTheDrawing,
   TIDY_ALREADY,
+  TIDY_ALREADY_SELECTED,
   TIDY_CHANGED,
   TIDY_LEFT,
   TIDY_HINT,
@@ -106,19 +109,20 @@ export function tidyConnectors(): void | Promise<void> {
     toast(tidyRefusedSays(aside))
     return
   }
-  return whenPlanned({ of: 'tidy', doc: currentDoc(), ids, whole }, { underWay: tidyingNow(ids.length), changed: TIDY_CHANGED, left: TIDY_LEFT }, (plan) => writeTidy(plan, ids, left))
+  return whenPlanned({ of: 'tidy', doc: currentDoc(), ids, whole }, { underWay: tidyingNow(ids.length), changed: TIDY_CHANGED, left: TIDY_LEFT }, (plan) => writeTidy(plan, ids, left, whole && ids.length < reachableEdges().length ? TIDY_ALREADY_SELECTED : TIDY_ALREADY))
 }
 
 /**
  * Writes the plan of a tidy in one step and says what it did. `ids`: the connectors that were asked for, and `left` how
- * many of them are out of reach. `first` and `last`: what is said of the shapes where an arrangement moved none.
+ * many of them are out of reach. `already`: what is said where nothing of them changes. `first` and `last`: what is said of
+ * the shapes where an arrangement moved none.
  */
-function writeTidy(plan: TidyPlan, ids: readonly ID[], left: number, first = '', last = ''): void {
+function writeTidy(plan: TidyPlan, ids: readonly ID[], left: number, already: string, first = '', last = ''): void {
   const doc = currentDoc()
   const changed = Object.values(plan.edges)
   if (changed.length === 0) {
     // Nothing is put on the undo stack: this is what a second press meets.
-    toast(ids.every((id) => isLoop(doc.edges[id])) ? TIDY_LOOPS_STAY : TIDY_ALREADY)
+    toast(ids.every((id) => isLoop(doc.edges[id])) ? TIDY_LOOPS_STAY : already)
     if (left > 0) toast(leftConnectors(left))
     return
   }
@@ -211,10 +215,12 @@ export function arrangeShapes(direction: LayoutDirection): void | Promise<void> 
         .filter((node) => node.kind !== 'zone' && isNodeShown(node.id))
         .map((node) => node.id)
     : selected
-  const free = asked.filter((id) => movable.has(id)).length
+  const sankeys = sankeysStanding(doc)
+  const free = asked.filter((id) => movable.has(id) && !sankeys.isBar(id)).length
   if (!everything && free < 2) {
     // One shape alone is not arranged: say what holds the others.
-    toast(arrangedFacts({ handMade: 0, through: 0, stayed: selected.length - free }))
+    const bars = sankeys.barsAmong(selected)
+    toast(arrangedFacts({ handMade: 0, through: 0, stayed: selected.filter((id) => !movable.has(id) && !sankeys.isBar(id)).length, bars }))
     return
   }
   // Everything is every shape a person can reach; a selection, and what "Show only" shows, is those shapes.
@@ -227,7 +233,7 @@ export function arrangeShapes(direction: LayoutDirection): void | Promise<void> 
   const instead = whole && holdsAll ? selected : null
   return arranged({ doc, request: { direction, selection: whole ? null : asked, movable, reach }, instead }, (plan, asAsked) => {
     const undo = shortcutLabel('edit.undo')
-    const moved = carryOut(plan, at, (shapes) => (shownOnly ? arrangedShownToast(free, direction, undo) : arrangedToast(shapes, plan.layers, direction, undo)))
+    const moved = carryOut(plan, at, direction, (shapes) => (shownOnly ? arrangedShownToast(free, direction, undo) : arrangedToast(shapes, plan.layers, direction, undo)))
     if (!moved) return
     // The arranged drawing may be far larger than the old one: when everything moved, show all of it.
     if (whole && asAsked) runCommand('view.fit')
@@ -236,7 +242,7 @@ export function arrangeShapes(direction: LayoutDirection): void | Promise<void> 
 }
 
 /** Why nothing was arranged, and what to do. */
-function refusalSays(refusal: ArrangeRefusal): string {
+function refusalSays(refusal: ArrangeRefusal, direction: LayoutDirection): string {
   switch (refusal.kind) {
     case 'in-the-way':
       return inTheWay(refusal.shapes, heldBy(refusal.ids))
@@ -247,7 +253,7 @@ function refusalSays(refusal: ArrangeRefusal): string {
     case 'too-deep':
       return ARRANGE_ZONES_TOO_DEEP
     case 'no-room':
-      return noRoom(refusal.shapes, refusal.apart)
+      return noRoom(refusal, direction)
   }
 }
 
@@ -265,7 +271,7 @@ function writePlaces(draft: ArchDocument, plan: ArrangePlan): void {
 }
 
 /** What the second message counts of the connectors. */
-type RouteFacts = Pick<ArrangeFacts, 'handMade' | 'through' | 'throughOffStage' | 'crossings'>
+type RouteFacts = Pick<ArrangeFacts, 'handMade' | 'through' | 'throughOffStage' | 'crossings'> & Pick<ArrangePlan, 'ranInto'>
 
 /** Writes the plan for every phase, in one step of Undo: its places and every route of it. */
 function writeInEveryPhase(plan: ArrangePlan): RouteFacts {
@@ -316,17 +322,28 @@ function writeFromPhaseOn(plan: ArrangePlan, was: ArchDocument): RouteFacts {
       handMade: routes.filter((planned) => isHandMade(was.edges[planned.id]) && !isHandMade(planned)).length,
       through: through.length,
       throughOffStage: through.filter((id) => !reach.has(id)).length,
+      // What a tidy does was asked of the plan for every phase.
+      ...(plan.ranInto && through.includes(plan.ranInto.connector) && { ranInto: { ...plan.ranInto, tidies: false } }),
       ...(plan.crossings && { crossings: { now: countCrossings(then), before: plan.crossings.before } }),
     }
   }, true)
 }
 
-/** The sentence of the two shapes that a selection left close together, by their names as the message has room for them. */
-function closeSays(plan: ArrangePlan): string | undefined {
-  if (!plan.close) return undefined
-  const { nodes } = currentDoc()
-  const called = (id: ID, unnamed: string): string => (nodes[id]?.label.trim() ? shortNameInMarks(nodes[id].label, NAME_ROOM) : unnamed)
-  return closeBy(called(plan.close.placed, 'A shape with no name'), called(plan.close.stays, 'a shape with no name'), plan.close.gap)
+/** A shape by its name as a message has room for it. */
+function called(id: ID): string {
+  const label = currentDoc().nodes[id]?.label ?? ''
+  return label.trim() ? shortNameInMarks(label, NAME_ROOM) : 'a shape with no name'
+}
+
+/** The sentence of the two shapes that a selection left close together. */
+function closeSays({ close }: ArrangePlan): string | undefined {
+  return close && closeBy(capital(called(close.placed)), called(close.stays), close.gap)
+}
+
+/** The connector that runs through a shape since the press, by the names of its two ends. */
+function ranIntoSays({ ranInto }: RouteFacts): ArrangeFacts['ranInto'] {
+  const edge = ranInto && currentDoc().edges[ranInto.connector]
+  return edge && { from: called(edge.source.nodeId), to: called(edge.target.nodeId), shape: called(ranInto.shape), tidies: ranInto.tidies }
 }
 
 /**
@@ -336,17 +353,17 @@ function closeSays(plan: ArrangePlan): string | undefined {
  * every phase or from the phase in hand on (`at`), says what was done (`done`, told how many shapes moved) and
  * what is so afterwards. True where shapes moved.
  */
-function carryOut(plan: ArrangePlan, at: Arranging, done: (shapes: number) => string): boolean {
+function carryOut(plan: ArrangePlan, at: Arranging, direction: LayoutDirection, done: (shapes: number) => string): boolean {
   if (plan.refusal) {
     const { refusal } = plan
-    toast(refusalSays(refusal))
+    toast(refusalSays(refusal, direction))
     return false
   }
   const moved = Object.values(plan.nodes)
   if (moved.length === 0) {
-    const stayed = arrangedFacts({ handMade: 0, through: 0, stayed: plan.stayed, held: plan.held, close: closeSays(plan) })
+    const stayed = arrangedFacts({ handMade: 0, through: 0, stayed: plan.stayed, held: plan.held, bars: plan.bars, close: closeSays(plan) })
     if (plan.atRest) {
-      writeTidy(plan.atRest.tidy, plan.atRest.ids, 0, `${ARRANGE_ALREADY} `, stayed)
+      writeTidy(plan.atRest.tidy, plan.atRest.ids, 0, TIDY_ALREADY, `${ARRANGE_ALREADY} `, stayed)
       return false
     }
     toast(ARRANGE_ALREADY)
@@ -357,7 +374,7 @@ function carryOut(plan: ArrangePlan, at: Arranging, done: (shapes: number) => st
   const routes = at.fromPhaseOn ? writeFromPhaseOn(plan, at.doc) : writeInEveryPhase(plan)
   // The store kept none of it and said why.
   if (currentDoc() === before) return false
-  const facts = arrangedFacts({ handMade: routes.handMade, through: routes.through, throughOffStage: routes.throughOffStage, crossings: routes.crossings, stayed: plan.stayed, held: plan.held, close: closeSays(plan) })
+  const facts = arrangedFacts({ handMade: routes.handMade, through: routes.through, throughOffStage: routes.throughOffStage, ranInto: ranIntoSays(routes), crossings: routes.crossings, stayed: plan.stayed, held: plan.held, bars: plan.bars, close: closeSays(plan) })
   sayOfStep([done(moved.length), 'success'], [facts])
   return true
 }
@@ -428,7 +445,7 @@ export function arrangeLayer(direction: LayoutDirection): void | Promise<void> {
   const name = shortName((layerById(doc, activeLayerId)?.name ?? '').trim(), NAME_ROOM_ALONE)
   return arranged({ doc, request: { direction, selection: shown, layer: activeLayerId, movable, reach }, instead: null }, (plan) => {
     const undo = shortcutLabel('edit.undo')
-    const moved = carryOut(plan, at, (shapes) => arrangedLayerToast(shown ? shown.filter((id) => movable.has(id)).length : shapes, name, direction, undo, shown !== null))
+    const moved = carryOut(plan, at, direction, (shapes) => arrangedLayerToast(shown ? shown.filter((id) => movable.has(id)).length : shapes, name, direction, undo, shown !== null))
     if (moved) keepLayerInSight(activeLayerId)
   })
 }

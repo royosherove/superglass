@@ -44,9 +44,16 @@ export interface OrdersAsked {
   /**
    * What the drawing has once whoever asked has finished an arrangement: its connectors with their sides, cured
    * or tidied. `moved`: the shapes that stand elsewhere than before the layout. `arranged`: the shapes that it arranged.
-   * Null where that takes more work than one such count may. Absent where nothing follows the sides.
+   * Null where that takes more work than one such count may. Absent where nothing follows the sides. `taken`: this is
+   * the arrangement that stands unless the other one is better, and `finishesTaken` held of it.
    */
-  finished?: (content: DiagramContent, moved: readonly ID[], arranged: ReadonlySet<ID>) => Finished | null
+  finished?: (content: DiagramContent, moved: readonly ID[], arranged: ReadonlySet<ID>, taken?: boolean) => Finished | null
+  /**
+   * Whether whoever asked finishes this arrangement to its end when it is taken, and keeps what it finished here. It is
+   * then finished before the other one, which is finished only where this one took no more work than one count may.
+   * Absent where an arrangement is finished anew at the end.
+   */
+  finishesTaken?: (content: DiagramContent, moved: readonly ID[]) => boolean
   /**
    * Whether the tries of a drawing go on after a gain from the pair behind it, and come to the first pair again at the
    * end. Absent, or for a drawing that it does not hold of, they begin anew at the first pair: in a drawing of many

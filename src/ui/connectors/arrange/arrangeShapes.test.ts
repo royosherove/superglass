@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkContent } from '../../../api/check'
+import { straddles } from '../../../api/checkShared'
 import { connectorsThrough, givenUp, isHandMade, planTidy, tidied } from '../../../api/connectorTidy'
 import { layoutDiagram } from '../../../api/layout'
 import { atTheEdge, deepOnOneSpot, nested, zoneOfTwoLarge } from '../../../api/testing/pastAFile'
@@ -8,6 +9,7 @@ import { factoryDoc, scenario, story } from '../../../factory/engine/testkit'
 import { createDocument, createEdge, createLayer, createNode } from '../../../model/defaults'
 import { lineThroughTheRoom } from '../../../api/testing/yard'
 import { factoryOf, zoneOfNode } from '../../../model/factory'
+import { footprintBounds } from '../../../model/geometry'
 import type { ArchDocument, ID } from '../../../model/types'
 import { agentPlatform } from '../../../samples/factory/agentPlatform'
 import { ticketToPullRequest } from '../../../samples/factory/ticketToPullRequest'
@@ -511,9 +513,9 @@ describe('a selection arranged among themselves', () => {
     doc.nodes.b = createNode({ id: 'b', layerId: layer, x: 120, z: 0, label: 'b' })
     doc.edges.ab = createEdge({ id: 'ab', source: 'a', target: 'b', waypoints: [{ x: 0, z: -40 }] })
     expect(zoneOfNode(doc, doc.nodes.a)?.id).toBe('zone')
-    // Top to bottom b would stand under a, outside the zone, and no step to the right brings it back in.
+    // Top to bottom b would stand under a, and the zone is too shallow for the two.
     const plan = planArrangement(doc, request(doc, 'down', ['a', 'b']))
-    expect(plan.refusal).toEqual({ kind: 'no-room', shapes: 2, apart: false })
+    expect(plan.refusal).toEqual({ kind: 'no-room', shapes: 2, apart: false, enough: { width: 520, depth: 400 } })
     expect([plan.nodes, plan.edges]).toEqual([{}, {}])
     // Left to right they are arranged already.
     const right = planArrangement(doc, request(doc, 'right', ['a', 'b']))
@@ -530,7 +532,7 @@ describe('a zone too small for its shapes arranged', () => {
     for (const id of five) expect(zoneOfNode(doc, doc.nodes[id])?.id, id).toBe('n_close')
     // A column of five is deeper than the zone, and a step to the right does not make the zone deeper.
     const down = planArrangement(doc, request(doc, 'down', five))
-    expect(down.refusal).toEqual({ kind: 'no-room', shapes: 5, apart: false })
+    expect(down.refusal).toEqual({ kind: 'no-room', shapes: 5, apart: false, enough: { width: 1960, depth: 1000 } })
     expect([down.nodes, down.edges]).toEqual([{}, {}])
     const right = planArrangement(doc, request(doc, 'right', five))
     expect([right.refusal, right.nodes, right.edges]).toEqual([undefined, {}, {}])
@@ -538,15 +540,31 @@ describe('a zone too small for its shapes arranged', () => {
 })
 
 describe('shapes of different zones', () => {
-  it('are not arranged in one block, and the refusal says that the zones are why', () => {
+  /** One shape in a zone, and one so far from the middle of the zone in no zone. */
+  function twoSides(far: number): ArchDocument {
     const doc = createDocument('Two sides of a zone')
     const layer = doc.layers[0].id
     doc.nodes.zone = createNode({ id: 'zone', layerId: layer, kind: 'zone', x: 0, z: 0, label: 'Zone', size: { width: 1000, depth: 200 } })
     doc.nodes.a = createNode({ id: 'a', layerId: layer, x: -400, z: 0, label: 'a' })
-    doc.nodes.b = createNode({ id: 'b', layerId: layer, x: 640, z: 0, label: 'b' })
+    doc.nodes.b = createNode({ id: 'b', layerId: layer, x: far, z: 0, label: 'b' })
     doc.edges.ab = createEdge({ id: 'ab', source: 'a', target: 'b' })
+    return doc
+  }
+
+  it('are arranged in one block where each keeps to its side of the edge, whole', () => {
+    const doc = twoSides(640)
+    for (const direction of ['right', 'down'] as const) {
+      const plan = planArrangement(doc, request(doc, direction, ['a', 'b']))
+      expect(plan.refusal, direction).toBeUndefined()
+      const [a, b] = ['a', 'b'].map((id) => plan.nodes[id] ?? doc.nodes[id])
+      expect([zoneOfNode(doc, a)?.id ?? null, zoneOfNode(doc, b)?.id ?? null], direction).toEqual(['zone', null])
+      for (const node of [a, b]) expect(straddles(footprintBounds(node), footprintBounds(doc.nodes.zone)), `${direction} ${node.id}`).toBe(false)
+    }
+  })
+
+  it('are not arranged where no place keeps each on its side, and the refusal says that the zones are why', () => {
+    const doc = twoSides(4_000)
     expect([zoneOfNode(doc, doc.nodes.a)?.id ?? null, zoneOfNode(doc, doc.nodes.b)?.id ?? null]).toEqual(['zone', null])
-    // Side by side they would both stand in the zone, or both outside it: no step across the flow keeps each where it is.
     for (const direction of ['right', 'down'] as const) {
       const plan = planArrangement(doc, request(doc, direction, ['a', 'b']))
       expect(plan.refusal, direction).toEqual({ kind: 'no-room', shapes: 2, apart: true })

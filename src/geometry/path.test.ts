@@ -685,6 +685,44 @@ describe('orthogonalPath among other shapes', () => {
     expect(orthogonalPathWithin(a, b, OPTIONS, among([]), 0)).toEqual([a.point, b.point])
   })
 
+  /** What a search that may take so many bends answers, in how many steps, and the most bends that a look of it had to allow. */
+  function asked(a: PlanEnd, b: PlanEnd, shapes: readonly Rect2[], most: number): { path: Vec2[] | null; steps: number; heard: number } {
+    const before = searchSteps()
+    let heard = -Infinity
+    const path = orthogonalPathWithin(a, b, OPTIONS, among([...shapes]), most, (looked) => (heard = Math.max(heard, looked)))
+    return { path, steps: searchSteps() - before, heard }
+  }
+
+  it('finds the same path in as many steps for every number of bends from the one that its looks needed', () => {
+    const sheet = Array.from({ length: 35 }, (_, at) => rect((at % 7) * 200, Math.floor(at / 7) * 150, 120, 80))
+    const sides: SideName[] = ['n', 'e', 's', 'w']
+    const needed = new Set<number>()
+    for (const [from, to] of [[0, 34], [7, 13], [3, 30], [16, 18]]) {
+      const shapes = sheet.filter((_, at) => at !== from && at !== to)
+      for (const leaves of sides) {
+        for (const arrives of sides) {
+          const [a, b] = [end(sheet[from], leaves), end(sheet[to], arrives)]
+          const any = asked(a, b, shapes, Infinity)
+          needed.add(any.heard)
+          for (let most = Math.max(0, any.heard); most <= 11; most++) expect(asked(a, b, shapes, most), `${from} ${leaves} to ${to} ${arrives}, ${most} bends`).toEqual(any)
+          if (any.heard > 1) expect(asked(a, b, shapes, any.heard - 2).path, `${from} ${leaves} to ${to} ${arrives}, two bends fewer`).toBeNull()
+        }
+      }
+    }
+    expect([...needed].filter((bends) => bends > 0).length, 'several numbers of bends').toBeGreaterThan(1)
+    expect(needed).not.toContain(Infinity)
+  })
+
+  it('says that a path which took a look at the whole grid answers no other number of bends', () => {
+    // Six walls one behind the other, open above and below in turn, in a closed yard.
+    const yard = [rect(700, -330, 1900, 20), rect(700, 330, 1900, 20), rect(-240, 0, 20, 700), rect(1640, 0, 20, 700)]
+    const walls = Array.from({ length: 6 }, (_, at) => rect(200 + at * 200, at % 2 === 0 ? -70 : 70, 20, 500))
+    const [a, b] = [end(rect(0, 0, 120, 80), 'e'), end(rect(1400, 0, 120, 80), 'w')]
+    const any = asked(a, b, [...yard, ...walls], Infinity)
+    expect(bends(any.path!)).toBeGreaterThan(9)
+    expect(any.heard).toBe(Infinity)
+  })
+
   it('may run right along bounds that are marked tight, and starts on their edge', () => {
     // A name under the first shape: the path leaves from its lower edge and comes back up beside it.
     const name: Rect2 = { minX: -60, maxX: 60, minZ: 48, maxZ: 90 }

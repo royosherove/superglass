@@ -8,6 +8,7 @@ import { FIT_MARGIN } from '../geometry/fitMargin'
 import { MONO_ADVANCE } from '../look/mono'
 import { FACE_INSET } from '../scene/nodes/labelLayout'
 import { checkDocument, checkReport, checkWork, columnsWidth, describeCheck, describeFindings, ROUTE_WORK } from './check'
+import { checkSteps } from './checkBound'
 import { PICTURE_SIZE, pictureNames, PLATES_GIVE_WAY, smallNames, smallWords, standingNames } from './pictureNames'
 import type { FindingKind } from './check'
 import { applyOps, createFromOps } from './ops'
@@ -360,7 +361,7 @@ describe('what a picture does to names is said, and is no finding', () => {
     expect(report.findings).toEqual([])
     expect(report.checked.map((row) => row.smallNames)).toEqual([undefined, 42])
     expect(describeCheck(report)).toContain(
-      '- g1 "Inside Platform" (inside "Platform"): 43 shapes, 0 connectors: nothing to fix. In a picture of the whole diagram at least 42 names are under 11 px: they are drawn again beside their shapes, wider than them. Take the picture in parts or shorten the names.\n',
+      '- g1 "Inside Platform" (inside "Platform"): 43 shapes, 0 connectors: nothing to fix. In a picture of 1600 x 1000 px at least 42 names are under 11 px: they are drawn again beside their shapes, wider than them. A picture of 1900 x 1200 px makes them 11 px.\n',
     )
   })
 
@@ -376,7 +377,27 @@ describe('what a picture does to names is said, and is no finding', () => {
     expect(row).toMatchObject({ smallNames: 300 })
     expect(row.smallNamesLeft).toBeGreaterThan(100)
     expect(row.smallNamesLeft).toBeLessThan(160)
-    expect(describeCheck(checkReport(shelves))).toContain(`In a picture of the whole diagram at least 300 names are under 11 px: they are drawn again beside their shapes, wider than them, but at least ${row.smallNamesLeft} find no room there and stay that small. Take the picture in parts or shorten the names.\n`)
+    expect(describeCheck(checkReport(shelves))).toContain(`In a picture of 1600 x 1000 px at least 300 names are under 11 px: they are drawn again beside their shapes, wider than them, but at least ${row.smallNamesLeft} find no room there and stay that small. Take the picture in parts ("shapes", some at a time).\n`)
+  })
+
+  it('names no size where it was not looked at whether each of them finds room', () => {
+    const unread = checkReport(wide(), {}, undefined, { reading: checkSteps(1) }).checked.find((row) => row.smallNames !== undefined)
+    expect(unread).toMatchObject({ smallNames: 42, smallNamesStep: 'Take the picture in parts ("shapes", some at a time).' })
+    expect(unread).not.toHaveProperty('smallNamesLeft')
+  })
+
+  it('names the least of the larger pictures that has none of them, and parts where there is none: the option of a layer only where several have shapes', () => {
+    const bakery = (apart: number, more: object[] = []): ArchDocument =>
+      createFromOps('Bakery', [...['Rye bread with caraway and honey', 'Oat'].map((label, at) => ({ op: 'addShape', kind: 'roundedBox', label, position: { x: at * apart, z: 0 }, size: { width: 160, depth: 60 } })), ...more] as never).doc
+    const line = (doc: ArchDocument): string => describeCheck(checkReport(doc)).trimEnd().split('\n').at(-1)!
+    const near = bakery(3000)
+    const [, size] = /In a picture of 1600 x 1000 px at least 1 name is under 11 px: .*\. A picture of (\d+) x \d+ px makes it 11 px\.$/.exec(line(near))!
+    const drawnIn = (width: number): number => smallNames(near, null, { width, height: width / 1.6 }).length
+    expect([drawnIn(Number(size)), drawnIn(Number(size) - 100)]).toEqual([0, 1])
+    const far = (...more: object[]): string => line(bakery(30_000, more))
+    expect(far()).toMatch(/ Take the picture in parts \("shapes", some at a time\)\.$/)
+    expect(far({ op: 'addLayer', name: 'Empty' })).toMatch(/ Take the picture in parts \("shapes", some at a time\)\.$/)
+    expect(far({ op: 'addLayer', name: 'Upstairs' }, { op: 'addShape', layer: 'Upstairs', kind: 'roundedBox', label: 'Oven', position: { x: 900, z: 900 } })).toMatch(/ Take the picture in parts \("shapes" or "layer"\)\.$/)
   })
 
   it('says it of one name, and of names that all stay small', () => {

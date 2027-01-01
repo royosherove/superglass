@@ -56,6 +56,39 @@ describe('a name and the boxes that it avoids', () => {
     expect(names.size).toBe(2)
   })
 
+  it('takes no place clear of them from another name where the names go clear after: every name that is shown without them is shown with them', () => {
+    // At the edge of the frame: its one place lies over the place to the right of the honey.
+    const SALT = stall('salt', box(394, 2, 6, 14))
+    expect(boxesMeet(placeOf(SALT, 'left'), placeOf(HONEY, 'right'))).toBe(true)
+    const placesOf = (clearAfter: boolean) => {
+      const { names } = layOutNames([HONEY, SALT], among([HONEY, SALT], [], { clearAfter }))
+      return [names.get('honey')?.place, names.get('salt')?.place]
+    }
+    expect([placesOf(false), placesOf(true)]).toEqual([['right', undefined], ['under', 'left']])
+    // Alone it goes clear of them all the same.
+    expect(layOutNames([HONEY], among([HONEY], [], { clearAfter: true })).names.get('honey')?.place).toBe('right')
+  })
+
+  it('stays where its very edge alone is under one, and goes where a line of its letters is', () => {
+    const placeUnder = (rim: number) => layOutNames([HONEY], among([HONEY], [], { clearAfter: true, ...under(rim) })).names.get('honey')?.place
+    /** One that the place under the honey reaches into by so many pixels of its width. */
+    const under = (rim: number) => {
+      const { x, width } = placeOf(HONEY, 'under')
+      const plate = box(x + width - rim, 0, 30, 60)
+      return { before: [plate], avoided: [plate] }
+    }
+    expect([placeUnder(1), placeUnder(8)]).toEqual(['under', 'left'])
+  })
+
+  it('in 3D goes clear of them further out at its shape, with its hairline, where none of its places is', () => {
+    const body = ({ shape }: NameAsk) => ({ id: 'bread', box: shape, body: cornersOf(shape) })
+    // A flat loaf at the foot of the bar: every place right at it meets the bar.
+    const FLAT = stall('bread', box(170, 30, 60, 4))
+    const put = layOutNames([FLAT], among([FLAT], [], { shapes: [body(FLAT)] })).names.get('bread')!
+    expect([put.place, boxesMeet(put.box, BAR), (put.out ?? 0) > 0]).toEqual(['under', false, true])
+    expect(again([FLAT], among([FLAT], [], { shapes: [body(FLAT)] })).get('bread')).toEqual(put)
+  })
+
   it('stays where it stands under one while the view turns, and while its shape is pointed at', () => {
     const walls = wallsOn(BREAD, 'under', 'right', 'left')
     const stands = { ...BREAD, was: 'over' as const }

@@ -10,7 +10,7 @@ import type { ExportedFile, ExportRequestOptions } from './render'
 const SMALL_WORDS_SAID = /^The words of \d+ connectors? are too small to read in this picture \(about \d+ px high\)(?:: |, and from so low a view )/
 
 /** What the server says beside a picture whose connectors have words too small to read. The browser is a stand-in that hands back a picture of a size. */
-const page = vi.hoisted(() => ({ width: 1600, height: 1000, names: undefined as unknown, layers: undefined as unknown }))
+const page = vi.hoisted(() => ({ width: 1600, height: 1000, names: undefined as unknown, layers: undefined as unknown, pose: undefined as unknown }))
 
 vi.mock('playwright-core', () => {
   const picture = (): string => {
@@ -23,7 +23,7 @@ vi.mock('playwright-core', () => {
     head.set([8, 6, 0, 0, 0], 24)
     return head.toString('base64')
   }
-  const standIn = { on: () => undefined, goto: async () => undefined, waitForFunction: async () => undefined, evaluate: async () => ({ base64: picture(), filename: 'picture', names: page.names, layerNames: page.layers }) }
+  const standIn = { on: () => undefined, goto: async () => undefined, waitForFunction: async () => undefined, evaluate: async () => ({ base64: picture(), filename: 'picture', names: page.names, layerNames: page.layers, pose: page.pose }) }
   const context = { newPage: async () => standIn, close: async () => undefined }
   return { chromium: { launch: async () => ({ newContext: async () => context, close: async () => undefined }) } }
 })
@@ -45,7 +45,7 @@ async function exported(doc: ArchDocument, options: ExportRequestOptions): Promi
 const said = async (doc: ArchDocument, options: ExportRequestOptions = {}): Promise<string | undefined> => (await exported(doc, options)).said
 
 beforeEach(() => {
-  Object.assign(page, { width: 1600, height: 1000, names: undefined, layers: undefined })
+  Object.assign(page, { width: 1600, height: 1000, names: undefined, layers: undefined, pose: undefined })
 })
 
 describe('a picture whose connectors have words', () => {
@@ -163,7 +163,7 @@ function rows(row: number, deep: number): ArchDocument {
 describe('a picture whose shapes have names', () => {
   it('says the names that are too small to read in 3D, before the words of connectors, and nothing in the flat view', async () => {
     const doc = rows(9, 70)
-    expect(await said(doc)).toMatch(/^The names of 10 shapes are too small to read in this picture \(about 6 px high\): "Rye bread shelf 18", "Rye bread shelf 19", "Rye bread shelf 20" and 7 more\. A picture of 2700 x 1700 px makes 3 of them 11 px\. A shape stands before a part of .*, in a larger picture too\. The camera "clearest" shows them whole\.$/)
+    expect(await said(doc)).toMatch(/^The names of 10 shapes are too small to read in this picture \(about 5 px high\): "Rye bread shelf 18", "Rye bread shelf 19", "Rye bread shelf 20" and 7 more\. A picture of 2700 x 1700 px makes 3 of them 11 px\. A shape stands before a part of .*, in a larger picture too\. The camera "clearest" shows them whole\.$/)
     expect(await said(doc, { mode: '2d' })).toBeUndefined()
     doc.edges.e1 = createEdge({ id: 'e1', source: 's0', target: 's1', label: 'fills' })
     expect(await said(doc)).toMatch(/^The names of 10 shapes are too small .* So are the words of 1 connector\. A picture of 2700 x 1700 px makes 3 of them and the words readable\. A shape stands before a part of /)
@@ -343,5 +343,30 @@ describe('a 3D picture with titles of zones and names of layers that cannot be r
   it('says nothing of layers for a page that does not say how high their names are', async () => {
     Object.assign(page, { names, layers: 'low' })
     expect(await said(yard(), { mode: '3d' })).toMatch(/^The title of 1 zone cannot be read in this picture: "Yard"\./)
+  })
+})
+
+describe('a 3D picture of some shapes that hides the title of their zone', () => {
+  const SAID = 'The title of 1 zone is hidden in this picture by the shapes before it: "Yard". "options.labelMode": "billboard" shows it.'
+  /** A yard with a shelf in the corner that its title lies in, and where the page says that its camera stands. */
+  function yard(): ArchDocument {
+    page.pose = { position: [497, 618, 710], target: [0, 0, 0], projection: 'perspective', zoom: 1 }
+    return createFromOps('Shop', [
+      { op: 'addShape', id: 'yard', kind: 'zone', label: 'Yard', position: { x: 0, z: 0 }, size: { width: 640, depth: 360, height: 2 } },
+      { op: 'addShape', id: 'shelf', label: ' ', position: { x: -235, z: -90 }, size: { width: 120, depth: 80, height: 30 } },
+      { op: 'addShape', id: 'till', label: 'Till', position: { x: 180, z: 60 }, size: { width: 120, depth: 80, height: 30 } },
+    ]).doc
+  }
+
+  it('says so with the option that shows it, also for a tool that says the rest in its own words', async () => {
+    const all = await said(yard(), { mode: '3d', shapes: ['shelf', 'till'] })
+    expect(all).toBe(SAID)
+    expect(smallWordsAmong(`The picture is of the phase "Spring". ${all}`)).toBe(SAID)
+  })
+
+  it('says nothing where the page shows the title on a plate, where it faces the camera, in a flat picture and in one of the whole diagram', async () => {
+    for (const part of [{ mode: '3d', shapes: ['shelf'], labelMode: 'billboard' }, { mode: '2d', shapes: ['shelf'] }, { mode: '3d' }] satisfies ExportRequestOptions[]) expect(await said(yard(), part) ?? '', JSON.stringify(part)).not.toContain('title')
+    page.names = [{ id: 'yard', high: 11, onPlate: true }]
+    expect(await said(yard(), { mode: '3d', shapes: ['shelf', 'till'] })).toBeUndefined()
   })
 })

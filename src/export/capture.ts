@@ -1,6 +1,7 @@
 import { flushSync } from '@react-three/fiber'
 import { produce } from 'immer'
 import * as THREE from 'three'
+import { cornersOfBarWords, cornersOfBoard, nameBoards } from '../api/pictureNames'
 import { hideRun, restorePlayback, snapshotPlayback, useRun } from '../factory'
 import { FIT_MARGIN, WIDEST_LENS_ZOOM } from '../geometry/fitMargin'
 import { exactRoutes } from '../geometry/routing'
@@ -8,10 +9,11 @@ import { backgroundOf, hasOtherBackgrounds, onePage } from '../model/backgroundO
 import { isDark, isHexColor, parseHex, toHex } from '../model/colors'
 import { contentBounds, nodeBaseY, shapeBoxes } from '../model/geometry'
 import { layerElevation, visibleEdges, visibleNodes } from '../model/layers'
-import { nameAsDrawn } from '../model/linkedDiagram'
+import { documentAsDrawn, nameAsDrawn } from '../model/linkedDiagram'
 import { storeyPlaces } from '../model/storey'
 import type { ArchDocument, ID } from '../model/types'
 import { bridge } from '../scene/bridge'
+import { signSide } from '../scene/cornerMarks/zoneSignRules'
 import { useDiagramTransition } from '../scene/diagramTransition'
 import { drawsStageAt } from '../scene/edges/pictureLine'
 import { namesStandAside } from '../scene/edges/routeToShape'
@@ -20,6 +22,7 @@ import { resetLiveChanges } from '../scene/liveChanges'
 import { layNamesAsForEverything, nameOnPlate, namesBegin } from '../scene/names'
 import { picturesLeftBare } from '../scene/noteDoc/picturesLeftBare'
 import { nameOnStage } from '../scene/nodes/labelLayout'
+import { isLowView, lowView, viewOf } from '../scene/nodes/labelView'
 import { wordsComingSince } from '../scene/nodes/wordsComing'
 import { boxCorners, loopsBox, namesOfRows } from '../scene/stage/bounds'
 import { groundPictureOnItsWay, hideGroundPicture } from '../scene/stage/sheets/groundPictureShown'
@@ -413,11 +416,17 @@ export function captionBand(caption: { text: string; size?: 'normal' | 'large' }
   return Math.max(0, Math.min(0.5, pixels / frame.height))
 }
 
+/** The same diagram with the absent layers switched off: whoever reads it then goes by what is visible. */
+function withLayersOff(doc: ArchDocument, absent: ReadonlySet<ID>): ArchDocument {
+  if (absent.size === 0 || !doc.layers.some((layer) => layer.visible && !absent.has(layer.id))) return doc
+  return { ...doc, layers: doc.layers.map((layer) => (absent.has(layer.id) ? { ...layer, visible: false } : layer)) }
+}
+
 /**
  * The points a fitted frame must contain: the corners of every shape on visible layers, each shape by its own
  * (one box around them all has corners where no shape stands, and seen at a slant a picture would keep room for
  * them and stand off its middle), the names that lie under their shapes (outside the footprint, so the shapes'
- * own bounds do not hold them), the bends of every visible connector (a route can swing wide of the shapes it
+ * own bounds do not hold them), the words beside the bars of a Sankey, the bends of every visible connector (a route can swing wide of the shapes it
  * joins), the corners of the box of the drawn loops (a loop can reach past its shapes: the one box that the fit
  * of the view counts) and, where sheets are drawn, their corners.
  *
@@ -432,11 +441,7 @@ export function framedPoints(
   absent: ReadonlySet<ID> = new Set(),
   shown: ReadonlySet<ID> | null = null,
 ): THREE.Vector3[] {
-  // The same diagram with the absent layers switched off: everything below then goes by what is visible.
-  const drawn: ArchDocument =
-    absent.size > 0 && doc.layers.some((layer) => layer.visible && !absent.has(layer.id))
-      ? { ...doc, layers: doc.layers.map((layer) => (absent.has(layer.id) ? { ...layer, visible: false } : layer)) }
-      : doc
+  const drawn = withLayersOff(doc, absent)
   const points: THREE.Vector3[] = []
   // The bounds reach to the top of whatever stands tallest: for artwork that is its relief (`nodeStandingHeight`),
   // well above the base its `size.height` describes.
@@ -463,6 +468,7 @@ export function framedPoints(
     const label = nameAsDrawn(node, names)
     for (const corner of nameOnStage(label === node.label ? node : { ...node, label })?.corners ?? []) points.push(new THREE.Vector3(corner.x, y, corner.z))
   }
+  for (const { x, y, z } of cornersOfBarWords(drawn, only)) points.push(new THREE.Vector3(x, y, z))
   try {
     // Routes are worked out for the document itself (and remembered for it); only which ones count changes.
     const routes = exactRoutes(doc)
@@ -597,7 +603,8 @@ export function sizeAlone(only: readonly ID[], scale: number, maxSide?: number):
  * name of a layer hangs where its camera sees it, so the names are counted for that camera, as large as a stage
  * of that size draws them, beside `shown`: what the stage showed when the capture began (`stagePoints()`). Null
  * when a part of that is level with or behind the camera, or when there is nothing to fit. `whole`: `shown` is
- * the whole diagram while "show only" is on, and the names are counted as for it.
+ * the whole diagram while "show only" is on, and the names are counted as for it. A name of a shape that stands up
+ * faces this camera too, and is counted the same way.
  *
  * A still backs off for the names as far as they need, so that every name is whole in it. It does not ask the
  * bound of the stage's fit (`NAMES_BACK_OFF` of scene/stage/sheets/namePlate.ts): a stage can be panned to a
@@ -607,7 +614,7 @@ export function sizeAlone(only: readonly ID[], scale: number, maxSide?: number):
  * pixels wide needs to have them read: how large that is, and how far the picture backs off for them, go by each other.
  */
 export function stillFit(camera: THREE.Camera, stage: PixelSize, band = 0, shown: readonly THREE.Vector3[] = stagePoints(), whole = false, width = stage.width): { zoom: number; x: number; y: number } | null {
-  const points = [...shown, ...namesOfStill(camera, stage, whole)]
+  const points = [...shown, ...standingNames(camera, whole), ...namesOfStill(camera, stage, whole)]
   const rows = whole || useUI.getState().shownNodeIds === null ? rowsNamed() : null
   let fit: ReturnType<typeof fitFrame> = null
   for (let round = 0; round < (rows ? NAME_ROUNDS : 1); round++) {
@@ -662,6 +669,18 @@ function namesOfStill(camera: THREE.Camera, stage: PixelSize, whole: boolean): T
   const { viewMode, shownNodeIds } = useUI.getState()
   if (!nameTabsOnStage() || viewMode !== '3d' || (shownNodeIds !== null && !whole)) return []
   return namePoints(doc, new Set(unrevealedLayerIds()), { camera, stage })
+}
+
+/** The corners of the names of shapes that stand up and face the camera of the still: every name where it looks from low, else those that the drawing turns to it. */
+function standingNames(camera: THREE.Camera, whole: boolean): THREE.Vector3[] {
+  const { viewMode, shownNodeIds } = useUI.getState()
+  if (viewMode !== '3d') return []
+  const drawn = documentAsDrawn(withLayersOff(useDoc.getState().doc, new Set(unrevealedLayerIds())), useWorkspaceNames.getState().names)
+  const low = isLowView(viewOf(camera)?.elevation ?? 90, lowView())
+  const boards = nameBoards(drawn, low, signSide)
+  const only = whole || shownNodeIds === null ? null : new Set(shownNodeIds)
+  const axes = { right: new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion), up: new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion) }
+  return boards.filter(({ id }) => !only || only.has(id)).flatMap((board) => cornersOfBoard(board, axes).map(({ x, y, z }) => new THREE.Vector3(x, y, z)))
 }
 
 const UPRIGHT = new THREE.Vector3(0, 1, 0)

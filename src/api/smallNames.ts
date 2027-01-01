@@ -1,9 +1,10 @@
+import { visibleNodes } from '../model/layers'
 import type { ArchDocument, CameraPose, ID } from '../model/types'
 import { CLEAREST, said as nameSaid } from './clearestView'
 import type { ClearestView } from './clearestView'
 import { timesOfStage } from './fittedScale'
 import type { FittedPicture } from './fittedScale'
-import { NAME_FLOOR, READ_FROM, tooSmall } from './pictureNames'
+import { NAME_FLOOR, PICTURE_MOST, PICTURE_SIZE, READ_FROM, smallNamesIn, tooSmall } from './pictureNames'
 import type { SmallName } from './pictureNames'
 
 /** THE NAMES OF SHAPES THAT A PICTURE DRAWS TOO SMALL TO READ, said with the picture and in the notes of the check. */
@@ -28,8 +29,19 @@ export interface WordsPictured {
   titled?: { too: string; besides: readonly string[] }
 }
 
+/** The options that take a picture in parts, where whoever hands the sentence on names no others. */
+export const SHAPES_OR_LAYER = '"shapes" or "layer"'
+/** The same for a picture that shows one layer alone: that layer is no smaller part of it. */
+export const SHAPES_IN_TURN = '"shapes", some at a time'
+
+/** The options that take a picture of this drawing in parts. A layer with nothing on it takes room in a 3D picture, and none in a flat one. */
+function partsIn(view: ArchDocument, flat: boolean): string {
+  const layers = flat ? new Set(visibleNodes(view).map(({ layerId }) => layerId)).size : view.layers.filter(({ visible }) => visible).length
+  return layers > 1 ? SHAPES_OR_LAYER : SHAPES_IN_TURN
+}
+
 /** The options that take a picture in parts, in the words of whoever hands the sentence on. */
-export const inParts = ({ parts }: Pick<NamesPictured, 'parts'>): string => `(${parts ?? '"shapes" or "layer"'})`
+export const inParts = ({ parts = SHAPES_OR_LAYER }: Pick<NamesPictured, 'parts'>): string => `(${parts})`
 
 type Sized = Pick<NamesPictured, 'width' | 'height' | 'most' | 'parts'>
 
@@ -83,6 +95,29 @@ function oneStep(grow: number, picture: NamesPictured, what = 'them'): { and?: s
   if (both !== undefined) return { and, step: `a picture of ${largerSize(both, picture)} makes ${what.endsWith('of them') ? inARow([what, ...(words.titled?.besides ?? ['the words'])]) : words.titled ? 'them all' : 'both'} readable.`, rest: '' }
   if (words.titled || largerSize(grow, picture) === null) return { and, step: inPartsTaken(picture), rest: '' }
   return { step: largerOrInParts(grow, picture, what), rest: ` ${words.said()}` }
+}
+
+/** The sizes that a picture may be asked with are tried in steps of so many pixels. */
+const SIZE_STEP = 100
+
+/**
+ * The step for the names on shapes, `count` of them, that a flat picture of the whole diagram at the usual size draws too
+ * small, in the words that stand under a picture. They are looked for anew in larger pictures, half of the sizes left out
+ * with each, until the least is found that has none of them. `room`: each of them is known to find room beside its shape.
+ * One that finds none keeps the height that it has on its shape, in a larger picture too: then the picture is taken in parts.
+ */
+export function smallNamesStep(view: ArchDocument, count: number, room: boolean): string {
+  const picture = { ...PICTURE_SIZE, most: PICTURE_MOST, parts: partsIn(view, true) }
+  const grown = (steps: number): number => 1 + (steps * SIZE_STEP) / PICTURE_SIZE.width
+  const clear = (steps: number): boolean => smallNamesIn(view, { width: PICTURE_SIZE.width * grown(steps), height: PICTURE_SIZE.height * grown(steps) }).length === 0
+  let [small, large] = [0, Math.floor((PICTURE_MOST - PICTURE_SIZE.width) / SIZE_STEP)]
+  if (!room || !clear(large)) return sentence(inPartsTaken(picture))
+  while (large - small > 1) {
+    const middle = Math.floor((small + large) / 2)
+    if (clear(middle)) large = middle
+    else small = middle
+  }
+  return sentence(largerOrInParts(grown(large), picture, count === 1 ? 'it' : 'them'))
 }
 
 /** The small names of a picture as they were looked at on its stage, and the camera that looked. */
@@ -227,7 +262,8 @@ function cutCured(view: ArchDocument, cut: readonly SmallName[], { clearest }: N
  * larger picture too. The words of `picture` are told with them, or behind them. Null where there is none, and where it is not known how large the picture draws them. `of`: a
  * name as the sentence has it.
  */
-export function smallNamesSaid(view: ArchDocument, taken: NamesTaken, picture: NamesPictured, where = 'in this picture', of: (name: SmallName) => string = ({ node }) => nameSaid(node.label, node.id)): { message: string; names: SmallName[] } | null {
+export function smallNamesSaid(view: ArchDocument, taken: NamesTaken, { parts = partsIn(view, false), ...sized }: NamesPictured, where = 'in this picture', of: (name: SmallName) => string = ({ node }) => nameSaid(node.label, node.id)): { message: string; names: SmallName[] } | null {
+  const picture = { parts, ...sized }
   const times = taken.small.length > 0 && taken.pose ? timesOfStage(view, picture, taken.pose) : null
   if (times === null) return null
   const small = tooSmall(taken.small, times)
@@ -245,7 +281,7 @@ export function smallNamesSaid(view: ArchDocument, taken: NamesTaken, picture: N
     ...(step ? [sentence(step)] : []),
     ...(cut.length > 0 ? [`A shape stands before a part of ${whole.length > 0 ? listed(cut) : cut.length === 1 ? 'it' : 'each'}, in a larger picture too. ${cutCured(view, cut, taken, picture)}`] : []),
   ]
-  return { message: `${count(small)} too small to read ${where} (about ${Math.max(1, Math.round(least(small)))} px high): ${listed(small)}. ${cures.join(' ')}${rest}`, names: [...new Set([...small, ...cut])] }
+  return { message: `${count(small)} too small to read ${where} (about ${Math.max(1, Math.floor(least(small)))} px high): ${listed(small)}. ${cures.join(' ')}${rest}`, names: [...new Set([...small, ...cut])] }
 }
 
 const sentence = (words: string): string => `${words[0].toUpperCase()}${words.slice(1)}`

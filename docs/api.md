@@ -396,7 +396,8 @@ A shape whose name has each word of the search whole comes before shapes that ha
 another word (`payments` lists `abstract-payments-billing`, then `aws-payment-cryptography`). Where it takes the first
 place, an older shape whose everyday words or label say them goes before it (`jobs` lists `work-queue`, then
 `abstract-jobs-and-workflows`). An AWS concept named so comes before those that only have the letters (`route` lists
-`aws-route-53` before `openrouter`).
+`aws-route-53` before `openrouter`). What people call a shape for short counts as its
+name, and typed whole it leads: `hub` is `github`, `lab` is `gitlab`.
 Of the concepts of the catalogue that match equally well, one that names a product (`openclaw`, `datadog`,
 `cloudflare-workers`) comes after the general shapes, unless a word of the search is the product's own (`openclaw`,
 `workers`). A product whose whole label of several words is the search comes before a product that has one of those
@@ -929,7 +930,7 @@ whoever needs the findings alone.
 | `empty-zone` | a zone with no shape inside it |
 | `tight-label` | a label the app cannot fit on its shape: it wraps a name at the shape's room and shrinks its letters down to 60 per cent, and the label is still taller than the room, or a word is wider than the shape. The sentence says how much (`… it is 9 lines, 19 px taller than the shape's room`). A label the app fits is not reported |
 | `name-covered` | the name written under a shape is covered in the flat view by another shape of its layer: a quarter or more of the letters of one of its lines. `shapes` holds the shape of the name, then the one that covers it. The sentence ends in an operation that moves one of the two to a free place in its zone, such as `{ "op": "updateShape", "shape": "n4", "position": { "x": 440, "z": 140 } }`. The first ten names of a diagram get such a place, each tried with those before it. Where none is free near by, or the layers lie apart in the flat view, the sentence says to move one of the two or to use `layout`. Not reported: two shapes that overlap (`overlap` says so), and a shape that is seen through, a text or a zone over a name |
-| `loop` | a connector loops over itself: it doubles back on itself, crosses itself (two of its legs cut each other, or one ends on or runs along another), or goes round its own end (a side of it is held, or its bend points lead it past one of its own two shapes on both sides, and the line runs round that shape where the app's own way would be shorter: usual after an operation moved a shape). The sentence ends in the operation that straightens it, such as `{ "op": "updateConnector", "diagram": "g2", "connector": "e3", "fromSide": "auto", "toSide": "auto" }`. It was tried on the whole drawing, with those named before it: the loop goes and nothing else comes. Where something else would come, the sentence says so and what else to do; in a very large drawing it names the fields to try. A way round that a person laid out corner by corner with bend points, and two connectors that cross each other, are not reported |
+| `loop` | a connector loops over itself: it doubles back on itself, crosses itself (two of its legs cut each other, or one ends on or runs along another), or goes round its own end (a side of it is held, or its bend points lead it past one of its own two shapes on both sides, and the line runs round that shape where the app's own way would be shorter: usual after an operation moved a shape). The sentence ends in the operation that straightens it, such as `{ "op": "updateConnector", "diagram": "g2", "connector": "e3", "fromSide": "auto", "toSide": "auto" }`. It was tried on the whole drawing, with those named before it: the loop goes and nothing else comes. Where something else would come, the sentence says so and what else to do; in a very large drawing it names the fields to try, and where the diagrams before it took the tries of this check it says to check its diagram alone. A way round that a person laid out corner by corner with bend points, and two connectors that cross each other, are not reported |
 | `crowded-loop` | a loop has no room: a loop is the thing that runs from one shape out to another and back, and this one lies over another loop at a shape that the two share, or cannot be seen because its two shapes lie on each other. The sentence names the loops and the shape to move, and the finding carries `loops`, the ids of the loops it names |
 | `sankey-crowded` | a column of a Sankey holds more bars than its frame has room to name: the sentence says the column, how many bars it holds and how many names have room, and how many bands are thinner than 1 and drawn as a line |
 | `empty-layer` | the layer that a diagram started with (`Layer 1`) is shown and holds nothing, while something is drawn in the diagram: it stands as a blank sheet in 3D. The sentence ends in the operation that removes it, such as `{ "op": "removeLayer", "diagram": "g1", "layer": "l3" }`, and the finding carries `layers`, the id of that layer. Not reported: a hidden layer, a diagram with nothing drawn in it yet, a layer that a later phase fills |
@@ -1025,8 +1026,10 @@ artwork's own face, a caption under a shape and a zone's title. **What a picture
 of a wide diagram a name that would be under 11 px is drawn again at 11 px, and where that does not fit on its
 shape it stands beside the shape, wider than it. So each diagram's line of `Checked …` says how many names a
 picture of the whole of it, at the usual 1600 x 1000, draws so (the row's `smallNames`), and how many of them find no
-room beside their shapes and stay small (`smallNamesLeft`, left out where every one has room):
-`- g1 "Inside Platform" (inside "Platform"): 43 shapes, 0 connectors: nothing to fix. In a picture of the whole diagram at least 42 names are under 11 px: they are drawn again beside their shapes, wider than them. Take the picture in parts or shorten the names.`
+room beside their shapes and stay small (`smallNamesLeft`, left out where every one has room). Last it says what makes them
+large enough (`smallNamesStep`): the least larger picture that has none of them, or parts where there is none or some of
+them find no room:
+`- g1 "Inside Platform" (inside "Platform"): 43 shapes, 0 connectors: nothing to fix. In a picture of 1600 x 1000 px at least 42 names are under 11 px: they are drawn again beside their shapes, wider than them. A picture of 1900 x 1200 px makes them 11 px.`
 ("At least": the picture's scale is reckoned as a bound, from its size and the export's margin.) Under a flat picture
 itself a sentence counts the names that stay small there, as the page drew them
 ([exports](#exports)). The MCP tool `screenshot_diagram` says under a 3D picture whose names face the camera that they stand on plates above their
@@ -1708,10 +1711,12 @@ A zone holds the shapes whose centre is
 inside its outline; that is the whole rule, the same one the app uses when a zone is dragged, and what `layout`
 goes by when it keeps a zone and its shapes together. `updateShape` takes `in` too (`null` moves the shape out).
 A zone that is moved out takes what stands in it along.
-A zone that grows takes in what stands where it grows to. A shape that no operation put there is named in one
+A zone that grows for an `in` takes in what stands where it grows to. A shape that no operation put there is named in one
 warning at the end of the batch, with the operation that takes it out. So is a shape of no zone that `layout`
-leaves inside one, such as a locked shape. A `layout` in the same batch sets such a shape out beside the zone. One
-in a later batch takes it as a shape of the zone: take it out first.
+leaves inside one, such as a locked shape. A zone that you make larger with `size` also takes in what it then covers, and
+no warning names those shapes.
+A `layout` of the whole diagram or of a layer in the same batch sets a shape that is named so out beside the zone. One with
+`shapes` leaves it there, and one in a later batch takes it as a shape of the zone: take it out first.
 The shape is placed in the zone as the first [phase](phases.md) draws it. Where a later phase draws the zone
 elsewhere or in another size and the shape then lies outside it, a warning says from which phase on: the
 [outline](#the-outline) says where the zone stands from that phase on. For a shape that comes in with that
@@ -3107,7 +3112,7 @@ of the drawing, for shapes that no connector orders. Another name is refused.
   kept, if it leaves no more to fix. No shape leaves its layer, its step of the flow or its zone, and the same
   drawing always gets the same arrangement. The tries end at a fixed amount of work: a large drawing gains less,
   and one of more than 400 connectors keeps its first order. So does one whose names have more than about 200,000
-  letters together, and its connectors keep the sides that were chosen for them. In a drawing of more than 60 connectors the orders are
+  letters together, and from about 400,000 letters on its connectors keep the sides that were chosen for them. In a drawing of more than 60 connectors the orders are
   compared by straight lines from shape to shape, which leaves work for many more tries. Laid out again, such a drawing stays as it stands but
   for a few, where the second layout may take another order.
 - Parts that are not connected to each other are set out separately; loose shapes go in rows.
@@ -3134,14 +3139,18 @@ of the drawing, for shapes that no connector orders. Another name is refused.
   clear of every shape on the layers that stay, so nothing lands on anything in the 2D view.
 - With `shapes` (a list of ids or labels, two or more) only those shapes are arranged, among themselves, by the
   connectors between them. They are set down near the middle of where they stood, clear of every
-  shape that stays and in the zone they stood in; a name written under a shape is part of that shape. The places on
+  shape that stays and in the zone they stood in; a name written under a shape is part of that shape. A shape that stood
+  whole in its zone stays whole in it, and none is set down across the edge of another zone. One that lay across an edge
+  before may lie across it again. The places on
   every side are weighed: how far the shapes go, how often connectors then cross, and the gap to the shapes that stay.
   That gap is 60 units, or `spacing.node`, and less where that keeps them nearer, but at least 24.
   Where no place leaves 24 units, a warning names the two shapes that stand closest and how far apart they are. Where the
   connectors of the diagram cross more often than before, `say` gives both numbers: "Arranged 6 shapes: 26 crossings now, 19 before."
   The warning that counts what is left does the same for the connectors that the layout did not turn: "2 are of connectors that this layout left as they were (1 before)."
-  A zone in the list is left out. Nothing else moves. Where there is no room nothing
-  moves and a warning says why. Where finding room would take too long, nothing moves either and a warning says
+  A zone in the list is left out. Nothing else moves, and no zone is made larger. Where there is no room nothing
+  moves and a warning says why. Where one zone holds the shapes, and can be made large enough inside the zone round it, it gives that size:
+  "Make their zone 800 wide and 300 deep first". Send that `size` with `updateShape`, then the same layout. Where the zone grew over other shapes in
+  the same batch, the warning says to take those out first. Where finding room would take too long, nothing moves either and a warning says
   so; that layout runs no check, so its answer has no `findings`: run the check to see what is left. `shapes`
   cannot be given with `layer`, and needs no `force`.
 - One batch can only do so much arranging. A layout past that refuses the whole batch ("this batch asks for more
@@ -5015,6 +5024,9 @@ The titles of zones and the names of layers that are under 8 px high or left out
 `The names of 4 shapes are too small to read in this picture (about 5 px high): "Stock", "Till", "Oven" and 1 more. The title of 1 zone ("Yard") and the names of 2 layers ("Cellar", "Upstairs") cannot be read either. A picture of
 3600 x 2300 px makes them all readable.` Alone they have a sentence of their own: `The title of 1 zone cannot be read in this picture: "Yard". A picture of 2400 x 1500 px makes it 11 px.` A name that is left out is asked of a picture
 in parts. Where the names of shapes are counted without being named, the titles of zones are in that count.
+A 3D picture that closes in on some shapes (`shapes`) says where one of them, or another shape, stands before the title of their zone:
+`The title of 1 zone is hidden in this picture by the shapes before it: "Payments team". "options.labelMode": "billboard" shows it.`
+The title lies as the drawing has it; the option is named only where the title is reckoned to be whole with it.
 
 **Video** (`mp4`, `webm`, `gif`): `width`, `height` (default 1920 × 1080), `fps`, `duration` (seconds),
 `quality` (`medium`, `high`, `very-high`), `motion` (what moves: see `VideoMotion` in `src/export/video.ts`).

@@ -33,7 +33,7 @@ import { nowOn } from './voice/words'
 import { lostWaysToast, noMatch, wrappedToast } from './wrap/words'
 
 /** The folders whose sentences a person reads in the app; the words of src/api, which an agent reads too, are said by `quoted` of src/api/labelSaid.ts. */
-const FOLDERS = ['src/ui', 'src/commands', 'src/model', 'src/factory', 'src/tutorials', 'src/embed', 'src/scene', 'src/drop', 'src/startEnd']
+const FOLDERS = ['src/ui', 'src/commands', 'src/model', 'src/factory', 'src/tutorials', 'src/embed', 'src/scene', 'src/drop', 'src/startEnd', 'src/visited', 'src/find', 'src/export']
 /** What a source sets between two curly marks, up to the mark that closes them or the end of the line; and each value in it. A brace of a pattern, which has its backslash, holds none. */
 const BETWEEN_MARKS = /“([^”\n]*)/g
 const SET_BY_HAND = /(?<!\\p?)\$?\{([^{}]*)\}/g
@@ -48,6 +48,7 @@ const LEFT: Record<string, string> = {
   'src/ui/agentSign/words.ts: name': 'a diagram’s name as `nameShown` made it ready',
   'src/ui/find/ItemRow.tsx: says.explained.said': 'the words of an explanation that were found, cut to their room: no name',
   'src/ui/find/ItemRow.tsx: says.explained.runs': 'where the found letters stand in those words',
+  'src/find/words.ts: explained.said': 'the words of an explanation that were found, cut to their room: no name',
   'src/embed/block/blockText.ts: name': 'the name as `nameSaid` of that file made it ready: the script of a block carries no more than it needs',
   'src/commands/defs/slowTurnWords.ts: setsOne': 'the title of a command',
   'src/drop/modelWords.ts: file': 'a name that a model asks for, of printed ASCII letters alone: src/solid/model/answerHeld.ts lets no other through',

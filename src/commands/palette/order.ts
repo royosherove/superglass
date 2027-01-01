@@ -3,10 +3,11 @@ import { asTyped, BY_A_BEGINNING, nameRung } from '../../find/find'
 import type { Rung } from '../../find/find'
 import { conceptById, KINDS } from '../../model/defaults'
 import { aWholeLabelLeads, PRODUCT_SHAPES } from '../../model/productShapes'
+import { isPluralOfAName, shortNamesOf } from '../../model/shapeNameWords'
 import type { ShapeKind } from '../../model/types'
 import { leanInUse } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
-import { everydayWords, isPluralOfAName } from '../../ui/rail/library'
+import { everydayWords } from '../../ui/rail/library'
 import { isSetCommand } from '../defs/themes'
 import { fold, matchQuery, matchWord, SCORE_EXACT, typedAsOneAt, typedWords } from '../fuzzy'
 import type { QueryMatch, SearchField, WordFound } from '../fuzzy'
@@ -132,7 +133,8 @@ interface FoundBy {
 /**
  * What a command is found by. Three tables of other names, each with its own reason, and this one reader: the
  * names its definition gives it (`meta.names`), the titles it had before it was renamed (../oldTitles.ts) and,
- * where the list reads what is meant, the words of ./alsoSaid.ts. The everyday words of a shape (“backlog” for a
+ * where the list reads what is meant, the words of ./alsoSaid.ts. What people call the shape that it arms for short
+ * is a name of it too (`namesForShort`). The everyday words of a shape (“backlog” for a
  * work queue) are the rail's own table: asked by the concept the row arms, so no word is written a second time
  * and no keyword string grows. Where the list does not read what is meant they are asked apart (`foundByPageWords`).
  */
@@ -144,7 +146,7 @@ function foundBy(command: Command, is: RowIs, withAlsoSaid: boolean): FoundBy {
   const whileTicked = command.checked?.() === true ? (ASKED_WHILE_TICKED[command.id] ?? []) : []
   const asked = withAlsoSaid ? [...(ALSO_ASKED[command.id] ?? []), ...whileTicked].filter((wording) => meant || ASKED_IN_BASIC_TOO.includes(wording)) : []
   const debuggers = meant && withAlsoSaid ? A_DEBUGGERS_WORDS.flatMap((row) => (row.means.includes(command.id) ? row.said : [])) : []
-  const names = [...(commandMeta(command.id)?.names ?? []), ...alsoSaid]
+  const names = [...(commandMeta(command.id)?.names ?? []), ...namesForShort(is), ...alsoSaid]
   const own: SearchField[] = []
   own[TITLE] = { text: command.title, weight: AS_THE_TITLE }
   own[HINT] = { text: commandHint(command.id) ?? '', weight: HINT_WEIGHT, wordStartsOnly: true }
@@ -157,6 +159,12 @@ function foundBy(command: Command, is: RowIs, withAlsoSaid: boolean): FoundBy {
   const everyday = meant ? everydayField(is) : undefined
   const by = { own, names, alsoSaid: alsoSaid.length, asked, debuggers }
   return everyday ? { ...by, everyday } : by
+}
+
+/** What people call the shape that a row arms for short (`shortNamesOf`): “hub” is GitHub. */
+function namesForShort({ concept }: RowIs): string[] {
+  const spec = concept === undefined ? undefined : conceptById(concept)
+  return spec ? shortNamesOf(spec) : []
 }
 
 /** The everyday words of the shape that a row arms, as a field: undefined where it has none. A word found by its start counts, as in the keywords. */

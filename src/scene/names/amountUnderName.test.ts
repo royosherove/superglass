@@ -67,11 +67,16 @@ describe('an amount under a name', () => {
     expect(kept.map((more) => amountsOf(name, stageOf(more)))).toEqual(kept.map(() => []))
   })
 
-  it('takes the room clear of the boxes that a name avoids, and lies under one where there is no other', () => {
+  it('takes the room clear of the boxes that a name avoids: beside the name where the block of both would lie under one, and none at all before the name goes under it', () => {
     const bar = at(100, 120, { width: 40, height: 8 })
-    const lies = (before: Box[]) => amountsWithRoom([{ id: 'bar', ...WITH_AMOUNT, stood: null }], new Map([['bar', stands('bar', at(100, 100), 'right')]]), stageOf({ before, avoided: [bar] }), AT_REST).get('bar')?.lies
+    const lies = (before: Box[], inRow?: number) => amountsWithRoom([{ id: 'bar', ...WITH_AMOUNT, inRow, stood: null }], new Map([['bar', stands('bar', at(100, 100), 'right')]]), stageOf({ before, avoided: [bar] }), AT_REST).get('bar')?.lies
     // Its first way is about the middle of the name.
-    expect([lies([]), lies([bar]), lies([bar, at(100, 88, { width: 40, height: 8 })])]).toEqual(['about', 'up', 'down'])
+    const over = at(100, 88, { width: 40, height: 8 })
+    expect([lies([]), lies([bar]), lies([bar, over], 70), lies([bar, over])]).toEqual(['about', 'up', 'in row', undefined])
+    // A name that stands under one itself has its amount in its own line, and else none.
+    const on = { ...bar, y: 110 }
+    const ways = (inRow?: number) => amountsWithRoom([{ id: 'bar', ...WITH_AMOUNT, inRow, stood: null }], new Map([['bar', stands('bar', at(100, 100), 'right')]]), stageOf({ before: [on], avoided: [on] }), AT_REST).get('bar')?.lies
+    expect([ways(70), ways()]).toEqual(['in row', undefined])
   })
 
   it('stays off the body of another shape, by its outline and not by the box round it', () => {
@@ -92,6 +97,21 @@ describe('an amount under a name', () => {
     const turns = { moving: true, refresh: false }
     const name = [stands('bar', at(100, 100))]
     expect([amountsOf(name, near), amountsOf(name, near, { stood: 'down', camera: turns }), amountsOf(name, on, { stood: 'down', camera: turns }), amountsOf(name, stageOf(), { camera: turns }), amountsOf(name, stageOf(), { camera: { moving: true, refresh: true } })]).toEqual([[], ['bar'], [], [], ['bar']])
+  })
+
+  it('lies another way in the same drawing where the way it lay is taken as the camera moves', () => {
+    const turns = { moving: true, refresh: false }
+    const lies = (before: Box[], place: NamePlace = 'right', stood: AmountLies = 'down') => amountsWithRoom([{ id: 'bar', ...WITH_AMOUNT, inRow: 70, stood }], new Map([['bar', stands('bar', at(100, 100), place)]]), stageOf({ before }), turns).get('bar')?.lies
+    const [over, below, beside] = [at(100, 88, { width: 40, height: 8 }), at(100, 120, { width: 40, height: 8 }), at(150, 100)]
+    expect([lies([]), lies([below]), lies([over, below]), lies([over, below, beside])]).toEqual(['down', 'up', 'in row', undefined])
+    // The name has gone over its shape since: there it grows away from the shape.
+    expect(lies([], 'over')).toBe('up')
+  })
+
+  it('does not come a moment after it went while the camera moves, and comes as the view rests', () => {
+    const comes = (left: boolean, camera: { moving: boolean; refresh: boolean }) => amountsWithRoom([{ id: 'bar', ...WITH_AMOUNT, stood: null, left }], new Map([['bar', stands('bar', at(100, 100))]]), stageOf(), camera).has('bar')
+    const fresh = { moving: true, refresh: true }
+    expect([comes(true, fresh), comes(false, fresh), comes(true, AT_REST)]).toEqual([false, true, true])
   })
 
   it('is not under a name that has a line hung under it, nor under one that no place was free for', () => {

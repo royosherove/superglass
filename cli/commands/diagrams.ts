@@ -8,6 +8,7 @@ import { applyOps, createFromOps, describeCheck, describeDocument, describeFindi
 import type { CheckReport, DocumentSummary, FactoryProblemInfo, OpResult } from '../../src/api'
 import { explainsOffer, notReadAsFactory } from '../../src/factory/whileQuiet'
 import { idToCopy, isPlainId, LONGEST_FOUND_ID, show, showBare, showId } from '../../src/api/fields'
+import { saidTo } from '../../src/api/checkShared'
 import { copiesBehindSaid, readCopies } from '../../src/api/copiesCheck'
 import type { CopiesBehind } from '../../src/api/copiesCheck'
 import { withEqualJoined } from '../../src/api/equalWarnings'
@@ -809,7 +810,7 @@ function checkSaid({ findings, checked, notChecked, layersOver }: CheckReport, f
   const all = checked.length + notChecked.length
   const levels = notChecked.length === 0 ? plural(all, 'diagram') : `${checked.length} of ${plural(all, 'diagram')}`
   if (findings.length === 0) return `${fixed === '' ? 'nothing to fix' : `${fixed}, nothing left`} (${levels})`
-  const listed = describeFindings(findings, undefined, undefined, layersOver).trimEnd().split('\n').slice(1)
+  const listed = saidTo('command', describeFindings(findings, undefined, undefined, layersOver)).trimEnd().split('\n').slice(1)
   return [`${fixed === '' ? '' : `${fixed}, `}${plural(findings.length, 'thing')} to look at (${levels})`, ...listed, ...(more === undefined ? [] : [more])].join('\n')
 }
 
@@ -959,7 +960,7 @@ Examples
     const answer = { ...identity(handle), ...report, ...(run && fixAnswer(run, fixing)), ...kept }
     const ending = { warnings: run?.warnings, kept, exit: report.findings.length > 0 ? EXIT.refused : EXIT.ok }
     if (run && run.before > 0 && fixing === 'dry-run') return { json: answer, text: triedSaid(run), ...ending }
-    const said = `${run && run.before > 0 ? `${fixSaid(run, typed.undo)}\n\n` : ''}${describeCheck(report).trimEnd()}`
+    const said = `${run && run.before > 0 ? `${fixSaid(run, typed.undo)}\n\n` : ''}${saidTo('command', describeCheck(report).trimEnd())}`
     const line = fixLine(again.place, report, report.findings.length, typedAgain({ positionals: [written], inside: one === undefined ? undefined : report.checked[0].diagram }))
     const last = line === undefined ? '' : `\n\n${line}`
     // The factory's list is of the whole drawing: with one diagram asked for it is left out, and a line says where it is.

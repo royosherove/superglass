@@ -156,7 +156,7 @@ describe('Arrange the shapes and Arrange this layer with a later phase in hand',
       expect(zoneIn(doc(), phase, SACK), phase).toBeNull()
       if (steps() > 0) continue
       expect(doc(), phase).toBe(was)
-      expect(toasts(), phase).toEqual([noRoom(ids.length, true)])
+      expect(toasts(), phase).toEqual([noRoom({ shapes: ids.length, apart: true }, command.endsWith('down') ? 'down' : 'right')])
     }
   })
 

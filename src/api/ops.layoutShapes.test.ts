@@ -3,6 +3,7 @@ import { createDocument, createEdge, createNode } from '../model/defaults'
 import { zoneOfNode } from '../model/factory'
 import type { ArchDocument, ID } from '../model/types'
 import { layeredSystem } from '../samples/layeredSystem'
+import { checkDocument } from './check'
 import { countCrossings } from './connectorCrossings'
 import { closeBy, crossingsNow, noRoom, ROOM_WORK_AT_MOST, tooLong } from './layoutShapes'
 import { applyOps, BATCH_LAYOUT_WORK_AT_MOST, TOO_MUCH_ARRANGING } from './ops'
@@ -26,6 +27,13 @@ const refusal = (doc: ArchDocument, fields: Record<string, unknown>): string => 
     return (error as Error).message
   }
   return 'not refused'
+}
+
+/** The yard with its zone too far from the shapes a and b for one block of them and z1. */
+function farApart(): ArchDocument {
+  const doc = yard()
+  for (const id of ['zone', 'z1', 'z2']) doc.nodes[id].position.x += 4_000
+  return doc
 }
 
 /** Everything of the drawing but these shapes and the connectors at them. */
@@ -140,12 +148,12 @@ describe('layout with shapes: what the drawing does not allow moves nothing or l
   })
 
   it('shapes of two zones are not arranged in one block: nothing moves, and the warning says that the zones are why', () => {
-    const doc = yard()
+    const doc = farApart()
     const { doc: after, result, warnings } = arranged(doc, { shapes: ['a', 'z1', 'b'] })
     expect(result.ids).toEqual([])
     expect(after.nodes).toEqual(doc.nodes)
     expect(after.edges).toEqual(doc.edges)
-    expect(warnings).toContain(`ops[0] (layout): ${noRoom(3, true)}`)
+    expect(warnings).toContain(`ops[0] (layout): ${noRoom({ shapes: 3, apart: true })}`)
   })
 
   it('a block with no room: nothing moves, the warning is the sentence a person reads, and the batch goes on', () => {
@@ -158,8 +166,61 @@ describe('layout with shapes: what the drawing does not allow moves nothing or l
     const { doc: after, results, warnings } = applyOps(doc, [{ op: 'layout', shapes: ['a', 'b'], direction: 'down' }, { op: 'addShape', id: 'next', label: 'Next' }])
     expect(results[0]).toMatchObject({ op: 'layout', ids: [] })
     expect([after.nodes.a, after.nodes.b, after.edges.ab]).toEqual([doc.nodes.a, doc.nodes.b, doc.edges.ab])
-    expect(warnings).toContain(`ops[0] (layout): ${noRoom(2)}`)
+    expect(warnings).toContain(`ops[0] (layout): ${noRoom({ shapes: 2, apart: false, enough: { width: 520, depth: 400 } })}`)
     expect(after.nodes.next.label).toBe('Next')
+  })
+})
+
+describe('layout with shapes: the edge of a zone', () => {
+  it('shapes of a new zone that is too small for their row stay, and the size that the warning names is enough', () => {
+    const bakery = (size: object[]) =>
+      applyOps(createDocument('Bakery'), [
+        { op: 'addShape', kind: 'zone', label: 'Room', id: 'room', position: { x: 0, z: 0 }, size: { width: 640, depth: 300 } },
+        ...['flour', 'dough', 'oven'].map((id, at) => ({ op: 'addShape', label: id, id, position: { x: at * 200 - 200, z: 0 }, size: { width: 160, depth: 80 } })),
+        { op: 'connect', from: 'flour', to: 'dough' },
+        { op: 'connect', from: 'dough', to: 'oven' },
+        ...size,
+        { op: 'layout', shapes: ['flour', 'dough', 'oven'] },
+      ])
+    const left = bakery([])
+    const said = left.warnings.map((one) => /Make their zone (\d+) wide and (\d+) deep first/.exec(one)).find(Boolean)
+    expect(left.results.at(-1)).toMatchObject({ ids: [], say: 'Left the 3 shapes where they are.' })
+    expect(said).toBeTruthy()
+    const { doc, results } = bakery([{ op: 'updateShape', shape: 'room', size: { width: Number(said?.[1]), depth: Number(said?.[2]) } }])
+    expect(results.at(-1)).toMatchObject({ op: 'layout', say: 'Arranged 3 shapes.' })
+    expect(checkDocument(doc).filter(({ message }) => message.includes('straddles'))).toEqual([])
+  })
+})
+
+describe('layout with shapes: a zone that grew over other shapes', () => {
+  /** A kitchen with six shapes, grown over a cellar beside it, then the kitchen's shapes arranged. `more`: operations before that. */
+  function grown(more: object[] = [], direction = 'right'): { doc: ArchDocument; result: OpResult; said: string } {
+    const inKitchen = ['oven', 'sink', 'board', 'stove', 'fridge', 'shelf']
+    const { doc, results, warnings } = applyOps(createDocument('Kitchen'), [
+      { op: 'addShape', kind: 'zone', label: 'Kitchen', id: 'kitchen', position: { x: 0, z: 0 }, size: { width: 300, depth: 200 } },
+      { op: 'addShape', label: 'Cellar', id: 'cellar', position: { x: 0, z: 240 }, size: { width: 160, depth: 80 } },
+      ...inKitchen.map((id) => ({ op: 'addShape', label: id, id, in: 'kitchen' })),
+      ...inKitchen.slice(1).map((id, at) => ({ op: 'connect', from: inKitchen[at], to: id })),
+      ...more,
+      { op: 'layout', shapes: inKitchen, direction },
+    ])
+    return { doc, result: results.at(-1) as OpResult, said: warnings.find((one) => one.includes('There is no room')) ?? '' }
+  }
+
+  it('the refusal says first to take out what no operation put in the zone, and then how large the zone has to be', () => {
+    const { result, said } = grown()
+    expect(result.ids).toEqual([])
+    expect(said).toMatch(/There is no room here to arrange these 6 shapes\. Take out first, with "in": null, what no operation put there: "Cellar" \(cellar\)\. Then make their zone \d+ wide and \d+ deep\.$/)
+    // What it says is enough.
+    const [, width, depth] = /(\d+) wide and (\d+) deep/.exec(said) ?? []
+    const then = grown([{ op: 'updateShape', shape: 'cellar', in: null }, { op: 'updateShape', shape: 'kitchen', size: { width: Number(width), depth: Number(depth) } }])
+    expect(then.said).toBe('')
+    expect(then.result.ids).not.toEqual([])
+    expect(checkDocument(then.doc).filter(({ message, shapes }) => message.includes('straddles') && shapes[0] !== 'cellar')).toEqual([])
+  })
+
+  it('a shape that an operation put in the zone is not among them', () => {
+    expect(grown([{ op: 'updateShape', shape: 'cellar', in: 'kitchen' }]).said).not.toContain('Cellar')
   })
 })
 
@@ -207,7 +268,7 @@ describe('layout with shapes: zones, layers, the diagram inside and the connecto
       { op: 'layout', shapes: ['a', 'b'], direction: 'down' },
     ])
     expect(results[2]).toMatchObject({ op: 'layout', ids: [] })
-    expect(warnings).toContain(`ops[2] (layout): ${noRoom(2)}`)
+    expect(warnings).toContain(`ops[2] (layout): ${noRoom({ shapes: 2, apart: false, enough: { width: 700, depth: 320 } })}`)
     for (const id of ['a', 'b']) expect(zoneOfNode(after, after.nodes[id])?.id, id).toBe('zone')
   })
 
@@ -287,7 +348,7 @@ describe('layout with shapes: the answer says in one sentence how many shapes we
   it('left where they are: fewer than two of them free to move, shapes of two zones, a block with no room', () => {
     const doc = yard()
     expect(arranged(doc, { shapes: ['a', 'lock'] }).result.say).toBe('Left the 2 shapes where they are.')
-    expect(arranged(doc, { shapes: ['a', 'z1', 'b'] }).result.say).toBe('Left the 3 shapes where they are.')
+    expect(arranged(farApart(), { shapes: ['a', 'z1', 'b'] }).result.say).toBe('Left the 3 shapes where they are.')
     const tight = createDocument('Zone')
     const layerId = tight.layers[0].id
     tight.nodes.zone = createNode({ id: 'zone', layerId, kind: 'zone', x: 0, z: 0, label: 'Zone', size: { width: 520, depth: 140 } })
@@ -295,7 +356,7 @@ describe('layout with shapes: the answer says in one sentence how many shapes we
     tight.nodes.b = createNode({ id: 'b', layerId, x: 120, z: 0, label: 'b' })
     const left = arranged(tight, { shapes: ['a', 'b'], direction: 'down' })
     expect([left.result.say, left.result.ids]).toEqual(['Left the 2 shapes where they are.', []])
-    expect(left.warnings).toContain(`ops[0] (layout): ${noRoom(2)}`)
+    expect(left.warnings).toContain(`ops[0] (layout): ${noRoom({ shapes: 2, apart: false, enough: { width: 520, depth: 320 } })}`)
   })
 
   it('where the connectors cross more often than before, both numbers follow; where they do not, the count of the shapes stands alone', () => {

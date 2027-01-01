@@ -1,3 +1,4 @@
+import { nameInMarksWhole } from '../../api/labelSaid'
 import { NAME } from '../../name.mjs'
 import { useDoc } from '../../store/docStore'
 import { Field, NumberField, Segmented, Select, Slider, Switch } from '../../ui/kit'
@@ -87,7 +88,7 @@ function RunFields({ context, drawn = true, what = 'picture' }: { context: Expor
       </Field>
       <Field
         label="Scenario in the file name"
-        hint={bare ? 'Nothing of the scenario is in the file.' : `The scenario in hand is “${context.factory.scenario}”.`}
+        hint={bare ? 'Nothing of the scenario is in the file.' : `The scenario in hand is ${nameInMarksWhole(context.factory.scenario)}.`}
       >
         <Switch
           checked={!bare && namesFile({ format, run }, context)}

@@ -40,9 +40,9 @@ passes code review and waits in the merge queue. An artifact is what ships. Sour
 - **Source control** (`source-control`): Where the code lives: GitHub, GitLab, Azure DevOps…
   - Outline: box. Also found by: git vcs scm.
 - **GitHub** (`github`): Source control on GitHub.
-  - Outline: box. Also found by: git.
+  - Outline: box. Also found by: git hub.
 - **GitLab** (`gitlab`): Source control on GitLab.
-  - Outline: box. Also found by: git.
+  - Outline: box. Also found by: git lab.
 - **Azure DevOps** (`azure-devops`): Source control and boards on Azure DevOps.
   - Outline: box. Also found by: ado git.
 - **Repository** (`repo`): One repository the factory works on.

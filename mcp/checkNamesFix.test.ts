@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from 'vitest'
-import { byApi, byMcp, closeThreeDoors, freshWorkspace } from './threeDoors'
+import { byApi, byMcp, closeThreeDoors, DIAGRAM, freshWorkspace } from './threeDoors'
 
 /** check_diagram on a drawing with something to cure: it changes nothing, and its last line is what cures it. */
 
@@ -40,5 +40,27 @@ describe('check_diagram and the operation fix', () => {
     expect(bare).not.toHaveProperty('fixable')
     expect(bare.findings.map((finding: Raw) => Object.keys(finding).includes('cures'))).toEqual([false, false])
     expect(bare.text).toBe(body.text)
+  })
+})
+
+/** A store packed with sacks, and among them a connector with so many words that no place is free for them. */
+const PLACES = [-3, -2, -1, 0, 1, 2, 3]
+const PACKED = [
+  ...PLACES.flatMap((x) => PLACES.map((z) => ({ op: 'addShape', id: `s${x + 3}${z + 3}`, kind: 'roundedBox', label: 'rye', position: { x: x * 140, z: 3000 + z * 100 }, size: { width: 120, depth: 80 } }))),
+  { op: 'connect', id: 'flour', from: 's23', to: 's33', label: 'carries the flour until the dough has risen twice '.repeat(9).trim() },
+]
+
+describe('an operation that is too long for its sentence', () => {
+  it('is in the JSON answer, and the tool, which answers in words, says how to write it', async () => {
+    const dir = await freshWorkspace(PACKED)
+    const { body } = await byApi(dir, { method: 'GET', route: '/check' })
+    expect(body.findings[0].message).toMatch(/ alone: the operation is in its "cures"\.$/)
+    expect(body.findings[0].cures[0].operations).toMatchObject([{ op: 'updateConnector', connector: 'flour', label: '' }])
+    const said = 'keep the words on its card alone: in updateConnector send "label": "" and add the words to its "explanation"'
+    for (const args of [{}, { id: undefined, ids: [DIAGRAM] }]) {
+      const { text } = await check(dir, args)
+      expect(text).toContain(said)
+      expect(text).not.toMatch(/"cures"|JSON/)
+    }
   })
 })

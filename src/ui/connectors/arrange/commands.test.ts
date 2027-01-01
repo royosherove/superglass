@@ -8,6 +8,7 @@ import { paletteRows } from '../../../commands/palette/model'
 import type { PaletteItem } from '../../../commands/palette/model'
 import { allCommands, chordConflicts, getCommand, installHotkeys, isEnabled, runCommand, shortcutLabel } from '../../../commands/registry'
 import { checkContent } from '../../../api/check'
+import { connectorsThrough } from '../../../api/connectorTidy'
 import { countCrossings } from '../../../api/connectorCrossings'
 import { crossingsNow } from '../../../api/layoutShapes'
 import { acrossAnEdge, atTheEdge, deepOnOneSpot, furthest, nested, zoneOfTwoLarge } from '../../../api/testing/pastAFile'
@@ -17,6 +18,7 @@ import { createDocument, createEdge, createNode } from '../../../model/defaults'
 import { footprintCorners } from '../../../model/geometry'
 import type { ArchDocument } from '../../../model/types'
 import { EXTENT, WORLD } from '../../../model/validate'
+import { householdBudget } from '../../../samples/sankey/budget'
 import { agentPlatform } from '../../../samples/factory/agentPlatform'
 import { layeredSystem } from '../../../samples/layeredSystem'
 import { landedInView } from '../../../scene/layerMotion/landing'
@@ -46,6 +48,7 @@ import {
   tidiedFacts,
   tidiedToast,
   TIDY_ALREADY,
+  TIDY_ALREADY_SELECTED,
   TIDY_HINT,
   TIDY_LOOPS_STAY,
   TIDY_UNAVAILABLE,
@@ -348,6 +351,39 @@ describe('the commands "Arrange the shapes"', () => {
     expect(commandUnavailable(RIGHT)).toBe('The selected shapes are locked, or on a hidden or locked layer')
   })
 
+  it.each([RIGHT, DOWN])('%s leaves the selected bars of a Sankey where it lays them, says so at each press and gives Undo no step', (command) => {
+    resetApp(householdBudget())
+    const bars = Object.values(doc().nodes).filter(({ label }) => ['Needs', 'Wants', 'Savings'].includes(label)).map(({ id }) => id)
+    expect(bars).toHaveLength(3)
+    const was = doc()
+    const before = steps()
+    select(bars)
+    for (const press of [1, 2]) {
+      useUI.setState({ toasts: [] })
+      runCommand(command)
+      expect(toasts(), `press ${press}`).toEqual(['Left the bars of Sankeys where their Sankeys lay them (bars: 3, Sankeys: 1).'])
+    }
+    expect(doc()).toBe(was)
+    expect(steps()).toBe(before)
+  })
+
+  it('arrange the other selected shapes of a selection that holds a bar of a Sankey, and say that the bar stayed', () => {
+    const budget = householdBudget()
+    const layerId = budget.layers[0].id
+    budget.nodes.jar = createNode({ id: 'jar', layerId, x: 3_000, z: 0, label: 'jar' })
+    budget.nodes.purse = createNode({ id: 'purse', layerId, x: 3_060, z: 300, label: 'purse' })
+    budget.edges.fill = createEdge({ id: 'fill', source: 'jar', target: 'purse' })
+    resetApp(budget)
+    const was = doc()
+    const before = steps()
+    const needs = Object.values(was.nodes).find(({ label }) => label === 'Needs')
+    select(['jar', 'purse', needs?.id ?? ''])
+    runCommand(RIGHT)
+    expect(toasts()).toEqual([arrangedToast(2, 1, 'right', undo), 'Left the bars of Sankeys where their Sankeys lay them (bars: 1, Sankeys: 1).'])
+    expect(steps()).toBe(before + 1)
+    expect(Object.keys(was.nodes).filter((id) => doc().nodes[id] !== was.nodes[id]).sort()).toEqual(['jar', 'purse'])
+  })
+
   it('refuse where a shape that stays stands in the way, and name a way out that works', () => {
     useDoc.getState().apply((d) => {
       d.nodes.c.position = { x: 40, z: 380 }
@@ -511,14 +547,27 @@ describe('the commands "Arrange the shapes"', () => {
     expect(doc()).toEqual(was)
   })
 
-  it('say how many connectors run through a shape since the press, those of shapes that stayed too', () => {
+  it('name a connector that runs through a shape since the press where it is one of shapes that stayed too', () => {
     resetApp(lineThroughTheRoom())
     select(['flour', 'dough'])
     expect(runCommand(RIGHT)).toBe(true)
     // The two were set down on the line of a hand-made connector between shapes that did not move.
     expect(checkContent(doc(), doc(), null).filter(({ kind }) => kind === 'through').flatMap(({ connectors }) => connectors)).toEqual(['pq'])
-    expect(toasts()).toEqual([arrangedToast(2, 1, 'right', undo), '1 connector now runs through a shape.'])
-    expect(toasts()[1]).toBe(arrangedFacts({ handMade: 0, through: 1, stayed: 0 }))
+    expect(toasts()).toEqual([arrangedToast(2, 1, 'right', undo), '“p” to “q” now runs through “flour”. Tidy with nothing selected to lead it round.'])
+  })
+
+  it('name the connector that runs through a shape since the press and the shape; a tidy of the selection says that it looked at no other, and one with nothing selected leads it round', () => {
+    resetApp(layeredSystem())
+    const ids = ['API gateway', 'Shopping assistant', 'Language model'].map((name) => Object.values(doc().nodes).find(({ label }) => label.replace(/\s+/g, ' ') === name)?.id ?? '')
+    select(ids)
+    runCommand(DOWN)
+    expect(toasts()[1]).toBe('“Order events” to “Event archive” now runs through “Language model”. Tidy with nothing selected to lead it round. 2 crossings now, none before.')
+    useUI.setState({ toasts: [] })
+    runCommand(TIDY)
+    expect(toasts()).toEqual([TIDY_ALREADY_SELECTED])
+    select([])
+    runCommand(TIDY)
+    expect([...connectorsThrough(doc())]).toEqual([])
   })
 
   it('a selection that finds no place with room round it: the second message names the two shapes that stand closest, and a second press says so again', () => {
@@ -650,18 +699,18 @@ describe('the commands "Arrange the shapes"', () => {
     const layer = two.layers[0].id
     two.nodes.zone = createNode({ id: 'zone', layerId: layer, kind: 'zone', x: 0, z: 0, label: 'Zone', size: { width: 1000, depth: 200 } })
     two.nodes.a = createNode({ id: 'a', layerId: layer, x: -400, z: 0, label: 'a' })
-    two.nodes.b = createNode({ id: 'b', layerId: layer, x: 640, z: 0, label: 'b' })
-    two.nodes.far = createNode({ id: 'far', layerId: layer, x: 3000, z: 0, label: 'far' })
+    two.nodes.b = createNode({ id: 'b', layerId: layer, x: 4000, z: 0, label: 'b' })
+    two.nodes.far = createNode({ id: 'far', layerId: layer, x: 8000, z: 0, label: 'far' })
     two.edges.ab = createEdge({ id: 'ab', source: 'a', target: 'b' })
     const lens = resetApp(two)
     useUI.setState({ appMode })
     const was = structuredClone(doc())
     const before = steps()
 
-    // A part of the drawing, of two zones, is a selection: refused, with the way out for a part.
+    // A part of the drawing, two shapes too far apart for a zone to keep the one, is a selection: refused, with the way out for a part.
     select(['a', 'b'])
     expect(runCommand(RIGHT)).toBe(true)
-    expect(toasts()).toEqual([noRoom(2, true)])
+    expect(toasts()).toEqual([noRoom({ shapes: 2, apart: true })])
     expect([steps(), doc()]).toEqual([before, was])
 
     // What the press does with nothing selected.
@@ -696,7 +745,7 @@ describe('the commands "Arrange the shapes"', () => {
     useUI.setState({ toasts: [] })
     lens.calls.length = 0
     expect(runCommand(RIGHT)).toBe(true)
-    expect(toasts()).toEqual([noRoom(3, true)])
+    expect(toasts()).toEqual([noRoom({ shapes: 3, apart: true })])
     expect(doc()).toEqual(was)
     expect(lens.calls.filter(([name]) => name === 'fit')).toEqual([])
     ui().showOnly(null)

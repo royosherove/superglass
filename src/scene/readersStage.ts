@@ -44,12 +44,12 @@ export interface HandedToTheStage {
   stands?: () => readonly { left: number; top: number; right: number; bottom: number }[]
   /**
    * Those of them that stay whatever the reader does. The names of a drawing that is framed close are laid out
-   * clear of these.
+   * clear of these (names/overTheStage.ts).
    */
   stays?: () => readonly { left: number; top: number; right: number; bottom: number }[]
   /**
-   * The bar that comes and goes with the pointer, as the box that it has while it is away too. In a drawing that is
-   * framed close a name stands there only where it has no other place.
+   * The bar that comes and goes with the pointer, as the box that it has while it is away too. In the 3D view, and in
+   * a drawing that is framed close, a name stands there only where it has no other place.
    */
   comes?: () => readonly { left: number; top: number; right: number; bottom: number }[]
   /**

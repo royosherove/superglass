@@ -49,6 +49,9 @@ vi.mock('playwright-core', () => {
   return { chromium: { launch: async () => ({ newContext: async () => context, close: async () => undefined }) } }
 })
 
+/** What is asked of the camera to close in on a shape: to go there, and then where it stands, for what is said of hidden titles. */
+const CLOSED_IN = ['fit(n_a)', 'getPose']
+
 /** What a plain job holds: a job that says nothing of the projection has these keys and no other. */
 const PLAIN_JOB = ['doc', 'focus', 'format', 'options', 'run', 'settle', 'view']
 
@@ -115,7 +118,7 @@ describe.each<[Projection]>([['orthographic'], ['perspective']])('a 3D picture a
 
   it('closed in on shapes: the word is laid before the camera closes in', async () => {
     await exported({ projection: word, shapes: ['n_a'] })
-    expect(afterTheDocument()).toEqual([...LAID, 'fit(all)', 'fit(n_a)', 'picture'])
+    expect(afterTheDocument()).toEqual([...LAID, 'fit(all)', ...CLOSED_IN, 'picture'])
   })
 
   it('a clip takes the word as a picture does', async () => {
@@ -178,8 +181,8 @@ describe('a picture asked with no word on the projection', () => {
     ['no camera', {}, ['picture']],
     ['a preset camera', { view: 'front' }, ['setView(front)', 'fit(all)', 'picture']],
     ['a saved view without perspective', { view: 'Deck' }, ['setPose(orthographic, zoom 30)', 'picture']],
-    ['shapes to close in on', { shapes: ['n_a'] }, ['fit(n_a)', 'picture']],
-  ])('%s: the plain job, and the camera is asked nothing new', async (_camera, options, calls) => {
+    ['shapes to close in on', { shapes: ['n_a'] }, [...CLOSED_IN, 'picture']],
+  ])('%s: the plain job, and the camera is given no projection', async (_camera, options, calls) => {
     await exported(options)
     expect(Object.keys(page.jobs[0]).sort()).toEqual(PLAIN_JOB)
     expect(afterTheDocument()).toEqual(calls)

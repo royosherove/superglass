@@ -10,6 +10,7 @@ import { MARK_FORMS } from '../model/choices'
 import type { ConceptSpec } from '../model/defaults'
 import { colourParts } from '../model/shapeColours'
 import { aProductGivesWay, aWholeLabelLeads, MAKER_SHAPES } from '../model/productShapes'
+import { isPluralOfAName, shortNamesOf } from '../model/shapeNameWords'
 import type { ShapeKind, Size3 } from '../model/types'
 import { alsoMeant } from './alsoMeant'
 import { awsResourcesNamed } from './awsResourceIcons'
@@ -426,6 +427,12 @@ function typedOut(query: string): string | undefined {
   return CONCEPTS.find((concept) => leadsOnlyNamed(concept.id) && [concept.label, concept.name].some((said) => wholeText(said) === typed))?.id
 }
 
+/** The id of the shape that people call for short what was typed whole (`shortNamesOf`), if any: "hub" is `github`, and "aws hub" is not. */
+function calledForShort(query: string): string | undefined {
+  const typed = query.trim().toLowerCase()
+  return CONCEPTS.find((concept) => shortNamesOf(concept).includes(typed))?.id
+}
+
 const OF_A_MAKER = MAKER_SHAPES.map(([shape]) => shape)
 
 /**
@@ -509,9 +516,7 @@ function heldBy(words: readonly string[], { name, also, id, told }: Readonly<Rec
   if (words.every((word) => called.includes(word))) return 'called'
   const begun = [...called, ...wordsWithin(id)]
   const begins = (own: readonly string[], word: string): boolean => own.some((one) => one.startsWith(word))
-  // The last word of a name says what the thing is, so its plural means it: "calls" is Tool call.
-  const plural = `${name.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).at(-1)}s`
-  const rest = words.filter((word) => word !== plural && ![word, ...alsoMeant(word)].some((one) => begins(begun, one)))
+  const rest = words.filter((word) => !isPluralOfAName(name, word) && ![word, ...alsoMeant(word)].some((one) => begins(begun, one)))
   if (rest.length === 0) return 'begun'
   const said = wordsWithin(told)
   return rest.every((word) => begins(said, word)) ? 'told' : 'letters'
@@ -541,7 +546,7 @@ interface Named {
 /**
  * What was found, with the shapes of the catalogue that have each typed word whole in their name above every shape that holds a word only in what is said
  * about it or inside another word: "payments" lists `abstract-payments-billing`, then `aws-payment-cryptography`. A service of AWS named so stands above
- * those that only have the letters: "hub" lists `aws-security-hub` before `github`. A product that gives way for a typed word is not lifted. Where such a
+ * those that only have the letters: "route" lists `aws-route-53` before `openrouter`. A product that gives way for a typed word is not lifted. Where such a
  * shape takes the first place, those that are called so are lifted with it, in their order, but for one that leads only where it is named: "jobs" lists `work-queue`, then `abstract-jobs-and-workflows`.
  * Where no name has the words the order stands.
  */
@@ -596,6 +601,8 @@ function namedFirst<Found extends Named>(found: Found[], words: readonly string[
  * 6. Last, a shape that has each word whole in its name comes before those that hold one only in what is said about them or inside another word
  *    (`namedFirst`): "payments" lists `abstract-payments-billing`, though rule 4 lists it behind.
  *
+ * Before all of these a shape leads whose name for short is the query, whole (`calledForShort`): "hub" is `github`, "lab" `gitlab`.
+ *
  * An AWS concept comes as an `AwsConceptInfo` (`isAwsConcept`). An empty query lists the catalogue alone. A query
  * of more than `LONGEST_SEARCH` letters is not read: it is refused (a `RangeError` that says `SEARCH_TOO_LONG`).
  */
@@ -647,7 +654,7 @@ export function findConcepts(query: string, theme?: string): ConceptInfo[] {
     ...aws.filter((entry) => !entry.every),
   ]
   const found = namedFirst(olderLeads(pastFirstSetsLast(inBands, words), words), words).map((entry) => entry.concept.id)
-  const lead = typedOut(query) ?? (named ? undefined : typedWhole(query))
+  const lead = calledForShort(query) ?? typedOut(query) ?? (named ? undefined : typedWhole(query))
   const answer = lead === undefined ? found : [lead, ...found.filter((id) => id !== lead)]
   // Scored by what a concept says; only what is answered is made as the theme draws it.
   const themeId = themeOf(theme)

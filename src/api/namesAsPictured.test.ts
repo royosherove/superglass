@@ -26,7 +26,7 @@ describe('the names that a picture leaves out', () => {
   it.each([
     ['ransomware-in-a-cloud-account', 0, ['Ransomware']],
     ['data-leaves-through-a-staff-account', 315, ['Data taken out']],
-    ['stolen-access-key', 135, ['Response lead']],
+    ['stolen-access-key', 135, ['Watch for 30 minutes']],
     ['from-production', 135, ['Alarm']],
   ])('are told of %s, %s degrees round, and no other', (id, round, names) => {
     expect(leftOut(inWindow(id), round)).toEqual(names)

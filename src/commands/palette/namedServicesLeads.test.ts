@@ -18,7 +18,7 @@ import { enter, offered } from './tableStates'
  * typing leads to its first row, or to the first row that can run where the first is greyed; scattered letters alone lead to nothing.
  *
  * A shape of a named service leads where nothing led before, and where the tables below say so. Every other typing leads to what it led to: “github”
- * is GitHub and “claude” is Claude Code.
+ * and “hub” are GitHub, “lab” is GitLab and “claude” is Claude Code.
  */
 
 vi.mock('../../export', async () => (await import('../defs/standIns')).exportStandIn())
@@ -61,7 +61,7 @@ const SAID_AFTER_THE_KEY: Record<string, readonly string[]> = {
 }
 
 /** The older shape that each of these words leads to, typed whole. */
-const STILL_LEADS: Record<string, string> = { github: 'github', claude: 'claude-code' }
+const STILL_LEADS: Record<string, string> = { github: 'github', hub: 'github', gitlab: 'gitlab', lab: 'gitlab', claude: 'claude-code' }
 
 describe('the list of commands with the shapes of named services', () => {
   it.each<[Shell, ListState]>([
@@ -85,7 +85,7 @@ describe('the list of commands with the shapes of named services', () => {
     ['full', 'BASIC'],
     ['lean', 'B0'],
     ['lean', 'BASIC'],
-  ])('leads with GitHub for “github” and with Claude Code for “claude”, opened by “/” and by any other door (the %s UI, %s)', (shell, state) => {
+  ])('leads with GitHub for “github” and “hub”, with GitLab for “gitlab” and “lab”, and with Claude Code for “claude”, opened by “/” and by any other door (the %s UI, %s)', (shell, state) => {
     chooseShell(shell)
     enter(state)
     for (const [typed, shape] of Object.entries(STILL_LEADS)) {
@@ -113,7 +113,7 @@ describe('the Library with the shapes of named services', () => {
     expect(ledInTheLibrary(TYPED_INTO_THE_LIBRARY, (shape) => IDS.has(shape))).toEqual(IN_THE_LIBRARY)
   })
 
-  it('leads with GitHub for “github” and with Claude Code for “claude”', () => {
+  it('leads with GitHub for “github” and “hub”, with GitLab for “gitlab” and “lab”, and with Claude Code for “claude”', () => {
     for (const [typed, shape] of Object.entries(STILL_LEADS)) {
       const found = searchLibrary(libraryEntries(), typed)
       expect(found.entries[found.best]?.id, typed).toBe(shape)

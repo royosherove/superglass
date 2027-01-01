@@ -261,9 +261,10 @@ import { readConnectorFilter, readShapeFilter } from './filterRead'
 import { layersPutOver } from './layersPutOver'
 import { crowdedIn3d } from './roomIn3d'
 import { barsLeftSaid, layoutDiagram, pastAFile, sankeysStanding, ZONE_PADDING, ZONE_TITLE, ZONES_DEEP_AT_MOST, ZonesTooDeep } from './layout'
-import { isStranger, noteGrownOver, noteLaidOut, putByHand, standInNone, strangersSaid } from './grownOver'
+import { isStranger, noteGrownOver, noteLaidOut, putByHand, standInNone, strangersOf, strangersSaid } from './grownOver'
 import type { GrownOver, ZoneGrown } from './grownOver'
 import { closeBy, crossingsNow, noRoom, placeShapes, ROOM_WORK_AT_MOST, tooLong, zoneFinder } from './layoutShapes'
+import type { NoRoom, ShapesAsked } from './layoutShapes'
 import { nameReach } from './pictureNames'
 import { colourSaid, colourSample, readColourMeanings } from './colourLegendRows'
 import type { ColourMeaning } from './colourLegendRows'
@@ -9134,6 +9135,22 @@ function shapesToArrange(c: Context, scope: Scope, written: unknown): { shapes: 
 }
 
 /**
+ * Why the shapes `asked` for have no room. Where shapes stand in their zones that no operation put there, it says first
+ * to take those out, and a size of the zone only where the shapes have no room without them either.
+ */
+function noRoomSaid(c: Context, content: DiagramContent, asked: ShapesAsked, why: NoRoom, leftToFix: LeftToFix): string {
+  const zoneOf = zoneFinder(content)
+  const zones = new Set(asked.shapes.flatMap((id) => zoneOf(content.nodes[id])?.id ?? []))
+  const strangers = strangersOf(c.grownOver, content, zones).filter(({ id }) => !asked.shapes.includes(id))
+  if (strangers.length === 0) return noRoom(why, asked.direction)
+  const nodes = { ...content.nodes }
+  for (const { id } of strangers) delete nodes[id]
+  const edges = Object.fromEntries(Object.entries(content.edges).filter(([, { source, target }]) => nodes[source.nodeId] && nodes[target.nodeId]))
+  const without = placeShapes({ ...content, nodes, edges }, asked, leftToFix, ROOM_WORK_AT_MOST, budgetOf(c))
+  return noRoom({ ...why, enough: without.noRoom?.enough }, asked.direction, listedShapes(strangers))
+}
+
+/**
  * Arranges the shapes named among themselves and sets them down clear of what stays (./layoutShapes.ts): only
  * their places are written. Where the drawing does not allow it, or the search for room ends at its bound of
  * work, nothing moves and a warning says why: the list was well written, and a refusal would take the whole
@@ -9159,7 +9176,7 @@ function arrangeNamed(c: Context, scope: Scope, written: unknown, options: Omit<
   }
   const asked = { ...options, shapes: shapes.map((node) => node.id), movable: new Set(free.map((node) => node.id)) }
   const placed = placeShapes(scope.content, asked, leftToFix, ROOM_WORK_AT_MOST, budgetOf(c))
-  const why = placed.tooLong ? tooLong(placed.tooLong.shapes) : placed.noRoom ? noRoom(placed.noRoom.shapes, placed.noRoom.apart) : null
+  const why = placed.tooLong ? tooLong(placed.tooLong.shapes) : placed.noRoom ? noRoomSaid(c, scope.content, asked, placed.noRoom, leftToFix) : null
   if (why) c.warn(why)
   if (placed.close) c.warn(closeBy(nameShape(scope.content.nodes[placed.close.placed]), nameShape(scope.content.nodes[placed.close.stays]), placed.close.gap))
   const moved = free.filter((node) => placed.nodes[node.id]).map((node) => node.id)

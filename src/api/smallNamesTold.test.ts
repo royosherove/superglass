@@ -7,6 +7,7 @@ import { clearestView, readFrom } from './clearestView'
 import { opened, PICTURE_MOST, PICTURE_SIZE } from './pictureNames'
 import { flatNamesSaid, layerNamesDrawnHigh, namesDrawn, namesDrawnSmallSaid, smallNamesSaid, withoutPlated, withTitles } from './smallNames'
 import type { WordsPictured } from './smallNames'
+import { applyOps } from './ops'
 import { smallWordsAmong } from './smallWords'
 
 /** The names of shapes that a 3D picture draws too small to read, and no plate shows. The bakery is made up. */
@@ -73,14 +74,14 @@ describe('names and words of connectors that are too small in one picture', () =
 describe('the names of shapes that are too small to read in a 3D picture', () => {
   it('are counted, the first three by name, with the size of a picture that makes them large enough', () => {
     const doc = shelves(10, 150, 80)
-    expect(said(doc)).toMatch(/^The names of \d+ shapes are too small to read in this picture \(about 6 px high\): "Rye bread shelf \d+", "Rye bread shelf \d+", "Rye bread shelf \d+" and \d+ more\. A picture of 3100 x 2000 px makes them 11 px\.$/)
+    expect(said(doc)).toMatch(/^The names of \d+ shapes are too small to read in this picture \(about 5 px high\): "Rye bread shelf \d+", "Rye bread shelf \d+", "Rye bread shelf \d+" and \d+ more\. A picture of 3100 x 2000 px makes them 11 px\.$/)
     expect(said(doc, LARGE)).toBeUndefined()
   })
 
   it('are asked of a larger picture for those alone that are read in it, and the others are told as partly hidden, there too', () => {
     const doc = shelves(9, 200, 70)
     const cut = '"Rye bread shelf 18", "Rye bread shelf 19", "Rye bread shelf 20" and 4 more'
-    expect(said(doc)).toBe(`The names of 10 shapes are too small to read in this picture (about 6 px high): "Rye bread shelf 18", "Rye bread shelf 19", "Rye bread shelf 20" and 7 more. A picture of 2700 x 1700 px makes 3 of them 11 px. A shape stands before a part of ${cut}, in a larger picture too. The camera "clearest" shows them whole.`)
+    expect(said(doc)).toBe(`The names of 10 shapes are too small to read in this picture (about 5 px high): "Rye bread shelf 18", "Rye bread shelf 19", "Rye bread shelf 20" and 7 more. A picture of 2700 x 1700 px makes 3 of them 11 px. A shape stands before a part of ${cut}, in a larger picture too. The camera "clearest" shows them whole.`)
     expect(said(doc, LARGE)).toBe(`The names of 7 shapes are partly hidden in this picture by the shapes before them: ${cut}. The camera "clearest" shows them whole.`)
     expect(smallNamesSaid(doc, from(doc), LARGE)?.names).toHaveLength(7)
   })
@@ -108,7 +109,24 @@ describe('the names of shapes that are too small to read in a 3D picture', () =>
   })
 
   it('are asked of parts of the drawing where no picture is large enough', () => {
-    expect(said(shelves(8, 200, 120, 'box'))).toBe('The name of 1 shape is too small to read in this picture (about 3 px high): "Rye bread shelf 9". Take the picture in parts ("shapes" or "layer").')
+    expect(said(shelves(8, 200, 120, 'box'))).toBe('The name of 1 shape is too small to read in this picture (about 3 px high): "Rye bread shelf 9". Take the picture in parts ("shapes", some at a time).')
+  })
+
+  it('name the option of a layer only where the picture shows two or more', () => {
+    const doc = shelves(8, 200, 120, 'box')
+    const upstairs = applyOps(doc, [{ op: 'addLayer', name: 'Upstairs' }]).doc
+    expect(said(upstairs)).toMatch(/Take the picture in parts \("shapes" or "layer"\)\.$/)
+    upstairs.layers.at(-1)!.visible = false
+    expect(said(upstairs)).toMatch(/Take the picture in parts \("shapes", some at a time\)\.$/)
+  })
+
+  it('are as high as is said or higher: a height is rounded down', () => {
+    const view = shelves(1, 400, 200)
+    const [node] = Object.values(view.nodes)
+    const { pose } = from(view)
+    const times = (high: number) => smallNamesSaid(view, { small: [{ node, high }], pose }, { ...USUAL, width: 1600, height: 1000 })?.message
+    expect(times(7.6)).toContain('(about 7 px high)')
+    expect(times(0.4)).toContain('(about 1 px high)')
   })
 
   it('are none where a plate shows each', () => {
@@ -135,7 +153,7 @@ describe('the names of shapes that are too small to read in a 3D picture', () =>
     const report = checkAnswered(shelves(9, 200, 70))
     expect(report.findings).toEqual([])
     expect(report.notes).toEqual([
-      { kind: 'small-in-3d', message: 'In 3D the names of 10 shapes are too small to read in a picture of 1600 x 1000 px (about 6 px high): "Rye bread shelf 18" (s18), "Rye bread shelf 19" (s19), "Rye bread shelf 20" (s20) and 7 more. A picture of 2700 x 1700 px makes 3 of them 11 px. A shape stands before a part of "Rye bread shelf 18" (s18), "Rye bread shelf 19" (s19), "Rye bread shelf 20" (s20) and 4 more, in a larger picture too. More room between the shapes may show them; a picture says whether the camera "clearest" does.', shapes: ['s18', 's19', 's20', ...Array.from({ length: 7 }, () => expect.any(String))] },
+      { kind: 'small-in-3d', message: 'In 3D the names of 10 shapes are too small to read in a picture of 1600 x 1000 px (about 5 px high): "Rye bread shelf 18" (s18), "Rye bread shelf 19" (s19), "Rye bread shelf 20" (s20) and 7 more. A picture of 2700 x 1700 px makes 3 of them 11 px. A shape stands before a part of "Rye bread shelf 18" (s18), "Rye bread shelf 19" (s19), "Rye bread shelf 20" (s20) and 4 more, in a larger picture too. More room between the shapes may show them; a picture says whether the camera "clearest" does.', shapes: ['s18', 's19', 's20', ...Array.from({ length: 7 }, () => expect.any(String))] },
     ])
   })
 

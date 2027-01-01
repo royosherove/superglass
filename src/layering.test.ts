@@ -117,6 +117,8 @@ const ROWS: Row[] = [
       'src/api/movieFilm.ts -> src/scene/movie/views.ts',
       'src/api/pictureNames.ts -> src/scene/nodes/labelText.ts',
       'src/api/pictureNames.ts -> src/scene/nodes/textFit.ts',
+      // And where the words beside the bars of a Sankey lie, which a picture frames with its shapes: that file reads neither three.js nor React.
+      'src/api/pictureNames.ts -> src/scene/sankey/labelPlace.ts',
       // How much room a flat picture gives the names of the layers beside their rows is the rule of the stage that draws them.
       'src/api/smallWords.ts -> src/scene/stage/sheets/rowNames.ts',
       'src/api/ops.ts -> src/commands/navigate.ts',

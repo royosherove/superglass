@@ -1,6 +1,6 @@
 import { isSankey, readSankeys, sankeyHandOf, withSankey, withoutSankeys } from '../model/sankey'
 import type { ArchDocument, DiagramContent, DocSettings, EdgeItem, ID, NodeItem, Sankey, SankeyHand, Vec2 } from '../model/types'
-import { evenlyAt, hundredth, laidUnderHand, sameSankeyTables, sankeyLaid, sankeyLaidAs, sankeysForgotten, sankeysLaid, settledOf, type BandSettled, type BarSettled, type SankeyLaid } from './sankeyLaid'
+import { evenlyAt, hundredth, laidUnderHand, sameSankeyTables, sankeyLaid, sankeyLaidAs, sankeysForgotten, sankeysLaid, settledOf, stacksOf, type BandSettled, type BarSettled, type SankeyLaid } from './sankeyLaid'
 
 /**
  * Keeps the Sankeys of a drawing true after an edit. Nobody sets the size of a bar or the slot of a band: an
@@ -141,20 +141,42 @@ function laidAt({ sankey, layout, hand }: SankeyLaid, bar: ID): Vec2 {
   return { x: hundredth(sankey.at.x + place.x), z: hundredth(sankey.at.z + place.z) }
 }
 
-/** Whether a bar that is put at `z` across the flow, measured from the corner of the frame, stands past the middle of a neighbour of its column as that column is laid. */
-export function pastANeighbour({ layout, hand }: SankeyLaid, bar: ID, z: number): boolean {
-  const own = layout.bars.get(bar)!
-  const laidZ = (id: ID): number => hand.get(id)?.laid.z ?? layout.bars.get(id)!.z
-  const from = laidZ(bar)
-  let before = 0
-  let after = 0
+/**
+ * Whether a bar that is put at `z` across the flow, measured from the corner of the frame, stands past the middle of
+ * a neighbour of its column as both are drawn, wherever their slots are. A neighbour that stands by hand aside of
+ * the column, clear of the line of its bars, is not passed.
+ */
+export function pastANeighbour(laid: SankeyLaid, bar: ID, z: number): boolean {
+  const { layout } = laid
+  const { column } = layout.bars.get(bar)!
+  const slot = evenlyAt(layout, bar)
   for (const [id, place] of layout.bars) {
-    if (id === bar || place.column !== own.column) continue
-    const middle = laidZ(id)
-    if (middle < from) before++
-    if (middle < z) after++
+    if (id === bar || place.column !== column || isAside(laid, id)) continue
+    if (evenlyAt(layout, id) < slot !== place.z < z) return true
   }
-  return before !== after
+  return false
+}
+
+/** Whether a bar stands by hand aside of its column, clear of the line of its bars. */
+const isAside = ({ layout, hand, thickness }: SankeyLaid, bar: ID): boolean => hand.has(bar) && Math.abs(layout.bars.get(bar)!.x - hand.get(bar)!.laid.x) >= thickness
+
+/** Where the even stack of its column has a bar that is put at `z` across the flow once it stands between the bars between which it is drawn there. */
+function slotAsSeen(laid: SankeyLaid, bar: ID, z: number): number {
+  const { layout, bars: inSankey } = laid
+  const { bars, head, gap } = stacksOf({ bars: inSankey, layout }).get(layout.bars.get(bar)!.column)!
+  const others = bars.filter((id) => id !== bar)
+  const before = others.slice(0, others.findLastIndex((id) => (isAside(laid, id) ? evenlyAt(layout, id) : layout.bars.get(id)!.z) < z) + 1)
+  return before.reduce((top, id) => top + layout.bars.get(id)!.length + gap, head) + layout.bars.get(bar)!.length / 2
+}
+
+/** Whether a bar that is put at `z` across the flow is seen on one side of a bar of its column in `laid` and lies on the other side of it in `now`. */
+function liesAcross(laid: SankeyLaid, now: SankeyLaid, bar: ID, z: number): boolean {
+  const { column } = laid.layout.bars.get(bar)!
+  for (const [id, place] of laid.layout.bars) {
+    if (id === bar || place.column !== column || isAside(laid, id)) continue
+    if (place.z < z !== now.layout.bars.get(id)!.z < now.layout.bars.get(bar)!.z) return true
+  }
+  return false
 }
 
 /** The least step that a record says of a bar by hand: a hundredth, as every number of it is written. */
@@ -180,6 +202,8 @@ interface Asked {
   stays: ReadonlySet<ID>
   /** The bars that their Sankey may lay within reach of where the hand put them, though they stand out of reach of their laid place: they are laid again. */
   beside: ReadonlySet<ID>
+  /** The bars that stand aside of their column and take the place in its order at which they are seen: their places are measured from their slots in that order. */
+  asSeen?: ReadonlySet<ID>
 }
 
 /**
@@ -238,7 +262,8 @@ function leftByHand(start: Diagram, held: Diagram, laid: SankeyLaid, reach: Reac
       return {}
     }
     placed.push(id)
-    const across = hundredth(position.z - hundredth(sankey.at.z + evenlyAt(laid.layout, id)))
+    const slot = asked?.asSeen?.has(id) ? slotAsSeen(laid, id, position.z - sankey.at.z) : evenlyAt(laid.layout, id)
+    const across = hundredth(position.z - hundredth(sankey.at.z + slot))
     // A record cannot say a step of nought: a bar that stays exactly on its place in the even stack says the least step.
     return { x: now.x, z: now.x === 0 && across === 0 ? LEAST_STEP : across }
   }
@@ -351,10 +376,13 @@ function followedAsSet(start: SankeyLaid, now: SankeyLaid | undefined, moved: re
  * them as laid again, and the laying of that record keeps each that it has within reach of where the hand put
  * it. Only in a Sankey of which a bar that the hand moved stood by hand at the start: every other one would lay
  * them where they lay then. A release lays a Sankey `RELEASE_LAYINGS_MORE` times more at the most: in its last
- * laying every bar that would still be laid again stands by hand where it was put.
+ * laying every bar that would still be laid again stands by hand where it was put. One bar that is put aside of
+ * its column keeps its place in the order of it, unless it would then lie on another side of a neighbour than it
+ * is seen: where a laying is left, it takes the place at which it is seen. In the line of its column, where the
+ * others have no room on the sides of it on which they are seen, it cannot be kept there.
  *
  * Where a bar cannot be kept where it was put (a place past the bound, one that the layout does not follow,
- * one that ends the place by hand of another bar), the record says what it said at the start, and with
+ * one that ends the place by hand of another bar, one that lays a neighbour across it), the record says what it said at the start, and with
  * `release` the bars that the hand moved stand where they stood. Without it they stay under the hand, and
  * whoever asks the layout for the drawing that comes back is answered with the Sankey as it lay at the start,
  * which is at hand: every other bar where it stands, every band where it hung, those of the bars in hand
@@ -412,6 +440,11 @@ function withLeftByHand<T extends Diagram>(start: Diagram, held: T, reach: Reach
     }
     return bars
   }
+  /** Whether the one bar that the hand moved would lie by hand past a bar of its column that it is not seen to pass, or not past one that it is. */
+  const passesUnseen = ({ laid, placed, bars }: Left, now: SankeyLaid | undefined): boolean => {
+    const [bar] = placed
+    return now?.hand.get(bar)?.followed === true && placed.length === 1 && bars.length === 1 && liesAcross(laid, now, bar, held.nodes[bar].position.z - laid.sankey.at.z)
+  }
   let leaving = leaves()
   const stays = new Set<ID>()
   const beside = release ? onTheLine(leaving.lefts) : new Set<ID>()
@@ -430,8 +463,17 @@ function withLeftByHand<T extends Diagram>(start: Diagram, held: T, reach: Reach
     leaving = leaves({ stays, beside })
     if (last) break
   }
+  const across = (now: typeof leaving, aside: boolean): Left[] => now.lefts.filter((left) => passesUnseen(left, now.lies.get(left)) && isAside(now.lies.get(left)!, left.placed[0]) === aside)
+  if (release && more < RELEASE_LAYINGS_MORE) {
+    const aside = across(leaving, true)
+    if (aside.length > 0) {
+      const seen = leaves({ stays, beside, asSeen: new Set(aside.map(({ placed }) => placed[0])) })
+      if (across(seen, true).length === 0 && seen.lefts.every((left) => left.carried || followedAsSet(left.laid, seen.lies.get(left), left.bars))) leaving = seen
+    }
+  }
   const { lefts, written, lies } = leaving
   const back = new Set(lefts.filter((left) => !left.record || !followedAsSet(left.laid, left.carried ? left.laid : lies.get(left), left.bars)))
+  if (release) for (const left of across(leaving, false)) back.add(left)
   let made = back.size === 0 ? written : withRecords(lefts, (left) => (back.has(left) ? left.laid.sankey : left.record!))
   let nodes: Diagram['nodes'] | undefined
   if (release) {

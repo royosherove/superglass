@@ -1,23 +1,26 @@
 import { standsIn } from '../geometry/behindBodies'
 import { FIT_MARGIN } from '../geometry/fitMargin'
 import { exactRoutes } from '../geometry/routing'
+import { sankeyLaid } from '../geometry/sankeyLaid'
 import { brandTypeOf, measuredAs, typeFor } from '../look/brandType'
 import type { BrandType } from '../look/brandType'
 import { nodeLabelPlacement } from '../model/defaults'
 import { contentOf, diagramAsDocument, flattenToRoot } from '../model/diagrams'
-import { basesOf, footprintBounds, leastAndMost, nodeBaseY, rotateLocal } from '../model/geometry'
+import { basesOf, footprintBounds, leastAndMost, nodeBaseY, nodeStandingHeight, rotateLocal } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import { captionFloats, labelFloats } from '../model/labelFloats'
 import { visibleEdges, visibleNodes } from '../model/layers'
 import { documentAsDrawn } from '../model/linkedDiagram'
 import { radiusDrawn } from '../model/radiusWord'
 import type { ArchDocument, ID, NodeItem, Vec2, Vec3 } from '../model/types'
+import { sankeysOf } from '../model/sankey'
 import { wordsAreAll } from '../model/wordsAreAll'
 import { arcShare, cornersOnFace, isSmall, layOutNames, lineWidth, nameBlock, NAME_FLOOR, nameOrder, rankAtRest, readableSize, seenAcross, sizeBehind, wordsOnTwoLines } from '../scene/names/nameRules'
-import { notesStoodOn, textAndNoteBoxes, wordsSeen, wordsStanding } from '../scene/names/textsAndNotes'
-import { captionWidth, cornerTitle, faceLabelBox, floatingLabelWidth, nameBox, nameOnStage, standingSize } from '../scene/nodes/labelLayout'
+import { notesStoodOn, standingBlock, textAndNoteBoxes, wordsSeen, wordsStanding } from '../scene/names/textsAndNotes'
+import { captionWidth, cornerTitle, faceLabelBox, floatingLabelWidth, LABEL_LIFT, nameBox, nameOnStage, standingSize, standsUp } from '../scene/nodes/labelLayout'
 import { displayText, wrapLines } from '../scene/nodes/labelText'
-import { fitScale, fontVariant } from '../scene/nodes/textFit'
+import { fitScale, fontVariant, layoutText } from '../scene/nodes/textFit'
+import { barWords } from '../scene/sankey/labelPlace'
 import { shrink, SLACK } from './checkShared'
 import { show } from './fields'
 
@@ -59,6 +62,19 @@ export { NAME_FLOOR, rankAtRest }
  */
 export const cornersOfNames = (view: ArchDocument): Vec3[] =>
   measuredAs(view, () => visibleNodes(documentAsDrawn(view, null)).flatMap((node) => (nameOnStage(node)?.corners ?? []).map(({ x, z }) => ({ x, y: nodeBaseY(view, node), z }))))
+
+/**
+ * The corners of the words that stand beside the bars of the Sankeys, as the frame of a picture counts them: they lie
+ * level past the outer bars. Words that find no room in their column are not drawn. `shown`: the bars that are on the
+ * stage, where others are out of sight.
+ */
+export const cornersOfBarWords = (view: ArchDocument, shown: ReadonlySet<ID> | null = null): Vec3[] =>
+  measuredAs(view, () =>
+    sankeysOf(view)
+      .flatMap(({ id }) => barWords(view, id))
+      .filter(({ id, fits }) => fits && (!shown || shown.has(id)))
+      .flatMap(({ box: { min, max } }) => [min.x, max.x].flatMap((x) => [min.z, max.z].map((z) => ({ x, y: min.y, z })))),
+  )
 
 /** No diagram of the workspace is known: the line of a link is then as long as it can be. */
 const NONE_KNOWN: ReadonlyMap<string, string> = new Map()
@@ -112,9 +128,9 @@ function flatFrame(view: ArchDocument, picture: { width: number; height: number 
   const inFrame = visibleNodes(view)
   if (inFrame.length === 0) return null
   const bounds = inFrame.map(footprintBounds)
-  // A fitted picture frames the corner points of the connectors with the shapes (`src/export/capture.ts`): a way round widens it.
+  // A fitted picture frames the corner points of the connectors and the words beside bars with the shapes (`src/export/capture.ts`): a way round widens it.
   const routes = exactRoutes(view)
-  const corners = visibleEdges(view).flatMap((edge) => routes.get(edge.id)?.points ?? [])
+  const corners: Vec3[] = [...visibleEdges(view).flatMap((edge) => routes.get(edge.id)?.points ?? []), ...cornersOfBarWords(view)]
   const xs = [...bounds.flatMap((r) => [r.minX, r.maxX]), ...corners.map((corner) => corner.x)]
   const zs = [...bounds.flatMap((r) => [r.minZ, r.maxZ]), ...corners.map((corner) => corner.z)]
   const [across, deep] = [xs, zs].map(leastAndMost)
@@ -541,3 +557,48 @@ const titlesAsked = (titles: readonly SeenTitle[], rankOf: AmongPlates['rankOf']
     const shape = { x: xs.least, y: ys.least, width: xs.most - xs.least, height: ys.most - ys.least }
     return [{ ...rankOf(node), ask: { id: node.id, width, height, lies: 'corner', upright: floats, shape, corners, arc: arcShare(radiusDrawn(node.kind, node.size, node.style), node.size.width, across) } }]
   })
+
+/** A name that stands up and faces the camera, as a board in the units of the drawing. */
+export interface NameBoard {
+  /** The shape that it names. */
+  id: ID
+  /** Where the board stands: its lower edge runs through here, along the picture. */
+  foot: Vec3
+  /** How far the board reaches from its foot to the left and to the right of the picture, and up it. */
+  left: number
+  right: number
+  high: number
+}
+
+/**
+ * The names of the open diagram that a 3D picture stands up (`NodeLabel` of src/scene/nodes): every name where the camera
+ * is `low`, else those that face the camera by the word of the drawing or of their shape. `signSide`: how wide the
+ * picture before the title of a zone is, for whoever knows it.
+ */
+export const nameBoards = (view: ArchDocument, low: boolean, signSide: (zone: NodeItem) => number = () => 0): NameBoard[] =>
+  measuredAs(view, () => visibleNodes(view).flatMap((node) => boardOf(view, node, low, signSide) ?? []))
+
+function boardOf(view: ArchDocument, node: NodeItem, low: boolean, signSide: (zone: NodeItem) => number): NameBoard | null {
+  const { id, position, style } = node
+  const floats = labelFloats(view, node)
+  const placement = nodeLabelPlacement(node)
+  // A name that belongs under its shape stays there by the word of the drawing, and leaves it by that of the shape.
+  if (!standsUp(low, true, placement === 'below' ? captionFloats(node) : floats)) return null
+  // The words of a bar of a Sankey lie beside it from wherever it is seen.
+  if (sankeyLaid(view, id)?.bars.some((bar) => bar.id === id)) return null
+  const base = nodeBaseY(view, node)
+  if (placement === 'corner' && node.kind !== 'text') {
+    const stands = standingSize(node)
+    const title = cornerTitle(stands, style.fontSize, signSide(node), radiusDrawn(node.kind, stands, style))
+    const words = displayText(node.label, style.font)
+    if (words === '') return null
+    const { width, height } = layoutText(words, style.fontSize, title.width, fontVariant(style.bold, style.italic), style.font)
+    return { id, foot: { x: position.x + title.sign, y: base + node.size.height + LABEL_LIFT, z: position.z + title.z }, left: 0, right: title.x - title.sign + width, high: height }
+  }
+  const block = wordsAreAll(node) ? wordsStanding(node, { in3d: true, low, floats }) : standingBlock(node, nodeStandingHeight(node))
+  return block && { id, foot: { x: position.x, y: base + block.foot, z: position.z }, left: block.width / 2, right: block.width / 2, high: block.height }
+}
+
+/** The corners of such a board for a camera with this right and this up. */
+export const cornersOfBoard = ({ foot, left, right, high }: NameBoard, axes: { right: Vec3; up: Vec3 }): Vec3[] =>
+  [-left, right].flatMap((along) => [0, high].map((over) => ({ x: foot.x + axes.right.x * along + axes.up.x * over, y: foot.y + axes.right.y * along + axes.up.y * over, z: foot.z + axes.right.z * along + axes.up.z * over })))

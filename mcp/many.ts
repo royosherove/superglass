@@ -19,6 +19,7 @@ import { EXPORT_FORMATS, readSheetOptions, SHEET_CELLS_AT_MOST, SHEET_OPTIONS, v
 import type { ExportedFile, ExportFormat, ExportRequestOptions, ExportWhat, SheetOptions } from '../server'
 import { PAGES_AT_MOST } from '../server/pagesAtOnce'
 import { fixableSaid, operationWritten } from '../src/api'
+import { saidTo } from '../src/api/checkShared'
 import { copiesLeftSaid, readCopies } from '../src/api/copiesCheck'
 import { idToCopy, show, showBare, showSome, showWhole } from '../src/api/fields'
 import { updatesCopies } from '../src/api/originals'
@@ -133,7 +134,7 @@ export const notTriedSaid = (count: number): string => (count > 0 ? ` ${count} n
 function checkSaid({ findings, checked, notChecked }: CheckedDiagram): string | undefined {
   const all = checked.length + notChecked.length
   const levels = notChecked.length === 0 ? plural(all, 'diagram') : `${checked.length} of ${plural(all, 'diagram')}`
-  if (findings.length > 0) return firstOf(`${plural(findings.length, 'thing')} to look at (${levels})`, findings.map(({ diagram, message }) => `${diagram ? `[${diagram}] ` : ''}${message}`))
+  if (findings.length > 0) return firstOf(`${plural(findings.length, 'thing')} to look at (${levels})`, findings.map(({ diagram, message }) => `${diagram ? `[${diagram}] ` : ''}${saidTo('tool', message)}`))
   return notChecked.length === 0 ? undefined : `nothing to fix in ${levels}; the drawing is too large or too crowded to check whole, and check_diagram with "id" and "diagram" checks the others one at a time.`
 }
 

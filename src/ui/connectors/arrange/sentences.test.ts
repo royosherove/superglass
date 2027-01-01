@@ -76,9 +76,9 @@ describe('what an arrangement says', () => {
     // While "Show only" is on, what is shown is arranged as a selection is.
     expect(arrangedShownToast(4, 'right', 'Ctrl+Z')).toBe('Arranged the 4 shapes that are shown, left to right. Ctrl+Z puts everything back.')
     expect(arrangedShownToast(2, 'down', undefined)).toBe('Arranged the 2 shapes that are shown, top to bottom. Undo puts everything back.')
-    expect(noRoom(5)).toBe('There is no room here to arrange these 5 shapes. Move them clear of the rest, or make their zone larger, first.')
+    expect(noRoom({ shapes: 5, apart: false })).toBe('There is no room here to arrange these 5 shapes. Move them clear of the rest, or make their zone larger, first.')
     // Shapes of different zones: moving them clear of the rest would not help.
-    expect(noRoom(5, true)).toBe('These 5 shapes are not all in one zone, and an arrangement moves no shape out of its zone. Arrange those of one zone at a time.')
+    expect(noRoom({ shapes: 5, apart: true }, 'down')).toBe('There is no room to arrange these 5 shapes top to bottom with each kept in its zone. The other direction may have room. Else arrange those of one zone at a time.')
   })
 
   it('says which two shapes stand close, and the crossings where there are more: two things at the most, the most needed ones', () => {
@@ -118,6 +118,11 @@ describe('what an arrangement says', () => {
 
   it('says so where the connectors it counts are not on the stage: a person sees none of them, or only some', () => {
     expect(arrangedFacts({ handMade: 0, through: 13, throughOffStage: 13, stayed: 0 })).toBe('13 connectors that are not on the stage now run through a shape.')
+    const ranInto = { from: '“Flour”', to: '“Oven”', shape: '“Rack”', tidies: true }
+    expect(arrangedFacts({ handMade: 0, through: 1, ranInto, stayed: 0 })).toBe('“Flour” to “Oven” now runs through “Rack”. Tidy with nothing selected to lead it round.')
+    expect(arrangedFacts({ handMade: 0, through: 3, ranInto, stayed: 0 })).toBe('“Flour” to “Oven” now runs through “Rack”, and 2 more run through a shape. Tidy with nothing selected to lead them round.')
+    expect(arrangedFacts({ handMade: 0, through: 1, ranInto: { ...ranInto, tidies: false }, stayed: 0 })).toBe('“Flour” to “Oven” now runs through “Rack”. Move the shape clear of it.')
+    expect(arrangedFacts({ handMade: 0, through: 2, ranInto: { ...ranInto, tidies: false }, stayed: 0 })).toBe('“Flour” to “Oven” now runs through “Rack”, and 1 more runs through a shape.')
     expect(arrangedFacts({ handMade: 0, through: 1, throughOffStage: 1, stayed: 0 })).toBe('1 connector that is not on the stage now runs through a shape.')
     expect(arrangedFacts({ handMade: 0, through: 15, throughOffStage: 13, stayed: 0 })).toBe('15 connectors now run through a shape, 13 of them not on the stage.')
     expect(arrangedFacts({ handMade: 0, through: 2, throughOffStage: 1, stayed: 0 })).toBe('2 connectors now run through a shape, 1 of them not on the stage.')

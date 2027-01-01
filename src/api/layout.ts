@@ -1367,18 +1367,22 @@ export function layoutDiagram(content: DiagramContent, options: LayoutOptions, l
   return best.outcome
 }
 
-/** Whether `one` has fewer crossings than `than` and no more to fix, once both are finished. */
+/** Whether `one` has fewer crossings than `than`, the one that is taken otherwise, and no more to fix, once both are finished. */
 function endsBetter(content: DiagramContent, one: Places, than: Places, { orders, layerIds }: LayoutOptions): boolean {
   const layers = new Set(layerIds)
   const arranged = new Set(Object.keys(content.nodes).filter((id) => layers.has(content.nodes[id].layerId)))
-  const finished = ({ content: places, moved }: Places): Finished | null => {
+  const laid = ({ content: places, moved }: Places): DiagramContent => {
     const copy = ownCopy(content)
     takePlaces(copy, places, moved)
-    return orders?.finished?.(copy, moved, arranged) ?? null
+    return copy
   }
-  const is = finished(one)
-  const other = is && finished(than)
-  return !!other && is.crossings < other.crossings && is.toFix <= other.toFix
+  const finished = ({ moved }: Places, drawing: DiagramContent, taken = false): Finished | null => orders?.finished?.(drawing, moved, arranged, taken) ?? null
+  const taken = laid(than)
+  const first = orders?.finishesTaken?.(taken, than.moved) ? finished(than, taken, true) : undefined
+  if (first === null) return false
+  const is = finished(one, laid(one))
+  const other = first ?? (is && finished(than, taken))
+  return !!is && !!other && is.crossings < other.crossings && is.toFix <= other.toFix
 }
 
 /** Where the shapes stand in an arrangement, and which of them moved for it. */

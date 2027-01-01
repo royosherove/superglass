@@ -86,7 +86,8 @@ describe('a run of one program', () => {
     await vi.advanceTimersByTimeAsync(most - 1)
     expect(signals()).toEqual(['SIGTERM'])
     await vi.advanceTimersByTimeAsync(1)
-    expect(signals()).toEqual(['SIGTERM', 'SIGKILL'])
+    // Once the program has ended, what it may have left behind is asked to end too: a signal that can be here already.
+    expect(signals().slice(0, 2)).toEqual(['SIGTERM', 'SIGKILL'])
     expect(await ended).toMatchObject({ by: 'called-off', code: null })
   })
 

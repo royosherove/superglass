@@ -2,13 +2,14 @@ import { realpathSync } from 'node:fs'
 import path from 'node:path'
 import { cameraRead, EXPORT_FORMATS, EXPORT_WHATS, isExportFormat, NAMES_OF_THE_FLAT_VIEW, notExportedAs, PARTS_OF_A_PICTURE, refuseSecondFile, SHAPES_OF_A_PICTURE, SHEET_CELLS_AT_MOST } from '../../server'
 import type { ExportFormat, ExportRequestOptions, ExportWhat } from '../../server'
-import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LAYERS_APART_WAY, ONLY_WAY, PHASE_WAY, isFlatView } from '../../server/pictureNames'
+import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LAYERS_APART_WAY, ONLY_WAY, PHASE_WAY, isFlatView, isLabelsAsked, withLabelsAsked } from '../../server/pictureNames'
 import { FACTORY_LENS_IDS, PICTURE_SIZE } from '../../src/api'
 import { insideAsked, MAIN_DIAGRAM } from '../../src/api/asked'
 import { LONGEST_SHOWN, show, showBare } from '../../src/api/fields'
 import { heightOfPicture } from '../../src/api/heightOfPicture'
 import { fileOfPhaseSaid } from '../../src/api/roadmapText'
 import { SCRIPT_BOUNDS } from '../../src/api/takeScript'
+import { NAMES_TO_THE_CAMERA } from '../../src/api/titlesBehind'
 import { CAPTION_LIMIT } from '../../src/factory/story/captionFit'
 import { pictureSize } from '../../src/files/pictureSize'
 import { leftOutOfFolder } from '../../src/model/factoryFolder'
@@ -146,7 +147,9 @@ async function withItsHeight(handle: DiagramHandle, format: ExportFormat, option
   // No number: the exporter refuses it, in its own words.
   if (typeof width !== 'number') return options
   const diagram = options.diagram === undefined || options.diagram === MAIN_DIAGRAM ? null : (insideAsked(document, options.diagram, '--in') ?? null)
-  const height = heightOfPicture(document, diagram, width, { flat: isFlatView({ mode: options.mode, camera: options.view, views: document.views }), camera: options.view })
+  // As the picture draws them: names that it turns to the camera stand up out of the drawing.
+  const drawn = isLabelsAsked(options.labelMode) ? withLabelsAsked(document, options.labelMode) : document
+  const height = heightOfPicture(drawn, diagram, width, { flat: isFlatView({ mode: options.mode, camera: options.view, views: document.views }), camera: options.view, layerNames: options.layerNames !== false })
   return height === null ? options : { ...options, width, height }
 }
 
@@ -268,10 +271,13 @@ const SIZE_AS_TYPED = '--option viewport.width=1920 --option viewport.height=108
 /** The option that takes some shapes of a picture, as `command` takes it, with the place of its value. */
 const shapesAsTyped = (command: string): string => (byKeyAlone('shapes', command) ? '--option shapes=a,b' : '--shapes ...')
 
+/** The option that turns the names to the camera, as `command` takes it. */
+const namesToTheCamera = (command: string): string => (byKeyAlone('labelMode', command) ? '--option labelMode=billboard' : '--labels billboard')
+
 /** A sentence of the exporter in the words of the command line. `args`: what was typed, where each option is named as it was typed. */
 export function optionsInFlags(message: string, command: string, args?: Parsed): string {
   const typed = args === undefined ? undefined : typedByKey(args)
-  return message.replaceAll(SIZE_OF_THE_VIDEO, SIZE_AS_TYPED).replaceAll(PARTS_OF_A_PICTURE, `${shapesAsTyped(command)} or --layer ...`).replaceAll(SHAPES_OF_A_PICTURE, `${shapesAsTyped(command)}, some at a time`).replace(SAID_BY_KEY, (_all, field: string) => typed?.get(field) ?? (byKeyAlone(field, command) ? `--option ${showBare(field)}` : `--${flagOf(field)}`))
+  return message.replaceAll(SIZE_OF_THE_VIDEO, SIZE_AS_TYPED).replaceAll(PARTS_OF_A_PICTURE, `${shapesAsTyped(command)} or --layer ...`).replaceAll(SHAPES_OF_A_PICTURE, `${shapesAsTyped(command)}, some at a time`).replaceAll(NAMES_TO_THE_CAMERA, namesToTheCamera(command)).replace(SAID_BY_KEY, (_all, field: string) => typed?.get(field) ?? (byKeyAlone(field, command) ? `--option ${showBare(field)}` : `--${flagOf(field)}`))
 }
 
 /** What the exporter says of a file, for whoever typed the command: by its flags, and with no word on labels that `screenshot` turned by itself. */

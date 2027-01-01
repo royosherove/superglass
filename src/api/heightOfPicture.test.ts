@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument } from '../model/defaults'
 import type { ArchDocument, CameraPose } from '../model/types'
+import { poseOfCamera } from './fittedScale'
 import { applyOps } from './index'
 import { BENDS_TAKE_AT_MOST_MS, heightOfPicture } from './heightOfPicture'
 
@@ -8,6 +9,8 @@ import { BENDS_TAKE_AT_MOST_MS, heightOfPicture } from './heightOfPicture'
 
 const FLAT = { flat: true }
 const IN_3D = { flat: false }
+/** Without the names of the layers, which stand beside their sheets. */
+const BARE = { ...IN_3D, layerNames: false }
 
 const stalls = (count: number, place: (at: number) => { x: number; z: number }, more: unknown[] = []): ArchDocument =>
   applyOps(createDocument('Market'), [...Array.from({ length: count }, (_, at) => ({ op: 'addShape', kind: 'roundedBox', id: `s${at}`, label: `Stall ${at}`, position: place(at) })), ...more]).doc
@@ -40,16 +43,41 @@ describe('the height of a picture that fits its drawing', () => {
     expect(iso).toBeLessThan(1600)
   })
 
+  const BAKERY = stalls(2, (at) => ({ x: at * 300, z: 0 }), [{ op: 'updateShape', shape: 's0', label: 'The large oven that bakes the rye bread of the whole street' }, { op: 'setSettings', showLayerPlanes: false }])
+  const short = applyOps(BAKERY, [{ op: 'updateShape', shape: 's0', label: 'Oven' }]).doc
+  const turned = (doc: ArchDocument): ArchDocument => ({ ...doc, settings: { ...doc.settings, labelMode: 'billboard' } })
+
+  it.each(['front', 'side'])('counts the names that stand up over their shapes from the %s, by all their lines', (camera) => {
+    expect(heightOfPicture(BAKERY, null, 1600, { ...BARE, camera })).toBeGreaterThan(heightOfPicture(short, null, 1600, { ...BARE, camera })!)
+  })
+
+  it.each(['iso', 'top'])('counts names from %s where the drawing turns them to the camera, and not where they lie', (camera) => {
+    const asked = { ...BARE, camera }
+    expect(heightOfPicture(BAKERY, null, 1600, asked)).toBe(heightOfPicture(short, null, 1600, asked))
+    expect(heightOfPicture(turned(BAKERY), null, 1600, asked)).toBeGreaterThan(heightOfPicture(turned(short), null, 1600, asked)!)
+  })
+
+  it('counts no name that stands up in the flat view', () => {
+    expect(heightOfPicture(turned(BAKERY), null, 1600, FLAT)).toBe(heightOfPicture(BAKERY, null, 1600, FLAT))
+  })
+
+  it.each(['iso', 'top', 'front', 'side'])('is from the named camera %s what it is from a saved view that looks as the stage does by that name', (camera) => {
+    const storeys = applyOps(SQUARE, [{ op: 'addLayer', name: 'Cellar', where: 'below' }, { op: 'addLayer', name: 'Loft' }]).doc
+    const pose = poseOfCamera(storeys, camera, undefined, { width: 1600, height: 1000 })!
+    const kept: ArchDocument = { ...storeys, views: [{ id: 'kept', name: 'Kept', pose }] }
+    expect(heightOfPicture(storeys, null, 1600, { ...IN_3D, camera })).toBe(heightOfPicture(kept, null, 1600, { ...IN_3D, camera: 'kept' }))
+  })
+
   it('counts the sheets of the layers where they are drawn', () => {
     const two = applyOps(stalls(2, (at) => ({ x: at * 260, z: 0 })), [{ op: 'addLayer', name: 'Cellar', where: 'below' }]).doc
     const bare = { ...two, settings: { ...two.settings, showLayerPlanes: false } }
-    expect(heightOfPicture(two, null, 1600, { ...IN_3D, camera: 'front' })).toBeGreaterThan(heightOfPicture(bare, null, 1600, { ...IN_3D, camera: 'front' })!)
+    expect(heightOfPicture(two, null, 1600, { ...BARE, camera: 'front' })).toBeGreaterThan(heightOfPicture(bare, null, 1600, { ...BARE, camera: 'front' })!)
   })
 
   it('takes a saved view by its id or its name: one from straight above has the shape of the flat view', () => {
     const above = view(SQUARE, 'From above', { projection: 'orthographic' })
     const bare = { ...above, settings: { ...above.settings, showLayerPlanes: false } }
-    for (const camera of ['v1', 'from ABOVE']) expect(heightOfPicture(bare, null, 1600, { ...IN_3D, camera })).toBe(heightOfPicture(bare, null, 1600, FLAT))
+    for (const camera of ['v1', 'from ABOVE']) expect(heightOfPicture(bare, null, 1600, { ...BARE, camera })).toBe(heightOfPicture(bare, null, 1600, FLAT))
   })
 
   it('has room for the line under a shape that links to a diagram, and for a name that is drawn no smaller than it can be read', () => {

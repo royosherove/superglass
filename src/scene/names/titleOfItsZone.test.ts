@@ -238,6 +238,16 @@ describe('the title of a zone that no place takes by every rule', () => {
     expect(boxesMeet(on(TITLE.width + 4).box, tray.box)).toBe(true)
   })
 
+  it('lies over the sheet that hides its zone only where no shape outside the zone is nearer to it', () => {
+    // The one free place is a line away from the zone, and a till stands over it.
+    const far = placesRound(TITLE).reduce((a, b) => (b.box.y < a.box.y ? b : a)).box
+    const till = solid('till', box(far.x, far.y - 50, far.width, 42))
+    const before = [box(0, 0, far.x - 4, 800), box(far.x + far.width + 4, 0, 1000, 800), box(0, far.y + far.height + 4, 1000, 800), box(0, 0, 1000, far.y - 8)]
+    const on = (shapes: NameStage['shapes'], sheet: string, inside: string[] = []) => laid(among([OVEN, ...shapes], inside, { before, ...sheets(() => sheet) })).get('floor')?.box
+    expect([on([till], 'shop'), on([], 'yard'), on([till], 'yard', ['till'])]).toEqual([far, far, far])
+    expect(on([till], 'yard')).toBeUndefined()
+  })
+
   it('stands close to the name of a shape outside its zone, and never on it', () => {
     /** A shape over the place, with its name so far beside it. */
     const named = (id: string, x: number) => ({ id, width: 20, height: 16, lies: 'under' as const, shape: box(x, OVER.y - 60, 20, 57) })

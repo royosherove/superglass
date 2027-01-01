@@ -567,7 +567,7 @@ describe('in AI factory, what an operation says of a loop\'s logic is so in the 
     ['a backslash as the 48th letter', `${'x'.repeat(47)}\\ and on`, String.raw`"${'x'.repeat(47)}\\…"`],
     ['a quotation mark as the 48th letter', `${'x'.repeat(47)}" and on`, String.raw`"${'x'.repeat(47)}\"…"`],
     ['a backslash as the 47th letter and a quotation mark as the 48th', `${'x'.repeat(46)}\\" and on`, String.raw`"${'x'.repeat(46)}\\\"…"`],
-    ['a pair of letters across the cut', `${'x'.repeat(47)}\u{1f600} and on`, String.raw`"${'x'.repeat(47)}\ud83d…"`],
+    ['a letter of two units across the cut', `${'x'.repeat(47)}\u{1f600} and on`, `"${'x'.repeat(47)}…"`],
   ])('a label at the cut does not close its quotation marks in the head of an answer: %s', (_, label, SAID) => {
     const labelled = applyOps(line(), [{ op: 'updateShape', shape: 'tests', label }, { op: 'createSubDiagram', shape: 'merge', name: 'Inside' }], BASIC).doc
     const inside = Object.keys(labelled.diagrams ?? {})[0]

@@ -5,6 +5,7 @@ import { footprintBounds, rectsOverlap } from '../model/geometry'
 import type { ArchDocument, ID, NodeItem } from '../model/types'
 import { layeredSystem } from '../samples/layeredSystem'
 import { nameBox, nameOnStage } from '../scene/nodes/labelLayout'
+import { straddles } from './checkShared'
 import { countCrossings } from './connectorCrossings'
 import type { OrdersAsked } from './layoutOrders'
 import { closeBy, crossingsNow, LEAST_GAP, liesOn, noRoom, placeShapes, tooLong, zoneFinder } from './layoutShapes'
@@ -298,8 +299,10 @@ describe('some shapes arranged among themselves (placeShapes)', () => {
     expect(leastGap(doc, nodes)).toBeGreaterThanOrEqual(LEAST_GAP)
   })
 
-  it('shapes of two zones, or of a zone and of none, have no place as one block: the answer says that they stand apart', () => {
+  it('shapes of two zones too far from each other for one block: the answer says that they stand apart', () => {
     const doc = yard()
+    doc.nodes.cellar = createNode({ id: 'cellar', layerId: 'ground', kind: 'zone', x: -2_000, z: 0, label: 'Cellar', size: { width: 400, depth: 400 } })
+    doc.nodes.a.position = { x: -2_000, z: 0 }
     expect(placeShapes(doc, asked(doc, ['a', 'z1']))).toEqual({ nodes: {}, stayed: 0, noRoom: { shapes: 2, apart: true } })
   })
 
@@ -310,7 +313,7 @@ describe('some shapes arranged among themselves (placeShapes)', () => {
     doc.nodes.a = createNode({ id: 'a', layerId, x: -120, z: 0, label: 'a' })
     doc.nodes.b = createNode({ id: 'b', layerId, x: 120, z: 0, label: 'b' })
     doc.edges.ab = createEdge({ id: 'ab', source: 'a', target: 'b' })
-    expect(placeShapes(doc, asked(doc, ['a', 'b'], { direction: 'down' }))).toEqual({ nodes: {}, stayed: 0, noRoom: { shapes: 2, apart: false } })
+    expect(placeShapes(doc, asked(doc, ['a', 'b'], { direction: 'down' }))).toEqual({ nodes: {}, stayed: 0, noRoom: { shapes: 2, apart: false, enough: { width: 520, depth: 400 } } })
     const right = placeShapes(doc, asked(doc, ['a', 'b']))
     expect(right.noRoom).toBeUndefined()
     for (const node of Object.values(right.nodes)) expect(zoneOfNode(doc, node)?.id).toBe('zone')
@@ -355,6 +358,97 @@ describe('some shapes arranged among themselves (placeShapes)', () => {
       return counted.push(moved.length)
     })
     expect(counted).toHaveLength(2)
+  })
+})
+
+describe('a shape that is arranged and the edges of the zones (placeShapes)', () => {
+  /** A bakery of three shapes joined in a row, 160 wide each, with its zone round all of them as it is written. */
+  function bakery(zone: { width: number; depth: number; rotation?: number }, places: Record<ID, [x: number, z: number]> = { flour: [-200, 0], dough: [0, 0], oven: [200, 0] }): ArchDocument {
+    const doc = createDocument('Bakery')
+    const layerId = doc.layers[0].id
+    const { rotation = 0, ...size } = zone
+    doc.nodes.room = { ...createNode({ id: 'room', layerId, kind: 'zone', x: 0, z: 0, label: 'Room', size }), rotation }
+    for (const [id, [x, z]] of Object.entries(places)) doc.nodes[id] = createNode({ id, layerId, x, z, label: id })
+    doc.edges.knead = createEdge({ id: 'knead', source: 'flour', target: 'dough' })
+    doc.edges.bake = createEdge({ id: 'bake', source: 'dough', target: 'oven' })
+    return doc
+  }
+  const THREE = ['flour', 'dough', 'oven']
+  const across = (doc: ArchDocument, placed: Record<ID, NodeItem>): string[] =>
+    Object.values({ ...doc.nodes, ...placed }).flatMap((node) => (node.kind === 'zone' ? [] : Object.values(doc.nodes).filter((zone) => zone.kind === 'zone' && straddles(footprintBounds(node), footprintBounds(zone))).map((zone) => `${node.id} ${zone.id}`)))
+
+  it('a shape that stood whole in its zone is set down whole in it, or the answer says how large the zone has to be', () => {
+    // The row is 720 long: its middles would stand in a zone of 640, its ends out of it.
+    const doc = bakery({ width: 640, depth: 300 })
+    const { nodes, noRoom: none } = placeShapes(doc, asked(doc, THREE))
+    expect(nodes).toEqual({})
+    expect(none).toEqual({ shapes: 3, apart: false, enough: { width: 800, depth: 300 } })
+    // A zone of that size holds the row, each shape whole.
+    Object.assign(doc.nodes.room.size, none?.enough)
+    const then = placeShapes(doc, asked(doc, THREE))
+    expect(then.noRoom).toBeUndefined()
+    expect(Object.keys(then.nodes)).toHaveLength(2)
+    expect(across(doc, then.nodes)).toEqual([])
+  })
+
+  it('the size is of the zone as it is turned, and is left out where no side of it runs along the grid', () => {
+    const quarter = bakery({ width: 300, depth: 640, rotation: 90 })
+    expect(placeShapes(quarter, asked(quarter, THREE)).noRoom?.enough).toMatchObject({ width: 300, depth: 800 })
+    const odd = bakery({ width: 560, depth: 560, rotation: 45 }, { flour: [-100, -60], dough: [0, 60], oven: [100, -60] })
+    odd.nodes.room.size = { ...odd.nodes.room.size, width: 300, depth: 300 }
+    expect(placeShapes(odd, asked(odd, THREE)).noRoom).toEqual({ shapes: 3, apart: false })
+  })
+
+  it('no size is given where the zone would have to grow past the zone that it stands in, and none of the outer zone in its place', () => {
+    const inHall = (width: number, depth: number): ArchDocument => {
+      const doc = bakery({ width: 640, depth: 300 })
+      doc.nodes.hall = createNode({ id: 'hall', layerId: doc.nodes.room.layerId, kind: 'zone', x: 0, z: 0, label: 'Hall', size: { width, depth } })
+      return doc
+    }
+    const narrow = inHall(700, 330)
+    expect(placeShapes(narrow, asked(narrow, THREE)).noRoom).toEqual({ shapes: 3, apart: false })
+    const wide = inHall(1000, 500)
+    const enough = placeShapes(wide, asked(wide, THREE)).noRoom?.enough
+    expect(enough).toEqual({ width: 800, depth: 300 })
+    Object.assign(wide.nodes.room.size, enough)
+    expect(placeShapes(wide, asked(wide, THREE)).noRoom).toBeUndefined()
+  })
+
+  it('the size makes room past the shapes that stay in the zone', () => {
+    const doc = bakery({ width: 720, depth: 200 })
+    doc.nodes.rack = createNode({ id: 'rack', layerId: doc.nodes.room.layerId, x: 330, z: 0, label: 'rack', size: { width: 60, depth: 180 } })
+    const enough = placeShapes(doc, asked(doc, THREE)).noRoom?.enough
+    expect(enough).toBeDefined()
+    Object.assign(doc.nodes.room.size, enough)
+    const { nodes, noRoom: none } = placeShapes(doc, asked(doc, THREE))
+    expect(none).toBeUndefined()
+    expect(across(doc, nodes)).toEqual([])
+    expect(leastGap(doc, nodes, THREE)).toBeGreaterThanOrEqual(LEAST_GAP)
+  })
+
+  it.each(['right', 'down'] as const)('no shape is set down across the edge of a zone that it did not stand in, %s', (direction) => {
+    const doc = bakery({ width: 300, depth: 300 }, { flour: [-20, 400], dough: [0, 560], oven: [20, 720] })
+    doc.nodes.room.position = direction === 'right' ? { x: 380, z: 560 } : { x: 0, z: 960 }
+    const { nodes, noRoom: none } = placeShapes(doc, asked(doc, THREE, { direction }))
+    expect(none).toBeUndefined()
+    expect(across(doc, nodes)).toEqual([])
+    for (const id of THREE) expect(zoneOfNode(doc, nodes[id] ?? doc.nodes[id])).toBeNull()
+  })
+
+  it('a shape that lay across an edge is arranged, and may lie across that one again, while the others stay whole', () => {
+    const doc = bakery({ width: 640, depth: 300 }, { flour: [-280, 40], dough: [0, -40], oven: [200, 40] })
+    expect(across(doc, {})).toEqual(['flour room'])
+    const { nodes, noRoom: none } = placeShapes(doc, asked(doc, THREE))
+    expect(none).toBeUndefined()
+    expect(across(doc, nodes)).toEqual(['flour room'])
+  })
+
+  it('shapes of a zone and of none are looked for on every side, each kept where it was', () => {
+    const doc = bakery({ width: 560, depth: 400 }, { flour: [-60, 0], dough: [60, 120], oven: [420, 60] })
+    const { nodes, noRoom: none } = placeShapes(doc, asked(doc, THREE))
+    expect(none).toBeUndefined()
+    expect(across(doc, nodes)).toEqual([])
+    for (const id of THREE) expect(zoneOfNode(doc, nodes[id] ?? doc.nodes[id])?.id).toBe(id === 'oven' ? undefined : 'room')
   })
 })
 
@@ -440,7 +534,12 @@ describe('what is said of the room and of the crossings (closeBy, crossingsNow)'
 
 describe('the sentence of no room (noRoom)', () => {
   it('says how many shapes, and what to do', () => {
-    expect(noRoom(3)).toBe('There is no room here to arrange these 3 shapes. Move them clear of the rest, or make their zone larger, first.')
-    expect(noRoom(3, true)).toBe('These 3 shapes are not all in one zone, and an arrangement moves no shape out of its zone. Arrange those of one zone at a time.')
+    expect(noRoom({ shapes: 3, apart: false })).toBe('There is no room here to arrange these 3 shapes. Move them clear of the rest, or make their zone larger, first.')
+    expect(noRoom({ shapes: 3, apart: false, enough: { width: 800, depth: 300 } })).toBe('There is no room here to arrange these 3 shapes. Make their zone 800 wide and 300 deep first, or move them clear of the rest.')
+    expect(noRoom({ shapes: 3, apart: true })).toBe('There is no room to arrange these 3 shapes left to right with each kept in its zone. The other direction may have room. Else arrange those of one zone at a time.')
+    expect(noRoom({ shapes: 3, apart: true }, 'down')).toContain('these 3 shapes top to bottom with each')
+    const out = 'Take out first, with "in": null, what no operation put there: "Cellar" (c1).'
+    expect(noRoom({ shapes: 3, apart: false }, 'down', '"Cellar" (c1)')).toBe(`There is no room here to arrange these 3 shapes. ${out}`)
+    expect(noRoom({ shapes: 3, apart: false, enough: { width: 800, depth: 300 } }, 'down', '"Cellar" (c1)')).toBe(`There is no room here to arrange these 3 shapes. ${out} Then make their zone 800 wide and 300 deep.`)
   })
 })

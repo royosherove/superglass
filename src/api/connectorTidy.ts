@@ -1,6 +1,6 @@
-import { arrowOf, CORNERS_TOGETHER, cornersOf, countJoins, isLedApart, joinNamed, joinsBetween, shareAShape } from './arrowsJoined'
+import { arrowOf, cornersOf, countJoins, isLedApart, joinNamed, joinsBetween, shareAShape } from './arrowsJoined'
 import type { DrawnArrow, Join, Spot } from './arrowsJoined'
-import { bodyOf, checkContent, hasCaption, labelBox, legsOf, SHARED_MIN, sharedLength, shrink, SIDE_STEP_WORK, SLACK } from './check'
+import { bodyOf, checkWork, hasCaption, labelBox, legsOf, loopWay, SHARED_MIN, sharedLength, shrink, SIDE_STEP_WORK, SLACK } from './check'
 import { edgeRunsIn, hasLegs, runsAlongEdge } from './edgeRuns'
 import { segmentHits } from './segmentHits'
 import type { Leg } from './check'
@@ -8,7 +8,7 @@ import { searchSteps } from '../geometry/path'
 import { loopPlaces } from '../geometry/loops'
 import type { RoutedEdge } from '../geometry/routeTypes'
 import { getRoutes, routeEdge, ROUTE_METRICS } from '../geometry/routing'
-import type { KeptWays } from '../geometry/routing'
+import type { KeptRoutes, KeptWays } from '../geometry/routing'
 import { selfCrossings, turnsBack } from '../geometry/selfCross'
 import { isCompassSide } from '../geometry/outline'
 import { measuredAs } from '../look/brandType'
@@ -22,8 +22,9 @@ import { connectorTextSize } from '../model/textSize'
 import type { AnchorSide, ArchDocument, ArrowHead, EdgeEnd, EdgeItem, ID, Vec3 } from '../model/types'
 import { countCrossings, cutsBetween, drawnConnectors, planLegs } from './connectorCrossings'
 import type { PlanLeg } from './connectorCrossings'
+import { holdLines, near } from './linesHeld'
+import type { DrawnLine, LinesHeld } from './linesHeld'
 import type { Count } from './layoutShapes'
-import { lookWork } from './lookWork'
 
 /**
  * "Tidy the connectors": the plan of one press. Pure: the document is read and never written.
@@ -241,12 +242,7 @@ interface Body {
 }
 
 /** One connector as the document's router draws it. */
-interface Line {
-  edge: EdgeItem
-  legs: Leg[]
-  plan: PlanLeg[]
-  arrow: DrawnArrow
-  bounds: Rect2
+interface Line extends DrawnLine {
   through: boolean
   label: boolean
   round: boolean
@@ -259,7 +255,7 @@ interface Line {
 }
 
 interface Reading extends TidyMeasure {
-  lines: Line[]
+  lines: readonly Line[]
   /** The pairs of connectors on one line, each by its two connectors in the document's order. */
   pairs: Array<[ID, ID]>
   /** The straight steps that are bent. */
@@ -277,11 +273,15 @@ interface Ground {
   bodies: Body[]
   weights: TidyWeights
   lines: WeakMap<RoutedEdge, Line>
+  /** The connectors of the reading before, held against each other. */
+  last: LinesHeld | null
   /**
-   * The ways that the searches for each connector found (`KeptWays`): a round asks for the same ways again. They
-   * hold because a press moves no shape, and they go with the press: the next one may find the shapes elsewhere.
+   * What the router found for each connector on its own (`routedAlone`): a round asks for the same sides again. It
+   * holds because a press moves no shape, and it goes with the press: the next one may find the shapes elsewhere.
    */
-  ways: Map<ID, KeptWays>
+  kept: Map<ID, { ways: KeptWays; routes: KeptRoutes }>
+  /** What was measured of such a route by itself. */
+  alone: WeakMap<RoutedEdge, Alone>
   /** Which connectors are straight steps (`isStraightStep`), of those that were asked. */
   straight: Map<ID, boolean>
   /** The pairs of sides rated so far. */
@@ -302,7 +302,7 @@ function groundOf(doc: ArchDocument, weights: TidyWeights, told?: Count, workAtM
       .map((node) => ({ node, footprint: footprintBounds(node) }))
       .map(({ node, footprint }) => ({ id: node.id, body: shrink(bodyOf(node), SLACK + 2), face: shrink(footprint, SLACK), footprint })),
   )
-  return { bodies, weights, lines: new WeakMap(), ways: new Map(), straight: new Map(), rated: 0, steps: searchSteps(), work: 0, told, workAtMost }
+  return { bodies, weights, lines: new WeakMap(), last: null, kept: new Map(), alone: new WeakMap(), straight: new Map(), rated: 0, steps: searchSteps(), work: 0, told, workAtMost }
 }
 
 /**
@@ -317,11 +317,11 @@ function tell(ground: Ground, held: number): void {
   ground.told?.(work)
 }
 
-/** The ways kept for one connector, none at its first asking. */
-function waysOf(ground: Ground, id: ID): KeptWays {
-  let ways = ground.ways.get(id)
-  if (!ways) ground.ways.set(id, (ways = new Map()))
-  return ways
+/** The route of a connector on its own, the others left out. `edge` is no object of the document: that one is answered with its lane among the others. */
+function routedAlone(doc: ArchDocument, edge: EdgeItem, ground: Ground): RoutedEdge | null {
+  let kept = ground.kept.get(edge.id)
+  if (!kept) ground.kept.set(edge.id, (kept = { ways: new Map(), routes: new Map() }))
+  return routeEdge(doc, edge, kept.ways, kept.routes)
 }
 
 /** Whether the work told has reached the bound. A bound that is no number counts as reached. */
@@ -345,11 +345,6 @@ function boundsOf(points: readonly Vec3[]): Rect2 {
 
 function overlap(a: Rect2, b: Rect2): boolean {
   return a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ
-}
-
-/** Whether two routes come near each other at all: no further apart than two whose corners lie together, and that is wider than "the same line" of the check. */
-function near(a: Rect2, b: Rect2): boolean {
-  return a.minX <= b.maxX + CORNERS_TOGETHER && a.maxX + CORNERS_TOGETHER >= b.minX && a.minZ <= b.maxZ + CORNERS_TOGETHER && a.maxZ + CORNERS_TOGETHER >= b.minZ
 }
 
 /** The shapes a path runs through, its own two aside: the check's rule for "through". */
@@ -404,8 +399,7 @@ function isStraightStep(doc: ArchDocument, edge: EdgeItem, ground: Ground): bool
   if (edge.routing !== 'orthogonal' || isLoop(edge)) return false
   let straight = ground.straight.get(edge.id)
   if (straight === undefined) {
-    // An object of its own: the document's own connector is answered with its lane among the others.
-    const route = routeEdge(doc, { ...givenUp(edge) }, waysOf(ground, edge.id))
+    const route = routedAlone(doc, { ...givenUp(edge) }, ground)
     straight = !!route && isStraight(route) && !runsThrough(edge, route, ground.bodies) && edgesAlong(edge, legsOf(route.points), boundsOf(route.points), ground.bodies) === 0
     ground.straight.set(edge.id, straight)
   }
@@ -438,11 +432,14 @@ function mayGoRound(edge: EdgeItem, points: readonly Vec3[]): boolean {
   return (isHandMade(edge) || isCompassSide(edge.source.side) || isCompassSide(edge.target.side)) && turnsBack(points) >= 2
 }
 
-/** The connectors of the drawing that loop over themselves, as the check finds them. */
-function goingRound(doc: ArchDocument, ground: Ground): ReadonlySet<ID> {
-  tell(ground, lookWork(doc))
-  // Every try is a drawing of its own, never changed in place, and its routes were just worked out: no copy is made.
-  return new Set(checkContent(doc, doc, null, true).flatMap(({ kind, connectors }) => (kind === 'loop' ? connectors : [])))
+/** Says of these lines whether each loops over itself, as the check finds it. */
+function askLoops(doc: ArchDocument, lines: readonly Line[], routes: ReadonlyMap<ID, RoutedEdge>, ground: Ground): void {
+  // Told as a check of the whole drawing, whose work the bounds of a tidy are set by.
+  tell(ground, checkWork(doc))
+  // The question routes among the shapes of the connector alone: their names are measured in the font of the drawing.
+  measuredAs(doc, () => {
+    for (const line of lines) line.round = loopWay(doc, line.edge, routes.get(line.edge.id)!.points) !== null
+  })
 }
 
 /**
@@ -476,27 +473,15 @@ function read(doc: ArchDocument, ground: Ground): Reading {
     cramped += line.cramped
     alongEdge += line.alongEdge
   }
-  // Without a price nobody asks for them, and a check of the whole drawing is dear.
-  if (turning.length > 0 && ground.weights.round > 0) {
-    const loops = goingRound(doc, ground)
-    for (const line of turning) line.round = loops.has(line.edge.id)
-  }
+  // Without a price nobody asks for them.
+  if (turning.length > 0 && ground.weights.round > 0) askLoops(doc, turning, routes, ground)
   const round = lines.filter((line) => line.round).length
   const bent = lines.filter((line) => line.bent).map((line) => line.edge.id)
-  const pairs: Array<[ID, ID]> = []
-  const all: Join[] = []
-  let crossings = 0
-  for (let i = 0; i < lines.length; i++) {
-    const a = lines[i]
-    for (let j = i + 1; j < lines.length; j++) {
-      const b = lines[j]
-      if (!near(a.bounds, b.bounds)) continue
-      crossings += cutsBetween(a.plan, b.plan)
-      // Connectors that share a shape may share a line on their way to it: a bracket.
-      if (!shareAShape(a.edge, b.edge) && sharedLength(a.legs, b.legs) >= SHARED_MIN) pairs.push([a.edge.id, b.edge.id])
-      if (ground.weights.joined > 0) all.push(...joinsBetween(a.arrow, b.arrow))
-    }
-  }
+  const held = holdLines(lines, ground.weights.joined > 0, ground.last)
+  ground.last = held
+  const pairs = held.pairs.filter(({ shared }) => shared).map(({ at }): [ID, ID] => [lines[Math.floor(at / lines.length)].edge.id, lines[at % lines.length].edge.id])
+  const all = held.pairs.flatMap(({ joins }) => joins)
+  const crossings = held.pairs.reduce((sum, pair) => sum + pair.crossings, 0)
   tell(ground, measured * ground.bodies.length + (lines.length * (lines.length - 1)) / 2)
   const { weights } = ground
   const shared = pairs.length
@@ -557,6 +542,45 @@ export const costOfMet = ({ crossings, joins, cramped, alongEdge }: Met, weights
 
 /* ---------------------------------------------------------------- the candidate */
 
+/** What the route of a connector on its own is, whatever the other connectors do. */
+interface Alone {
+  bounds: Rect2
+  legs: Leg[]
+  plan: PlanLeg[]
+  arrow: DrawnArrow
+  /** The shapes it runs through. */
+  crossed: number
+  /** Whether its label lies on a shape. */
+  covered: boolean
+  cramped: number
+  alongEdge: number
+  /** Whether it may loop over itself. */
+  round: boolean
+}
+
+function aloneOf(doc: ArchDocument, edge: EdgeItem, route: RoutedEdge, ground: Ground): Alone {
+  let alone = ground.alone.get(route)
+  if (!alone) {
+    const { bodies } = ground
+    const bounds = boundsOf(route.points)
+    const legs = legsOf(route.points)
+    const box = labelBox(edge.label, route.labelAt, connectorTextSize(edge, doc.settings))
+    alone = {
+      bounds,
+      legs,
+      plan: planLegs(route.points),
+      arrow: arrowOf(edge, route.points, box),
+      crossed: crossedBodies(route.points, bounds, edge, bodies),
+      covered: box !== null && bodies.some(({ body }) => overlap(box, body)),
+      cramped: crampedHeads(edge, route),
+      alongEdge: edgesAlong(edge, legs, bounds, bodies),
+      round: mayGoRound(edge, route.points),
+    }
+    ground.alone.set(route, alone)
+  }
+  return alone
+}
+
 /**
  * What one pair of sides costs a connector: routed alone, the others as they stand. `chooseSides`' own cost
  * (a second copy: its `rate` is a closure), plus the price of every crossing with another connector and of a way
@@ -564,18 +588,11 @@ export const costOfMet = ({ crossings, joins, cramped, alongEdge }: Met, weights
  */
 function rate(doc: ArchDocument, base: EdgeItem, source: AnchorSide, target: AnchorSide, others: readonly Line[], ground: Ground, weights: TidyWeights): number | null {
   ground.rated++
-  // A connector object that is not the document's own is routed afresh, on its own.
   const turned = { ...base, source: { ...base.source, side: source }, target: { ...base.target, side: target } }
-  const route = routeEdge(doc, turned, waysOf(ground, base.id))
+  const route = routedAlone(doc, turned, ground)
   tell(ground, ground.bodies.length + others.length)
   if (!route) return null
-  const { bodies } = ground
-  const bounds = boundsOf(route.points)
-  const crossed = crossedBodies(route.points, bounds, base, bodies)
-  const own = legsOf(route.points)
-  const mine = planLegs(route.points)
-  const box = labelBox(base.label, route.labelAt, connectorTextSize(base, doc.settings))
-  const arrow = arrowOf(base, route.points, box)
+  const { bounds, legs, plan, arrow, crossed, covered, cramped, alongEdge, round } = aloneOf(doc, turned, route, ground)
   const from = base.source.nodeId
   const to = base.target.nodeId
   let shared = 0
@@ -584,7 +601,7 @@ function rate(doc: ArchDocument, base: EdgeItem, source: AnchorSide, target: Anc
   let joined = 0
   for (const other of others) {
     if (!near(bounds, other.bounds)) continue
-    crossings += cutsBetween(mine, other.plan)
+    crossings += cutsBetween(plan, other.plan)
     const theirs = other.edge
     if (weights.joined > 0) joined += joinsBetween(arrow, other.arrow).filter(isLedApart).length
     if (shareAShape(base, theirs)) {
@@ -592,27 +609,26 @@ function rate(doc: ArchDocument, base: EdgeItem, source: AnchorSide, target: Anc
       // heads; two connectors between the same two shapes, there and back, are a pair and may look like one.
       const meets = theirs.source.nodeId === to || theirs.target.nodeId === from
       const pair = theirs.source.nodeId === to && theirs.target.nodeId === from
-      if (meets && !pair && sharedLength(own, other.legs) >= SHARED_MIN) opposed++
+      if (meets && !pair && sharedLength(legs, other.legs) >= SHARED_MIN) opposed++
       continue
     }
-    if (sharedLength(own, other.legs) >= SHARED_MIN) shared++
+    if (sharedLength(legs, other.legs) >= SHARED_MIN) shared++
   }
   // A connector that leaves or arrives underneath a shape whose name is written there runs through the name.
   const caption = (route.sourceSide === 's' && hasCaption(doc.nodes[from]) ? 1 : 0) + (route.targetSide === 's' && hasCaption(doc.nodes[to]) ? 1 : 0)
-  const covered = box && bodies.some(({ body }) => overlap(box, body)) ? 1 : 0
   const chosen = (source === 'auto' ? 0 : 1) + (target === 'auto' ? 0 : 1)
   return (
     crossed * weights.through +
     shared * weights.shared +
-    covered * weights.label +
+    (covered ? weights.label : 0) +
     opposed * weights.opposed +
     caption * weights.caption +
     chosen * weights.chosen +
     crossings * weights.crossing +
     joined * weights.joined +
-    (weights.cramped > 0 ? crampedHeads(turned, route) * weights.cramped : 0) +
-    (weights.alongEdge > 0 ? edgesAlong(base, own, bounds, bodies) * weights.alongEdge : 0) +
-    (weights.round > 0 && mayGoRound(turned, route.points) ? weights.round : 0) +
+    cramped * weights.cramped +
+    alongEdge * weights.alongEdge +
+    (round ? weights.round : 0) +
     route.points.length +
     route.length / 1000
   )

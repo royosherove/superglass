@@ -412,6 +412,21 @@ describe('a height that is taken from the drawing', () => {
     expect(json().results.map(({ width, height }: { width: number; height: number }) => [width, height]).sort()).toEqual(sizes.sort())
   })
 
+  it('has room for names that face the camera, as a screenshot turns them unless it is asked otherwise', async () => {
+    const street = folderOfRow()
+    await mkdir(street)
+    await made('cakes', [box('The cake with the cherries of the summer'), { op: 'setSettings', showLayerPlanes: false }], street)
+    const heights: unknown[] = []
+    draw = async (document, { height }) => {
+      heights.push(height)
+      return new TextEncoder().encode(document.name)
+    }
+    for (const labels of [[], ['--labels', 'billboard'], ['--labels', 'flat']]) await typed(['screenshot', 'cakes', '--camera', 'top', '--height', 'auto', '--option', 'layerNames=false', ...labels, '--out', path.join(street, 'cakes.png'), '--dir', street])
+    const [usual, standing, lying] = heights as number[]
+    expect(usual).toBe(standing)
+    expect(usual).toBeGreaterThan(lying)
+  })
+
   it('says the size that the file has', async () => {
     const png = Buffer.alloc(33)
     png.set([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82])

@@ -4,6 +4,7 @@ import type { RunWanted, UiAction, UiFactoryLens, UiFactoryView, UiFollow } from
 import { withUnreached } from '../src/api/factoryText'
 import { clearestStep } from '../src/api/clearestStep'
 import { CLEAREST, LOW_VIEW, NOT_JUDGED } from '../src/api/clearestView'
+import { titlesBehind, titlesBehindSaid } from '../src/api/titlesBehind'
 import { placeInLine, REQUEST_SECONDS } from '../src/api/inTurn'
 import { PICTURE_MOST, READ_FROM } from '../src/api/pictureNames'
 import { poseOfCamera } from '../src/api/fittedScale'
@@ -61,7 +62,7 @@ import { byLastName, wholeForLog } from './pathFromWorkspace'
 import { isTakeName, listTakes } from './recordings'
 import { folderListed, recordingsListed, recordingToFilm } from './recordingsOfDrawing'
 import type { KeptBy } from './recordingsOfDrawing'
-import { cameraTaken } from './clearestCamera'
+import { cameraTaken, tooLargeUnasked } from './clearestCamera'
 import { cameraRead, inTheWordsSent } from './cameraRead'
 import type { CameraTaken } from './clearestCamera'
 import { optionsUnused, pictureOptionsUnused } from './optionsUnused'
@@ -1492,6 +1493,16 @@ function smallLettersSaid(doc: ArchDocument, format: ExportFormat, options: Expo
   return smallNamesSaid(doc, drawn ? withoutPlated(names, drawn) : names, { ...size, words: beside(true) })?.message ?? alone
 }
 
+/** What is said of the titles of zones that a 3D picture of some shapes hides, as the camera of the page saw them; null where it hides none. A title that the page drew on a plate is seen. */
+function hiddenTitlesSaid(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, bytes: Uint8Array, { names, pose }: PageSaid, focus: ReadonlySet<string>): string | null {
+  if (!pose || options.shapes === undefined || tooLargeUnasked(doc) || drawnFlat('diagram', format, viewAsked(doc, options))) return null
+  const picture = sizeOfPicture(doc, format, options, bytes)
+  if (!picture) return null
+  const plated = new Set((names ?? []).filter(({ onPlate }) => onPlate).map(({ id }) => id))
+  const times = Math.min(picture.width / picture.stage.width, picture.height / picture.stage.height)
+  return titlesBehindSaid(titlesBehind(doc, focus, pose, picture.stage, times).filter(({ zone }) => !plated.has(zone.id)))
+}
+
 /** The drawing with its layers apart in this file, or not, as `options.layersApart` asks; as it says itself where nothing is asked. @throws ExportError where that is no word of the two, or the file is not flat */
 function apartAsAsked(root: ArchDocument, format: ExportFormat, options: ExportRequestOptions): ArchDocument {
   const { layersApart: asked, what = 'diagram' } = options
@@ -1707,6 +1718,8 @@ interface PageSaid {
   names: NameDrawnHigh[] | null
   /** The names of its layers; none where a build from before it did not say. */
   layerNames: LayerNameDrawn[]
+  /** Where the camera stood that closed in on some shapes. */
+  pose?: CameraPose
 }
 
 interface PageJob {
@@ -1747,7 +1760,7 @@ interface PageJob {
  * Runs inside the page. Self-contained on purpose: Playwright sends this function to the browser as text, so
  * it can use nothing from this module.
  */
-async function exportInPage(job: PageJob): Promise<{ base64: string; waitedOut: boolean; notRecorded?: unknown; names?: unknown; layerNames?: unknown } | { refused: PageRefusal }> {
+async function exportInPage(job: PageJob): Promise<{ base64: string; waitedOut: boolean; notRecorded?: unknown; names?: unknown; layerNames?: unknown; pose?: CameraPose } | { refused: PageRefusal }> {
   // The app's handle: a page of an older build has it under its earlier name only.
   const held = window as unknown as Record<string, PageApp | undefined>
   const app = (held.__app ?? held.__arch3d)!
@@ -1783,9 +1796,12 @@ async function exportInPage(job: PageJob): Promise<{ base64: string; waitedOut: 
     // The whole drawing is fitted for the projection the picture has. A saved view keeps its own frame.
     if (!saved) camera.fit('all', { animate: false })
   }
+  /** Where the camera stands that closes in on some shapes. */
+  let pose: CameraPose | undefined
   if (camera && job.focus) {
     await pause(50)
     camera.fit(job.focus, { animate: false })
+    pose = camera.getPose()
   }
   if (job.only) {
     // A build from before the frame of the whole diagram would read it as the view and hand back another picture, and nobody would be told.
@@ -1905,7 +1921,7 @@ async function exportInPage(job: PageJob): Promise<{ base64: string; waitedOut: 
   const bytes = new Uint8Array(await blob.arrayBuffer())
   let binary = ''
   for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  return { base64: btoa(binary), waitedOut, notRecorded, names, layerNames }
+  return { base64: btoa(binary), waitedOut, notRecorded, names, layerNames, pose }
 }
 
 export interface ExporterOptions {
@@ -2119,7 +2135,8 @@ export class Exporter {
     const notShown = recording && 'take' in recording ? notInVideo(recording.notRecorded) : []
     const words = what === 'diagram' && given === undefined ? smallWordsIn(doc, format, options, rendered, only?.ids) : null
     const small = what === 'diagram' && given === undefined ? smallLettersSaid(doc, format, options, rendered, camera, page, focus, only?.ids, words) : null
-    return { bytes: rendered, mime, filename, renderer: 'browser', ...saying([...toldWith, ...notShown, ...(small === null ? [] : [small])]), ...(only ? { only: only.shown } : {}), ...(camera.said === undefined ? {} : { camera: small !== null && camera.said === LOW_VIEW ? NOT_JUDGED : camera.said }), ...(camera.seenFrom === undefined ? {} : { seenFrom: camera.seenFrom }) }
+    const titles = what === 'diagram' && given === undefined ? hiddenTitlesSaid(doc, format, options, rendered, page, focus) : null
+    return { bytes: rendered, mime, filename, renderer: 'browser', ...saying([...toldWith, ...notShown, ...(titles === null ? [] : [titles]), ...(small === null ? [] : [small])]), ...(only ? { only: only.shown } : {}), ...(camera.said === undefined ? {} : { camera: small !== null && camera.said === LOW_VIEW ? NOT_JUDGED : camera.said }), ...(camera.seenFrom === undefined ? {} : { seenFrom: camera.seenFrom }) }
   }
 
   /** @param worked the work that the laying out of the file has done already, in milliseconds */
@@ -2397,6 +2414,7 @@ export class Exporter {
         if (kept?.ticks) kept.notRecorded = ticksNotRecorded(kept.ticks, result.notRecorded)
         said.names = namesDrawn(result.names)
         said.layerNames = layerNamesDrawnHigh(result.layerNames)
+        said.pose = result.pose
         return new Uint8Array(Buffer.from(result.base64, 'base64'))
       } catch (error) {
         if (error instanceof ExportError || isClosed(error)) throw error

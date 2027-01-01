@@ -65,7 +65,7 @@ describe('the name of a layer in what the check found', () => {
 })
 
 describe('the words of a connector in what the check found', () => {
-  it('are said with their unseen marks written out, and whole', () => {
+  it('are said with their unseen marks written out, and cut as the name of a shape is', () => {
     const words = `${HIDDEN} ${'by hand '.repeat(20)}"soon"`
     const doc = applyOps(createDocument('Test'), [
       ...['a', 'b', 'c'].map((id, at) => ({ op: 'addShape', id, kind: 'box', label: id, position: { x: at * 220, z: 0 }, size: { width: 120, depth: 80 } })),
@@ -73,7 +73,7 @@ describe('the words of a connector in what the check found', () => {
     ]).doc
     doc.edges.k.label = words
     const [message] = checkReport(doc).findings.filter(({ kind }) => kind === 'through').map((finding) => finding.message)
-    expect(message).toContain(`Connector k ${HIDDEN_SAID.slice(0, -1)} ${'by hand '.repeat(20)}\\"soon\\"" ("a" (a) to "c" (c)) runs through`)
+    expect(message).toContain(`Connector k ${HIDDEN_SAID.slice(0, -1)} ${words.slice(HIDDEN.length + 1, 40)}…" ("a" (a) to "c" (c)) runs through`)
     expect(message).not.toContain('\u202e')
   })
 })

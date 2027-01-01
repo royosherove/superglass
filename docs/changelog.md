@@ -2,9 +2,20 @@
 
 ## Unreleased
 
+- `superglass check` and the tool `check_diagram` end in something you can do. Small names come with the
+  size of a picture in which they can be read, where there is one. A long label of a connector is cut at
+  40 letters, as the name of a shape is. For a loop in a file with many diagrams you are told which
+  diagram to check alone.
+- A picture cuts no name at its edge: the names and amounts beside the outer bars of a Sankey are whole,
+  and so are names that stand up in 3D. `--height auto` leaves no empty bands above and below a 3D
+  picture, so most of these pictures come out at another height than before.
+- When you drag a bar of a Sankey, only that bar moves past others, and its neighbours keep their order.
+  A bar that you drop where its column has no room goes back.
+- A 3D picture of some of the shapes says when the title of their zone is hidden in it, and names the
+  option that shows it, where there is one.
 - Drawings with very long names and files with many diagrams are checked and arranged much faster: 60
-  shapes with names of 10,000 letters are laid out in about four seconds, where it took fifteen. Such a
-  drawing keeps the first order that the layout finds.
+  shapes with names of 10,000 letters are laid out in about four seconds, where it took fifteen, and
+  their connectors are tidied in about six. Such a drawing keeps the first order that the layout finds.
 - In 3D the name beside a bar of a Sankey makes room for the toolbar while the bar is selected, and goes
   back to its place after that.
 - The page of one diagram that `superglass embed -o` writes is laid out as wide as the phone that shows
@@ -26,22 +37,24 @@
   `--option "shapes=a,b"`.
 - In the list of commands a shape of your drawing is found when one letter of its name is missing,
   doubled, swapped or wrong, in words of five letters or more: `invntory` finds Inventory.
-- The online viewer that shows a diagram on your web page is up to date with this version. Pages that you
-  have already published go on working, and you change nothing in them. On those pages newer shapes now
-  show their icons, `--play auto` and `--screen` do what they say, a click anywhere on a shape that holds
-  a diagram goes inside, and in 3D some names stand in other places. In a diagram made for a phone or
-  computer screen the names keep clear of the bar of buttons. A low frame shows a short line on how to
-  turn the diagram, and the rest stands behind the question mark. A diagram with the hand-drawn shapes has
-  handwritten names. If the security policy of your page names the viewer script by its hash, put in the
-  new hash: the browser console prints it.
+- The online viewer that shows a diagram on your web page is up to date with this version. Pages that
+  you have already published go on working, and you change nothing in them. On those pages newer shapes
+  now show their icons, `--play auto` and `--screen` do what they say, a click anywhere on a shape that
+  holds a diagram goes inside, and in 3D some names stand in other places, clear of the bar of buttons
+  where there is room. A low frame shows a short line on how to turn the diagram, and the rest stands
+  behind the question mark. A diagram with the hand-drawn shapes has handwritten names. If the security
+  policy of your page names the viewer script by its hash, put in the new hash: the browser console
+  prints it.
 - Connectors are easier to follow after a layout and in a file that you open. Two connectors that look
   like one line with an arrow at each end are led apart, a connector keeps off the edge of a shape that it
   does not join and stays off it when you tidy, and in an opened file the words on connectors move off the
   shapes. Where no free way is found, the check names the connector and says what to do.
 - When you arrange some of the shapes, they stay near where they stood and in view, with few new
-  crossings, and keep at least 24 units from the shapes that stay. Where there is no room for that, you
-  are told which two shapes stand close. Where more connectors cross than before, you are told both
-  numbers, and the same for what is left to fix on the other connectors.
+  crossings, keep at least 24 units from the shapes that stay, and stay whole in their zone. Where the
+  zone is too small, you are told a size that is enough. Selected bars of a Sankey stay as they are. A
+  connector that then runs through a shape is named with that shape. Where there is no room for those 24
+  units, you are told which two shapes stand close. Where more connectors cross than before, you are
+  told both numbers, and the same for what is left to fix on the other connectors.
 - What is said under a picture is what you see in it. It counts the names that are too small to read and
   gives a size that works. From a low camera it names a better view. The command line says it of flat
   pictures too, and names three of those shapes. A picture of a large drawing has every name at its full
@@ -50,7 +63,9 @@
   of a layer stands at the name of the layer while the phases are shown.
 - You can type a name with hyphens between its words: `load-balancer` finds Load balancer in the list of
   commands, in the shape list of the simple UI and among the shapes of your drawing. `mail` finds Email
-  first.
+  first, `hub` finds GitHub and `lab` finds GitLab. The Library and the catalogue search also put GitHub
+  and GitLab first for these two.
+- A long name that is cut in a message no longer ends in half an emoji.
 - While a large drawing is arranged or tidied you can go on moving the view. A line says how many shapes
   are being arranged until that is done. Stop, Esc or Undo ends it, and so does opening another drawing:
   the app then says so. Arrange the shapes also tidies the connectors of a drawing whose shapes stand
@@ -109,10 +124,10 @@
   other shapes and off the words on connectors where it can, and a small line leads to its shape where it
   stands further out. A name that finds no room is left out, and the check names it. In a very large
   drawing the check leaves out its notes on what is hard to read, and says so.
-- Arrange the shapes takes about half as long on a drawing of 50 shapes. Tidy the connectors and a
-  layout are quicker too, and the drawing comes out the same. When a new drawing takes the place of
-  another (`superglass new --replace`, `create_diagram`), the answer says how many stories and
-  explanations of the earlier one it leaves out. Undo brings them back.
+- Arrange the shapes takes about half as long on a drawing of 50 shapes, and Tidy the connectors on one
+  of a hundred. A layout is quicker too, and the drawing comes out the same. When a new drawing takes
+  the place of another (`superglass new --replace`, `create_diagram`), the answer says how many stories
+  and explanations of the earlier one it leaves out. Undo brings them back.
 - An export says when a camera, a view or a framing changed nothing in the file, such as `--camera`
   beside a PowerPoint deck, and which option puts a picture of the view there. One picture of several
   diagrams with `--camera clearest` says from where each is seen. A flat picture with its layers laid

@@ -1,3 +1,4 @@
+import { nameInMarksWhole } from '../api/labelSaid'
 import { nameKey } from '../model/shapeFilter'
 import type { RunOfWords } from './explained'
 import type { Found, Run } from './find'
@@ -152,7 +153,7 @@ export function rowSays({ item, runs, also, explained }: Found, reason?: string)
   const same = (words: string | undefined): boolean => words !== undefined && nameKey(words) === nameKey(item.what)
   const what = !named ? NO_NAME : same(said) || same(item.name) ? '' : item.what
   const place = item.of > 1 ? `${nth(item.nth)} of ${item.of}` : ''
-  const after = item.after === '' ? '' : `after “${item.after}”`
+  const after = item.after === '' ? '' : `after ${nameInMarksWhole(item.after)}`
   return {
     name: named ? item.name : item.what,
     runs: named ? runs : [],

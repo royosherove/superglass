@@ -23,5 +23,5 @@ export const boxesThatStand = (page: Document): ScreenRect[] => boxesOf(page, ST
 /** The boxes that the names of a diagram framed close are laid out clear of. */
 export const boxesThatStay = (page: Document): ScreenRect[] => boxesOf(page, STAYS)
 
-/** The box of the bar that comes and goes, also while it is not drawn: there a name of a diagram framed close stands only where it has no other place. */
+/** The box of the bar that comes and goes, also while it is not drawn: there a name stands only where it has no other place, in 3D and in a diagram framed close. */
 export const boxesThatCome = (page: Document): ScreenRect[] => boxesOf(page, COMES)

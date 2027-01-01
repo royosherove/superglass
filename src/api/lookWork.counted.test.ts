@@ -14,6 +14,11 @@ vi.mock('./reroute', async (importOriginal) => {
   return { ...real, chooseSides: vi.fn(real.chooseSides) }
 })
 
+vi.mock('./connectorTidy', async (importOriginal) => {
+  const real = await importOriginal<typeof import('./connectorTidy')>()
+  return { ...real, planTidy: vi.fn(real.planTidy) }
+})
+
 /** A drawing of 24 shapes and 24 connectors that cross, each shape with a label of so many letters. */
 function labelled(letters: number, kind: ShapeKind): ArchDocument {
   const [{ doc }] = setDownAnywhere(1)
@@ -52,15 +57,12 @@ it.each([['24', 24], ['more connectors than a layout counts by their routes', 80
   expect(told(8_000)).toBe(told(12))
 })
 
-it('a tidy tells the letters of a drawing each time that it checks the whole of it', () => {
-  // On the face of a box a label turns no route: the two drawings differ in their letters alone.
-  const told = (doc: ArchDocument): number => {
-    let units = 0
-    planTidy(doc, Object.keys(doc.edges), true, undefined, (more) => (units += more))
-    return units
+it('a layout tidies its connectors where the names have 240,000 letters together, and not where they have 480,000', () => {
+  const tidies = (letters: number): number => {
+    vi.mocked(planTidy).mockClear()
+    applyOps(labelled(letters, 'box'), [{ op: 'layout' }])
+    return vi.mocked(planTidy).mock.calls.length
   }
-  const [short, long] = [labelled(12, 'box'), labelled(8_000, 'box')]
-  const checks = (told(long) - told(short)) / (labelsWork(long) - labelsWork(short))
-  expect(checks).toBeGreaterThan(0)
-  expect(checks).toBeCloseTo(Math.round(checks), 6)
+  expect(tidies(10_000)).toBeGreaterThan(0)
+  expect(tidies(20_000)).toBe(0)
 })

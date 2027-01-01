@@ -100,8 +100,8 @@ describe('what a release costs in calls of the layout', () => {
   })
 
   it('lays the Sankey once more for a bar on the line of its column that stays by hand', () => {
-    const { back, calls } = released({ x: 0, z: -30 })
-    expect(said(back)).toHaveProperty('Sand')
+    const { back, calls } = released({ x: 0, z: -20 })
+    expect(at(back, 'Sand')).toEqual(beside(lies, { x: 0, z: -20 }))
     expect(calls).toBe(RELEASE_LAYOUTS.staysOnTheLine)
   })
 

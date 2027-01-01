@@ -691,8 +691,9 @@ elements are printed, then the script line once.
 its data flow as it opens and keeps the bar with Stop in sight, and `--screen phone` frames it close for a page
 that a phone shows, from the front where its frame is upright, with no cube to turn it. A page of your own needs
 `<meta name="viewport" content="width=device-width, initial-scale=1">` in its head for `--screen phone`; a page
-that `-o` writes has it. `--screen computer`
-frames it as close from the corner, clear of the cube, with the name of every layer whole. `--names off` leaves the
+that `-o` writes has it. `--screen computer` frames it as close from the corner, clear of the cube, with the name
+of every layer whole. With either, names keep clear of where the bar with the buttons comes, and only a name with
+no other place stands under it. `--names off` leaves the
 names of the layers out and keeps their sheets:
 `superglass embed --help` says what each takes. A diagram that makes a block of more than 2.1 MB is refused: a
 picture of it is lighter. `-o` never replaces the diagram file that is read: a page under that file's name is

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ArchDocument } from '../model/types'
 import type { CheckNote, Finding } from './check'
 import { checkSteps } from './checkBound'
+import { saidTo } from './checkShared'
 import { edgeNotes } from './edgeNotes'
 import { joinNotes } from './joinNotes'
 import { createFromOps } from './ops'
@@ -32,7 +33,13 @@ describe('the last note on connectors, which counts those past five', () => {
   it('says which the others are where none above has one', () => {
     expect(last(joins(7, false))).toBe('2 more pairs of connectors meet so: flour5 with bread5 at k5, flour6 with bread6 at k6. See to those above, then check again.')
     expect(last(edges(6, false))).toBe('1 more connector runs along the edge of a shape so: bread5 at k5. See to those above, then check again.')
-    expect(last(edges(14, false))).toMatch(/^9 more connectors run along the edge of a shape so: bread5 at k5, .*, bread12 at k12 and 1 more \(the JSON answer has every id\)\. See to those above, then check again\.$/)
+    expect(last(edges(14, false))).toMatch(/^9 more connectors run along the edge of a shape so: bread5 at k5, .*, bread12 at k12 and 1 more \("connectors" has every id\)\. See to those above, then check again\.$/)
+  })
+
+  it('tells whoever reads the words alone what there is to do: the option of the command, and nothing of an answer that a tool does not give', () => {
+    const said = last(edges(14, false))
+    expect(saidTo('command', said)).toMatch(/bread12 at k12 and 1 more \(--json has every id\)\. See to those above, then check again\.$/)
+    expect(saidTo('tool', said)).toMatch(/bread12 at k12 and 1 more\. See to those above, then check again\.$/)
   })
 
   it('holds the ids of all of them', () => {

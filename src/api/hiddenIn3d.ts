@@ -129,7 +129,7 @@ function bodiesAt(bodies: readonly Body[], eye: Eye, frame: Frame, steps?: Check
 }
 
 /** The bodies that stand between a place and the eye. */
-function bodiesBefore(bodies: readonly Body[], eye: Eye, frame: Frame, steps?: CheckSteps, stands = standsBefore): (at: Vec3) => Body[] {
+export function bodiesBefore(bodies: readonly Body[], eye: Eye, frame: Frame, steps?: CheckSteps, stands = standsBefore): (at: Vec3) => Body[] {
   const near = bodiesAt(bodies, eye, frame, steps)
   return (at) => {
     const way = eye.toward(at)

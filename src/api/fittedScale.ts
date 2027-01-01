@@ -8,19 +8,20 @@ import { visibleNodes } from '../model/layers'
 import { sheetShapeOf } from '../model/layerSheet'
 import { sheetOutline, sheetPlaces } from '../model/sheetPlace'
 import { storeyPlaces, storeyRuns } from '../model/storey'
+import { documentAsDrawn } from '../model/linkedDiagram'
 import { startViewOf } from '../model/startView'
 import { LAYER_TEXT_SIZE, layerTextSize } from '../model/textSize'
 import type { ArchDocument, CameraPose, Projection, Vec3 } from '../model/types'
-import { awayFrom, eyeAnywhere, eyeFrom, LENS, poseOf, straight, USUAL } from './pictureEye'
+import { awayFrom, eyeAnywhere, eyeFrom, isLow, LENS, poseOf, straight, USUAL } from './pictureEye'
 import type { Eye, Look } from './pictureEye'
-import { lyingNames } from './pictureNames'
+import { cornersOfBarWords, cornersOfBoard, lyingNames, nameBoards } from './pictureNames'
 import type { LyingName } from './pictureNames'
 
 /**
  * HOW LARGE A PICTURE OF THE WHOLE DIAGRAM IN 3D DRAWS IT, by reckoning alone: how many pixels one unit of the
  * drawing takes at a place. Such a picture is taken from the usual view where no camera was asked, whatever view the
  * diagram opens with, and is fitted to everything that it holds, as `stillFit` of src/export/capture.ts fits it: the shapes and their names,
- * the sheets of the layers and the names beside those sheets. The sheets count where they are hidden too, as long as
+ * the names that stand up where its camera sees them, the sheets of the layers and the names beside those sheets. The sheets count where they are hidden too, as long as
  * the names of the layers stand where they were.
  */
 
@@ -85,6 +86,8 @@ interface Fit {
   /** So many times as large as that stage the picture draws it. */
   times: number
   middle: { x: number; y: number }
+  /** How wide and how high what it is fitted to is. */
+  size: { width: number; height: number }
   /** The names of the layers, each by the corners of its plate. */
   layerNames: Vec3[][]
 }
@@ -98,12 +101,14 @@ function fitted(view: ArchDocument, { width, height, stage, layerNames }: Fitted
     const eye = camera ? eyeAnywhere(camera, stage) : null
     if (!eye) return null
     const plates = layerNames ? namesBeside(sheets, view.settings.layerFontSize, eye, axesFrom(camera!)) : []
-    const points = [...held, ...plates.flat()]
+    const standing = nameBoards(documentAsDrawn(view, null), isLow(awayFrom(camera!))).flatMap((board) => cornersOfBoard(board, axesFrom(camera!)))
+    const points = [...held, ...standing, ...plates.flat()]
     const seen = points.flatMap((at) => eye.seen(at) ?? [])
     if (seen.length < points.length) return null
     const [across, down] = [leastAndMost(seen.map(({ x }) => x)), leastAndMost(seen.map(({ y }) => y))]
-    const times = (1 - FIT_MARGIN) * Math.min(width / Math.max(across.most - across.least, 1), height / Math.max(down.most - down.least, 1))
-    return { eye, times, middle: { x: (across.least + across.most) / 2, y: (down.least + down.most) / 2 }, layerNames: plates }
+    const size = { width: Math.max(across.most - across.least, 1), height: Math.max(down.most - down.least, 1) }
+    const times = (1 - FIT_MARGIN) * Math.min(width / size.width, height / size.height)
+    return { eye, times, size, middle: { x: (across.least + across.most) / 2, y: (down.least + down.most) / 2 }, layerNames: plates }
   }
   const fit = from(pose ?? cameraIn3d({ ...view, views: [] }, shown, stage))
   if (!pose || pose.projection === 'orthographic') return fit
@@ -119,23 +124,25 @@ export interface OnStage {
   names: readonly LyingName[]
   /** The places that the connectors go by. */
   ways: readonly Vec3[]
+  /** The corners of the words beside the bars of its Sankeys. */
+  words: readonly Vec3[]
 }
 
-export const onStage = (view: ArchDocument, ways: readonly Vec3[] = [], names: readonly LyingName[] = lyingNames(view, basesOf(view))): OnStage => ({ shapes: shapeBoxes(view, visibleNodes(view)), names, ways })
+export const onStage = (view: ArchDocument, ways: readonly Vec3[] = [], names: readonly LyingName[] = lyingNames(view, basesOf(view))): OnStage => ({ shapes: shapeBoxes(view, visibleNodes(view)), names, ways, words: cornersOfBarWords(view) })
 
 /** How far the name of a layer reaches from the rim of its sheet at its usual size, as the stage frames a drawing (`TAB_REACH` of src/scene/stage/bounds.ts). */
 const NAME_REACH = 34
 
 /**
  * The box that the stage frames a whole diagram by (`fitBox` of src/scene/stage/bounds.ts), by its corners: round its shapes, the names that lie
- * under them, the ways of its connectors and the sheets of its layers with the reach of their names toward the reader.
+ * under them, the words beside its bars, the ways of its connectors and the sheets of its layers with the reach of their names toward the reader.
  */
-function boxOnStage(view: ArchDocument, { shapes, names, ways }: OnStage, fromNorth = false): Vec3[] {
+function boxOnStage(view: ArchDocument, { shapes, names, ways, words }: OnStage, fromNorth = false): Vec3[] {
   const places: Vec3[] = shapes.flatMap(({ min, max }) => [min, max])
   if (places.length === 0) return places
   // Names that face the camera stand on their shapes, and the stage counts none.
   if (view.settings.labelMode !== 'billboard') for (const { corners, y } of names) places.push(...corners.map(({ x, z }) => ({ x, y, z })))
-  for (const way of ways) places.push(way)
+  places.push(...ways, ...words)
   const { minX, maxX, minZ, maxZ } = sheetRect(view)
   const reach = NAME_REACH * Math.max(1, layerTextSize(view.settings) / LAYER_TEXT_SIZE)
   const heights = layerHeights(view, view.settings.layerSpacing)
@@ -206,11 +213,12 @@ function namesWhole(view: ArchDocument, pose: CameraPose, stage: FittedPicture['
   return at(whole)
 }
 
-/** The corners of the shapes that show and of their names, and the ways of the connectors. */
-const placesHeld = ({ shapes, names, ways }: OnStage): Vec3[] => [
+/** The corners of the shapes that show, of their names and of the words beside bars, and the ways of the connectors. */
+const placesHeld = ({ shapes, names, ways, words }: OnStage): Vec3[] => [
   ...shapes.flatMap(({ min, max }) => [min.x, max.x].flatMap((x) => [min.y, max.y].flatMap((y) => [min.z, max.z].map((z) => ({ x, y, z }))))),
   ...names.flatMap(({ corners, y }) => corners.map(({ x, z }) => ({ x, y, z }))),
   ...ways,
+  ...words,
 ]
 
 /** A picture of the whole diagram as its own frame shows it, in pixels of the stage that it is taken of. */
@@ -251,6 +259,25 @@ export function poseOfCamera(view: ArchDocument, camera: string, projection: Pro
 export function fittedScale(view: ArchDocument, picture: FittedPicture, pose?: CameraPose): ScaleAt | null {
   const fit = fitted(view, picture, pose)
   return fit && ((at) => (fit.eye.seen(at)?.scale ?? Infinity) * fit.times)
+}
+
+/**
+ * How high a picture of the whole diagram in 3D is for its width where it has no empty bands, as a part of that width:
+ * the height of all that it is fitted to over the breadth of it. `shown`: with the ways of the connectors, where they
+ * are known. `also`: what needs its room in the picture beside that, on both sides of the middle, at so many pixels a
+ * unit. Null where nothing is shown.
+ */
+export function shapeOfPicture(view: ArchDocument, { width, stage, layerNames }: Omit<FittedPicture, 'height'>, pose: CameraPose | undefined, shown: OnStage, also: (scale: number) => readonly Vec3[]): number | null {
+  const fitAt = (height: number): Fit | null => fitted(view, { width, height, stage, layerNames }, pose, shown)
+  const first = fitAt((width * stage.height) / stage.width)
+  // From how near a saved view can take the picture goes by its height as well.
+  const fit = first && fitAt((width * first.size.height) / first.size.width)
+  if (!fit) return null
+  const { eye, middle, size } = fit
+  const larger = (width * (1 - FIT_MARGIN)) / size.width
+  const scale = leastAndMost(shown.shapes.flatMap(({ min, max }) => eye.seen({ x: (min.x + max.x) / 2, y: min.y, z: (min.z + max.z) / 2 })?.scale ?? [])).least * larger
+  const room = also(scale).reduce((most, at) => Math.max(most, 2 * Math.abs((eye.seen(at)?.y ?? middle.y) - middle.y)), 0)
+  return Math.max(size.height, room) / size.width
 }
 
 /**

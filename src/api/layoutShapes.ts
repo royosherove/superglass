@@ -4,10 +4,10 @@ import { floorsOf } from '../model/layersApart'
 import { ownCopy } from '../model/ownCopy'
 import type { DiagramContent, ID, NodeItem, Vec2 } from '../model/types'
 import { passesOver } from './arrangedLeaves'
-import { shrink, SLACK } from './check'
+import { shrink, SLACK, straddles } from './checkShared'
 import { cutsBetween, planLegs } from './connectorCrossings'
 import type { PlanLeg } from './connectorCrossings'
-import { layoutDiagram, USUAL_GAPS } from './layout'
+import { layoutDiagram, pastAFile, USUAL_GAPS, ZONE_PADDING, ZONE_TITLE } from './layout'
 import type { LayoutDirection, LeftToFix } from './layout'
 import type { Finished, OrdersAsked } from './layoutOrders'
 import type { LayoutStrategy } from './layoutStrategies'
@@ -22,11 +22,13 @@ import { nameReach, roomsOf } from './pictureNames'
  * connectors between two of them: they follow their own connectors and keep their middle. The block is never
  * set down where a moved shape lies on a shape that stays or either covers the name written under the other, nor
  * where a shape would stand in another zone than it stood in (a run reads which zone a shape stands in from where
- * the shape is). The places on every side of where it was laid are tried, a grid step apart (`placesFor`), and the one
+ * the shape is) or lie across the edge of one: a shape that stood whole in its zone stays whole in it. One that lay
+ * across an edge before may lie across that one again. The places on every side of where it was laid are tried, a grid step apart (`placesFor`), and the one
  * that costs least is taken: how far the block goes, how often connectors cross with it there, and whether it has the
  * usual gap of the layout to the shapes that stay (`cheapestPlace`). Closer to one than `LEAST_GAP` it stands only where no
  * place has that: then the answer names the two shapes that stand closest (`close`).
- * No zone is moved or resized, and no shape that was not asked for.
+ * No zone is moved or resized, and no shape that was not asked for. Where a zone that holds them all has no place for the
+ * block, the answer says how large it has to be (`sizeEnough`).
  * The search counts its work and ends at a bound (`ROOM_WORK_AT_MOST`): past it nothing is placed.
  */
 
@@ -60,15 +62,24 @@ export interface ShapesPlaced {
   /**
    * Why nothing is placed, where the block has no place to stand: how many shapes it holds, and whether they
    * stand `apart`, not all in one zone (or all in none): a block that keeps each of them where it stands is
-   * hardly ever there.
+   * hardly ever there. `enough`: the size at which the zone that holds them all has a place for it, its middle kept.
    */
-  noRoom?: { shapes: number; apart: boolean }
+  noRoom?: NoRoom
   /**
    * Why nothing is placed, where the search ended at its bound of work: how many shapes the block holds. Whether
    * there is room for them is not known.
    */
   tooLong?: { shapes: number }
 }
+
+export interface NoRoom {
+  shapes: number
+  apart: boolean
+  enough?: ZoneSize
+}
+
+/** How large a zone is on the plan. */
+export type ZoneSize = Pick<NodeItem['size'], 'width' | 'depth'>
 
 /** A shape that was placed, the shape beside it that stays, and the units between their outlines along the wider of the two axes. */
 export interface CloseBy {
@@ -121,13 +132,12 @@ interface Aside extends Vec2 {
 
 /**
  * The places that a block is tried in, the nearest first, the one where it was laid at the head. Of two that are as near,
- * across the flow comes first, and ahead before back. `acrossAlone`: no others than those.
+ * across the flow comes first, and ahead before back.
  */
-function placesFor(direction: LayoutDirection | undefined, grid: number, acrossAlone: boolean): Aside[] {
+function placesFor(direction: LayoutDirection | undefined, grid: number): Aside[] {
   const places: (Aside & { turned: number })[] = []
-  const reach = acrossAlone ? 0 : ROOM_STEPS
   for (let across = -ROOM_STEPS; across <= ROOM_STEPS; across++) {
-    for (let along = -reach; along <= reach; along++) {
+    for (let along = -ROOM_STEPS; along <= ROOM_STEPS; along++) {
       const [x, z] = direction === 'down' ? [across, along] : [along, across]
       places.push({ x: x * grid, z: z * grid, far: Math.hypot(x, z) * grid, straight: across === 0 || along === 0, turned: Math.abs(Math.atan2(along, across)) })
     }
@@ -159,13 +169,21 @@ function countTo(most: number): Count {
   }
 }
 
+/** How a direction is said. */
+export const wayWord = (direction: LayoutDirection = 'right'): string => (direction === 'right' ? 'left to right' : 'top to bottom')
+
 /**
- * Said where the shapes have no place to be arranged in. `apart`: they do not all stand in one zone (or all in
- * none): moving them clear of the rest would not help, so the sentence says what does.
+ * Said where the shapes have no place to be arranged in, in the direction that was asked. `apart`: they do not all stand
+ * in one zone (or all in none): moving them clear of the rest would not help, so the sentence says what does. `enough`:
+ * how large their zone has to be. `strangers`: the names of shapes that no operation put in the zones of these.
  */
-export function noRoom(shapes: number, apart = false): string {
-  if (apart) return `These ${shapes} shapes are not all in one zone, and an arrangement moves no shape out of its zone. Arrange those of one zone at a time.`
-  return `There is no room here to arrange these ${shapes} shapes. Move them clear of the rest, or make their zone larger, first.`
+export function noRoom({ shapes, apart, enough }: NoRoom, direction?: LayoutDirection, strangers = ''): string {
+  const none = apart ? `There is no room to arrange these ${shapes} shapes ${wayWord(direction)} with each kept in its zone.` : `There is no room here to arrange these ${shapes} shapes.`
+  const size = enough && `their zone ${enough.width} wide and ${enough.depth} deep`
+  if (strangers) return `${none} Take out first, with "in": null, what no operation put there: ${strangers}.${size ? ` Then make ${size}.` : ''}`
+  if (size) return `${none} Make ${size} first, or move them clear of the rest.`
+  if (apart) return `${none} The other direction may have room. Else arrange those of one zone at a time.`
+  return `${none} Move them clear of the rest, or make their zone larger, first.`
 }
 
 /** Said where the search for room ended at its bound of work: what a person or an agent can do. */
@@ -308,6 +326,29 @@ export function zoneFinder(content: DiagramContent, count?: Count): (node: NodeI
     }
     return best ? best.zone : null
   }
+}
+
+/** The four edges of a zone, each a room of no width: a face lies on one where it lies across that edge (`straddles`). */
+function edgesOf(zone: NodeItem): Rect2[] {
+  const frame = footprintBounds(zone)
+  return [{ ...frame, maxX: frame.minX }, { ...frame, minX: frame.maxX }, { ...frame, maxZ: frame.minZ }, { ...frame, minZ: frame.maxZ }]
+}
+
+/** Whether one of `moving`, set down in a place, lies across an edge of a zone of its layer that it did not lie across where it stood. */
+function edgeFinder(content: DiagramContent, moving: readonly ID[], count: Count): (node: NodeItem) => boolean {
+  const zones = new Map<ID, NodeItem[]>()
+  for (const zone of Object.values(content.nodes)) {
+    if (zone.kind === 'zone') zones.set(zone.layerId, [...(zones.get(zone.layerId) ?? []), zone])
+  }
+  const onEdge = new Map([...zones].map(([layerId, own]) => [layerId, lainOn(own, count, edgesOf)]))
+  const lies = (node: NodeItem): boolean => onEdge.get(node.layerId)?.(face(node)) ?? false
+  const acrossOf = (node: NodeItem): NodeItem[] => {
+    const own = zones.get(node.layerId) ?? []
+    count(own.length)
+    return own.filter((zone) => straddles(footprintBounds(node), footprintBounds(zone)))
+  }
+  const was = new Map(moving.map((id) => content.nodes[id]).filter(lies).map((node) => [node.id, new Set(acrossOf(node))]))
+  return (node) => lies(node) && (!was.has(node.id) || acrossOf(node).some((zone) => !was.get(node.id)?.has(zone)))
 }
 
 /** How far two outlines are apart: along the axis on which they are further from each other. */
@@ -462,12 +503,38 @@ function cheapestPlace(places: readonly Aside[], least: number, { gapAt, usual, 
 }
 
 /**
+ * The least size at which a zone holds the block in one of `places`, clear of what stays, with the room that a layout leaves
+ * inside a zone. The zone keeps its middle, as it does where its size is written. Undefined where it is turned by an odd
+ * angle, is that large already, or would be larger than a zone may be. `clear`: whether a place is clear of the shapes that stay.
+ */
+function sizeEnough(zone: NodeItem, block: readonly Rect2[], places: readonly Aside[], grid: number, clear: (aside: Aside) => boolean): ZoneSize | undefined {
+  if (zone.rotation % 90 !== 0) return undefined
+  const turned = zone.rotation % 180 !== 0
+  const { width, depth } = zone.size
+  const [wide, deep] = turned ? [depth, width] : [width, depth]
+  const [minX, minZ] = [Math.min(...block.map((one) => one.minX)), Math.min(...block.map((one) => one.minZ))]
+  const [maxX, maxZ] = [Math.max(...block.map((one) => one.maxX)), Math.max(...block.map((one) => one.maxZ))]
+  const side = (was: number, middle: number, from: number, to: number): number => Math.max(was, 2 * grid * Math.ceil((Math.max(middle - from, to - middle) + ZONE_PADDING) / grid))
+  let least: { x: number; z: number } | undefined
+  for (const aside of places) {
+    const x = side(wide, zone.position.x, minX + aside.x, maxX + aside.x)
+    const z = side(deep, zone.position.z, minZ + aside.z - ZONE_TITLE, maxZ + aside.z)
+    if ((!least || x * z < least.x * least.z) && clear(aside)) least = { x, z }
+  }
+  if (!least) return undefined
+  const size = { width: turned ? least.z : least.x, depth: turned ? least.x : least.z }
+  if (size.width === width && size.depth === depth) return undefined
+  return pastAFile([{ ...zone, size: { ...zone.size, ...size } }]).zones > 0 ? undefined : size
+}
+
+/**
  * Where the shapes asked for stand once they are arranged among themselves. `leftToFix` is the count that
  * `layoutDiagram` takes: with it, shapes of a following layer go each to their own partner where that leaves no
  * more to fix among the shapes asked for. `workAtMost` is where the search for room ends (`tooLong`), and `told`
- * is told what the search counts, as it counts.
+ * is told what the search counts, as it counts. `grown` is the zone that was made larger for a second look: a size that is
+ * enough is then worked out for that one alone, since a size of the next zone round it is no size of this one.
  */
-export function placeShapes(content: DiagramContent, asked: ShapesAsked, leftToFix?: LeftToFix, workAtMost = ROOM_WORK_AT_MOST, told?: Count): ShapesPlaced {
+export function placeShapes(content: DiagramContent, asked: ShapesAsked, leftToFix?: LeftToFix, workAtMost = ROOM_WORK_AT_MOST, told?: Count, grown?: ID): ShapesPlaced {
   const named = [...new Set(asked.shapes)].filter((id) => !!content.nodes[id] && content.nodes[id].kind !== 'zone')
   const moving = named.filter((id) => asked.movable.has(id))
   const stayed = named.length - moving.length
@@ -501,19 +568,19 @@ export function placeShapes(content: DiagramContent, asked: ShapesAsked, leftToF
   const stays = inTheWay(roomsOf)
   const outlines = inTheWay()
   const zoneOf = zoneFinder(content, count)
+  let none: NoRoom | undefined
   // The names are measured once: a step moves their rooms as far as the block.
   const taken = moving.flatMap((id) => roomsOf(copy.nodes[id]).map((room) => ({ stay: stays.get(copy.nodes[id].layerId), room })))
   try {
     const zoneWas = new Map(moving.map((id) => [id, zoneOf(content.nodes[id])?.id ?? null]))
+    const acrossAnew = edgeFinder(content, moving, count)
     const apart = new Set(zoneWas.values()).size > 1
     const moved = (room: Rect2, { x, z }: Vec2): Rect2 => ({ minX: room.minX + x, maxX: room.maxX + x, minZ: room.minZ + z, maxZ: room.maxZ + z })
     const at = ({ x, z }: Vec2, node: NodeItem): NodeItem => ({ ...node, position: { x: node.position.x + x, z: node.position.z + z } })
-    const fits = (aside: Aside): boolean => {
-      if (taken.some(({ stay, room }) => stay?.(moved(room, aside)))) return false
-      return moving.every((id) => (zoneOf(at(aside, copy.nodes[id]))?.id ?? null) === zoneWas.get(id))
-    }
-    // Shapes of several zones have a place as one block only by luck: it is not looked for further than across the flow.
-    const places = placesFor(asked.direction, grid, apart)
+    const clear = (aside: Aside): boolean => !taken.some(({ stay, room }) => stay?.(moved(room, aside)))
+    const whole = (node: NodeItem): boolean => (zoneOf(node)?.id ?? null) === zoneWas.get(node.id) && !acrossAnew(node)
+    const fits = (aside: Aside): boolean => clear(aside) && moving.every((id) => whole(at(aside, copy.nodes[id])))
+    const places = placesFor(asked.direction, grid)
     const usual = Math.max(asked.nodeGap ?? USUAL_GAPS.node, LEAST_GAP)
     const gaps = [...new Set([usual, LEAST_GAP, ...CLOSER_GAPS])]
     const own = moving.map((id) => ({ id, outline: footprintBounds(copy.nodes[id]), others: outlines.get(copy.nodes[id].layerId) }))
@@ -551,9 +618,19 @@ export function placeShapes(content: DiagramContent, asked: ShapesAsked, leftToF
       const further = placeShapes(once, asked, leftToFix, workAtMost - spent, told)
       return further.noRoom || further.tooLong ? placing : { ...further, nodes: { ...nodes, ...further.nodes } }
     }
-    return { nodes: {}, stayed, noRoom: { shapes: moving.length, apart } }
+    none = { shapes: moving.length, apart }
+    const holds = apart ? null : zoneWas.get(moving[0])
+    const zone = holds && (grown ?? holds) === holds ? content.nodes[holds] : undefined
+    const sizes = zone && sizeEnough(zone, own.map(({ outline }) => outline), places.filter(({ straight }) => straight || spent <= EVERY_SIDE_UP_TO), grid, (aside) => clear(aside) && keeps(aside, LEAST_GAP))
+    if (zone && sizes) {
+      // Said where the same arrangement has a place in the zone once it is that large.
+      const then = placeShapes({ ...content, nodes: { ...content.nodes, [zone.id]: { ...zone, size: { ...zone.size, ...sizes } } } }, asked, leftToFix, workAtMost - spent, told, zone.id)
+      none.enough = then.noRoom ? then.noRoom.enough : then.tooLong ? undefined : sizes
+    }
+    return { nodes: {}, stayed, noRoom: none }
   } catch (error) {
     if (!(error instanceof PastTheBound)) throw error
+    if (none) return { nodes: {}, stayed, noRoom: none }
     return { nodes: {}, stayed, tooLong: { shapes: moving.length } }
   }
 }

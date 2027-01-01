@@ -1,4 +1,7 @@
-import { crossingsNow } from '../../../api/layoutShapes'
+import { barsLeftSaid } from '../../../api/layout'
+import type { BarsLeft } from '../../../api/layout'
+import { crossingsNow, wayWord } from '../../../api/layoutShapes'
+import { capital } from '../../../factory/story/captions'
 
 /**
  * What "Tidy the connectors" and "Arrange the shapes" say. A person reads "shape", "connector", "layer",
@@ -14,6 +17,8 @@ export const TIDY_TITLE = 'Tidy the connectors'
 export const TIDY_HINT = 'Routed anew. An end may get a side: “Attach ends automatically” frees it.'
 export const TIDY_UNAVAILABLE = 'There is no connector here to tidy'
 export const TIDY_ALREADY = 'These connectors are tidy already.'
+/** The same where some of the connectors were asked for: a tidy of a selection looks at no other. */
+export const TIDY_ALREADY_SELECTED = 'These connectors are tidy already. Only those of the selection were looked at.'
 /** Where every connector asked for goes from a shape to itself: a tidy has no side to choose for a loop. */
 export const TIDY_LOOPS_STAY = 'A connector from a shape to itself stays as it is. Only connectors between two shapes are tidied.'
 
@@ -104,10 +109,6 @@ export function leftConnectors(left: number): string {
   return left === 1 ? '1 connector that is not on the stage was left as it was.' : `${left} connectors that are not on the stage were left as they were.`
 }
 
-function wayWord(direction: 'right' | 'down'): string {
-  return direction === 'right' ? 'left to right' : 'top to bottom'
-}
-
 /** The first toast of an arrangement. */
 export function arrangedToast(shapes: number, layers: number, direction: 'right' | 'down', undo: string | undefined): string {
   const where = layers > 1 ? ` on ${layers} layers` : ''
@@ -139,19 +140,28 @@ export interface ArrangeFacts {
   through: number
   /** Of those, the ones a person cannot see: they are not on the stage. */
   throughOffStage?: number
+  /** One of them that a person can see: the names of its two ends and of the shape, and whether a tidy of every connector leads them all round. */
+  ranInto?: { from: string; to: string; shape: string; tidies: boolean }
   /** Shapes that are locked or not on the stage, and stayed. */
   stayed: number
   /** Shapes that could have moved and stayed with their zone, which holds a shape that stays. */
   held?: number
+  /** The bars of Sankeys among the selected shapes: they stay where their Sankeys lay them. */
+  bars?: BarsLeft
   /** The sentence of a shape that was set down close to one that stays (`closeBy`). */
   close?: string
   /** Crossings of the whole drawing after the press and before it, where they were counted. */
   crossings?: { now: number; before: number }
 }
 
-/** Connectors that run through a shape since the press. Where a person cannot see them, it says so. */
-function nowThrough(through: number, offStage: number): string {
+/** Connectors that run through a shape since the press: one is named, with what leads it round. Where a person cannot see them, it says so. */
+function nowThrough(through: number, offStage: number, into: ArrangeFacts['ranInto']): string {
   if (through === 0) return ''
+  if (into) {
+    const more = through > 1 ? `, and ${through - 1} more ${through === 2 ? 'runs' : 'run'} through a shape` : ''
+    const wayOut = into.tidies ? ` Tidy with nothing selected to lead ${through === 1 ? 'it' : 'them'} round.` : through === 1 ? ' Move the shape clear of it.' : ''
+    return `${capital(into.from)} to ${into.to} now runs through ${into.shape}${more}.${wayOut}`
+  }
   const run = through === 1 ? 'runs' : 'run'
   if (offStage >= through) return `${count(through, 'connector that is not on the stage', 'connectors that are not on the stage')} now ${run} through a shape.`
   const all = `${count(through, 'connector', 'connectors')} now ${run} through a shape`
@@ -170,17 +180,18 @@ function stayedWhere(stayed: number, held: number): string {
 
 /**
  * The second toast of an arrangement. Empty when nothing of it is. Two things at the most: where more are so, the
- * hand-made routes give way first (the first toast has named the way back), then what stayed, then the crossings,
- * which are said where there are more of them than before.
+ * hand-made routes give way first (the first toast has named the way back), then what stayed, then the bars of a Sankey, then
+ * the crossings, which are said where there are more of them than before.
  */
 export function arrangedFacts(facts: ArrangeFacts): string {
   const handMade = facts.handMade > 0 ? `${count(facts.handMade, 'hand-made route', 'hand-made routes')} went with the old arrangement.` : ''
-  const through = nowThrough(facts.through, facts.throughOffStage ?? 0)
+  const through = nowThrough(facts.through, facts.throughOffStage ?? 0, facts.ranInto)
   const stayed = stayedWhere(facts.stayed, facts.held ?? 0)
   const { now, before } = facts.crossings ?? { now: 0, before: 0 }
   const crossed = now > before ? crossingsNow(now, before) : ''
-  const byNeed = [facts.close ?? '', through, crossed, stayed, handMade].filter(Boolean).slice(0, SAID_AT_MOST)
-  return [facts.close ?? '', handMade, through, crossed, stayed].filter((one) => byNeed.includes(one)).join(' ')
+  const bars = facts.bars ? capital(barsLeftSaid(facts.bars)) : ''
+  const byNeed = [facts.close ?? '', through, crossed, bars, stayed, handMade].filter(Boolean).slice(0, SAID_AT_MOST)
+  return [facts.close ?? '', handMade, through, crossed, bars, stayed].filter((one) => byNeed.includes(one)).join(' ')
 }
 
 /** What holds the shapes that stand in the way: a lock (their own or their layer's), or something else. */

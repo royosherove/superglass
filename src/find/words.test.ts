@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { conceptById } from '../model/defaults'
+import { expectNameSaidSafely } from '../testing/namesSaid'
 import { findElsewhere, findItems } from './find'
 import { indexItems } from './items'
 import { drawingOf, explain, indexOf, SAID, withInside } from './testkit'
@@ -39,6 +40,7 @@ describe('what the row of an item says', () => {
     const shapes = [{ id: 'plan', concept: 'reviewer', label: 'Plan' }, { id: 'a', concept: 'queue', label: 'Build' }, { id: 'b', concept: 'queue', label: 'Build' }]
     const twins = says(shapes, 'build', undefined, [['plan', 'b']])
     expect(twins.map((row) => row.about)).toEqual(['Queue · 1st of 2', 'Queue · 2nd of 2 · after “Plan”'])
+    expectNameSaidSafely((label) => says([{ ...shapes[0], label }, ...shapes.slice(1)], 'build', undefined, [['plan', 'b']])[1].about, { whole: true })
   })
 
   it('why it is out of hand, last', () => {

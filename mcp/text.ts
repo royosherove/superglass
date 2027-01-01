@@ -7,6 +7,7 @@ import type { DiagramInfo } from '../server'
 import { conceptAbout, fixFor, isAwsConcept, moreAwsResources, moreCfnTypes, searchedSays } from '../src/api'
 import type { Catalogue, ConceptInfo } from '../src/api'
 import type { DiagramChecked } from '../src/api/check'
+import { saidTo } from '../src/api/checkShared'
 import { yourPacksSaid } from '../src/api/copiedPackPage'
 import { idToCopy, isPlainId, show, showId } from '../src/api/fields'
 import { copiesBehindSaid, readCopies } from '../src/api/copiesCheck'
@@ -82,7 +83,7 @@ export function withKept(text: string, answer: Parameters<typeof keptSaid>[0]): 
 
 /** What the check says, and last how much of it can be cured, with what to send for that where the reader has the tool. `alone`: one diagram was asked for. */
 export function checkedText(checked: CheckedDiagram, alone: boolean, offers: Offers = ALL_TOOLS): string {
-  return [checked.text.trimEnd(), ...nextLine(nextOfCheck(checked, fixFor(checked, alone)), checked.id, offers)].join('\n')
+  return [saidTo('tool', checked.text.trimEnd()), ...nextLine(nextOfCheck(checked, fixFor(checked, alone)), checked.id, offers)].join('\n')
 }
 
 /** The line about the diagrams that hold a copy of the one that was changed and are behind it now; none where there is none. */

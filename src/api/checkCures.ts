@@ -7,6 +7,7 @@ import type { CheckNote, CheckReport, Finding, FindingKind } from './check'
 import { checkSteps, routeSteps } from './checkBound'
 import type { CopyOperation } from './copiesCheck'
 import type { CheckSteps } from './checkBound'
+import { IN_ITS_CURES } from './checkShared'
 import { findingKey, planCures } from './cures'
 import type { ConnectorOperation, Cure, CureOperation, CurePlan, WhyLeft } from './cures'
 import { showWhole } from './fields'
@@ -189,7 +190,7 @@ function onCard(flat: ArchDocument, finding: Finding, labelOnCard: LabelOnCard):
   const written = operationWritten(operation)
   return {
     ...finding,
-    message: `${finding.message} Or ${ON_CARD}: ${written.length <= LETTERS_IN_A_SENTENCE ? `${written}.` : 'the operation is in its "cures", in the JSON answer.'}`,
+    message: `${finding.message} Or ${ON_CARD}: ${written.length <= LETTERS_IN_A_SENTENCE ? `${written}.` : IN_ITS_CURES}`,
     cures: [{ say: `Or ${ON_CARD}: the picture then shows none.`, sure: false, operations: [operation] }],
   }
 }

@@ -22,7 +22,7 @@ describe('a shape whose name has the typed words whole', () => {
 
   it('leads over shapes that only have the letters inside another word, and so does a service of AWS', () => {
     expect(firstOf('ads', 1)).toEqual(['business-apps-ads-account'])
-    expect(firstOf('hub', 1)[0]).toMatch(/^aws-(security|resilience)-hub$/)
+    expect(firstOf('resilience', 1)).toEqual(['aws-resilience-hub'])
     expect(firstOf('route', 1)).toEqual(['aws-route-53'])
   })
 
@@ -48,7 +48,19 @@ describe('a word that people use for a shape leads to it', () => {
     ['spend', 'budget'],
     ['read', 'tool-call'],
     ['channels', 'slack'],
+    ['hub', 'github'],
+    ['lab', 'gitlab'],
   ])('"%s" is %s', (typed, shape) => {
     expect(firstOf(typed, 1)).toEqual([shape])
+  })
+})
+
+describe('a name for short', () => {
+  it('leads where it is the whole search, and the others keep their order', () => {
+    expect(firstOf('lab', 2)).toEqual(['gitlab', 'strands-labs'])
+    expect(firstOf(' Hub ', 1)).toEqual(['github'])
+    expect(firstOf('labs', 1)).toEqual(['strands-labs'])
+    expect(firstOf('aws hub', 1)[0]).toMatch(/^aws-(security|resilience)-hub$/)
+    expect(firstOf('security hub', 1)).toEqual(['aws-security-hub'])
   })
 })

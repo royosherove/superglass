@@ -289,7 +289,10 @@ describe('a check that passes its bound', () => {
     const doc = drawing(40, 200, 400)
     for (const edge of Object.values(doc.edges)) edge.label = 'word '.repeat(2000)
     const found = checkReport(doc).findings
-    expect(found[0]).toEqual(STOPPED)
+    // So much of a label is said that the sentences are of the usual length, and the check comes to its end.
+    expect(found).not.toContainEqual(STOPPED)
+    expect(new Set(found.map(({ kind }) => kind))).toContain('shared')
+    expect(Math.max(...found.map(({ message }) => message.length))).toBeLessThan(LETTERS_OF_A_USUAL_FINDING)
     expect(found.reduce((letters, finding) => letters + finding.message.length, 0)).toBeLessThan(CHECK_STEPS_AT_MOST / STEPS_OF_A_LETTER_SAID + (CHECK_STEPS_AT_MOST / STEPS_OF_A_FINDING) * LETTERS_OF_A_USUAL_FINDING)
   })
 

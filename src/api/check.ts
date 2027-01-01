@@ -30,7 +30,7 @@ import { diagramAsked, insideNamed, MAIN_DIAGRAM } from './asked'
 import type { CheckAsked } from './asked'
 import { bandSteps, checkSteps, CheckStopped, findingSteps, labelSteps, layingSteps, layoutWritten, PICTURE_OF_A_PART, READING_STEPS_AT_MOST, ROUTES_OF_A_LOOP, routeSteps, STEPS_OF_A_BEND_POINT, STEPS_OF_A_LEG_AT_A_SHAPE, STEPS_OF_A_SEARCH_STEP, STEPS_OF_A_LOOP, STEPS_OF_A_SANKEY_AT_A_SHAPE, STEPS_OF_A_ZONE, STEPS_OF_A_ZONE_EDGE, STEPS_OF_TWO_BEND_POINTS, STEPS_OF_TWO_CONNECTORS, STEPS_OF_TWO_LEGS, tooLargeSaid, widthSteps, withinSteps } from './checkBound'
 import type { CheckSteps } from './checkBound'
-import { bodyOf, firstOf, inDiagram, name, nameConnector, SHARED_MIN, shrink, SLACK } from './checkShared'
+import { bodyOf, firstOf, inDiagram, name, nameConnector, SHARED_MIN, shrink, SLACK, straddles } from './checkShared'
 import { CLEAREST, clearestView, faultsFrom, LOW_VIEW } from './clearestView'
 import { cutsBetween, drawnConnectors, planLegs } from './connectorCrossings'
 import { coveredNames, coveredSaid } from './coveredNames'
@@ -51,6 +51,7 @@ import type { Level } from './levels'
 import { unreadFound, unreadNames } from './namesRead'
 import { leftSmallIn, opened, PICTURE_SIZE, smallNamesIn, smallWords } from './pictureNames'
 import { readOrLeftOut } from './readingNotes'
+import { smallNamesStep } from './smallNames'
 import { segmentHits } from './segmentHits'
 import { barsNotFollowed, fullestColumn, namesRoom, sankeyCrowded, sankeyNotFollowed, sankeysSaid, sankeyUneven, thinBands, unevenBars } from './sankeyRead'
 
@@ -334,7 +335,7 @@ type LoopWay = 'round' | 'back' | 'cross'
  * any other way that bend points a person laid make, and one laid out corner by corner (`laidOut`: the
  * samples' two arcs that leave east and come in from the west).
  */
-function loopWay(doc: ArchDocument, edge: EdgeItem, points: readonly Vec3[]): LoopWay | null {
+export function loopWay(doc: ArchDocument, edge: EdgeItem, points: readonly Vec3[]): LoopWay | null {
   if (loopPlaces(points, ROUTE_METRICS.stub).length > 0) return 'back'
   if (selfCrossings(points) > 0) return 'cross'
   if (turnsBack(points) < 2 || laidOut(edge, points)) return null
@@ -525,9 +526,7 @@ function lookOpen(doc: ArchDocument, diagram: ID | undefined, steps: CheckSteps,
     const frame = rect.get(zone.id) as Rect2
     for (const node of solid) {
       if (node.layerId !== zone.layerId) continue
-      const r = rect.get(node.id) as Rect2
-      const within = r.minX >= frame.minX - SLACK && r.maxX <= frame.maxX + SLACK && r.minZ >= frame.minZ - SLACK && r.maxZ <= frame.maxZ + SLACK
-      if (!within && intersects(shrink(r, SLACK), frame)) add('overlap', `${name(node)} straddles the edge of zone ${name(zone)}.`, [node.id, zone.id])
+      if (straddles(rect.get(node.id) as Rect2, frame)) add('overlap', `${name(node)} straddles the edge of zone ${name(zone)}.`, [node.id, zone.id])
     }
   }
   steps.whole += 1
@@ -813,7 +812,7 @@ function sankeyNotes(content: DiagramContent, diagram: ID | undefined): CheckNot
  * The findings of a diagram that is being worked on: `content` is the root of `doc` or one of its sub-diagrams,
  * as it stands (the operations change shapes in place, and routes are remembered per object, so it is measured
  * on a copy). They are of its shapes and its connectors: whoever arranges asks here, and no loop is laid for it.
- * `asIs` leaves the copy out: for whoever changes nothing in place and asks of hundreds of drawings, as a tidy does.
+ * `asIs` leaves the copy out: for whoever changes nothing in place and asks of many drawings, as an import does.
  */
 export function checkContent(doc: ArchDocument, content: DiagramContent, diagramId: ID | null, asIs = false): Finding[] {
   const view: ArchDocument = {
@@ -1047,6 +1046,8 @@ export interface DiagramChecked extends Level {
   smallNames?: number
   /** How many of those names such a picture does not draw again, for want of room (`leftSmallIn`): they stay small. Absent where none. */
   smallNamesLeft?: number
+  /** What makes those names large enough, as a sentence: a larger picture, or parts of the diagram (`smallNamesStep`). Absent where none is small. */
+  smallNamesStep?: string
   /** From which view its 3D was judged: the one that it opens with (`start`), or the usual one; absent where 3D was not judged. */
   in3d?: 'start' | 'usual'
   /** True where it opens with a view that is too low for its names to be judged in 3D. */
@@ -1116,7 +1117,7 @@ export function checkReport(doc: ArchDocument, asked: CheckAsked = {}, steps: Ch
     else notRead.push(row)
     const small = view && withNotes ? smallNamesIn(view, PICTURE_SIZE) : []
     const left = view && read ? leftSmallIn(view, PICTURE_SIZE, small).length : 0
-    checked.push({ ...row, findings: found.length, ...(small.length > 0 ? { smallNames: small.length } : {}), ...(left > 0 ? { smallNamesLeft: left } : {}), ...(read?.in3d ? { in3d: read.in3d } : {}), ...(read?.low ? { low: true } : {}) })
+    checked.push({ ...row, findings: found.length, ...(view && small.length > 0 ? { smallNames: small.length, smallNamesStep: smallNamesStep(view, small.length, !!read && left === 0) } : {}), ...(left > 0 ? { smallNamesLeft: left } : {}), ...(read?.in3d ? { in3d: read.in3d } : {}), ...(read?.low ? { low: true } : {}) })
   }
   if (notRead.length > 0) notes.push(readingLeftOut(notRead, findings))
   return { findings, ...(notes.length > 0 ? { notes } : {}), checked, notChecked }
@@ -1185,7 +1186,7 @@ export function describeCheck(report: CheckReport, limit?: number): string {
   for (const row of report.checked) {
     const inside = row.inside ? ` (inside ${show(row.inside)})` : ''
     // What a picture does to names is said with the diagram and is no finding: the check is of the drawing as the document draws it.
-    const names = row.smallNames ? `. In a picture of the whole diagram ${smallWords(row.smallNames, row.smallNamesLeft)} Take the picture in parts or shorten the names.` : ''
+    const names = row.smallNames ? `. In a picture of ${PICTURE_SIZE.width} x ${PICTURE_SIZE.height} px ${smallWords(row.smallNames, row.smallNamesLeft)}${row.smallNamesStep ? ` ${row.smallNamesStep}` : ''}` : ''
     lines.push(`- ${diagramNamed(row)}${inside}: ${counted(row.shapes, 'shape')}, ${counted(row.connectors, 'connector')}: ${row.findings ? `${row.findings} to look at` : 'nothing to fix'}${names}`)
   }
   // After a check that stopped at its bound the others were not reached: asking for them all would stop there again.

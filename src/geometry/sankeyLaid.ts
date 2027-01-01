@@ -3,18 +3,20 @@ import { readSankeys, SANKEY_LIMITS, type Band, type SankeysRead } from '../mode
 import { SANKEY_PICTURE, sankeyStyleOf } from '../model/sankeyStyle'
 import type { ArchDocument, DiagramContent, EdgeEnd, EdgeItem, ID, NodeItem, Sankey, Vec2 } from '../model/types'
 import { bandBetween, type BandCourse } from './sankeyBand'
-import { sankeyLayout, type SankeyBarPlace, type SankeyLayout } from './sankeyLayout'
+import { sankeyLayout, type SankeyBarHeld, type SankeyBarPlace, type SankeyLayout } from './sankeyLayout'
 
 /**
  * A Sankey of a diagram as it lies now: the layout (./sankeyLayout.ts) asked with what the diagram holds, and
  * what the diagram holds once that layout is written into it. Whoever draws, picks, routes or settles a Sankey
  * asks here, by the id of the Sankey, of one of its bars or of one of its bands.
  *
- * The layout is asked to pull: each bar lies where its bands run level, as far as its column lets it. A bar
- * that the record says by hand (`Sankey.hand`) stands that far from its place in the even stack of its column
- * (`evenlyAt`), which the pull does not move, and the ends of its bands with it; the other bars are pulled
- * about it: the layout answered here is the true one. The order of a column stays where its bars are laid. A place by hand is followed as set or not at all (`BY_HAND`), and a bar whose place is not
- * followed says what keeps it from there (`NotFollowed`). A hand that holds a bar asks its room (`barRoom`).
+ * The layout is asked to pull: each bar lies where its bands run level, as far as its column lets it. A bar that
+ * the record says by hand (`Sankey.hand`) stands that far from its place in the even stack of its column
+ * (`evenlyAt`), which the pull does not move, and the ends of its bands with it; the other bars are pulled about
+ * it: the layout answered here is the true one. The order of a column stays where its bars are laid, however far
+ * the pull has laid one past the slot of another (`stackedAsRead`). A place by hand is followed as set or not at
+ * all (`BY_HAND`), and a bar whose place is not followed says what keeps it from there (`NotFollowed`). A hand
+ * that holds a bar asks its room (`barRoom`).
  *
  * Every entry is asked of one layout, and a drawing that is settled is read as it stands (`lessTheirEntry`): a
  * bar that is not followed keeps its place in the order of its column, however many bars of the column stand by
@@ -375,6 +377,65 @@ function standsStacked({ at, across }: Sankey, bars: readonly BarStanding[], by:
   return gap >= -BY_HAND.written && lie.every(({ from }, nth) => nth === 0 || near(from - lie[nth - 1].to, gap))
 }
 
+/** The even stack of one column: where it begins across the flow, measured from the corner of the frame, and the gap between two of its bars. */
+interface ColumnStack {
+  /** Its bars from the top. */
+  bars: ID[]
+  head: number
+  gap: number
+}
+
+/** The even stacks in which a layout lays the bars of a Sankey, by the numbers of their columns. */
+export function stacksOf({ bars: inSankey, layout }: { bars: readonly Pick<NodeItem, 'id'>[]; layout: SankeyLayout }): ReadonlyMap<number, ColumnStack> {
+  const stacks = new Map<number, ColumnStack>()
+  for (const { id } of inSankey) {
+    const { column } = layout.bars.get(id)!
+    const stack = stacks.get(column)
+    if (stack) stack.bars.push(id)
+    else stacks.set(column, { bars: [id], head: 0, gap: 0 })
+  }
+  for (const stack of stacks.values()) {
+    const bars = stack.bars.sort((one, other) => evenlyAt(layout, one) - evenlyAt(layout, other))
+    const [first, last] = [bars[0], bars[bars.length - 1]]
+    stack.head = evenlyAt(layout, first) - layout.bars.get(first)!.length / 2
+    const whole = evenlyAt(layout, last) + layout.bars.get(last)!.length / 2 - stack.head
+    stack.gap = bars.length > 1 ? (whole - bars.reduce((sum, bar) => sum + layout.bars.get(bar)!.length, 0)) / (bars.length - 1) : 0
+  }
+  return stacks
+}
+
+/** How far a slot of a column of so many bars lies from where the sum of their written lengths has it, at the most: each was written to a hundredth, so to a quarter of that for each bar. */
+const roundedIn = (count: number): number => BY_HAND.written + 0.0025 * count
+
+/** A bar of a written column as the order of the column is read: its middle and its length across the flow, and whether that middle is the one of its slot. */
+interface BarRead {
+  id: ID
+  middle: number
+  length: number
+  onSlot: boolean
+}
+
+/**
+ * THE ORDER IN WHICH A COLUMN WAS WRITTEN. A bar by hand that is read less its entry is read on its slot of the
+ * even stack (`onSlot`), and every other bar where the pull has laid it, which may be past that slot: the two are
+ * no places of one kind, and are not held against each other. The other bars keep the order in which they stand,
+ * and the column is stacked from its top (`head`): a bar that is read on its slot comes where the stack has
+ * come as near to that slot as it does. Answers the bars from the top, each with the middle of its place in the stack.
+ */
+function stackedAsRead<Bar extends BarRead>(bars: readonly Bar[], head: number, gap: number): { bar: Bar; slot: number }[] {
+  const others = bars.filter(({ onSlot }) => !onSlot).sort((one, other) => one.middle - other.middle)
+  const held = bars.filter(({ onSlot }) => onSlot).sort((one, other) => one.middle - one.length / 2 - (other.middle - other.length / 2))
+  const stacked: { bar: Bar; slot: number }[] = []
+  let [top, other, own] = [head, 0, 0]
+  while (stacked.length < bars.length) {
+    const comes = own < held.length && (other === others.length || held[own].middle - held[own].length / 2 <= top + (others[other].length + gap) / 2)
+    const bar = comes ? held[own++] : others[other++]
+    stacked.push({ bar, slot: top + bar.length / 2 })
+    top += bar.length + gap
+  }
+  return stacked
+}
+
 /** A place across the flow at which a bar of a column may have its slot of the stack. */
 interface SlotRead {
   /** The bar, by its number in its column. */
@@ -425,9 +486,9 @@ function onTheirSlots(sankey: Sankey, bars: readonly BarStanding[], open: Readon
   }
 
   const middle = sankey.at.z + sankey.across / 2
-  /** Where the stack begins by the sum of the lengths: each was written to a hundredth, so to a quarter of that for each bar. */
+  /** Where the stack begins by the sum of the lengths. */
   const begins = middle - (lengths + gap * (bars.length - 1)) / 2
-  const rounded = BY_HAND.written + 0.0025 * bars.length
+  const rounded = roundedIn(bars.length)
   // The stack begins where a slot begins and ends as far across the middle of the frame, where a slot ends: of such places the nearest to the sum.
   const ends = places.flatMap(({ to }) => (Math.abs(to - (2 * middle - begins)) <= rounded ? [to] : [])).sort((one, other) => one - other)
   let head: number | undefined
@@ -542,7 +603,7 @@ function onTheirSlots(sankey: Sankey, bars: readonly BarStanding[], open: Readon
  * then is read where it stands.
  */
 function offTheirSlots(sankey: Sankey, bars: readonly BarStanding[], open: ReadonlySet<ID>, less: ReadonlyMap<ID, Vec2>, gap: number, looks: { left: number }): Set<ID> {
-  const rounded = BY_HAND.written + 0.0025 * bars.length
+  const rounded = roundedIn(bars.length)
   const stood = bars.map(({ id, position, size }) => ({ id, stands: position.z, lessEntry: position.z - (less.get(id)?.z ?? 0), depth: size.depth }))
   const whole = stood.reduce((sum, { depth }) => sum + depth, gap * (stood.length - 1))
   const head = sankey.at.z + (sankey.across - whole) / 2
@@ -550,15 +611,11 @@ function offTheirSlots(sankey: Sankey, bars: readonly BarStanding[], open: Reado
   /** The open bars that are off their slots where these bars are read where they stand and every other one less its entry. */
   const offWith = (standing: ReadonlySet<ID>, one?: ID): ID[] => {
     looks.left -= stood.length
-    const readAt = (bar: (typeof stood)[number]): number => (standing.has(bar.id) || bar.id === one ? bar.stands : bar.lessEntry)
-    let top = head
-    return [...stood]
-      .sort((bar, other) => readAt(bar) - readAt(other))
-      .flatMap((bar) => {
-        const from = Math.abs(readAt(bar) - (top + bar.depth / 2))
-        top += bar.depth + gap
-        return open.has(bar.id) && !standing.has(bar.id) && bar.id !== one && from > rounded ? [bar.id] : []
-      })
+    const read = stood.map(({ id, stands, lessEntry, depth }) => {
+      const onSlot = less.has(id) && !standing.has(id) && id !== one
+      return { id, middle: onSlot ? lessEntry : stands, length: depth, onSlot }
+    })
+    return stackedAsRead(read, head, gap).flatMap(({ bar, slot }) => (open.has(bar.id) && bar.onSlot && Math.abs(bar.middle - slot) > rounded ? [bar.id] : []))
   }
   for (const { id, lessEntry, depth } of stood) if (open.has(id) && (lessEntry - depth / 2 < head - rounded || lessEntry + depth / 2 > head + whole + rounded)) off.add(id)
   for (let missed = offWith(off); missed.length > 0; ) {
@@ -600,34 +657,77 @@ function offTheirSlots(sankey: Sankey, bars: readonly BarStanding[], open: Reado
  * `first` is a layout of the Sankey in any order: the line of a column and the gap of
  * its stack are the same in every order. `looks` are the looks that are left for the Sankey (`BY_HAND.heldToRead`).
  */
-function lessTheirEntry(sankey: Sankey, bars: readonly BarStanding[], { places: said, marks }: SaidByHand, first: SankeyLayout, looks: { left: number }): ReadonlyMap<ID, Vec2> {
+function lessTheirEntry(sankey: Sankey, bars: readonly BarStanding[], { places: said, marks }: SaidByHand, first: SankeyLayout, stacks: ReadonlyMap<number, ColumnStack>, looks: { left: number }): ReadonlyMap<ID, Vec2> {
   const less = new Map(said)
   for (const [bar, followed] of marks) if (!followed) less.delete(bar)
-  const columns = new Map<number, { bars: BarStanding[]; open: Set<ID>; from: number; to: number; lengths: number }>()
+  const columns = new Map<number, { bars: BarStanding[]; open: Set<ID> }>()
   for (const bar of bars) {
     const { id } = bar
     const place = first.bars.get(id)!
     let column = columns.get(place.column)
-    if (!column) columns.set(place.column, (column = { bars: [], open: new Set(), from: Infinity, to: -Infinity, lengths: 0 }))
-    const evenly = evenlyAt(first, id)
+    if (!column) columns.set(place.column, (column = { bars: [], open: new Set() }))
     column.bars.push(bar)
-    column.from = Math.min(column.from, evenly - place.length / 2)
-    column.to = Math.max(column.to, evenly + place.length / 2)
-    column.lengths += place.length
     const by = said.get(bar.id)
     if (!by || (marks.size > 0 && marks.has(bar.id))) continue
     const line = writtenAt(sankey, place).x
     if (writtenAt(sankey, place, by).x === line) column.open.add(bar.id)
     else if (bar.position.x === line) less.delete(bar.id)
   }
-  for (const { bars: inColumn, open, from, to, lengths } of columns.values()) {
+  for (const [nth, { bars: inColumn, open }] of columns) {
     if (open.size === 0) continue
-    const gap = inColumn.length > 1 ? (to - from - lengths) / (inColumn.length - 1) : 0
+    const { gap } = stacks.get(nth)!
     const whereItStands = onTheirSlots(sankey, inColumn, open, less, gap, looks)
     if (whereItStands && standsStacked(sankey, inColumn, (bar) => (whereItStands.has(bar) ? undefined : less.get(bar)))) for (const bar of whereItStands) less.delete(bar)
     else if (looks.left > 0) for (const bar of offTheirSlots(sankey, inColumn, open, less, gap, looks)) less.delete(bar)
   }
   return less
+}
+
+/**
+ * The bars of each column of a Sankey from the top, in the order in which they are read: the bars of `less` on their
+ * slots, every other bar where it stands, each as long as it was written (`stackedAsRead`). A column in which a bar
+ * of `less` finds no slot so was not written as it stands, as one whose bars a batch put a step on: its bars are
+ * then held against each other as they are read.
+ */
+function columnsRead(sankey: Sankey, bars: readonly BarStanding[], less: ReadonlyMap<ID, Vec2>, stacks: ReadonlyMap<number, ColumnStack>): ID[][] {
+  const read = new Map(bars.map(({ id, position, size }): [ID, BarRead] => [id, { id, middle: position.z - sankey.at.z - (less.get(id)?.z ?? 0), length: size.depth, onSlot: less.has(id) }]))
+  return [...stacks.values()].map(({ bars: inColumn, gap }) => {
+    const column = inColumn.map((id) => read.get(id)!)
+    const head = (sankey.across - column.reduce((sum, { length }) => sum + length, gap * (column.length - 1))) / 2
+    const stacked = stackedAsRead(column, head, gap)
+    const isWritten = stacked.every(({ bar, slot }) => !bar.onSlot || Math.abs(bar.middle - slot) <= roundedIn(column.length))
+    return (isWritten ? stacked.map(({ bar }) => bar) : column.sort((one, other) => one.middle - other.middle)).map(({ id }) => id)
+  })
+}
+
+/**
+ * The places by hand that are followed, for the layout: with a bar that stands aside of its column whether the bar
+ * next above it and the one next below are drawn on their sides of its middle now, so that the pull leaves them
+ * there and no bar goes past one that a hand put aside. `layout` has the bars in the order of their columns.
+ */
+function heldWithSides(sankey: Sankey, bars: readonly BarStanding[], layout: SankeyLayout, followed: ReadonlyMap<ID, Vec2>, thickness: number): ReadonlyMap<ID, SankeyBarHeld> {
+  const held = new Map<ID, SankeyBarHeld>(followed)
+  if (![...followed.values()].some(({ x }) => Math.abs(x) >= thickness)) return held
+  const drawn = new Map(bars.map(({ id, position }) => [id, position.z - sankey.at.z]))
+  for (const { bars: inColumn } of stacksOf({ bars, layout }).values()) {
+    inColumn.forEach((bar, nth) => {
+      const by = followed.get(bar)
+      if (!by || Math.abs(by.x) < thickness) return
+      const middle = evenlyAt(layout, bar) + by.z
+      const [above, below] = [drawn.get(inColumn[nth - 1]), drawn.get(inColumn[nth + 1])]
+      held.set(bar, { ...by, above: above !== undefined && above <= middle + BY_HAND.written, below: below !== undefined && below >= middle - BY_HAND.written })
+    })
+  }
+  return held
+}
+
+/** A Sankey as its bars were laid in one order. */
+interface LaidInOrder {
+  laid: SankeyLayout
+  followed: ReadonlyMap<ID, Vec2>
+  stops: Map<ID, NotFollowed>
+  /** The places that are followed as the layout was told them. */
+  held: ReadonlyMap<ID, SankeyBarHeld>
 }
 
 function laidOut(read: SankeysRead, sankey: Sankey): SankeyLaid {
@@ -638,32 +738,54 @@ function laidOut(read: SankeysRead, sankey: Sankey): SankeyLaid {
   const byHand = placesByHand(sankey, bars)
   const { places: said, marks } = byHand
   /**
-   * The layout of bars that stand so, pulled: each bar of `less` is asked where it would stand without its entry.
-   * Which places by hand are followed is asked of the even stack, as ever (`followedOf`): a bar whose place is
-   * followed is held that far from its slot, and the others are pulled about it; one whose place is not
-   * followed is pulled with them.
+   * The layout of the bars in this order, pulled. Which places by hand are followed is asked of the even stack,
+   * as ever (`followedOf`): a bar whose place is followed is held that far from its slot, and the others are
+   * pulled about it; one whose place is not followed is pulled with them. With `drawn`, the bars as they are drawn,
+   * those beside a bar that stands aside stay on their sides of it (`heldWithSides`).
    */
-  const lay = (standing: readonly BarStanding[], less: ReadonlyMap<ID, Vec2>): { laid: SankeyLayout; followed: ReadonlyMap<ID, Vec2>; stops: Map<ID, NotFollowed> } => {
+  const lay = (standsAt: (bar: NodeItem) => number, drawn?: readonly BarStanding[]): LaidInOrder => {
     const stops = new Map<ID, NotFollowed>()
     let followed: ReadonlyMap<ID, Vec2> = said
+    let held: ReadonlyMap<ID, SankeyBarHeld> = said
+    const heldOn = (evenly: SankeyLayout): typeof held => {
+      followed = followedOf(evenly, bands, said, sankey, thickness, stops)
+      return (held = drawn ? heldWithSides(sankey, drawn, evenly, followed, thickness) : followed)
+    }
     const laid = sankeyLayout({
-      bars: standing.map((bar) => ({ id: bar.id, thickness, stands: bar.position.z - (less.get(bar.id)?.z ?? 0), column: columns.get(bar.id) })),
+      bars: bars.map((bar) => ({ id: bar.id, thickness, stands: standsAt(bar), column: columns.get(bar.id) })),
       bands: bands.map((band) => ({ id: band.id, from: band.source.nodeId, to: band.target.nodeId, amount: band.value, back: band.back })),
       along: sankey.along,
       across: sankey.across,
       pulled: true,
-      ...(said.size > 0 && { held: (evenly: SankeyLayout) => (followed = followedOf(evenly, bands, said, sankey, thickness, stops)) }),
+      ...(said.size > 0 && { held: heldOn }),
     })
-    return { laid, followed, stops }
+    return { laid, followed, stops, held }
   }
-  const first = lay(bars, said)
+  // A Sankey whose entries say whether their places are followed is laid once as it is read: the sides at which its bars are drawn are not asked.
+  const sidesAsked = marks.size === 0
+  const first = lay((bar) => bar.position.z - (said.get(bar.id)?.z ?? 0), sidesAsked ? bars : undefined)
   const columnLines = new Map<number, number>()
   for (const place of first.laid.bars.values()) columnLines.set(place.column, place.x)
   if (said.size === 0) return { sankey, bars, bands, thickness, course, layout: first.laid, columnLines, hand: NO_BAR_BY_HAND, readsAsLaid: true }
-  // Every entry is asked of this one layout, and a bar that is not followed keeps its place in it.
+  // The columns, the gaps and the lengths of the bars are the same in every order.
+  const stacks = stacksOf({ bars, layout: first.laid })
   const looks = { left: BY_HAND.heldToRead }
-  const less = lessTheirEntry(sankey, bars, byHand, first.laid, looks)
-  let lies = less.size === said.size ? first : lay(bars, less)
+  /** Whether these bars are drawn on the sides of each bar that stands aside on which `lies` kept them. */
+  const onTheSidesOf = (lies: LaidInOrder, standing: readonly BarStanding[]): boolean => {
+    if (!sidesAsked) return true
+    const held = heldWithSides(sankey, standing, lies.laid, lies.followed, thickness)
+    return [...lies.held].every(([bar, { above, below }]) => held.get(bar)!.above === above && held.get(bar)!.below === below)
+  }
+  /** The layout of the bars as these are read, `lies` itself where that is the order in which it lies and the sides that it kept. */
+  const laidAsRead = (standing: readonly BarStanding[], less: ReadonlyMap<ID, Vec2>, lies: LaidInOrder): LaidInOrder => {
+    const order = columnsRead(sankey, standing, less, stacks)
+    if (order.every((column) => column.every((bar, nth) => nth === 0 || evenlyAt(lies.laid, column[nth - 1]) < evenlyAt(lies.laid, bar))) && onTheSidesOf(lies, standing)) return lies
+    const nthOf = new Map(order.flatMap((column) => column.map((bar, nth): [ID, number] => [bar, nth])))
+    return lay(({ id }) => nthOf.get(id)!, sidesAsked ? standing : undefined)
+  }
+  // Every entry is asked of this one layout, and a bar that is not followed keeps its place in it.
+  const less = lessTheirEntry(sankey, bars, byHand, first.laid, stacks, looks)
+  let lies = laidAsRead(bars, less, first)
   let readsAsLaid = false
   /** Whether every bar stands at the very place and with the very length of these bars, which are in the same order: one walk that ends at the first bar that stands otherwise. */
   const standAs = (written: readonly BarStanding[]): boolean => bars.every(({ position, size }, at) => position.x === written[at].position.x && position.z === written[at].position.z && size.depth === written[at].size.depth)
@@ -672,11 +794,16 @@ function laidOut(read: SankeysRead, sankey: Sankey): SankeyLaid {
   // Where an entry says whether its place is followed, the bars are laid as they were read and nothing is read again.
   for (let again = 0; marks.size === 0 && again < BY_HAND.again && looks.left > 0; again++) {
     const written = asWritten(sankey, bars, lies.laid, lies.followed)
-    const read = again === 0 && standAs(written) ? less : lessTheirEntry(sankey, written, byHand, lies.laid, looks)
+    const read = again === 0 && standAs(written) ? less : lessTheirEntry(sankey, written, byHand, lies.laid, stacks, looks)
     if (looks.left <= 0) break
-    readsAsLaid = readAsLaid(sankey, written, read, lies.laid)
+    readsAsLaid = readAsLaid(sankey, written, read, lies.laid) && onTheSidesOf(lies, written)
     if (readsAsLaid) break
-    lies = lay(written, read)
+    lies = laidAsRead(written, read, lies)
+  }
+  // Its entries then say what was followed, and it is laid by them from the next asking on.
+  if (sidesAsked && !readsAsLaid && [...lies.held.values()].some(({ above, below }) => above || below)) {
+    const { laid: inOrder } = lies
+    lies = lay(({ id }) => evenlyAt(inOrder, id))
   }
   const { laid, followed, stops } = lies
   const hand = new Map<ID, BarByHand>()

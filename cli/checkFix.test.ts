@@ -92,6 +92,23 @@ describe('check, where --fix cures something', () => {
   })
 })
 
+describe('check, where an operation is too long for its sentence', () => {
+  const places = [-3, -2, -1, 0, 1, 2, 3]
+  /** A store packed with sacks, and among them a connector with so many words that no place is free for them. */
+  const packed: Raw[] = [
+    ...places.flatMap((x) => places.map((z) => ({ op: 'addShape', id: `s${x + 3}${z + 3}`, kind: 'roundedBox', label: 'rye', position: { x: x * 140, z: z * 100 }, size: { width: 120, depth: 80 } }))),
+    { op: 'connect', id: 'flour', from: 's23', to: 's33', label: 'carries the flour until the dough has risen twice '.repeat(9).trim() },
+  ]
+
+  it.each([['one drawing', ['store']], ['several', ['store', 'clean']]])('names the option that gives it, of %s, and --json has it', async (_, named) => {
+    const folder = await workspace({ store: packed, clean: [box('mill', 0)] })
+    expect((await typed(['check', ...named, '--dir', folder])).out).toContain('keep the words on its card alone: the operation is in its "cures", with --json.')
+    const answer = (await typed(['check', 'store', '--dir', folder, '--json'])).json()
+    expect(answer.findings[0].message).toMatch(/ alone: the operation is in its "cures"\.$/)
+    expect(answer.findings[0].cures[0].operations).toMatchObject([{ op: 'updateConnector', connector: 'flour', label: '' }])
+  })
+})
+
 describe('check --fix', () => {
   it('cures every level in one step of undo, says what it did, and exits with 0 where nothing is left', async () => {
     const dir = await workspace({ depot: twoLevels() })

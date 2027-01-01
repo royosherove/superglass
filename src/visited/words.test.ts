@@ -5,6 +5,7 @@ import { kindName } from '../model/shapeWords'
 import { NOTE_TYPED_ON_ONE_LINE, NOTE_WORDS, stickyNote } from '../model/testing/documentNote'
 import type { ArchDocument } from '../model/types'
 import type { By, Place, Standing, Step } from './history'
+import { expectNameSaidSafely } from '../testing/namesSaid'
 import { standingOf } from './standing'
 import { cannotHighlight, goesTo, landsNowhere, passedOver, saidOf } from './words'
 
@@ -44,6 +45,11 @@ describe('what a place is called', () => {
     expect(saidOf(doc, at([], ['plain']))).toBe(`the connector from “Lint” to “${kindName(doc.nodes.bare)}”`)
   })
 
+  it('a name that holds the marks itself stays between them', () => {
+    expectNameSaidSafely((label) => saidOf({ ...doc, nodes: { ...doc.nodes, lint: { ...doc.nodes.lint, label } } }, at(['lint'])), { whole: true })
+    expectNameSaidSafely((label) => saidOf({ ...doc, edges: { ...doc.edges, named: { ...doc.edges.named, label } } }, at([], ['named'])), { whole: true })
+  })
+
   it('several by the first and how many more', () => {
     expect(saidOf(doc, at(['lint', 'hook'], ['named']))).toBe('“Lint” and 2 more')
   })
@@ -63,6 +69,7 @@ describe('what a lit arrow says', () => {
     const far: Place = { ...at(['deep']), drawing: 'd_two', way: ['lint'], said: '“Guardrail”' }
     expect(goesTo('back', far, doc, named)).toBe('Go back to “Guardrail” in “AI software factory”')
     expect(goesTo('forward', far, doc, named)).toBe('Go forward to “Guardrail” in “AI software factory”')
+    expectNameSaidSafely((name) => goesTo('back', far, doc, () => name), { whole: true })
   })
 
   it('a drawing whose name was never noted is no name: nothing stands in quotation marks for it', () => {

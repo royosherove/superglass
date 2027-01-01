@@ -75,6 +75,14 @@ export interface SankeyBandIn {
   back?: boolean
 }
 
+/** A bar that a hand holds: how far from where the even stack lays it, along the flow and across it. */
+export interface SankeyBarHeld extends Vec2 {
+  /** Aside of its column: whether the bar next above it is pulled no further down than the middle of this one ... */
+  above?: boolean
+  /** ... and the bar next below it no further up. */
+  below?: boolean
+}
+
 export interface SankeyLayoutIn {
   /** The bars, in the order made. */
   bars: readonly SankeyBarIn[]
@@ -96,7 +104,7 @@ export interface SankeyLayoutIn {
    * answered at that place of the stack, which stays its own, and the other bars are pulled toward where their
    * bands run level with it as it stands.
    */
-  held?: (evenly: SankeyLayout) => ReadonlyMap<string, Vec2>
+  held?: (evenly: SankeyLayout) => ReadonlyMap<string, SankeyBarHeld>
 }
 
 /** What the layout says beside the places. Every list is in the order made, but `taken`: the order taken. */
@@ -410,7 +418,7 @@ interface Stacked {
   /** The slots of the bands where the bars have these tops. */
   slotsAt: (top: Float64Array) => Slots
   /** How far a hand holds each bar from its place in the even stack; nothing for a bar that no hand holds. */
-  held: ReadonlyArray<Vec2 | undefined>
+  held: ReadonlyArray<SankeyBarHeld | undefined>
   /** The line of each bar along the flow, and how near two bars stand along it to lie in one line. */
   lineOf: (bar: number) => number
   inLine: number
@@ -457,6 +465,8 @@ function pushApart({ stack, gap, from, to }: Stretch, length: Float64Array, top:
  * hand holds is in none: it keeps its slot of the even stack and, where it stands in the line of its column, the
  * room in which it stands, and the bars above and below it are stretches of their own. Where one of those has no
  * room for its bars, or a bar of another column is held in the line of the column, the column is none either.
+ * A bar that is held aside of that line takes no room there: the bars next to it may be kept on their sides of its
+ * middle (`SankeyBarHeld`), and are where their stretch has room for its bars so.
  */
 function stretchesOf(even: Float64Array, { stacks, length, across, held, lineOf, inLine }: Stacked): Stretch[] {
   const heldLines = held.flatMap((by, bar) => (by ? [{ own: lineOf(bar), stands: lineOf(bar) + by.x }] : []))
@@ -465,8 +475,18 @@ function stretchesOf(even: Float64Array, { stacks, length, across, held, lineOf,
     const gap = gapOf(stack.length, across)
     const line = lineOf(stack[0])
     if (heldLines.some((other) => other.own !== line && Math.abs(other.stands - line) < inLine)) return []
+    const hasRoom = ({ stack: bars, from, to }: Stretch): boolean => bars.reduce((sum, bar) => sum + length[bar], gap * (bars.length - 1)) < to - from
+    const narrowed = (stretch: Stretch, to: Partial<Stretch>): Stretch => (hasRoom({ ...stretch, ...to }) ? { ...stretch, ...to } : stretch)
     const stretches: Stretch[] = []
     let open: Stretch = { stack: [], gap, from: 0, to: across, bounded: false }
+    /** The middle of the bar held aside over the open stretch, where the first bar of the stretch stays below it. */
+    let over: number | undefined
+    const close = (stretch: Stretch, under?: number): void => {
+      const { stack: bars, from, to } = stretch
+      if (bars.length === 0) return
+      const below = over === undefined ? stretch : narrowed(stretch, { from: Math.max(from, over - length[bars[0]] / 2) })
+      stretches.push(under === undefined ? below : narrowed(below, { to: Math.min(to, under + length[bars[bars.length - 1]] / 2) }))
+    }
     for (const bar of stack) {
       const by = held[bar]
       if (!by) {
@@ -474,13 +494,13 @@ function stretchesOf(even: Float64Array, { stacks, length, across, held, lineOf,
         continue
       }
       const aside = Math.abs(by.x) < inLine ? by.z : 0
-      stretches.push({ ...open, to: even[bar] + Math.min(0, aside) - gap, bounded: true })
+      const middle = even[bar] + by.z + length[bar] / 2
+      close({ ...open, to: even[bar] + Math.min(0, aside) - gap, bounded: true }, by.above ? middle : undefined)
+      over = by.below ? middle : undefined
       open = { stack: [], gap, from: even[bar] + length[bar] + Math.max(0, aside) + gap, to: across, bounded: true }
     }
-    stretches.push(open)
-    const moved = stretches.filter((stretch) => stretch.stack.length > 0)
-    const hasRoom = (stretch: Stretch): boolean => stretch.stack.reduce((sum, bar) => sum + length[bar], gap * (stretch.stack.length - 1)) < stretch.to - stretch.from
-    return moved.every(hasRoom) ? moved : []
+    close(open)
+    return stretches.every(hasRoom) ? stretches : []
   })
 }
 

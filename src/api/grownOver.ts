@@ -84,6 +84,10 @@ function strangersIn(content: DiagramContent, noted: ReadonlyMap<ID, ReadonlySet
   })
 }
 
+/** The shapes that no operation put in one of these zones, and that stand there. */
+export const strangersOf = (kept: GrownOver, content: DiagramContent, zones: ReadonlySet<ID>): NodeItem[] =>
+  strangersIn(content, kept.get(content) ?? new Map()).flatMap(({ shape, zone }) => (zones.has(zone.id) ? [shape] : []))
+
 /**
  * What a batch says at its end of the shapes of one diagram that stand in a zone that no operation put them in:
  * one sentence with their names by zone, and the operation that takes them out. Null where there are none.

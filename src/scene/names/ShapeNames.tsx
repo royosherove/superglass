@@ -52,7 +52,6 @@ import { nameLoadNow } from '../nodes/nameLoad'
 import type { NameLoad } from '../nodes/nameLoad'
 import { litNameClear } from '../nodes/ring'
 import { fontVariant } from '../nodes/textFit'
-import { cubeCorner } from '../stage/cubeShown'
 import { handedToTheStage } from '../readersStage'
 import { wheelTurnsMade } from '../stage/framings'
 import { framingIsAutomatic, stageBetweenSizes } from '../stage/Rig'
@@ -72,6 +71,7 @@ import { barredPlaces, barsAfter, barsAsLinesStand, barsBefore, drawingBegins, d
 import type { NameBars, StageStood } from './nameBars'
 import { readableName } from './firstLine'
 import { penSeedOfName } from './nameByPen'
+import { overTheStage } from './overTheStage'
 import { sheetsSeen } from './sheetsSeen'
 import { homeAtRest } from './homeKept'
 import type { NameAside } from './homeKept'
@@ -216,6 +216,8 @@ interface Named {
   withAmount: { own: readonly string[]; size: number; under: NameLines; inRow: NameLines | null } | null
   /** How its block lay with the amount in the last drawing; null where the amount was not there. */
   amountStood: AmountLies | null
+  /** When the amount last went, on the names' clock: it does not come again a moment later while the camera moves. */
+  amountLeftAt: number
   plate: Plate | null
   /** The last layout chose it: its plate is in the next drawing. */
   wanted: boolean
@@ -593,6 +595,7 @@ function gather(doc: ArchDocument, links: WorkspaceNames, before: ReadonlyMap<ID
       amount,
       withAmount: null,
       amountStood: was?.amountStood ?? null,
+      amountLeftAt: was?.amountLeftAt ?? Number.NEGATIVE_INFINITY,
       plate: was?.plate ?? null,
       wanted: was?.wanted ?? false,
       place: was?.place ?? null,
@@ -923,6 +926,7 @@ function Names() {
       named.homeOnTwo = was?.homeOnTwo ?? null
       named.aside = null
       named.leftAt = Number.NEGATIVE_INFINITY
+      named.amountLeftAt = Number.NEGATIVE_INFINITY
     }
     unbar()
   }
@@ -1560,18 +1564,9 @@ function Names() {
     // reduced nothing asks for the next drawing until the diagram has arrived.
     // The names of a picture open among the bars of the interface, as the names of the stage opened among them.
     if (!captionIsBare(ui) || (opens && !captionIsBare({ ...ui, exporting: false }))) before.push(...stageBars(seen.fresh))
-    // On a stage that is framed close a name is laid out clear of what stays over it. Where the bar of a reader comes, and
-    // where the cube stands, a name lies only where it has no other place: the same whether the bar is drawn or not, so none moves for it.
-    const avoided: Box[] = []
-    const { close, forAPhone, stays, comes } = handedToTheStage()
-    if (close || forAPhone) {
-      const boxesOf = (read: typeof stays): Box[] => (read?.() ?? []).map(({ left, top, right, bottom }) => ({ x: left, y: top, width: right - left, height: bottom - top }))
-      before.push(...boxesOf(stays))
-      avoided.push(...boxesOf(comes))
-      const cube = in3d ? cubeCorner({ width, height }) : null
-      if (cube) avoided.push(cube)
-      before.push(...avoided)
-    }
+    // What lies over the stage of a reader: the names keep clear of it, each as it says.
+    const { walls, avoided, clearAfter } = overTheStage(handedToTheStage(), in3d, { width, height })
+    before.push(...walls, ...avoided)
     // And the words of every text and note.
     for (const note of notes) before.push(note.words)
     // Every layer's tab that is drawn, by its corners as they are seen.
@@ -1631,7 +1626,7 @@ function Names() {
     // The bar over a selection, as `stageBars` read it in this very reading (never the page's box of this moment held against a reading a
     // quarter second old): the names of the selected shapes are laid out without it. The bar keeps off them, never they off the bar.
     const bar = selectionBarRead()
-    const stage: NameStage = { frame: { width, height }, before, rooms, avoided, signs, piles, tabs: quads, lines, shapes, standsIn: (id, other) => standsIn(doc.nodes[id], bases.get(id)!, doc.nodes[other], bases.get(other)!), covered, sheets, asDrawn: anyBehind ? asDrawn : undefined, words, ownBar: bar && { box: bar, over: new Set(ui.selection.nodeIds) }, tagsStand, ownNotes: notesStoodOn(asks, notes, state.gave) }
+    const stage: NameStage = { frame: { width, height }, before, rooms, avoided, clearAfter, signs, piles, tabs: quads, lines, shapes, standsIn: (id, other) => standsIn(doc.nodes[id], bases.get(id)!, doc.nodes[other], bases.get(other)!), covered, sheets, asDrawn: anyBehind ? asDrawn : undefined, words, ownBar: bar && { box: bar, over: new Set(ui.selection.nodeIds) }, tagsStand, ownNotes: notesStoodOn(asks, notes, state.gave) }
     const toolbar = (state.toolbar = bar && before.includes(bar) ? bar : null)
     const selected = selectionDrawn(ui)
     const picked = selected.nodeIds.length > 0 || selected.edgeIds.length > 0
@@ -1722,7 +1717,7 @@ function Names() {
     const withAmounts = asks.flatMap(({ id }) => {
       const [named, put] = [namedRef.current.get(id), layout.names.get(id)]
       const made = named && put && blocksWithAmount(named, linesOf(named, put.twoLines === true, undefined))
-      return made ? [{ id, width: made.under.width, height: made.under.height, inRow: made.inRow?.width, stood: named.amountStood }] : []
+      return made ? [{ id, width: made.under.width, height: made.under.height, inRow: made.inRow?.width, stood: named.amountStood, left: motion.current.clock.now - named.amountLeftAt < NAME_REFRESH }] : []
     })
     if (withAmounts.length === 0) return
     for (const [id, { box, lies }] of amountsWithRoom(withAmounts, layout.names, stage, motion.current)) Object.assign(layout.names.get(id)!, { box, amount: lies })
@@ -1787,6 +1782,7 @@ function Names() {
         named.place = put ? put.place : null
         named.out = put?.out ?? 0
         named.onTwo = put?.twoLines === true
+        if (named.amountStood && !put?.amount) named.amountLeftAt = motion.current.clock.now
         named.amountStood = put?.amount ?? null
       }
       if (put) {

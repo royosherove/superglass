@@ -139,7 +139,7 @@ const hasMany = ({ edges }: Pick<DiagramContent, 'edges'>): boolean => Object.ke
 
 /**
  * Whether the labels of a diagram are so long that measuring them for two arrangements beside each other, their sides and
- * then their check, is all that the tries of one layout may do: no other order is tried then, and no connector tidied.
+ * then their check, is all that the tries of one layout may do: no other order is tried then.
  */
 const longLabelled = (content: Pick<DiagramContent, 'nodes' | 'edges'>): boolean => 4 * labelsWork(content) > ORDERS_WORK_AT_MOST
 
@@ -244,6 +244,12 @@ function connectorsOf(drawn: readonly EdgeItem[], shapes: readonly ID[]): ID[] {
 /** So often at the most the connectors of a layout are tidied once more, from where the tidy before came to rest. */
 const SETTLES_AT_MOST = 2
 
+/** A tidy looks so often at the most at the whole drawing with its labels: its loops on other sides, the connectors given up, and each settling. */
+const MOST_LOOKS = 2 + SETTLES_AT_MOST
+
+/** So much work the labels may be in all those looks, about two seconds. A drawing of more than about 400,000 letters is not tidied. */
+const LETTERS_WORK_AT_MOST = 8_000_000
+
 /** What a finished arrangement leaves in the connectors for the check to find: a connector that loops over itself counts here. */
 const toFixIn = ({ left }: CuresOfLayout): number => left.filter(({ finding }) => arrangingCures(finding) || finding.kind === 'loop').length
 
@@ -269,14 +275,15 @@ const cost = ({ met, cures }: Led): number => costOfMet(met) + toFixIn(cures) * 
  * passes over; they stay there where that is clearer. The others are given up whole, as after "Arrange the shapes" in
  * the app, and cured; then the clearest way is tidied with care, its cures in it, until nothing changes,
  * `SETTLES_AT_MOST` times. At the bound of the work the clearest one so far stands. Of many connectors (`hasMany`) none
- * is given up: they are tidied with care from where they stand, and as far as the bound allows.
+ * is given up: they are tidied with care from where they stand, and as far as the bound allows. Where the labels are so
+ * long that looking at them takes more than `LETTERS_WORK_AT_MOST`, nothing is tidied.
  */
 function clearestWay(view: ArchDocument, stands: Led, loops: Led['edges'], movedIds: readonly ID[], led: (edges: Led['edges']) => Led, { workAtMost, told }: TidyAsked): Led {
   let left = Math.min(workAtMost, TIDY_WORK_AT_MOST)
   const drawn = drawnConnectors(view)
   const touched = connectorsOf(drawn, movedIds)
   const many = hasMany(view)
-  if (leastWorkOf(drawn.length, 2) >= left || longLabelled(view)) return stands
+  if (leastWorkOf(drawn.length, 2) >= left || MOST_LOOKS * labelsWork(view) > LETTERS_WORK_AT_MOST) return stands
   let best = stands
   /** Takes a way where it is the clearest so far, and says whether it is. */
   const take = (edges: Led['edges']): boolean => {

@@ -37,13 +37,34 @@ function inEach(operations: readonly object[], inside: number): ArchDocument {
 }
 
 describe('the operations that straighten loops', () => {
-  const NOT_TRIED = 'the drawing is too large to try it here.'
+  const TOO_LARGE = 'the drawing is too large to try it here.'
+  const alone = (diagram: ID): string => ` This check has tried as many operations as it may: check "${diagram}" alone to try more.`
+  const loopsSaid = (doc: ArchDocument, tries = checkTries()): Array<[ID | undefined, string]> => checkReport(doc, {}, undefined, { tries }).findings.flatMap(({ kind, diagram, message }) => (kind === 'loop' ? [[diagram, message]] : []))
   /** How many loops of each diagram say that their operation was not tried. */
   const notTried = (doc: ArchDocument, tries = checkTries()): number[] => {
     const counts = new Map<ID | undefined, number>()
-    for (const { kind, diagram, message } of checkReport(doc, {}, undefined, { tries }).findings) if (kind === 'loop') counts.set(diagram, (counts.get(diagram) ?? 0) + (message.endsWith(NOT_TRIED) ? 1 : 0))
+    for (const [diagram, message] of loopsSaid(doc, tries)) counts.set(diagram, (counts.get(diagram) ?? 0) + (message.endsWith(TOO_LARGE) || (diagram !== undefined && message.endsWith(alone(diagram))) ? 1 : 0))
     return [...counts.values()]
   }
+
+  it('say to check their diagram alone where the diagrams before it took the tries, and each is tried there', () => {
+    const doc = inEach(looping(4), 1)
+    const one = checkTries()
+    expect(notTried(drawn(looping(4)), one)).toEqual([0])
+    const said = loopsSaid(doc, { ...checkTries(), loops: checkSteps(one.loops.taken) })
+    expect(said.filter(([diagram]) => diagram === undefined).every(([, message]) => !message.includes('This check has tried'))).toBe(true)
+    const inside = said.filter(([diagram]) => diagram !== undefined)
+    // The try that passes the bound is the first of them.
+    expect(inside.map(([, message]) => message.endsWith(alone('g1')))).toEqual([true, true, true, true])
+    const first = checkReport(doc, { diagram: 'g1' }).findings[0].message
+    expect(first).toContain('{ "op": "updateConnector", "diagram": "g1", "connector": "bread0"')
+    expect(first).not.toMatch(/too large|alone/)
+  })
+
+  it('say that the drawing is too large where its own tries pass the bound', () => {
+    const said = loopsSaid(drawn(looping(2)), { ...checkTries(), loops: checkSteps(1) })
+    expect(said.map(([, message]) => message.endsWith(`"toSide": "auto", then check again: ${TOO_LARGE}`))).toEqual([true, true])
+  })
 
   it('are tried within one bound over every diagram: past it the sentence of a loop says that it was not tried', () => {
     const doc = inEach(looping(40), 2)

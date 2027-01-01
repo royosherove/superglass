@@ -142,7 +142,7 @@ describe('the first and the second pass of the opening of seeded Sankeys with ba
       const file = seed % 2 === 0 ? seededByHand(70_000 + seed, 16) : slotsSaid(9000 + seed)
       withLooks(1 + ((seed * 37) % 900), () => twice(`fewer looks ${seed}`, file))
     }
-    expect({ mark: texts.mark(), saying, turned }).toEqual({ mark: '66c8fc41946c4e93', saying: 35, turned: [] })
+    expect({ mark: texts.mark(), saying, turned }).toEqual({ mark: '1e205342cb43ecf8', saying: 35, turned: [] })
   }, 240_000)
 })
 
@@ -198,7 +198,7 @@ describe('a Sankey at rest whose bars stand as they would be written', () => {
     const laid = sankeyLaid({ nodes: countingItems(rest.nodes, () => reads++), edges: rest.edges, sankeys: rest.sankeys }, 'sk1')!
     expect(laid.readsAsLaid).toBe(true)
     /** How often the shapes of this column were read at one laying before the laying knew whether they stand as written. */
-    const before = 1080
+    const before = 1324
     expect(reads - before).toBe(2 * laid.bars.length)
   })
 })

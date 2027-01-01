@@ -1,3 +1,4 @@
+import { nameInMarksWhole } from '../api/labelSaid'
 import { labelWords } from '../model/noteDocPlain'
 import { kindName } from '../model/shapeWords'
 import type { ArchDocument, DiagramContent, EdgeItem, NodeItem } from '../model/types'
@@ -23,18 +24,17 @@ export const KEYWORDS: Record<By, string> = {
 
 export const DURING_TUTORIAL = `${TITLE.back} and ${TITLE.forward} rest during a tutorial`
 
-const quoted = (text: string): string => `“${text}”`
 const onOneLine = (text: string): string => text.replace(/\s+/g, ' ').trim()
 
 /** A shape by its text, else by the name of its kind. */
 function shapeSaid(node: NodeItem): string {
-  return quoted(onOneLine(labelWords(node)) || kindName(node))
+  return nameInMarksWhole(onOneLine(labelWords(node)) || kindName(node))
 }
 
 /** A connector by its text, else by the two shapes it joins. */
 function connectorSaid(edge: EdgeItem, nodes: DiagramContent['nodes']): string {
   const text = onOneLine(edge.label)
-  if (text) return quoted(text)
+  if (text) return nameInMarksWhole(text)
   const end = (id: string): string => (nodes[id] ? shapeSaid(nodes[id]) : 'a shape that is gone')
   return `the connector from ${end(edge.source.nodeId)} to ${end(edge.target.nodeId)}`
 }
@@ -61,7 +61,7 @@ function named(place: Place, doc: ArchDocument): { name: string; many: boolean }
 /** A drawing that is not open, by the name it had when a place in it was visited; undefined where none was noted. */
 type DrawingName = (place: Place) => string | undefined
 
-const inNamed = (name: string | undefined): string => (name ? ` in ${quoted(name)}` : '')
+const inNamed = (name: string | undefined): string => (name ? ` in ${nameInMarksWhole(name)}` : '')
 
 /**
  * Where a place is, after its name: the diagram it is in where that is not the open one; the drawing where THAT

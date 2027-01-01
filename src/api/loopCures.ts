@@ -1,6 +1,8 @@
 import type { ArchDocument, EdgeItem } from '../model/types'
 import type { Finding } from './check'
+import { checkSteps } from './checkBound'
 import type { CheckSteps } from './checkBound'
+import { endedByOthers, triedAlone } from './connectorNotes'
 import { findingKey, findingsApart } from './findingsApart'
 import { saidWith } from './layersOver'
 
@@ -27,8 +29,13 @@ const unnamed = new WeakSet<Finding>()
 /** Whether the sentence of a loop names no operation. */
 export const namesNoOperation = (finding: Finding): boolean => unnamed.has(finding)
 
-/** `found`, what the check finds in the open diagram of `view`, with the sentence turned of each loop whose operation brings something else to fix or was not tried. `findingsIn` looks at the connectors and shapes of a drawing, and `tries` are the steps of every try of the check. */
+/** `found`, what the check finds in the open diagram of `view`, with the sentence turned of each loop whose operation brings something else to fix or was not tried. `findingsIn` looks at the connectors and shapes of a drawing, and `tries` are the steps of every try of the check: where those of the diagrams before took them, a loop says to check its diagram alone. */
 export function loopCuresTried(view: ArchDocument, found: readonly Finding[], straightened: (finding: Finding) => Straightened | undefined, findingsIn: (tried: ArchDocument, steps: CheckSteps) => Finding[], tries: CheckSteps): Finding[] {
+  const othersBefore = tries.taken > 0
+  const own = checkSteps(STEPS_OF_THE_LOOP_TRIES, tries)
+  /** What ends the sentence of a loop whose operation was not tried. */
+  const untried = ({ diagram }: Finding, fields: string): string =>
+    othersBefore && endedByOthers(own, STEPS_OF_THE_LOOP_TRIES, tries) ? triedAlone(diagram) : `Try it with ${fields}, then check again: the drawing is too large to try it here.`
   let now = view
   let stands: readonly Finding[] = found
   const turned = (finding: Finding, cure: string): Finding => {
@@ -40,8 +47,8 @@ export function loopCuresTried(view: ArchDocument, found: readonly Finding[], st
     const by = straightened(finding)
     if (!by) return finding
     const tried = withEdge(now, by.edge)
-    const then = tries.spent ? [] : findingsIn(tried, tries)
-    if (tries.spent) return turned(finding, `Try it with ${by.fields}, then check again: the drawing is too large to try it here.`)
+    const then = own.spent ? [] : findingsIn(tried, own)
+    if (own.spent) return turned(finding, untried(finding, by.fields))
     const { gone, more } = findingsApart(stands, then)
     if (more || !gone.some((one) => findingKey(one) === findingKey(finding))) return turned(finding, OTHER_WAY)
     now = tried
