@@ -32,6 +32,8 @@ import { apartOnStage } from '../store/apartOnStage'
 import { asKept, beforeGesture, lendStage, stillOnStage, useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { useWorkspaceNames } from '../ui/linkedDiagram/workspaceNames'
+import { layerNamesSeen } from './layerNamesSeen'
+import type { LayerNameHigh } from './layerNamesSeen'
 import { layNamesAside } from './namesAside'
 import { ALONE_MARGIN, aloneSize, drawnAlone } from './shapesAlone'
 
@@ -98,6 +100,8 @@ export interface CaptureRequest extends PixelSize {
    * one (./namesAside.ts), and those of the shapes are laid out in it. In the frames of a film a name would jump.
    */
   namesAside?: boolean
+  /** Hears how high each frame that is fitted to the whole diagram has the names of the layers (./layerNamesSeen.ts). */
+  hearsLayerNames?: (names: LayerNameHigh[]) => void
   /** The stage may go into a shape and out of one while the capture lasts, as in a film (`borrowDocument`). */
   travels?: boolean
 }
@@ -1266,6 +1270,10 @@ export async function beginCapture(request: CaptureRequest): Promise<CaptureSess
       if (request.namesAside && fitted && !only && !rows && nameTabsOnStage()) namesBack = layNamesAside(scene, camera, now.size, savedProjection, apartOnStage(useDoc.getState().doc), new Set(unrevealedLayerIds()))
       // A fitted picture draws no name of a layer in part; they come back when the drawing is made.
       if (fitted && !only) cutNames = hideCutNames(scene, camera)
+      if (fitted && !only && !rows) {
+        const absent = unrevealedLayerIds()
+        request.hearsLayerNames?.(layerNamesSeen(scene, camera, size, useDoc.getState().doc.layers.flatMap(({ id, visible }) => (visible && !absent.includes(id) ? [id] : []))))
+      }
     }
     scene.onAfterRender = (...args: SceneHookArgs) => {
       if (squeezed === args[2]) release()

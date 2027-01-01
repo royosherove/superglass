@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { asTyped, everyItem, findElsewhere, findItems, nameRung } from './find'
+import { asTyped, BY_A_SLIP, everyItem, findElsewhere, findItems, isNamedWithASlip, nameRung } from './find'
 import type { Found } from './find'
 import { indexItems } from './items'
 import { drawingOf, explain, indexOf, SAID, withInside } from './testkit'
@@ -159,6 +159,59 @@ describe('what is answered', () => {
     const { rows, total } = everyItem(SHAPES, { limit: 3, away: (id) => id === 'pay' })
     expect(total).toBe(7)
     expect(rows.map((row) => row.item.id)).toEqual(['files', 'reviewer', 'logs'])
+  })
+})
+
+describe('a name that was typed with one slip', () => {
+  const MILLS = indexOf([
+    { id: 'west', concept: 'queue', label: 'West flour roastery' },
+    { id: 'whole', concept: 'queue', label: 'Flour roastery' },
+    { id: 'coasts', concept: 'queue', label: 'Coasters' },
+    { id: 'coast', concept: 'database', label: 'Toaster' },
+  ])
+  const found = (typed: string, asTypedOnly = false) => findItems(MILLS, typed, { ...ALL, asTypedOnly })
+  const names = (typed: string) => found(typed).rows.map((row) => row.item.id)
+
+  it('is found with a letter left out, typed twice, for another or in the place of its neighbour: the name that is nearest to the typing first', () => {
+    for (const typed of ['flour rostery', 'flour roasstery', 'flour roasrery', 'flour raostery', 'flour-rostery', 'the flour rostery']) expect(names(typed), typed).toEqual(['whole', 'west'])
+  })
+
+  it('stands on the last rung, with the word of the name marked, and is not counted among those that a name was typed for', () => {
+    const { rows, total, named } = found('rostery west')
+    expect(rows.map(({ rung, runs, also }) => ({ rung, runs, also }))).toEqual([{ rung: BY_A_SLIP, runs: [[0, 4], [11, 19]], also: undefined }])
+    expect([total, named]).toEqual([1, 0])
+  })
+
+  it('is one word of the typing and no more; the others are found as ever, by what the shape is too', () => {
+    expect(names('flouur rostery')).toEqual([])
+    expect(names('db toastr')).toEqual(['coast'])
+    expect(names('rostery bicycle')).toEqual([])
+  })
+
+  it('is looked for only where nothing is found as it was typed, and not at all where the caller wants that alone', () => {
+    expect(names('toaster')).toEqual(['coast'])
+    expect(names('coaster')).toEqual(['coasts'])
+    expect(found('rostery', true)).toEqual({ rows: [], total: 0, named: 0 })
+  })
+
+  it('is looked for in a name alone: what a shape is and what its explanation says are found as they are typed', () => {
+    const drawing = drawingOf([{ id: 'mill', concept: 'database', label: 'Mill' }])
+    explain(drawing, 'mill', 'Grinds the barley.')
+    for (const typed of ['databse', 'barly', 'braley']) expect(findItems(indexItems(drawing, SAID), typed, ALL).total, typed).toBe(0)
+  })
+
+  it('is found in the other drawings of the document, and by the name a shape starts with', () => {
+    const inside = withInside(drawingOf([{ id: 'shop', concept: 'queue', label: 'Shop' }]), 'shop', 'Inside the shop', [{ id: 'till', label: 'Counter' }])
+    expect(findElsewhere(indexItems(inside, SAID), 'couner', 10).rows.map((row) => [row.item.id, row.rung])).toEqual([['till', BY_A_SLIP]])
+    expect(findElsewhere(indexItems(inside, SAID), 'couner', 10, true).total).toBe(0)
+    const file = drawingOf([{ id: 'shop', concept: 'queue', label: 'Bicycle shop' }])
+    const drawn = { ...file, nodes: { shop: { ...file.nodes.shop, label: 'Closed' } } }
+    expect(findItems(indexItems(file, SAID, drawn), 'bicylce shop', ALL).rows.map(({ rung, runs, also }) => ({ rung, runs, also }))).toEqual([{ rung: BY_A_SLIP, runs: [], also: 'Bicycle shop' }])
+  })
+
+  it('is read of a title alike: every typed word is in it, one of them with a slip', () => {
+    for (const typed of ['flour roastry', 'flour-roastry', 'raostery']) expect(isNamedWithASlip('flour roastery', typed), typed).toBe(true)
+    for (const typed of ['flour roastery', 'flour', 'fluor roastry', 'bakery']) expect(isNamedWithASlip('flour roastery', typed), typed).toBe(false)
   })
 })
 

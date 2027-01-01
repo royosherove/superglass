@@ -1,11 +1,15 @@
 import { footprintBounds, pointInFootprint } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import { floorsOf } from '../model/layersApart'
+import { ownCopy } from '../model/ownCopy'
 import type { DiagramContent, ID, NodeItem, Vec2 } from '../model/types'
+import { passesOver } from './arrangedLeaves'
 import { shrink, SLACK } from './check'
+import { cutsBetween, planLegs } from './connectorCrossings'
+import type { PlanLeg } from './connectorCrossings'
 import { layoutDiagram, USUAL_GAPS } from './layout'
 import type { LayoutDirection, LeftToFix } from './layout'
-import type { OrdersAsked } from './layoutOrders'
+import type { Finished, OrdersAsked } from './layoutOrders'
 import type { LayoutStrategy } from './layoutStrategies'
 import { nameReach, roomsOf } from './pictureNames'
 
@@ -18,11 +22,10 @@ import { nameReach, roomsOf } from './pictureNames'
  * connectors between two of them: they follow their own connectors and keep their middle. The block is never
  * set down where a moved shape lies on a shape that stays or either covers the name written under the other, nor
  * where a shape would stand in another zone than it stood in (a run reads which zone a shape stands in from where
- * the shape is): it moves across the flow, a grid step at a time, until neither is so, and where it would pass a
- * shape that stays, back across the flow or along it (`placesFor`), to where its connectors to the shapes that stay
- * are shortest: so the rows of the drawing keep their order. There it keeps the usual gap of the layout to the shapes
- * that stay, or `LEAST_GAP` where that is not to be had. Past another shape it goes only where no such place is free, and
- * closer to one than `LEAST_GAP` only where there is none past the others either: then the answer names the two shapes that stand closest (`close`).
+ * the shape is). The places on every side of where it was laid are tried, a grid step apart (`placesFor`), and the one
+ * that costs least is taken: how far the block goes, how often connectors cross with it there, and whether it has the
+ * usual gap of the layout to the shapes that stay (`cheapestPlace`). Closer to one than `LEAST_GAP` it stands only where no
+ * place has that: then the answer names the two shapes that stand closest (`close`).
  * No zone is moved or resized, and no shape that was not asked for.
  * The search counts its work and ends at a bound (`ROOM_WORK_AT_MOST`): past it nothing is placed.
  */
@@ -80,47 +83,56 @@ export const LEAST_GAP = 24
 /** The gaps tried where `LEAST_GAP` is not to be had, the widest first. */
 const CLOSER_GAPS = [16, 8, 0]
 
-/** How far the block is moved to find room, in grid steps. */
+/** How far the block is moved to find room along one axis, in grid steps. */
 const ROOM_STEPS = 60
 
-type Axis = 'x' | 'z'
+/**
+ * What a place costs beside the units that the block goes for it: each crossing and each thing to fix that the drawing has
+ * with the block there, and each unit that its gap lacks to the usual one. The place that costs least is taken: near and clear are weighed here alone.
+ */
+const CROSSING_IN_UNITS = 60
+const NARROW_IN_UNITS = 2
 
-/** A place that the block is tried in: so far from where the arrangement laid it, along one axis. */
-interface Aside {
-  axis: Axis
-  by: number
+/**
+ * Once a search has done this much work, in the unit of `ROOM_WORK_AT_MOST`, a block is moved along one axis alone: one of
+ * thousands of shapes is tried on every side near by only.
+ */
+const EVERY_SIDE_UP_TO = 1_000_000
+
+/** The most work that the crossings of the places of one search are counted with, in the unit of `ROOM_WORK_AT_MOST`: the nearest places come first. */
+const WEIGHING_AT_MOST = 5_000_000
+
+/**
+ * So many places at the most are looked at with their connectors finished, as they would be drawn, and of a drawing of
+ * many connectors fewer, two at the least: to finish one takes longer than to weigh every place by straight lines.
+ */
+const FINISHED_AT_MOST = 4
+const CONNECTORS_FINISHED_AT_MOST = 80
+/** In a drawing of more shapes than this none is: what is left to fix is looked for among all of them each time. */
+const SHAPES_FINISHED_UP_TO = 200
+
+/** A place that the block is tried in: so far from where the arrangement laid it. */
+interface Aside extends Vec2 {
+  /** How far that is. */
+  far: number
+  /** Whether it is along one axis. */
+  straight: boolean
 }
 
 /**
- * Whether the block, moved, still has before it and behind it the shapes that it had where the arrangement laid it: it
- * has passed none of `others`. `block` and `others` are places of the middles of shapes along each axis.
+ * The places that a block is tried in, the nearest first, the one where it was laid at the head. Of two that are as near,
+ * across the flow comes first, and ahead before back. `acrossAlone`: no others than those.
  */
-function orderKept(block: Record<Axis, readonly number[]>, others: Record<Axis, readonly number[]>): (aside: Aside) => boolean {
-  const roomOn = (axis: Axis): { back: number; forth: number } => {
-    const [first, last] = block[axis].reduce(([least, most], at) => [Math.min(least, at), Math.max(most, at)], [Infinity, -Infinity])
-    let [back, forth] = [Infinity, Infinity]
-    for (const at of others[axis]) {
-      if (at > last) forth = Math.min(forth, at - last)
-      if (at < first) back = Math.min(back, first - at)
+function placesFor(direction: LayoutDirection | undefined, grid: number, acrossAlone: boolean): Aside[] {
+  const places: (Aside & { turned: number })[] = []
+  const reach = acrossAlone ? 0 : ROOM_STEPS
+  for (let across = -ROOM_STEPS; across <= ROOM_STEPS; across++) {
+    for (let along = -reach; along <= reach; along++) {
+      const [x, z] = direction === 'down' ? [across, along] : [along, across]
+      places.push({ x: x * grid, z: z * grid, far: Math.hypot(x, z) * grid, straight: across === 0 || along === 0, turned: Math.abs(Math.atan2(along, across)) })
     }
-    return { back, forth }
   }
-  const room = { x: roomOn('x'), z: roomOn('z') }
-  return ({ axis, by }) => (by < 0 ? -by < room[axis].back : by < room[axis].forth)
-}
-
-/**
- * The places that the block may stand in, each way a list to take the nearest place of. `inOrder` passes no shape that
- * stays, the best first: across the flow from where the block was laid; then back across the flow and either way
- * along it. `past` goes across the flow past others.
- */
-function placesFor(direction: LayoutDirection | undefined, grid: number, kept: (aside: Aside) => boolean): Record<'inOrder' | 'past' | 'pastOtherWays', Aside[][][]> {
-  const [across, along]: Axis[] = direction === 'down' ? ['x', 'z'] : ['z', 'x']
-  const steps = Array.from({ length: ROOM_STEPS }, (_, at) => (at + 1) * grid)
-  const ahead = steps.map((by): Aside => ({ axis: across, by }))
-  const near = ahead.filter(kept)
-  const ways: Aside[][] = [steps.map((by) => ({ axis: across, by: -by })), steps.map((by) => ({ axis: along, by })), steps.map((by) => ({ axis: along, by: -by }))]
-  return { inOrder: [[[{ axis: across, by: 0 }, ...near]], ways.map((way) => way.filter(kept))], past: [[ahead.slice(near.length)]], pastOtherWays: [ways.map((way) => way.filter((aside) => !kept(aside)))] }
+  return places.sort((a, b) => a.far - b.far || a.turned - b.turned)
 }
 
 /**
@@ -128,8 +140,8 @@ function placesFor(direction: LayoutDirection | undefined, grid: number, kept: (
  * unit is one thing held against another, or one cell of a net asked: a face, or the room of a name, against one of
  * a shape that stays, a cell of the net of those, a cell of a net of zones, a zone that a place is held against. The
  * dearest search found in a drawing of the most shapes a file holds (20,000 shapes in one zone, all of them
- * arranged, every step tried) counts 5.5 million for each of the four ways that the block is moved: the bound stands
- * twice over them all.
+ * arranged, every step tried) counts 5.5 million for each of the four ways along an axis: the bound stands over them
+ * all, with the places on every side (`EVERY_SIDE_UP_TO`).
  */
 export const ROOM_WORK_AT_MOST = 50_000_000
 
@@ -327,6 +339,128 @@ function closestOf(placed: ReadonlyArray<{ id: ID; layerId: ID; outline: Rect2 }
   return closest
 }
 
+/** Of one place of a block: what its connectors meet there. */
+interface LinesMet {
+  /** How many things the connectors of the block meet as straight lines with the block moved so far. */
+  at: (by: Vec2) => number
+  /** The work of one such count. */
+  work: number
+}
+
+/** The most work of one count of what connectors meet: a drawing that takes more is not counted, and its nearest place is taken. */
+const LINES_AT_MOST = 50_000
+
+/**
+ * What changes with the place of a block: how often its connectors to the shapes that stay cross others, and how often
+ * a connector passes over a shape, as straight lines on the plan. Connectors that are drawn on floors of their own do not meet.
+ */
+function linesMet(content: DiagramContent, block: Readonly<Record<ID, NodeItem>>, floors: readonly ID[][], others: readonly NodeItem[]): LinesMet {
+  interface Line {
+    from: NodeItem
+    to: NodeItem
+  }
+  const moves = ({ id }: NodeItem): boolean => Object.hasOwn(block, id)
+  const parts = floors.map((floor) => {
+    const shown = new Set(content.layers.filter(({ id, visible }) => visible && floor.includes(id)).map(({ id }) => id))
+    const lines = Object.values(content.edges).flatMap(({ source, target }): Line[] => {
+      const [from, to] = [source, target].map(({ nodeId }) => block[nodeId] ?? content.nodes[nodeId])
+      return from && to && from !== to && shown.has(from.layerId) && shown.has(to.layerId) ? [{ from, to }] : []
+    })
+    return {
+      staying: lines.filter(({ from, to }) => !moves(from) && !moves(to)),
+      moving: lines.filter(({ from, to }) => moves(from) || moves(to)),
+      bodies: others.filter(({ layerId }) => shown.has(layerId)),
+      own: Object.values(block).filter(({ layerId }) => shown.has(layerId)),
+    }
+  })
+  const work = parts.reduce((sum, { staying, moving, bodies, own }) => sum + moving.length * (staying.length + moving.length + bodies.length + own.length) + staying.length * own.length, 0)
+  if (work > LINES_AT_MOST) return { at: () => 0, work: 0 }
+  const legsOf = ({ from, to }: Line): PlanLeg[] => planLegs([from, to].map(({ position }) => ({ ...position, y: 0 })))
+  const over = (lines: readonly Line[], bodies: readonly NodeItem[]): number =>
+    lines.reduce((sum, { from, to }) => sum + bodies.filter((body) => body.id !== from.id && body.id !== to.id && passesOver(from, to, body)).length, 0)
+  const cuts = (one: readonly PlanLeg[], rest: readonly PlanLeg[][]): number => rest.reduce((sum, other) => sum + cutsBetween(one, other), 0)
+  const legsStaying = parts.map(({ staying }) => staying.map(legsOf))
+  const at = (by: Vec2): number => {
+    const moved = (node: NodeItem): NodeItem => (moves(node) ? { ...node, position: { x: node.position.x + by.x, z: node.position.z + by.z } } : node)
+    return parts.reduce((sum, { staying, moving, bodies, own }, part) => {
+      const lines = moving.map(({ from, to }) => ({ from: moved(from), to: moved(to) }))
+      const legs = lines.map(legsOf)
+      const crossings = legs.reduce((some, one, index) => some + cuts(one, legsStaying[part]) + cuts(one, legs.slice(index + 1)), 0)
+      return sum + crossings + over(lines, bodies) + over([...staying, ...lines], own.map(moved))
+    }, 0)
+  }
+  return { at, work }
+}
+
+/**
+ * What the drawing has with the block moved so far, once whoever asked has finished its connectors. Undefined where they
+ * finish none, or the drawing is so large that it is counted by straight lines alone.
+ */
+function finishedWith(content: DiagramContent, block: readonly NodeItem[], orders?: OrdersAsked): ((by: Vec2) => Finished | null) | undefined {
+  if (!orders?.finished || orders.goesOn?.(content) || Object.keys(content.nodes).length > SHAPES_FINISHED_UP_TO) return undefined
+  const finish = orders.finished
+  const moved = block.map(({ id }) => id)
+  const among = new Set(moved)
+  return (by) => {
+    const tried = ownCopy(content)
+    for (const { id, position } of block) tried.nodes[id].position = { x: position.x + by.x, z: position.z + by.z }
+    // Bend points describe the old arrangement: they go, as after the layout.
+    for (const edge of Object.values(tried.edges)) if (among.has(edge.source.nodeId) || among.has(edge.target.nodeId)) delete edge.waypoints
+    return finish(tried, moved, among)
+  }
+}
+
+/** What the places of a block are weighed by. */
+interface Weigh {
+  /** The widest of the gaps that the block keeps in a place; null where it has no room there. */
+  gapAt: (aside: Aside) => number | null
+  /** The gap that is kept where nothing speaks against it. */
+  usual: number
+  met: LinesMet
+  /** Hears the work of counting by straight lines. */
+  count: Count
+  /** The work that the search has done so far. */
+  spent: () => number
+  finished?: (by: Vec2) => Finished | null
+  /** How many places are looked at with their connectors finished. */
+  finishes: number
+}
+
+const finishesFor = (connectors: number): number => Math.max(2, Math.min(FINISHED_AT_MOST, Math.floor(CONNECTORS_FINISHED_AT_MOST / connectors)))
+
+/**
+ * Of `places`, the nearest first, the one that costs least with a gap of `least` or wider; undefined where none has that.
+ * All are weighed by straight lines, and the few that come out best, with the nearest whatever the lines tell, by what would be drawn there.
+ */
+function cheapestPlace(places: readonly Aside[], least: number, { gapAt, usual, met, count, spent, finished, finishes }: Weigh): Aside | undefined {
+  const weighed: { aside: Aside; beside: number; cost: number }[] = []
+  let [cheapest, work] = [Infinity, 0]
+  for (const aside of places) {
+    if (aside.far >= cheapest || work > WEIGHING_AT_MOST) break
+    if (!aside.straight && spent() > EVERY_SIDE_UP_TO) continue
+    const gap = gapAt(aside)
+    if (gap === null || gap < least) continue
+    work += met.work
+    count(met.work)
+    const beside = aside.far + NARROW_IN_UNITS * (usual - gap)
+    const cost = beside + CROSSING_IN_UNITS * met.at(aside)
+    weighed.push({ aside, beside, cost })
+    cheapest = Math.min(cheapest, cost)
+  }
+  const byCost = [...weighed].sort((a, b) => a.cost - b.cost)
+  if (!finished || weighed.length < 2) return byCost[0]?.aside
+  const nearest = weighed.slice(0, Math.max(1, Math.floor(finishes / 3)))
+  let best: { aside: Aside; cost: number } | undefined
+  for (const { aside, beside } of [...new Set([...nearest, ...byCost])].slice(0, finishes)) {
+    if (best && beside >= best.cost) continue
+    const left = finished(aside)
+    if (!left) return byCost[0].aside
+    const cost = beside + CROSSING_IN_UNITS * (left.crossings + left.toFix)
+    if (!best || cost < best.cost) best = { aside, cost }
+  }
+  return best?.aside
+}
+
 /**
  * Where the shapes asked for stand once they are arranged among themselves. `leftToFix` is the count that
  * `layoutDiagram` takes: with it, shapes of a following layer go each to their own partner where that leaves no
@@ -371,26 +505,15 @@ export function placeShapes(content: DiagramContent, asked: ShapesAsked, leftToF
   const taken = moving.flatMap((id) => roomsOf(copy.nodes[id]).map((room) => ({ stay: stays.get(copy.nodes[id].layerId), room })))
   try {
     const zoneWas = new Map(moving.map((id) => [id, zoneOf(content.nodes[id])?.id ?? null]))
-    const middles = (nodes: readonly NodeItem[]): Record<Axis, number[]> => ({ x: nodes.map(({ position }) => position.x), z: nodes.map(({ position }) => position.z) })
-    const kept = orderKept(middles(moving.map((id) => copy.nodes[id])), middles(others))
     const apart = new Set(zoneWas.values()).size > 1
-    // Shapes of several zones have a place as one block only by luck: it is not looked for further than across the flow.
-    const { inOrder, past, pastOtherWays } = placesFor(asked.direction, grid, apart ? () => false : kept)
-    const at = ({ axis, by }: Aside, { x, z }: Vec2): Vec2 => (axis === 'x' ? { x: x + by, z } : { x, z: z + by })
-    const moved = (room: Rect2, aside: Aside): Rect2 => {
-      const { x: dx, z: dz } = at(aside, { x: 0, z: 0 })
-      return { minX: room.minX + dx, maxX: room.maxX + dx, minZ: room.minZ + dz, maxZ: room.maxZ + dz }
-    }
+    const moved = (room: Rect2, { x, z }: Vec2): Rect2 => ({ minX: room.minX + x, maxX: room.maxX + x, minZ: room.minZ + z, maxZ: room.maxZ + z })
+    const at = ({ x, z }: Vec2, node: NodeItem): NodeItem => ({ ...node, position: { x: node.position.x + x, z: node.position.z + z } })
     const fits = (aside: Aside): boolean => {
       if (taken.some(({ stay, room }) => stay?.(moved(room, aside)))) return false
-      return moving.every((id) => (zoneOf({ ...copy.nodes[id], position: at(aside, copy.nodes[id].position) })?.id ?? null) === zoneWas.get(id))
+      return moving.every((id) => (zoneOf(at(aside, copy.nodes[id]))?.id ?? null) === zoneWas.get(id))
     }
-    // The connectors from the block to the shapes that stay: how far each reaches, end to end.
-    const out = Object.values(content.edges).flatMap(({ source, target }) => {
-      const [own, other] = among.has(source.nodeId) ? [source.nodeId, target.nodeId] : [target.nodeId, source.nodeId]
-      return among.has(own) && !among.has(other) && content.nodes[other] ? [{ own: copy.nodes[own].position, other: content.nodes[other].position }] : []
-    })
-    const reach = (aside: Aside): number => out.reduce((sum, { own, other }) => sum + Math.hypot(at(aside, own).x - other.x, at(aside, own).z - other.z), 0)
+    // Shapes of several zones have a place as one block only by luck: it is not looked for further than across the flow.
+    const places = placesFor(asked.direction, grid, apart)
     const usual = Math.max(asked.nodeGap ?? USUAL_GAPS.node, LEAST_GAP)
     const gaps = [...new Set([usual, LEAST_GAP, ...CLOSER_GAPS])]
     const own = moving.map((id) => ({ id, outline: footprintBounds(copy.nodes[id]), others: outlines.get(copy.nodes[id].layerId) }))
@@ -403,30 +526,19 @@ export function placeShapes(content: DiagramContent, asked: ShapesAsked, leftToF
       if (gap === undefined) gapIn.set(aside, (gap = fits(aside) ? (gaps.find((one) => keeps(aside, one)) ?? 0) : null))
       return gap
     }
-    /** The best place of the first list that has one, with the first of the gaps that is to be had there. */
-    const placeIn = (lists: Aside[][][], ...least: number[]): Aside | undefined => {
-      for (const ways of lists) {
-        for (const gap of least) {
-          const found = ways.flatMap((way) => way.find((aside) => (gapAt(aside) ?? -1) >= gap) ?? [])
-          if (found.length) return found.reduce((best, aside) => (reach(aside) < reach(best) ? aside : best))
-        }
-      }
-      return undefined
-    }
+    const weigh: Weigh = { gapAt, usual, met: linesMet(content, copy.nodes, floors, others), count, spent: () => spent, finished: finishedWith(content, moving.map((id) => copy.nodes[id]), asked.orders), finishes: finishesFor(Object.keys(content.edges).length) }
     // Shapes that stand arranged already stay, with room round them or where no place has more: the usual gap is for a
     // block that is set down anew.
-    const [[[laid]]] = inOrder
+    const [laid] = places
     const stands = moving.every((id) => copy.nodes[id].position.x === content.nodes[id].position.x && copy.nodes[id].position.z === content.nodes[id].position.z)
-    // A block that stands close to others and has no room on its own side of the drawing goes past others any way.
-    const elsewhere = (): Aside | undefined => (stands && !apart ? placeIn(pastOtherWays, usual, LEAST_GAP) : undefined)
     const has = stands ? (gapAt(laid) ?? -1) : -1
-    const roomy = has >= LEAST_GAP ? laid : (placeIn([...inOrder, ...past], usual, LEAST_GAP) ?? elsewhere())
-    const closer = (): Aside | undefined => CLOSER_GAPS.filter((gap) => gap > has).reduce<Aside | undefined>((found, gap) => found ?? placeIn([...inOrder, ...past], gap), undefined)
+    const roomy = has >= LEAST_GAP ? laid : cheapestPlace(places, LEAST_GAP, weigh)
+    const closer = (): Aside | undefined => CLOSER_GAPS.filter((gap) => gap > has).reduce<Aside | undefined>((found, gap) => found ?? cheapestPlace(places, gap, weigh), undefined)
     const best = roomy ?? closer() ?? (has < 0 ? undefined : laid)
     if (best) {
       const nodes: Record<ID, NodeItem> = {}
       for (const id of moving) {
-        const position = at(best, copy.nodes[id].position)
+        const { position } = at(best, copy.nodes[id])
         const was = content.nodes[id].position
         if (was.x !== position.x || was.z !== position.z) nodes[id] = { ...copy.nodes[id], position }
       }

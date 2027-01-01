@@ -29,7 +29,8 @@ const drawn = (name) => {
   bridge.store.getState().scene.traverseVisible((object) => { if (object.name === name) count += 1 })
   return count
 }
-Object.assign(window, { __camera: () => bridge.store.getState().camera.type, __drawn: drawn })
+const names = () => (bridge.store.getState().scene.getObjectByName('shape-names')?.children ?? []).filter((plate) => plate.visible && plate.userData.shown === 1).map(({ name, userData: { box } }) => ({ name: name.slice('name:'.length), box })).sort((a, b) => a.name.localeCompare(b.name))
+Object.assign(window, { __camera: () => bridge.store.getState().camera.type, __drawn: drawn, __names: names })
 `
 
 /** The cameras of the two views, by the names that the stage gives them. */
@@ -138,6 +139,52 @@ test('a block with its names off shows the sheets of the layers in 3D and no nam
   await expect.poll(() => drawnIn(named, 'sheet-tab')).toBeGreaterThan(0)
   expect(errors).toEqual([])
 })
+
+interface NameSeen {
+  name: string
+  box: { x: number; y: number; width: number; height: number }
+}
+/** The names that a stage shows in letters of their own size, once they stand. */
+async function namesIn(stage: Frame): Promise<NameSeen[]> {
+  const read = (): Promise<NameSeen[]> => stage.evaluate(() => (window as unknown as { __names: () => NameSeen[] }).__names())
+  let [before, now] = ['', '']
+  await expect
+    .poll(async () => ([before, now] = [now, JSON.stringify(await read())]) && now !== '[]' && before === now, { intervals: [600] })
+    .toBe(true)
+  return JSON.parse(now)
+}
+const barIn = (stage: Frame): Promise<NameSeen['box'] & { drawn: string }> =>
+  stage.getByRole('toolbar').evaluate((bar) => {
+    const { x, y, width, height } = bar.getBoundingClientRect()
+    return { x, y, width, height, drawn: getComputedStyle(bar).opacity }
+  })
+const under = (names: readonly NameSeen[], bar: NameSeen['box']): string[] => names.filter(({ box }) => box.x < bar.x + bar.width && bar.x < box.x + box.width && box.y < bar.y + bar.height && bar.y < box.y + box.height).map(({ name }) => name)
+
+/** A market of four rows of three stalls, as a flat drawing whose top row stands at the head of a small frame. */
+function market(): object {
+  const [stall] = Object.values(diagram.nodes)
+  const goods = ['Bread', 'Cheese', 'Honey', 'Apples', 'Flowers', 'Olives', 'Fish', 'Eggs', 'Tea', 'Soap', 'Candles', 'Baskets']
+  const nodes = Object.fromEntries(goods.map((label, nth) => [`n_${nth}`, { ...stall, id: `n_${nth}`, label, kind: 'roundedBox', position: { x: (nth % 3) * 260, z: Math.floor(nth / 3) * 170 }, size: { width: 160, depth: 80, height: 28 } }]))
+  return { ...diagram, name: 'The market on Saturday', views: [], edges: {}, diagrams: {}, nodes }
+}
+
+for (const screen of ['phone', 'computer'] as const) {
+  test(`a small flat block for a ${screen} names every shape that the same block without a screen names, also where its bar comes, and no name moves for the bar; where the bar stays the names stand clear of it`, async ({ page }) => {
+    const small = (options: object): string => `<div style="width: 351px">${blockOf(market(), { view: '2d', height: 240, ...options }).div}</div>`
+    const errors = await opened(page, pageOf(small({}), small({ screen }), small({ screen, play: 'auto' })))
+    const plain = await namesIn(await shown(blocks(page).nth(0)))
+    const stage = await shown(blocks(page).nth(1))
+    const named = await namesIn(stage)
+    const away = await barIn(stage)
+    await frameIn(blocks(page).nth(1)).hover({ position: { x: 175, y: 200 } })
+    await expect.poll(async () => (await barIn(stage)).drawn).toBe('1')
+    expect([named, away.drawn, await namesIn(stage)]).toEqual([plain, '0', plain])
+    expect(under(named, away)).not.toEqual([])
+    const plays = await shown(blocks(page).nth(2))
+    expect(under(await namesIn(plays), await barIn(plays))).toEqual([])
+    expect(errors).toEqual([])
+  })
+}
 
 /** How tall a line of text stands in the part of the page that holds the block of the next case, in pixels. */
 const LINE = 24

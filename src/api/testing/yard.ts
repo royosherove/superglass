@@ -79,6 +79,20 @@ export function corridor(apart: number, zone: boolean): ArchDocument {
   return doc
 }
 
+/**
+ * Flour and dough on either side of a hand-made line from p to q, in a zone that has no other room for a row of the two
+ * than on that line: a bend point stands exactly where each of them will (the router leads a line round a shape only between its bend points).
+ */
+export function lineThroughTheRoom(): ArchDocument {
+  const doc = corridor(200, true)
+  const layerId = doc.layers[0].id
+  doc.nodes.flour.position = { x: -100, z: -55 }
+  doc.nodes.dough.position = { x: 100, z: 55 }
+  for (const [id, x] of [['p', -3_500], ['q', 3_500]] as const) doc.nodes[id] = createNode({ id, layerId, x, z: 0, label: id })
+  doc.edges.pq = createEdge({ id: 'pq', source: 'p', target: 'q', waypoints: [{ x: -140, z: 0 }, { x: 140, z: 0 }] })
+  return doc
+}
+
 /** So many drawings of 24 shapes set down anywhere near their row and column, with connectors between them, and some of the shapes of each. The same ones in every run. */
 export function setDownAnywhere(drawings: number): { doc: ArchDocument; shapes: ID[] }[] {
   let seed = 20_261_231

@@ -11,7 +11,7 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { useCardStands } from './card/shapeCard'
 import { drawingOfTwoLevels } from './insideTestkit'
-import { LINE_LEAVES, ROOM_FOR_THE_LINE, TurnHint } from './turnHint'
+import { LINE_LEAVES, ROOM_FOR_INSIDE_TOO, ROOM_FOR_THE_LINE, TurnHint } from './turnHint'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
@@ -129,6 +129,19 @@ describe('the line that says how to turn the view', () => {
     expect(line()).toMatch(/Tap a shape with a small mark/)
     act(() => useDoc.getState().setDocument(before))
     expect(line()).not.toContain('mark')
+  })
+
+  it('in a frame too low for both says unasked how to turn the view alone, and how to go inside too once the question mark is pressed', () => {
+    act(() => useDoc.getState().setDocument(drawingOfTwoLevels()))
+    const inside = () => line()?.includes('small mark') ?? null
+    frameOf({ width: 868, height: ROOM_FOR_INSIDE_TOO })
+    const high = inside()
+    frameOf({ width: 868, height: ROOM_FOR_INSIDE_TOO - 1 })
+    const low = inside()
+    press()
+    const hint = button()?.title.includes('small mark')
+    press()
+    expect([high, low, hint, inside()]).toEqual([true, false, true, true])
   })
 
   it('in a small frame waits to be asked, and in one with no room for the cube is not there', () => {

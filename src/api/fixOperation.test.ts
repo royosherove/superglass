@@ -224,10 +224,10 @@ describe('what fix refuses', () => {
   const doc = made(...row())
   it.each<[string, Raw, string]>([
     ['a diagram beside everywhere', { diagram: 'g1', everywhere: true }, '"everywhere" already means every diagram of the document: leave "diagram" out.'],
-    ['an empty list of kinds', { kinds: [] }, '"kinds" must be a list of one or more of "empty-layer", "loop", "through", "shared", "label". Leave it out to fix all of them.'],
-    ['one word for a list', { kinds: 'through' }, '"kinds" must be a list of one or more of "empty-layer", "loop", "through", "shared", "label". Leave it out to fix all of them.'],
-    ['a word that is no kind', { kinds: ['through', 'sideways'] }, '"kinds" takes "empty-layer", "loop", "through", "shared", "label", not "sideways".'],
-    ['a name that every object has', { kinds: ['constructor'] }, '"kinds" takes "empty-layer", "loop", "through", "shared", "label", not "constructor".'],
+    ['an empty list of kinds', { kinds: [] }, '"kinds" must be a list of one or more of "empty-layer", "loop", "through", "shared", "label", "words-over". Leave it out to fix all of them.'],
+    ['one word for a list', { kinds: 'through' }, '"kinds" must be a list of one or more of "empty-layer", "loop", "through", "shared", "label", "words-over". Leave it out to fix all of them.'],
+    ['a word that is no kind', { kinds: ['through', 'sideways'] }, '"kinds" takes "empty-layer", "loop", "through", "shared", "label", "words-over", not "sideways".'],
+    ['a name that every object has', { kinds: ['constructor'] }, '"kinds" takes "empty-layer", "loop", "through", "shared", "label", "words-over", not "constructor".'],
     ['what lies over a shape of another layer', { kinds: ['stacked'] }, '"stacked" is not fixed by this operation: the two shapes stand on layers that lie over one another in the flat view. Use setSettings "layersApart": true, which moves nothing, or updateShape "position".'],
     ['a kind that needs a shape moved', { kinds: ['overlap'] }, '"overlap" is not fixed by this operation: a shape would have to move. Use layout with "shapes", or updateShape "position".'],
   ])('%s', (_, ask, words) => {

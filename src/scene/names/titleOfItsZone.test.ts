@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Box } from '../factory/plateLayout'
-import { boxesMeet, boxMeetsQuad, layOutNames, namePlaces, placesRound, TITLE_OFF, TITLE_OFF_NAMES } from './nameRules'
+import { boxesMeet, boxMeetsQuad, layOutNames, namePlaces, placesRound, TITLE_OFF, TITLE_OFF_NAMES, TITLE_ON_SHEET } from './nameRules'
 import type { NameAsk, NameStage, Pt } from './nameRules'
 
 /** The title of a zone in the 3D view, "Shop floor", and the shapes of a bakery in the zone and beside it. */
@@ -45,6 +45,18 @@ describe('the title of a zone in the 3D view', () => {
     const around = box(300, 200, 400, 300)
     const HALL = { ...YARD, shape: around, corners: cornersOf(around) }
     expect(laid({ ...on, standsIn: (id, other) => on.standsIn!(id, other) || (id === 'floor' && other === 'yard') }, [HALL, TITLE]).get('floor')?.place).toBe('above')
+  })
+
+  it('takes a place where its own zone is the nearest before one that is as near to the zone beside it', () => {
+    const oven = beside(place('corner'), 1)
+    const west = box(200, 300, 200, 120)
+    const YARD: NameAsk = { id: 'yard', width: 50, height: 16, lies: 'corner', shape: west, corners: cornersOf(west) }
+    const on = among([oven], ['oven'])
+    expect(laid(on).get('floor')?.place).toBe('above')
+    expect(laid(on, [YARD, TITLE]).get('floor')?.place).toBe('north-east')
+    // With no other place it stands there all the same.
+    const narrow = among([oven], [], { before: [box(434, 0, 566, 800), box(0, 300, 1000, 500)] })
+    expect(laid(narrow, [YARD, TITLE]).get('floor')?.place).toBe('above')
   })
 
   it('stands at a shape of its zone where no other place is free, and is never left out for it', () => {
@@ -185,6 +197,114 @@ describe('the title of a zone out of its corner', () => {
     expect(names.has('floor')).toBe(false)
     expect(why.get('floor')).toContain('on the sheet of another layer')
     expect(laid(among([], [], round)).get('floor')?.place).toBe('corner')
+  })
+})
+
+describe('the title of a zone that no place takes by every rule', () => {
+  const sheets = (at: (x: number, y: number) => string | null): Partial<NameStage> => ({ sheets: { at, of: () => 'shop' } })
+  const OVEN = beside(place('corner'), 1)
+  const OVER = place('above')
+  /** What leaves nothing free but the place over the corner of the zone, and so much beside it. */
+  const allBut = (beside = 0): Box[] => {
+    const [west, east] = [OVER.x - 4 - beside, OVER.x + OVER.width + 4 + beside]
+    return [box(0, 0, west, 800), box(east, 0, 1000 - east, 800), box(0, 300, 1000, 500), box(west, 0, east - west, OVER.y - 70)]
+  }
+
+  it('lies with its edge over the sheet of another layer, and with no more of itself', () => {
+    const on = (share: number) => laid(among([OVEN], [], { before: allBut(), ...sheets((x) => (x < OVER.x + OVER.width * share ? 'yard' : 'shop')) })).get('floor')
+    expect(on(0)?.place).toBe('above')
+    expect(on(TITLE_ON_SHEET)?.place).toBe('above')
+    expect(on(TITLE_ON_SHEET * 2)).toBeUndefined()
+  })
+
+  it('stands close to the name of a shape outside its zone, and never on it', () => {
+    /** A shape over the place, with its name so far beside it. */
+    const named = (id: string, x: number) => ({ id, width: 20, height: 16, lies: 'under' as const, shape: box(x, OVER.y - 60, 20, 57) })
+    const asks: NameAsk[] = [named('mill', OVER.x - 27), named('till', OVER.x + OVER.width + 7), TITLE]
+    const on = among([OVEN, ...asks.slice(0, 2).map(({ id, shape }) => solid(id, shape))], [], { before: allBut(30) })
+    const names = laid(on, asks)
+    expect([...names.keys()].sort()).toEqual(['floor', 'mill', 'till'])
+    const title = names.get('floor')!
+    for (const id of ['mill', 'till']) expect(boxesMeet(title.box, names.get(id)!.box)).toBe(false)
+    // And there it stays as the next drawing is laid out.
+    const again = laid(on, asks.map((ask) => ({ ...ask, was: names.get(ask.id)!.place, wasOut: names.get(ask.id)!.out })))
+    expect(again.get('floor')).toEqual(title)
+  })
+
+  it('covers the fewest of the words of connectors where they lie on each of the free places round its zone', () => {
+    const east = box(OVER.x + OVER.width + 4, OVER.y - 60, 200, 76)
+    const open = [box(0, 0, east.x, 800), box(east.x + east.width, 0, 600, 800), box(0, 300, 1000, 500), box(0, 0, 1000, 222)]
+    // The words of one connector lie over all of it, those of a second over its west half.
+    const words = [box(0, 200, 1000, 97), box(0, 200, east.x + 120, 97)]
+    const title = laid(among([OVEN], [], { before: open, words })).get('floor')
+    expect(title?.box.x).toBeGreaterThanOrEqual(east.x + 120)
+  })
+
+  it('has the place of the title of another zone where that one finds another', () => {
+    // The corner of the yard is the one free place of the floor; over its corner the yard has one more.
+    const yard = box(OVER.x - 4, OVER.y - 3, 90, 20)
+    const YARD: NameAsk = { id: 'yard', width: OVER.width, height: 16, lies: 'corner', shape: yard, corners: cornersOf(yard) }
+    const before = [box(0, 0, OVER.x - 40, 800), box(OVER.x + OVER.width + 4, 0, 1000, 800), box(0, 300, 1000, 500), box(0, 0, 1000, OVER.y - 26)]
+    const on = among([OVEN], [], { before })
+    expect(laid(on, [YARD]).get('yard')?.box).toEqual(OVER)
+    const both = laid(on, [YARD, TITLE])
+    expect([...both.keys()].sort()).toEqual(['floor', 'yard'])
+    expect(boxesMeet(both.get('yard')!.box, both.get('floor')!.box)).toBe(false)
+    // While a shape is pointed at, no title moves for another.
+    const held = layOutNames([{ ...YARD, was: 'corner', home: 'corner' }, TITLE], on, { goHome: true }).names
+    expect(held.get('yard')?.box).toEqual(OVER)
+  })
+
+  describe('beside a shape that is drawn without its name', () => {
+    // The oven stands at the south edge of the floor, and its name has room under it alone: there the title stands.
+    const oven = box(470, 376, 60, 40)
+    const NAME: NameAsk = { id: 'oven', width: 60, height: 16, lies: 'under', shape: oven }
+    const south = placesRound(TITLE).find(({ box: at }) => at.y > 420 && Math.abs(at.x - 470) < 12)!
+    const stood: NameAsk = { ...TITLE, was: south.place, wasOut: south.out }
+    /** What leaves free the room under the oven, and, with `corner`, the corner of the floor, where a tray of its own stands. */
+    const on = (corner: boolean) => {
+      const around = [box(0, 0, 1000, 290), box(0, 290, 398, 510), box(602, 290, 398, 510), box(398, 450, 204, 350), box(398, 324, 64, 126), box(538, 324, 64, 126), box(462, 324, 76, 50), box(470, 290, 132, 34), ...(corner ? [] : [box(398, 290, 204, 34)])]
+      return among([solid('oven', oven), solid('tray', box(464, 304, 20, 16))], ['oven', 'tray'], { before: around })
+    }
+
+    it('makes room for that name and stands elsewhere at its zone, at one of its shapes too', () => {
+      const names = laid(on(true), [stood, NAME])
+      expect(names.get('oven')?.place).toBe('under')
+      expect(names.get('floor')?.box).toEqual(place('corner'))
+    })
+
+    it('moves for it as the view first rests, and not while something is in a hand', () => {
+      const held = (title: NameAsk) => layOutNames([title, NAME], on(true), { goHome: true }).names
+      expect(held(stood).has('oven')).toBe(true)
+      const kept = held({ ...stood, home: south.place, homeOut: south.out })
+      expect(kept.has('oven')).toBe(false)
+      expect(kept.get('floor')?.box).toEqual(south.box)
+    })
+
+    it('goes from there where that name has no room all the same', () => {
+      const wide = { ...NAME, width: 90 }
+      const names = laid(on(true), [stood, wide])
+      expect(names.has('oven')).toBe(false)
+      expect(names.get('floor')?.box).toEqual(place('corner'))
+    })
+
+    it('stays where its zone has no other place for it', () => {
+      const names = laid(on(false), [stood, NAME])
+      expect(names.has('oven')).toBe(false)
+      expect(names.get('floor')?.box).toEqual(south.box)
+      // A shape with no name of its own does not ask for the place.
+      expect(laid(on(true), [stood]).get('floor')?.box).toEqual(south.box)
+    })
+  })
+
+  it('stands a line further out where its own zone is the nearest, and nowhere near another', () => {
+    const [north, far] = [box(0, 284, 1000, 516), OVER.y - OVER.height]
+    const on = among([OVEN], [], { before: [north, box(0, 0, OVER.x - 16, 800), box(OVER.x + OVER.width + 16, 0, 1000, 800), box(0, 0, 1000, far - 40)] })
+    const title = laid(on).get('floor')!
+    expect(title.out).toBeGreaterThan(0)
+    expect(title.box.y + title.box.height).toBeLessThan(284)
+    const beyond = box(OVER.x - 40, far - 60, 200, 50)
+    expect(laid(on, [TITLE, { id: 'yard', width: 60, height: 16, lies: 'corner', shape: beyond, corners: cornersOf(beyond) }]).has('floor')).toBe(false)
   })
 })
 

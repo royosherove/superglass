@@ -283,6 +283,21 @@ test('a drawing with nothing to play has no Play, and the space bar plays nothin
   expect([await asked<number>(stage, '__dots'), said]).toEqual([0, []])
 })
 
+test('a low frame says unasked how to turn the view alone, on a plate no higher than that of a diagram that holds none; the question mark brings how to go inside too', async ({ page }) => {
+  const low = async (diagram: object): Promise<{ stage: Frame; said: string[]; tall: number }> => {
+    const { stage, said } = await opened(page, built.blockOf(diagram, { view: '3d', height: 240 }).div, '366px')
+    await expect(line(stage)).toHaveText(/^To turn the diagram, .* Or drag the cube\.$/)
+    return { stage, said, tall: (await stage.locator('[data-turn-hint]').boundingBox())!.height }
+  }
+  const flat = await low({ ...built.diagram, nodes: Object.fromEntries(Object.entries(built.diagram.nodes).map(([id, { explodesTo: _inside, ...node }]) => [id, node])) })
+  const holds = await low(built.diagram)
+  expect(holds.tall).toBe(flat.tall)
+  await holds.stage.getByRole('button', { name: 'Close this hint' }).click()
+  await holds.stage.getByRole('button', { name: 'How to turn the diagram' }).click()
+  await expect(line(holds.stage)).toContainText(INSIDE_WORDS.click)
+  expect([...flat.said, ...holds.said]).toEqual([])
+})
+
 test('a frame too small for the cube has neither the cube nor the line', async ({ page }) => {
   const { stage, box, said } = await opened(page, built.blockOf(built.diagram, { view: '3d', height: 170 }).div, '270px')
   await expect(stage.locator('[data-turn-hint]')).toHaveCount(0)

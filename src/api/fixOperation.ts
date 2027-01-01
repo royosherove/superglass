@@ -166,9 +166,11 @@ function cured(cures: readonly Cure[]): string[] {
 /** Why what stays stays, a line for each reason, each with what to send next. */
 function leftSaid({ cures, left, ended, overlapIn }: CurePlan, asked: FixAsked, diagram: ID | null): string[] {
   const of = (reason: WhyLeft): Finding[] => left.flatMap(({ finding, why }) => (why === reason ? [finding] : []))
-  const [shape, colour, layers, noWay, notAsked, locked, later, bound] = [of('shape'), of('colour'), of('layers'), of('no-way'), of('not-asked'), of('locked'), of('later'), of('bound')]
+  const [shape, colour, layers, notAsked, locked, later, bound] = [of('shape'), of('colour'), of('layers'), of('not-asked'), of('locked'), of('later'), of('bound')]
+  const [over, noWay] = [true, false].map((labels) => of('no-way').filter(({ kind }) => (kind === 'words-over') === labels))
   const named = (all: readonly Finding[]): string => ids(all.flatMap(({ connectors }) => connectors))
   const lines: string[] = []
+  if (over.length > 0) lines.push(`${stays(over.length)}: labels lie on each other (${named(over)}), and no label that nobody placed has a free place along its line. Move a shape, or say a place with updateConnector "labelAlong".`)
   if (noWay.length > 0) lines.push(`${stays(noWay.length)}: no way is clear for ${named(noWay)} while the shapes stand where they stand. Move a shape that is in the way with updateShape "position", then fix again.`)
   if (layers.length > 0) lines.push(`${stays(layers.length)}: ${layers.length === 1 ? 'it comes' : 'they come'} from layers that lie over one another in the flat view. Lay the layers apart with ${LAY_APART_TYPED}, which moves nothing, then fix again.`)
   if (locked.length > 0) lines.push(`${stays(locked.length)}: a connector with an end on a locked layer is not turned (${named(locked)}). Unlock the layer with updateLayer "locked": false, then fix again.`)

@@ -124,6 +124,7 @@ A batch is applied as a whole or not at all; a refusal says which operation, whi
   the answer to a change of `bakery` names the diagrams that hold one, and `check` says which copy is behind.
 - **Zones** (`kind: "zone"`, and the concepts that the catalogue marks `zone`, such as `boundary` and `sandbox`) hold the shapes whose centre is inside them; `"kind": "roundedBox"` beside such a concept draws it as a plain shape. Put shapes
   in with `"in"`; `layout` keeps a zone and its shapes together and fits it. An empty zone is reported.
+  A zone that grows takes in what stands in its way: the answer names it, and `"in": null` takes it out, as `layout` in that batch does.
 
 ## When the layout is not enough: placing by hand
 

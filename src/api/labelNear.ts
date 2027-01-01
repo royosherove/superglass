@@ -9,6 +9,7 @@ import { crowdedIn, onShapes, readAsOne, sayTheSame, TRIED_AT_MOST, wordsSeen } 
 import type { CrowdedWords, Sight } from './crowdedWords'
 import { STEPS_OF_A_PAIR } from './checkBound'
 import type { CheckSteps } from './checkBound'
+import { burdenOf, drawnLines } from './wordsOnLines'
 
 /**
  * A label of a connector that nearly touches a shape, the edge of a zone or another label in the flat view, and the
@@ -115,11 +116,17 @@ export function labelsNear(flat: Sight, solid: Sight | null, taken: readonly Tak
     const labelAt = pointAtDistance(path, share * path.length)
     return wordsSeen({ view: { ...view, edges: { [id]: view.edges[id] } }, routes: new Map([[id, { ...route, labelAt }]]), eye })[0]
   }
-  /** The nearest place along its line where a label is clear of everything. */
+  const drawn = drawnLines(visibleEdges(sights[0].view), sights[0].routes)
+  /** The nearest place along its line where a label is clear of everything, off the lines of others and off arrowheads where it can be. */
   const cureOf = ({ id }: EdgeItem): LabelNear['cure'] => {
-    for (const labelAlong of LABEL_PLACES) {
-      const [above, inside] = sights.map((sight) => wordsAt(sight, id, labelAlong))
-      if (!above || (solid && !inside)) continue
+    steps?.take(LABEL_PLACES.length * drawn.length)
+    const places = LABEL_PLACES.flatMap((labelAlong) => {
+      const above = wordsAt(sights[0], id, labelAlong)
+      return above ? [{ labelAlong, above, burden: burdenOf(above.box, id, drawn) }] : []
+    })
+    for (const { labelAlong, above } of places.sort((a, b) => a.burden - b.burden)) {
+      const inside = solid ? wordsAt(sights[1], id, labelAlong) : undefined
+      if (solid && !inside) continue
       if (bodies.some((body) => meets(above.box, body)) || taken.some((one) => nearlyTouches(above.box, one))) continue
       if (words[0].some((other) => other.edge.id !== id && (meets(above.box, other.box, NEAR) || readAsOne(above, other)))) continue
       if (inside && words[1].some((other) => other.edge.id !== id && readAsOne(inside, other))) continue

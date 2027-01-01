@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createNode } from '../model/defaults'
 import { zoneOfNode } from '../model/factory'
 import type { ArchDocument, ID } from '../model/types'
+import { layeredSystem } from '../samples/layeredSystem'
 import { countCrossings } from './connectorCrossings'
 import { closeBy, crossingsNow, noRoom, ROOM_WORK_AT_MOST, tooLong } from './layoutShapes'
 import { applyOps, BATCH_LAYOUT_WORK_AT_MOST, TOO_MUCH_ARRANGING } from './ops'
@@ -11,7 +12,7 @@ import { corridor, placesOf, setDownAnywhere, wideOverSmall, yard } from './test
 const EXAMPLE = '{ "op": "layout", "shapes": ["Lint", "Unit tests"] }'
 // Where a person's "Arrange the shapes" sets a selection of a, b and c of the yard.
 const RIGHT = { a: '-240, 160', b: '40, 160', c: '320, 160' }
-const DOWN = { a: '520, -140', b: '520, 60', c: '520, 260' }
+const DOWN = { a: '240, -240', b: '240, -40', c: '240, 160' }
 
 function arranged(doc: ArchDocument, fields: Record<string, unknown>): { doc: ArchDocument; result: OpResult; warnings: string[] } {
   const { doc: after, results, warnings } = applyOps(doc, [{ op: 'layout', ...fields }])
@@ -299,7 +300,9 @@ describe('layout with shapes: the answer says in one sentence how many shapes we
 
   it('where the connectors cross more often than before, both numbers follow; where they do not, the count of the shapes stands alone', () => {
     const said = new Set<boolean>()
-    for (const [at, { doc, shapes }] of setDownAnywhere(12).entries()) {
+    // In the layered example every place near by costs a crossing.
+    const layered = { doc: layeredSystem(), shapes: ['n_api_gateway', 'n_catalog', 'n_orders', 'n_model'] }
+    for (const [at, { doc, shapes }] of [layered, ...setDownAnywhere(6)].entries()) {
       const { doc: after, result } = arranged(doc, { shapes })
       const [now, before] = [countCrossings(after), countCrossings(doc)]
       expect(result.say, `drawing ${at}`).toBe(now > before ? `Arranged ${shapes.length} shapes: ${crossingsNow(now, before)}` : `Arranged ${shapes.length} shapes.`)

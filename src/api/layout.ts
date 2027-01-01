@@ -95,6 +95,8 @@ export interface LayoutOptions {
   stacked?: boolean
   /** How far the name written under a shape reaches past it (`nameReach`, ./pictureNames.ts): handed in, since the readers of files load this without the scene. Without it a name has the gap alone. */
   nameReach?: (node: NodeItem) => number
+  /** True of a shape that stands in a zone and is no shape of it: it is set out beside the zone, not in it. Without it a zone keeps whatever stands in it. */
+  stranger?: (shape: ID, zone: ID) => boolean
 }
 
 /** The bars that a layout left where their Sankeys lay them: how many bars, of how many Sankeys. */
@@ -177,6 +179,7 @@ interface Settings {
   rankGap: number
   nodeGap: number
   nameReach: (node: NodeItem) => number
+  stranger: (shape: ID, zone: ID) => boolean
   ordering: Ordering
   /** Hears the lines of each part and each row, once they have their order. */
   ordered: (ranks: ID[][]) => void
@@ -791,7 +794,7 @@ function group(zone: NodeItem, kids: readonly Unit[], edges: readonly EdgeItem[]
 /**
  * The units of a layer: every shape on its own, except that a zone with shapes inside it is one unit with
  * them, and so is a group of shapes that stand in one zone, or all in none. The smallest zone around a shape
- * holds it, and a zone can only sit inside a larger one. The zones are walked first, alone: zones deeper inside
+ * holds it, unless the shape is a `stranger` there, and a zone can only sit inside a larger one. The zones are walked first, alone: zones deeper inside
  * one another than `ZONES_DEEP_AT_MOST` end it with `ZonesTooDeep` before a shape is held against a zone.
  */
 function unitsOf(free: readonly NodeItem[], edges: readonly EdgeItem[], s: Settings, ax: Axes): Unit[] {
@@ -802,7 +805,7 @@ function unitsOf(free: readonly NodeItem[], edges: readonly EdgeItem[], s: Setti
   // looks among the zones after it alone.
   const zones = free.filter((node) => node.kind === 'zone').sort(before)
   const firstAround = (node: NodeItem, from: number): NodeItem | undefined => {
-    for (let at = from; at < zones.length; at++) if (pointInFootprint(zones[at], node.position)) return zones[at]
+    for (let at = from; at < zones.length; at++) if (pointInFootprint(zones[at], node.position) && !s.stranger(node.id, zones[at].id)) return zones[at]
     return undefined
   }
   // The zones alone, the largest first, so that the zone around each has its count already.
@@ -1158,6 +1161,7 @@ function arrange(content: DiagramContent, options: LayoutOptions, toPartners: bo
     rankGap: Math.max(0, options.rankGap ?? USUAL_GAPS.rank),
     nodeGap: Math.max(grid, options.nodeGap ?? USUAL_GAPS.node),
     nameReach: options.nameReach ?? (() => 0),
+    stranger: options.stranger ?? (() => false),
     ordering,
     ordered: (ranks) => void lines.push(ranks),
     acrossLayers: shapesJoinedAcrossLayers(content, read),

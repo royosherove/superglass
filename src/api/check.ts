@@ -28,7 +28,7 @@ import { FACE_INSET, faceLabelBox } from '../scene/nodes/labelLayout'
 import { fitScale, fontVariant, layoutText, MIN_FIT } from '../scene/nodes/textFit'
 import { diagramAsked, insideNamed, MAIN_DIAGRAM } from './asked'
 import type { CheckAsked } from './asked'
-import { bandSteps, checkSteps, CheckStopped, findingSteps, labelSteps, layingSteps, layoutWritten, PICTURE_OF_A_PART, READING_STEPS_AT_MOST, ROUTES_OF_A_LOOP, routeSteps, STEPS_OF_A_BEND_POINT, STEPS_OF_A_LEG_AT_A_SHAPE, STEPS_OF_A_SEARCH_STEP, STEPS_OF_A_LOOP, STEPS_OF_A_SANKEY_AT_A_SHAPE, STEPS_OF_A_ZONE, STEPS_OF_A_ZONE_EDGE, STEPS_OF_TWO_BEND_POINTS, STEPS_OF_TWO_CONNECTORS, STEPS_OF_TWO_LEGS, tooLargeSaid, withinSteps } from './checkBound'
+import { bandSteps, checkSteps, CheckStopped, findingSteps, labelSteps, layingSteps, layoutWritten, PICTURE_OF_A_PART, READING_STEPS_AT_MOST, ROUTES_OF_A_LOOP, routeSteps, STEPS_OF_A_BEND_POINT, STEPS_OF_A_LEG_AT_A_SHAPE, STEPS_OF_A_SEARCH_STEP, STEPS_OF_A_LOOP, STEPS_OF_A_SANKEY_AT_A_SHAPE, STEPS_OF_A_ZONE, STEPS_OF_A_ZONE_EDGE, STEPS_OF_TWO_BEND_POINTS, STEPS_OF_TWO_CONNECTORS, STEPS_OF_TWO_LEGS, tooLargeSaid, widthSteps, withinSteps } from './checkBound'
 import type { CheckSteps } from './checkBound'
 import { bodyOf, firstOf, inDiagram, name, nameConnector, SHARED_MIN, shrink, SLACK } from './checkShared'
 import { CLEAREST, clearestView, faultsFrom, LOW_VIEW } from './clearestView'
@@ -38,6 +38,7 @@ import { emptyDiagramSaid, emptyLayersOf, namedLayersSaid, unusedLayerSaid } fro
 import { LONGEST_SHOWN, show, showSome } from './fields'
 import { homeLoopCrowded, homeLoopUnseen } from './homeLoopSaid'
 import type { LoopFound } from './homeLoopSaid'
+import { overIn } from './crowdedWords'
 import { edgeNotes } from './edgeNotes'
 import { joinNotes } from './joinNotes'
 import { loopCuresTried } from './loopCures'
@@ -78,6 +79,8 @@ export type FindingKind =
   | 'shared'
   /** A connector's label lies on a shape. */
   | 'label'
+  /** The labels of two connectors lie on each other, so that neither can be read. */
+  | 'words-over'
   /** A zone has no shape inside it. */
   | 'empty-zone'
   /** A shape's label does not fit on its face at the smallest letters the app draws. */
@@ -151,6 +154,8 @@ const NOTE_KINDS = {
   'labels-crowded': { oneSide: false },
   /** A label nearly touches something in the flat view. */
   'label-near': { oneSide: false },
+  /** The words of a connector lie on the line of another in the flat view. */
+  'words-on-line': { oneSide: false },
   /** The original of a copy cannot be read. */
   'copy-original': { oneSide: false },
   /** A copy is set to follow its original, and nobody asked for that here. */
@@ -167,7 +172,7 @@ export interface CheckNote {
   /** One sentence, naming the Sankey by its id and its bars by label and id, the shapes by label and id, the layers by name and id, or the diagram by the shape that opens it. */
   message: string
   shapes: ID[]
-  /** Of two connectors that meet so that one is taken for the other both, the one that arrives first; of words on an arrowhead and of crowded labels the connectors whose words they are; of a name with a line through it, and of a line along the edge of a shape, the connector of that line. */
+  /** Of two connectors that meet so that one is taken for the other both, the one that arrives first; of words on an arrowhead and of crowded labels the connectors whose words they are; of words on a line that of the words and that of the line, or of several all whose words they are; of a name with a line through it, and of a line along the edge of a shape, the connector of that line. */
   connectors?: ID[]
   /** Of empty layers alone: those layers. */
   layers?: ID[]
@@ -247,8 +252,15 @@ export function sharedLength(a: readonly Leg[], b: readonly Leg[]): number {
  */
 function labelCure(edge: EdgeItem, doc: ArchDocument): string {
   if (connectorTextSize(edge, doc.settings) <= CONNECTOR_TEXT_SIZE) return 'The connector is too short or hidden there: route it another way, or make room.'
-  const saidBy = edge.style.fontSize === undefined ? '"connectorFontSize" in setSettings' : '"fontSize" in the "style" of the connector'
-  return `The connector is too short or hidden there: route it another way, make room, or lower the text size: ${saidBy}.`
+  return `The connector is too short or hidden there: route it another way, make room, or lower the text size: ${textSizeSaidBy(edge)}.`
+}
+
+const textSizeSaidBy = (edge: EdgeItem): string => (edge.style.fontSize === undefined ? '"connectorFontSize" in setSettings' : '"fontSize" in the "style" of the connector')
+
+/** How to mend two labels that lie on each other. */
+function wordsOverCure(edges: readonly EdgeItem[], doc: ArchDocument): string {
+  const large = edges.find((edge) => connectorTextSize(edge, doc.settings) > CONNECTOR_TEXT_SIZE)
+  return `Move one of them along its line with "labelAlong", ${large ? `make room, or lower the text size: ${textSizeSaidBy(large)}.` : 'or make room.'}`
 }
 
 /** Where a connector's label is drawn: the one measure that the laying of bundles holds a text against too. */
@@ -614,6 +626,10 @@ function lookOpen(doc: ArchDocument, diagram: ID | undefined, steps: CheckSteps,
       }
     }
   }
+  steps.take(edges.reduce((sum, { label }) => sum + widthSteps(label), 0))
+  for (const two of overIn({ view: doc, routes, eye: null }, steps).values()) {
+    addCured('words-over', `The labels of ${two.map((edge) => nameConnector(doc, edge)).join(' and ')} lie on each other.`, wordsOverCure(two, doc), [], two.map(({ id }) => id))
+  }
   steps.whole += 1
 
   // How many legs the connectors after each one have together: every leg of a connector is held against each of them.
@@ -749,9 +765,12 @@ function readingLeftOut(rows: readonly DiagramChecked[], findings: readonly Find
   return inDiagram({ kind: 'reading-left-out', message: `What is hard to read was not looked for in ${rows.length > 1 ? `${rows.length} diagrams: ` : ''}${firstOf(rows.map(diagramNamed))}. The drawing is ${next}`, shapes: [] }, rows.length === 1 ? (rows[0].diagram ?? undefined) : undefined)
 }
 
-/** The notes on connectors that meet so that one is taken for the other (./joinNotes.ts), and on those that run along the edge of a shape that they do not join (./edgeNotes.ts). None where `reading` is spent: the note of what was left out says so. */
-const joinedNotes = (view: ArchDocument, diagram: ID | undefined, reading: CheckSteps): CheckNote[] =>
-  [joinNotes, edgeNotes].flatMap((notesOn) => measuredAs(view, () => withinSteps(() => notesOn(view, diagram, reading, (tried, tries) => checkOpen(tried, diagram, tries).length))) ?? [])
+/** The notes on connectors that meet so that one is taken for the other (./joinNotes.ts), and on those that run along the edge of a shape that they do not join (./edgeNotes.ts), held against what the check `found`. None where `reading` is spent: the note of what was left out says so. */
+const joinedNotes = (view: ArchDocument, diagram: ID | undefined, found: readonly Finding[], reading: CheckSteps): CheckNote[] =>
+  [
+    () => joinNotes(view, diagram, reading, (tried, tries) => checkOpen(tried, diagram, tries).length),
+    () => edgeNotes(view, diagram, reading, found, (tried, tries) => checkWhole(tried, diagram, tries)),
+  ].flatMap((notes) => measuredAs(view, () => withinSteps(notes)) ?? [])
 
 /** How many shapes the note of the prompt names; the rest are counted. */
 const PROMPTS_NAMED = 3
@@ -891,6 +910,7 @@ const TITLES: Record<FindingKind, [one: string, many: string]> = {
   through: ['connector runs through a shape', 'connectors run through shapes'],
   shared: ['pair of connectors shares a line', 'pairs of connectors share a line'],
   label: ['connector label lies on a shape', 'connector labels lie on shapes'],
+  'words-over': ['pair of connector labels lies on each other', 'pairs of connector labels lie on each other'],
   'empty-zone': ['zone is empty', 'zones are empty'],
   'tight-label': ['label does not fit its shape', 'labels do not fit their shapes'],
   'name-covered': ['name is covered by a shape', 'names are covered by shapes'],
@@ -906,12 +926,12 @@ const TITLES: Record<FindingKind, [one: string, many: string]> = {
 /**
  * True for a finding that arranging the shapes can cure. A connector that loops over itself is not one (its
  * held side or its bend points make the loop, wherever its shapes stand), and neither is a crowded Sankey (its
- * frame and its amounts place its bars), an empty layer, the colour of a name or a copy that is behind its original, so `layout` neither counts it among
+ * frame and its amounts place its bars), two labels on each other (they slide along their lines), an empty layer, the colour of a name or a copy that is behind its original, so `layout` neither counts it among
  * what there is to fix nor among what the arrangement leaves: an agent told of a loop that reaches for `layout`
  * does not have its drawing moved for it.
  */
 export function arrangingCures(finding: Finding): boolean {
-  return finding.kind !== 'loop' && finding.kind !== 'sankey-crowded' && finding.kind !== 'empty-layer' && finding.kind !== 'name-unread' && finding.kind !== 'copy-behind'
+  return finding.kind !== 'loop' && finding.kind !== 'words-over' && finding.kind !== 'sankey-crowded' && finding.kind !== 'empty-layer' && finding.kind !== 'name-unread' && finding.kind !== 'copy-behind'
 }
 
 /** What `loopsLeft` found in one diagram: its connectors that loop over themselves, and the steps that looking through it took. */
@@ -1076,7 +1096,7 @@ export function checkReport(doc: ArchDocument, asked: CheckAsked = {}, steps: Ch
     }
     const content = row.diagram === null ? flat : flat.diagrams?.[row.diagram]
     if (content) notes.push(...notesOf(content, row.diagram ?? undefined), ...emptyNotes(content, row.diagram ?? undefined, openers.get(row.diagram ?? '') ?? [], flat.settings.showLayerPlanes), ...crossing)
-    if (view && withNotes) notes.push(...joinedNotes(view, row.diagram ?? undefined, reading))
+    if (view && withNotes) notes.push(...joinedNotes(view, row.diagram ?? undefined, found, reading))
     const read = view && withNotes ? readOrLeftOut(flat, row.diagram, view, steps, reading) : { notes: [] }
     if (read) notes.push(...read.notes)
     else notRead.push(row)

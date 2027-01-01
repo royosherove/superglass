@@ -8,6 +8,7 @@ import { useUI } from '../store/uiStore'
 import { beginCapture, clampCaptureSize, framingAsked, maxTextureSize, sizeAlone, stageSize, whenDiagramIsSteady, withCaptureLock } from './capture'
 import type { CaptureBackground, CaptureFraming, PixelSize } from './capture'
 import { blobToDataUrl } from './download'
+import type { LayerNameHigh } from './layerNamesSeen'
 
 /** Still pictures of what the stage shows. */
 
@@ -54,9 +55,14 @@ export const DEFAULT_IMAGE_SCALE = 2
 
 /** The names of the last picture, as `namesInPicture` says them. */
 let lastNames: NameHigh[] | null = null
+/** The names of its layers, as `layerNamesInPicture` says them. */
+let lastLayerNames: LayerNameHigh[] = []
 
 /** How high the letters of each name of a shape are in the picture that was taken last, in pixels of its file, and whether a plate shows it. Null before the first, and of a picture of chosen shapes alone. */
 export const namesInPicture = (): NameHigh[] | null => lastNames
+
+/** How high the letters of each layer's name are in that picture, in pixels of its file, and 0 for a name that it leaves out. None in a picture that is not fitted to the whole diagram, or has no such names. */
+export const layerNamesInPicture = (): LayerNameHigh[] => lastLayerNames
 
 const MIME: Record<ImageFormat, string> = { png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp' }
 const FORMAT_NAME: Record<ImageFormat, string> = { png: 'PNG', jpeg: 'JPEG', webp: 'WebP' }
@@ -116,6 +122,7 @@ export function captureImage(options: CaptureImageOptions = {}): Promise<Capture
 
     const framing = framingAsked(options.framing)
     let encoded: Promise<Blob | null>
+    lastLayerNames = []
     let size: PixelSize
     // Said before the first drawing and taken back when the picture is taken, as the run is put back (`hideRun`).
     // Not in Basic, which draws no sign: there the ring of a shape that holds a dot is told alone, by one flag,
@@ -124,7 +131,7 @@ export function captureImage(options: CaptureImageOptions = {}): Promise<Capture
     else workStill(true)
     if (options.legend === false) setLegendCorner('none')
     try {
-      const session = await beginCapture({ ...requested, background, framing, run: options.run !== false, only: options.only, namesAside: true })
+      const session = await beginCapture({ ...requested, background, framing, run: options.run !== false, only: options.only, namesAside: true, hearsLayerNames: (names) => { lastLayerNames = names } })
       size = { width: session.width, height: session.height }
       try {
         session.render(0)

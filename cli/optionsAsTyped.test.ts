@@ -35,7 +35,7 @@ describe('an option in a sentence of the command line', () => {
 
   it('says how a picture is taken in parts as each command takes it', () => {
     const inParts = 'Take the picture in parts ("options.shapes" or "options.layer").'
-    expect(optionsInFlags(inParts, 'export')).toBe('Take the picture in parts (--option shapes=... or --layer ...).')
+    expect(optionsInFlags(inParts, 'export')).toBe('Take the picture in parts (--option shapes=a,b or --layer ...).')
     expect(optionsInFlags(inParts, 'screenshot')).toBe('Take the picture in parts (--shapes ... or --layer ...).')
   })
 

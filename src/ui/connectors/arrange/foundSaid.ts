@@ -61,6 +61,7 @@ const SAYS: Record<FindingKind, (doc: ArchDocument, finding: Finding) => string>
   through: (doc, { shapes, connectors }) => `${connectorNamed(doc, connectors[0])} runs through ${shapesNamed(doc, shapes)}.`,
   shared: (doc, { connectors }) => `${connectorNamed(doc, connectors[0])} and ${connectorNamed(doc, connectors[1])} run on top of each other.`,
   label: (doc, { shapes, connectors }) => `the label ${connectorNamed(doc, connectors[0])} lies on ${shapesNamed(doc, shapes)}.`,
+  'words-over': (doc, { connectors }) => `the labels ${connectors.map((id) => connectorNamed(doc, id)).join(' and ')} lie on each other.`,
   'empty-zone': (doc, { shapes }) => `${shapesNamed(doc, shapes)} has nothing in it.`,
   'tight-label': (doc, { shapes }) => `the name ${shapesNamed(doc, shapes)} does not fit its shape.`,
   'name-covered': (doc, { shapes: [named, by] }) => `${shapesNamed(doc, [by])} covers the name under ${shapesNamed(doc, [named])}.`,

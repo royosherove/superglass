@@ -162,7 +162,7 @@ function straightCrossings(doc: ArchDocument, content: DiagramContent, told?: Co
 }
 
 /** Whether the straight line between two shapes passes over a third. */
-function passesOver({ position: from }: NodeItem, { position: to }: NodeItem, { position, size }: NodeItem): boolean {
+export function passesOver({ position: from }: NodeItem, { position: to }: NodeItem, { position, size }: NodeItem): boolean {
   const [dx, dz, x, z] = [to.x - from.x, to.z - from.z, position.x - from.x, position.z - from.z]
   const [square, along] = [dx * dx + dz * dz, x * dx + z * dz]
   return along > 0 && along < square && Math.abs(x * dz - z * dx) < NEAR_THE_MIDDLE * Math.min(size.width, size.depth) * Math.sqrt(square)

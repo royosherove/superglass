@@ -13,19 +13,68 @@ export interface NamesPictured extends FittedPicture {
   most: number
   /** The options that take the picture in parts, as whoever hands the sentence on names them. */
   parts?: string
+  /** The words of its connectors that are too small to read too: one step is named for both where one makes both readable. */
+  words?: WordsPictured | null
+}
+
+/** The words of connectors that a picture draws too small to read. */
+export interface WordsPictured {
+  count: number
+  /** So many times as large the smallest of them are as high as a name that is drawn again. */
+  grow: number
+  /** One sentence on them, with a step of their own: `step`, else a larger text of the drawing where they are `alone` too small, with no name of a shape beside them. */
+  said: (alone: boolean, step?: string) => string
+  /** The titles of zones and the names of layers that cannot be read are among them (`withTitles`): how a sentence on names of shapes goes on with them all, and what a step for some of those names makes readable besides. */
+  titled?: { too: string; besides: readonly string[] }
 }
 
 /** The options that take a picture in parts, in the words of whoever hands the sentence on. */
-const inParts = ({ parts }: Pick<NamesPictured, 'parts'>): string => `(${parts ?? '"shapes" or "layer"'})`
+export const inParts = ({ parts }: Pick<NamesPictured, 'parts'>): string => `(${parts ?? '"shapes" or "layer"'})`
 
-/** What makes letters large enough that would have to be so many times as large: a larger picture, or parts of the drawing where none is large enough. */
-export function largerOrInParts(grow: number, picture: Pick<NamesPictured, 'width' | 'height' | 'most' | 'parts'>, what = 'them'): string {
-  const [wide, high] = [picture.width, picture.height].map((side) => Math.ceil((side * grow) / 100) * 100)
-  return Math.max(wide, high) <= picture.most ? `a picture of ${wide} x ${high} px makes ${what} ${NAME_FLOOR} px.` : `take the picture in parts ${inParts(picture)}.`
+type Sized = Pick<NamesPictured, 'width' | 'height' | 'most' | 'parts'>
+
+/** The size of a picture that is so many times as large; null where none may be asked that is. */
+export function largerSize(grow: number, { width, height, most }: Sized): string | null {
+  const [wide, high] = [width, height].map((side) => Math.ceil((side * grow) / 100) * 100)
+  return Math.max(wide, high) <= most ? `${wide} x ${high} px` : null
 }
 
-/** The end of a sentence on small letters in a picture from a low camera: no size of picture is promised, since shapes stand before what lies behind them at any size. */
-export const LARGER_HIDES_TOO = `, and from so low a view shapes may hide them in a larger one too: take it with the camera "${CLEAREST}" or in the flat view.`
+/** What makes letters large enough that would have to be so many times as large: a larger picture, or parts of the drawing where none is large enough. */
+export function largerOrInParts(grow: number, picture: Sized, what = 'them'): string {
+  const size = largerSize(grow, picture)
+  return size ? `a picture of ${size} makes ${what} ${NAME_FLOOR} px.` : inPartsTaken(picture)
+}
+const inPartsTaken = (picture: Sized): string => `take the picture in parts ${inParts(picture)}.`
+
+/**
+ * So many times as large names and words can both be read: as the names need it, else as the words do to be as high as a
+ * name that is drawn again, else just as high as can be read. Undefined where no picture may be asked that is.
+ */
+export function sizeForBoth(grow: number, words: Pick<WordsPictured, 'grow'> | null, picture: Sized): number | undefined {
+  const read = words ? (words.grow * READ_FROM) / NAME_FLOOR : 0
+  return [grow, words?.grow ?? grow, read].find((times) => times >= grow && times >= read && largerSize(times, picture) !== null)
+}
+
+const wordsOf = ({ count }: Pick<WordsPictured, 'count'>): string => `the words of ${count === 1 ? '1 connector' : `${count} connectors`}`
+const wordsToo = (words: WordsPictured): string => words.titled?.too ?? `so are ${wordsOf(words)}`
+/** These in a row, the last behind an "and". */
+const inARow = (parts: readonly string[]): string => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts.join(''))
+
+/**
+ * The step for names that would have to be so many times as large, and for the words that are small beside them: the
+ * size that the names need where the words can be read in it too, else the size that the words need, and parts where the
+ * names need those, or titles among the words (`titled`) do. `and`: the words, where the step is for both; `rest`: what is
+ * said of them behind it, where it is not.
+ */
+function oneStep(grow: number, picture: NamesPictured, what = 'them'): { and?: string; step: string; rest: string } {
+  const { words } = picture
+  if (!words) return { step: largerOrInParts(grow, picture, what), rest: '' }
+  const and = wordsToo(words)
+  const both = sizeForBoth(grow, words, picture)
+  if (both !== undefined) return { and, step: `a picture of ${largerSize(both, picture)} makes ${what.endsWith('of them') ? inARow([what, ...(words.titled?.besides ?? ['the words'])]) : words.titled ? 'them all' : 'both'} readable.`, rest: '' }
+  if (words.titled || largerSize(grow, picture) === null) return { and, step: inPartsTaken(picture), rest: '' }
+  return { step: largerOrInParts(grow, picture, what), rest: ` ${words.said(false)}` }
+}
 
 /** The small names of a picture as they were looked at on its stage, and the camera that looked. */
 export interface NamesTaken {
@@ -61,20 +110,23 @@ export function withoutPlated(taken: NamesTaken, drawn: readonly NameDrawnHigh[]
  * What is said of the names of a picture as its page drew them, flat or in 3D: one sentence with how many are too small to
  * read, and the size at which those that the page draws again are as high as it draws them there. Null where all of them
  * can be read, and where those that are small lie without such a plate beside others that can be read: they are told by
- * name (`smallNamesSaid`, and `flatNamesSaid` for a flat picture). `end`: given where nothing tells those by name and no size of picture is known to cure them, as
- * from a low camera, where shapes may stand before them. They are then counted too, and the sentence ends so where none is drawn again.
+ * name (`smallNamesSaid`, and `flatNamesSaid` for a flat picture).
+ * `low`: the picture is from a low camera, where nothing tells those by name: they are counted too, and a size is for all of them. Its
+ * `step` is what to do in place of a larger picture, where shapes stand before others.
+ * The words of `picture` are told with the names, or behind them.
  */
-export function namesDrawnSmallSaid(drawn: readonly NameDrawnHigh[], picture: NamesPictured, end?: string): string | null {
+export function namesDrawnSmallSaid(drawn: readonly NameDrawnHigh[], picture: NamesPictured, low?: { step?: string }): string | null {
   const small = drawn.filter(({ high }) => high < READ_FROM)
   const again = small.filter(({ onPlate }) => onPlate)
   const every = small.length === drawn.length
-  if (small.length === 0 || (!every && again.length === 0 && end === undefined)) return null
-  const least = (again.length > 0 ? again : small).reduce((all, { high }) => Math.min(all, high), Infinity)
+  if (small.length === 0 || (!every && again.length === 0 && !low)) return null
+  const least = (again.length > 0 && !low ? again : small).reduce((all, { high }) => Math.min(all, high), Infinity)
   const said = tooSmallOf(small, drawn.length, least)
-  if (end !== undefined && again.length === 0) return `${said}${end}`
-  const cured = (end === undefined ? small.filter(({ high }) => high >= least) : again).length
+  if (low?.step !== undefined) return `${said}${picture.words ? `, and ${wordsToo(picture.words)}` : ''}: ${low.step}`
+  const cured = small.filter(({ high }) => high >= least).length
   const what = cured === small.length ? (cured === 1 ? 'it' : 'them') : `${cured} of them`
-  return `${said}: ${largerOrInParts(NAME_FLOOR / least, picture, what)}`
+  const { and, step, rest } = oneStep(NAME_FLOOR / least, picture, what)
+  return `${said}${and ? `, and ${and}` : ''}: ${step}${rest}`
 }
 
 /** How many of the names of a picture are too small to read, and how high the lowest of them is. */
@@ -95,12 +147,58 @@ const firstOf = (names: readonly string[]): string => `${names.slice(0, NAMED).j
  * and that no plate shows, how many, the first of them, and the way to take the picture in parts. Where a plate shows each
  * small name: how many stand so beside their shapes. Null where every name is read where it lies. `labelOf`: the label of a shape.
  */
-export function flatNamesSaid(drawn: readonly NameDrawnHigh[], picture: Pick<NamesPictured, 'parts'>, labelOf: (id: ID) => string): string | null {
+export function flatNamesSaid(drawn: readonly NameDrawnHigh[], picture: Pick<NamesPictured, 'parts' | 'words'>, labelOf: (id: ID) => string): string | null {
   const firstNamed = (names: readonly NameDrawnHigh[]): string => firstOf(names.map(({ id }) => nameSaid(labelOf(id), id)))
   const small = drawn.filter(({ high, onPlate }) => high < READ_FROM && !onPlate)
-  if (small.length > 0) return `${tooSmallOf(small, drawn.length, Math.min(...small.map(({ high }) => high)))}: ${firstNamed(small)}. Take the picture in parts ${inParts(picture)}.`
+  if (small.length > 0) return `${tooSmallOf(small, drawn.length, Math.min(...small.map(({ high }) => high)))}: ${firstNamed(small)}. ${picture.words ? `${sentence(wordsToo(picture.words))}. ` : ''}Take the picture in parts ${inParts(picture)}.`
   const again = drawn.filter(({ onPlate }) => onPlate)
-  return again.length === 0 ? null : `In this picture ${smallWords(again.length)} Among them: ${firstNamed(again)}. Take the picture in parts ${inParts(picture)} or shorten the names.`
+  return again.length === 0 ? null : `In this picture ${smallWords(again.length)} Among them: ${firstNamed(again)}. Take the picture in parts ${inParts(picture)} or shorten the names.${picture.words ? ` ${picture.words.said(true)}` : ''}`
+}
+
+/** How high the letters of a layer's name are in the file of a 3D picture, in pixels, as the page drew it: 0 where the picture leaves that name out. */
+export interface LayerNameDrawn {
+  id: ID
+  high: number
+}
+
+/** The names of the layers of a picture as the page that drew it says them; none for what is no such list, as from a page of an older build. */
+export function layerNamesDrawnHigh(said: unknown): LayerNameDrawn[] {
+  const isName = (one: unknown): one is LayerNameDrawn => {
+    const { id, high } = (one ?? {}) as Partial<Record<keyof LayerNameDrawn, unknown>>
+    return typeof id === 'string' && typeof high === 'number' && Number.isFinite(high) && high >= 0
+  }
+  return Array.isArray(said) && said.every(isName) ? said : []
+}
+
+/**
+ * The words of connectors that are too small to read in a 3D picture, with the titles of zones and the names of layers
+ * that nobody can read in it, for they are drawn too small or left out: one step is named for them all. `names`: the names of
+ * shapes, among them the zones, as the page drew them. A name that is left out is asked of parts of the drawing. Only the
+ * words where there is no such title or name.
+ */
+export function withTitles(view: ArchDocument, { names, layers }: { names: readonly NameDrawnHigh[]; layers: readonly LayerNameDrawn[] }, words: WordsPictured | null, picture: Sized): WordsPictured | null {
+  const zones = names.flatMap(({ id, high, onPlate }) => (view.nodes[id]?.kind === 'zone' && !onPlate && high < READ_FROM ? [{ high, name: nameSaid(view.nodes[id].label, id) }] : []))
+  const sheets = layers.flatMap(({ id, high }) => (high < READ_FROM ? [{ high, name: nameSaid(view.layers.find((layer) => layer.id === id)?.name ?? '', id) }] : []))
+  const all = [...zones, ...sheets]
+  if (all.length === 0) return words
+  const kinds = [
+    { found: zones, counted: zones.length === 1 ? 'the title of 1 zone' : `the titles of ${zones.length} zones`, besides: 'the titles' },
+    { found: sheets, counted: sheets.length === 1 ? 'the name of 1 layer' : `the names of ${sheets.length} layers`, besides: 'the names of layers' },
+  ].filter(({ found }) => found.length > 0)
+  const listed = (found: typeof all): string => firstOf(found.map(({ name }) => name))
+  const grow = Math.max(words?.grow ?? 0, ...all.map(({ high }) => NAME_FLOOR / high))
+  const size = sizeForBoth(0, { grow }, picture)
+  const them = words ? 'them all' : all.length === 1 ? 'it' : 'them'
+  const own = size === undefined ? inPartsTaken(picture) : `a picture of ${largerSize(size, picture)} makes ${them} ${words || size < grow ? 'readable' : `${NAME_FLOOR} px`}.`
+  return {
+    count: words?.count ?? 0,
+    grow,
+    said: (_alone, step = own) => `${sentence(inARow(kinds.map(({ counted }) => counted)))} cannot be read in this picture: ${listed(all)}.${words ? ` Nor can ${wordsOf(words)}.` : ''} ${sentence(step)}`,
+    titled: {
+      too: `${inARow([...kinds.map(({ counted, found }) => `${counted} (${listed(found)})`), ...(words ? [wordsOf(words)] : [])])} cannot be read either`,
+      besides: [...kinds.map(({ besides }) => besides), ...(words ? ['the words'] : [])],
+    },
+  }
 }
 
 /** What shows a name that a shape stands before in part. No camera is said to show them that does not show each in a picture of this size. */
@@ -120,7 +218,7 @@ function cutCured(view: ArchDocument, cut: readonly SmallName[], { clearest }: N
  * What is said of the names of shapes that a 3D picture draws too small to read, with no plate that shows them:
  * how many, the first three, how high they are and what makes them large enough. A larger picture is named for those
  * alone that can be read in it: a name that a shape stands before in part is as much hidden there, and is said so, in a
- * larger picture too. Null where there is none, and where it is not known how large the picture draws them. `of`: a
+ * larger picture too. The words of `picture` are told with them, or behind them. Null where there is none, and where it is not known how large the picture draws them. `of`: a
  * name as the sentence has it.
  */
 export function smallNamesSaid(view: ArchDocument, taken: NamesTaken, picture: NamesPictured, where = 'in this picture', of: (name: SmallName) => string = ({ node }) => nameSaid(node.label, node.id)): { message: string; names: SmallName[] } | null {
@@ -131,15 +229,17 @@ export function smallNamesSaid(view: ArchDocument, taken: NamesTaken, picture: N
   const listed = (names: readonly SmallName[]): string => firstOf(names.map(of))
   const count = (names: readonly SmallName[]): string => (names.length === 1 ? 'The name of 1 shape is' : `The names of ${names.length} shapes are`)
   if (small.length === 0) {
-    return cut.length === 0 ? null : { message: `${count(cut)} partly hidden ${where} by the shapes before them: ${listed(cut)}. ${cutCured(view, cut, taken, picture)}`, names: cut }
+    return cut.length === 0 ? null : { message: `${count(cut)} partly hidden ${where} by the shapes before them: ${listed(cut)}. ${cutCured(view, cut, taken, picture)}${picture.words ? ` ${picture.words.said(true)}` : ''}`, names: cut }
   }
   const least = (names: readonly SmallName[]): number => names.reduce((all, { high }) => Math.min(all, high * times), Infinity)
   const whole = small.filter(({ cutBy }) => !cutBy)
+  const { and, step, rest } = whole.length > 0 ? oneStep(NAME_FLOOR / least(whole), picture, cut.length > 0 ? `${whole.length} of them` : 'them') : { and: undefined, step: '', rest: picture.words ? ` ${picture.words.said(false)}` : '' }
   const cures = [
-    ...(whole.length > 0 ? [`${sentence(largerOrInParts(NAME_FLOOR / least(whole), picture, cut.length > 0 ? `${whole.length} of them` : 'them'))}`] : []),
+    ...(and ? [`${sentence(and)}.`] : []),
+    ...(step ? [sentence(step)] : []),
     ...(cut.length > 0 ? [`A shape stands before a part of ${whole.length > 0 ? listed(cut) : cut.length === 1 ? 'it' : 'each'}, in a larger picture too. ${cutCured(view, cut, taken, picture)}`] : []),
   ]
-  return { message: `${count(small)} too small to read ${where} (about ${Math.max(1, Math.round(least(small)))} px high): ${listed(small)}. ${cures.join(' ')}`, names: [...new Set([...small, ...cut])] }
+  return { message: `${count(small)} too small to read ${where} (about ${Math.max(1, Math.round(least(small)))} px high): ${listed(small)}. ${cures.join(' ')}${rest}`, names: [...new Set([...small, ...cut])] }
 }
 
 const sentence = (words: string): string => `${words[0].toUpperCase()}${words.slice(1)}`

@@ -156,6 +156,16 @@ const A_SHAPE_NAMED_TEAMS: OnDrawingRow[] = [
   { typed: 'by team', state: 'B0', added: ['Teams'], leads: 'command', first: 'factory.lens.teams', items: [], rule: 'a phrase of the lens is no shape’s name' },
 ]
 
+/** A name that was typed with one slip: nothing on the drawing and no command says what was typed, so the name is what was meant. */
+const MEANT = 'a name typed with one slip leads over commands that only hold its letters'
+const A_SLIP: OnDrawingRow[] = (['B0', 'BASIC'] as const).flatMap((state): OnDrawingRow[] => [
+  ...['load-balancr', 'load balancr', 'load ballancer'].map((typed): OnDrawingRow => ({ typed, state, added: ['West load balancer', 'East load balancer'], leads: 'item', first: 'West load balancer', items: ['West load balancer', 'East load balancer'], rule: MEANT })),
+  { typed: 'load-balancer', state, added: ['West load balancer'], leads: 'command', first: c('net-load-balancer'), items: ['West load balancer'], rule: TIE },
+  { typed: 'rate limitr', state, added: ['Rate limiter'], leads: 'item', first: 'Rate limiter', items: ['Rate limiter'], rule: MEANT },
+  { typed: 'find rate limitr', state, added: ['Rate limiter'], leads: 'item', first: 'Rate limiter', items: ['Rate limiter'], rule: AFTER_GOING },
+  { typed: 'bakr', state, added: ['Baker'], leads: 'command', first: 'view.background.paper', items: [], rule: 'a word of fewer than five letters is read as it is typed' },
+])
+
 export const ON_DRAWING_ROWS: readonly OnDrawingRow[] = [
   ...THE_LISTS_OWN,
   ...THE_LISTS_OWN_IN_BASIC,
@@ -167,4 +177,5 @@ export const ON_DRAWING_ROWS: readonly OnDrawingRow[] = [
   ...NOT_ON_THE_STAGE,
   ...ONE_LETTER_OR_TWO,
   ...A_SHAPE_NAMED_TEAMS,
+  ...A_SLIP,
 ]

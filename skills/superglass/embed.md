@@ -54,6 +54,6 @@ Say these before the page goes out, each in a sentence:
   kept runs and the files of a factory folder it was made from): whoever can read the page can read all of it.
 - A page with the block needs the internet when it opens: it loads the viewer. A page that `-o` wrote with
   `--offline` does not: the viewer stands beside it, so the page and the two files beside it go out together.
+- A page with a `Content-Security-Policy` has to allow in `script-src` the site of the script line and `'unsafe-inline'`, and `img-src data:` for pictures. A hash in place of `'unsafe-inline'` changes when the viewer is published anew: such a page keeps its own viewer, with `--offline`.
 - Pictures and 3D models whose bytes a workspace stores outside the diagram are not in the block.
-- A block holds 2.1 MB at the most. A heavier diagram is refused, and the refusal names a picture as the
-  lighter way.
+- A block holds 2.1 MB at the most. A heavier diagram is refused, and the refusal names a picture as the lighter way.

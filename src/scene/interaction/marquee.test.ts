@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   convexHull,
-  distanceToPolygon,
   marqueeHits,
   pointInRect,
   polygonIntersectsRect,
@@ -102,26 +101,6 @@ describe('rectContainsPolygon', () => {
     expect(rectContainsPolygon(rect(0, 0, 100, 100), square(10, 10, 50))).toBe(true)
     expect(rectContainsPolygon(rect(0, 0, 100, 100), square(60, 60, 50))).toBe(false)
     expect(rectContainsPolygon(rect(0, 0, 100, 100), [])).toBe(false)
-  })
-})
-
-describe('distanceToPolygon', () => {
-  const poly = square(0, 0, 10)
-
-  it('is zero inside and on the outline', () => {
-    expect(distanceToPolygon({ x: 5, y: 5 }, poly)).toBe(0)
-    expect(distanceToPolygon({ x: 10, y: 5 }, poly)).toBe(0)
-  })
-
-  it('measures to the nearest edge or corner outside', () => {
-    expect(distanceToPolygon({ x: 15, y: 5 }, poly)).toBe(5)
-    expect(distanceToPolygon({ x: 13, y: 14 }, poly)).toBe(5)
-  })
-
-  it('handles a point, a segment and nothing', () => {
-    expect(distanceToPolygon({ x: 3, y: 4 }, [{ x: 0, y: 0 }])).toBe(5)
-    expect(distanceToPolygon({ x: 5, y: 3 }, [{ x: 0, y: 0 }, { x: 10, y: 0 }])).toBe(3)
-    expect(distanceToPolygon({ x: 5, y: 3 }, [])).toBe(Infinity)
   })
 })
 

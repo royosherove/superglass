@@ -10,6 +10,7 @@ import type { NextFacts } from './next'
 import type { OpResult } from './ops'
 import { depot } from './testing/depotDrawings'
 import type { DepotAsked } from './testing/depotDrawings'
+import { lineThroughTheRoom } from './testing/yard'
 
 /**
  * The cures at the end of a layout (./layoutCures.ts): what is found about the connectors of the shapes that were
@@ -213,5 +214,23 @@ describe('the line above what a layout leaves', () => {
     expect(layoutLeavesSays([{ finding: finding('tight-label'), why: 'shape' }, { finding: finding('through'), why: 'no-way' }, { finding: finding('through'), why: 'locked' }])).toBe(
       'the arrangement leaves 3 things (1 label does not fit its shape, 2 connectors run through shapes): 1 needs words or a size changed, 1 needs a shape moved, 1 has an end on a locked layer.',
     )
+  })
+
+  it('of connectors that were left as they were: how many there were before, where that was counted', () => {
+    const stays = { finding: finding('through'), why: 'not-asked' } as const
+    expect(layoutLeavesSays([stays, stays], 1)).toBe('the arrangement leaves 2 things (2 connectors run through shapes): 2 are of connectors that this layout left as they were (1 before).')
+    expect(layoutLeavesSays([stays, { finding: finding('through'), why: 'no-way' }], 0)).toBe('the arrangement leaves 2 things (2 connectors run through shapes): 1 is of a connector that this layout left as it was (none before), 1 needs a shape moved.')
+    expect(layoutLeavesSays([stays])).toBe('the arrangement leaves 1 thing that is of a connector that this layout left as it was (1 connector runs through a shape):')
+    expect(layoutLeavesSays([{ finding: finding('through'), why: 'no-way' }], 3)).toBe('the arrangement leaves 1 thing that needs a shape moved (1 connector runs through a shape):')
+  })
+
+  it('an arrangement of some shapes says it: a line that ran clear of every shape runs through one that was set down on it', () => {
+    const doc = lineThroughTheRoom()
+    const { warnings } = applyOps(doc, [{ op: 'layout', shapes: ['flour', 'dough'] }])
+    expect(warnings.join(' ')).toContain('1 is of a connector that this layout left as it was (none before)')
+    // The line runs through the two before it too: then one of the two things is not new.
+    for (const [id, x] of [['flour', -140], ['dough', 140]] as const) doc.nodes[id].position = { x, z: 0 }
+    doc.nodes.flour.position.z = 20
+    expect(applyOps(doc, [{ op: 'layout', shapes: ['flour', 'dough'] }]).warnings.join(' ')).toContain('1 is of a connector that this layout left as it was (1 before)')
   })
 })

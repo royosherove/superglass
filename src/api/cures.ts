@@ -40,7 +40,8 @@ import { opened } from './pictureNames'
  * nothing that `check` would not say.
  *
  * WHAT IS TRIED for one finding, the first that holds is kept. An empty layer is taken out. For a connector:
- *  1. a label: the free places along its line, where nobody put it by hand;
+ *  1. a label on a shape, and two labels on each other: the free places along the line, where nobody put the label
+ *     by hand. Two labels are tried by nothing else;
  *  2. a connector that loops over itself: its sides free, then its bend points out;
  *  3. a right-angled connector: the best pair of sides (`candidateOf` of ./connectorTidy.ts);
  *     a straight or curved one: the way that a right-angled one would take there, its corners as bend points.
@@ -66,7 +67,7 @@ import { opened } from './pictureNames'
 export { findingKey, findingsApart }
 
 /** The kinds of finding that a plan can cure, in the order it takes them. */
-export const CURED_KINDS = ['empty-layer', 'loop', 'through', 'shared', 'label'] as const satisfies readonly FindingKind[]
+export const CURED_KINDS = ['empty-layer', 'loop', 'through', 'shared', 'label', 'words-over'] as const satisfies readonly FindingKind[]
 export type CuredKind = (typeof CURED_KINDS)[number]
 
 /** The rounds of a plan: which kinds are tried in each, and by which ways. */
@@ -214,8 +215,8 @@ interface Level {
   keys: ReadonlySet<string>
   /** How many of the findings are of a kind that `measureDrawing` counts too. */
   counted: number
-  /** The connectors that loop over themselves. */
-  looping: ReadonlySet<ID>
+  /** The connectors with a finding that `measureDrawing` does not count: a loop over itself, or a label on another. */
+  notCounted: ReadonlySet<ID>
   /** The connectors that are bands of a Sankey: no way changes that. */
   bands: ReadonlySet<ID>
   /** The connectors that are not turned, and why. */
@@ -290,7 +291,7 @@ function levelOf(flat: ArchDocument, id: ID | null, connectors?: ReadonlySet<ID>
   // The room that a layer needs is read off its shapes once where their list cannot be written, and at every route else.
   Object.freeze(now.nodes)
   const { isBand } = readSankeys(now)
-  const level: Omit<Level, 'alone'> = { id, now, searches: 0, letters: JSON.stringify(contentOf(now)).length, oneFloor: onOneFloor(now), found: [], keys: new Set<string>(), counted: 0, looping: new Set<ID>(), bands: new Set(Object.values(now.edges).filter(isBand).map((edge) => edge.id)), held: heldIn(now, connectors), tried: { likely: new Map(), every: new Map() } }
+  const level: Omit<Level, 'alone'> = { id, now, searches: 0, letters: JSON.stringify(contentOf(now)).length, oneFloor: onOneFloor(now), found: [], keys: new Set<string>(), counted: 0, notCounted: new Set<ID>(), bands: new Set(Object.values(now.edges).filter(isBand).map((edge) => edge.id)), held: heldIn(now, connectors), tried: { likely: new Map(), every: new Map() } }
   if (id === null) return { ...level, alone: ({ nodes, edges, layers, groundLayerId }) => ({ ...flat, nodes, edges, layers, groundLayerId, diagrams: undefined }) }
   const sub = flat.diagrams![id]
   // The check names a diagram inside a shape by its id, so it stays inside: under a main diagram with nothing in it.
@@ -328,7 +329,7 @@ function stand(level: Level, now: ArchDocument, found: Finding[]): void {
   level.found = found
   level.keys = new Set(found.map(findingKey))
   level.counted = found.filter(({ kind }) => kind === 'through' || kind === 'shared' || kind === 'label').length
-  level.looping = new Set(found.flatMap(({ kind, connectors }) => (kind === 'loop' ? connectors : [])))
+  level.notCounted = new Set(found.flatMap(({ kind, connectors }) => (kind === 'loop' || kind === 'words-over' ? connectors : [])))
 }
 
 /** What the check finds in a level as `now` has it. @throws CheckStopped where the steps are spent. */
@@ -405,7 +406,8 @@ function withLayerOut(level: Level, { layers = [] }: Finding, steps: CheckSteps)
 
 /**
  * Whether the check may find fewer things in `next`, where the connector `id` alone changed: by the count of
- * `measureDrawing`, which goes by the rules of the check for all but a connector that loops over itself. It
+ * `measureDrawing`, which goes by the rules of the check for all but a connector that loops over itself and two
+ * labels on each other. It
  * routes again only what changed, where a check routes the whole drawing, so most ways are turned down here;
  * none is kept without the check.
  */
@@ -416,14 +418,15 @@ function mayCure(level: Level, id: ID, next: ArchDocument, steps: CheckSteps): b
   if (next.settings.layersApart) steps.take(layingSteps(next.nodes) + Object.keys(next.edges).length * aRoute(next))
   const { through, shared, label } = measureDrawing(openLaidApart(next), FINDINGS_FIRST)
   steps.take(STEPS_OF_A_SEARCH_STEP * (searchSteps() - searched))
-  return through + shared + label < level.counted + (level.looping.has(id) ? 1 : 0)
+  return through + shared + label < level.counted + (level.notCounted.has(id) ? 1 : 0)
 }
 
 /** The ways for one finding, the least change first; for two connectors on one line each way is asked of both before the next. */
 function* waysOf(level: Level, finding: Finding, ways: Ways, steps: CheckSteps): Generator<Turned> {
   const { now: doc, bands, held } = level
   const edges = finding.connectors.filter((id) => !bands.has(id) && !held.has(id)).map((id) => doc.edges[id])
-  if (finding.kind === 'label') for (const edge of edges) yield* labelElsewhere(level, edge, steps)
+  if (finding.kind === 'label' || finding.kind === 'words-over') for (const edge of edges) yield* labelElsewhere(level, edge, steps)
+  if (finding.kind === 'words-over') return
   const free = edges.filter((edge) => !isLoop(edge))
   if (finding.kind === 'loop') for (const edge of free) yield* straightened(edge)
   for (const edge of free) yield* edge.routing === 'orthogonal' ? bestSides(doc, edge, steps) : bentRound(level, edge, 'its layers', steps)
@@ -546,7 +549,7 @@ function stacksOf(found: readonly Finding[]): ReadonlyMap<ID, ReadonlySet<ID>> {
 /** True for a finding that comes from layers that lie over one another: it names a shape of a stack, or two connectors that an end of each stands in one stack. */
 function ofLayers(doc: ArchDocument, { kind, shapes, connectors }: Finding, stacks: ReadonlyMap<ID, ReadonlySet<ID>>): boolean {
   if (stacks.size === 0) return false
-  if (kind !== 'shared') return shapes.some((id) => stacks.has(id))
+  if (kind !== 'shared' && kind !== 'words-over') return shapes.some((id) => stacks.has(id))
   const [one, other] = connectors.map((id) => [doc.edges[id].source.nodeId, doc.edges[id].target.nodeId])
   return one.some((id) => other.some((over) => stacks.get(id)?.has(over)))
 }

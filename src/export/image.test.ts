@@ -9,7 +9,7 @@ import { sayNamesOnPlates } from '../scene/names'
 import { boxCorners } from '../scene/stage/bounds'
 import { useUI } from '../store/uiStore'
 import { beginCapture, framedPoints } from './capture'
-import { captureImage, namesInPicture } from './image'
+import { captureImage, layerNamesInPicture, namesInPicture } from './image'
 
 /*
  * A single picture says to the stage that it is ONE picture, for as long as it is taken (ai-factory-toc.md,
@@ -60,6 +60,18 @@ describe('the names of the layers in a single picture', () => {
   it('keep off the shapes and the lines: its capture is told so', async () => {
     await captureImage({ framing: 'whole' })
     expect(vi.mocked(beginCapture).mock.lastCall![0]).toMatchObject({ framing: 'whole', namesAside: true })
+  })
+})
+
+describe('the names of the layers in a single picture, as they are told', () => {
+  it('are those of its own last frame, and none of the picture before', async () => {
+    await captureImage({ framing: 'fit' })
+    const { hearsLayerNames } = vi.mocked(beginCapture).mock.lastCall![0]
+    hearsLayerNames?.([{ id: 'yard', high: 9 }])
+    hearsLayerNames?.([{ id: 'yard', high: 6 }])
+    expect(layerNamesInPicture()).toEqual([{ id: 'yard', high: 6 }])
+    await captureImage({ framing: 'view' })
+    expect(layerNamesInPicture()).toEqual([])
   })
 })
 

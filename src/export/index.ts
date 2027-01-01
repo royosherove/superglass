@@ -1156,5 +1156,5 @@ export type { RecordVideoOptions, VideoMotion } from './video'
 export { filmOfKeptRecording } from './keptRecordingFilm'
 /** The ticks that the film of a kept recording takes: a page that makes files for a server says by this list which of them its build knows. */
 export { FILM_TICKS } from './keptRecordingFilm'
-export { namesInPicture } from './image'
+export { layerNamesInPicture, namesInPicture } from './image'
 export { filmOfScript } from './scriptFilm'

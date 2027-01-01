@@ -1,6 +1,6 @@
 import { contentOf, newSubDiagram, subDiagramsOf } from '../model/diagrams'
 import { readSankeys } from '../model/sankey'
-import type { ArchDocument, ID } from '../model/types'
+import type { ArchDocument, DiagramContent, ID } from '../model/types'
 import { summarizeFindings } from './check'
 import type { Finding, FindingKind } from './check'
 import { routeSteps } from './checkBound'
@@ -111,20 +111,34 @@ const REASONS: Record<Exclude<WhyLeft, 'shape' | 'no-way' | 'colour'> | 'move' |
 }
 
 function reasonOf({ finding: { kind }, why }: Left[number]): keyof typeof REASONS {
-  if (why === 'no-way') return 'move'
+  // Two labels on each other stay where somebody placed them, or where a shape leaves them no room: the sentence says what to send.
+  if (why === 'no-way') return kind === 'words-over' ? 'own' : 'move'
   if (why === 'colour') return 'own'
   if (why !== 'shape') return why
   if (kind === 'tight-label') return 'words'
   return kind === 'empty-zone' ? 'own' : 'move'
 }
 
-/** What a layout leaves, in one line above the findings: how many things, of which kinds, and what they need. */
-export function layoutLeavesSays(left: Left): string {
+/**
+ * How many findings there are about connectors that an arrangement of the shapes `arranged` leaves as they are: counted in what the
+ * check found before it, this is what `layoutLeavesSays` is handed as `before`.
+ */
+export function leftAsTheyWere(found: readonly Finding[], edges: DiagramContent['edges'], arranged: ReadonlySet<ID>): number {
+  const goes = (id: ID): boolean => !!edges[id] && (arranged.has(edges[id].source.nodeId) || arranged.has(edges[id].target.nodeId))
+  return found.filter((finding) => isOfConnectors(finding) && !NOT_COUNTED.has(finding.kind) && !finding.connectors.some(goes)).length
+}
+
+/**
+ * What a layout leaves, in one line above the findings: how many things, of which kinds, and what they need. `before`: how
+ * many there were about the connectors that it left as they were, where that was counted (`leftAsTheyWere`).
+ */
+export function layoutLeavesSays(left: Left, before?: number): string {
   const counts = new Map<keyof typeof REASONS, number>()
   for (const one of left) counts.set(reasonOf(one), (counts.get(reasonOf(one)) ?? 0) + 1)
   const things = `the arrangement leaves ${left.length} ${left.length === 1 ? 'thing' : 'things'}`
   const kinds = `(${summarizeFindings(left.map(({ finding }) => finding))})`
-  const reasons = [...counts].map(([reason, count]) => ({ count, words: REASONS[reason][count === 1 ? 0 : 1] }))
-  if (reasons.length === 1) return `${things} that ${reasons[0].words} ${kinds}:`
+  const were = before !== undefined && counts.has('not-asked') ? ` (${before === 0 ? 'none' : before} before)` : ''
+  const reasons = [...counts].map(([reason, count]) => ({ count, words: `${REASONS[reason][count === 1 ? 0 : 1]}${reason === 'not-asked' ? were : ''}` }))
+  if (reasons.length === 1 && !were) return `${things} that ${reasons[0].words} ${kinds}:`
   return `${things} ${kinds}: ${reasons.map(({ count, words }) => `${count} ${words}`).join(', ')}.`
 }

@@ -6,6 +6,7 @@ import { atTheEdge, deepOnOneSpot, nested, zoneOfTwoLarge } from '../../../api/t
 import { readFactory, simulate } from '../../../factory/engine'
 import { factoryDoc, scenario, story } from '../../../factory/engine/testkit'
 import { createDocument, createEdge, createLayer, createNode } from '../../../model/defaults'
+import { lineThroughTheRoom } from '../../../api/testing/yard'
 import { factoryOf, zoneOfNode } from '../../../model/factory'
 import type { ArchDocument, ID } from '../../../model/types'
 import { agentPlatform } from '../../../samples/factory/agentPlatform'
@@ -562,19 +563,10 @@ describe('connectors that run through a shape since the press', () => {
       .flatMap((finding) => finding.connectors)
       .sort()
 
-  /**
-   * a above b, to be arranged side by side; p and q far to the left and right of them, joined by a hand-made
-   * line that runs between a and b today, with a bend point exactly where each of the two will stand (the
-   * router leads a line round a shape only between its bend points). r to t runs through s already.
-   */
+  /** The line from p to q runs between flour and dough today and through both once they stand side by side. r to t runs through s already. */
   function lineInTheWay(): ArchDocument {
-    const doc = createDocument('A line where the block will stand')
-    const layer = doc.layers[0].id
-    for (const [id, x, z] of [['a', 0, 0], ['b', 0, 300], ['p', -700, 160], ['q', 700, 160], ['r', -700, 900], ['s', 0, 900], ['t', 700, 900]] as const) {
-      doc.nodes[id] = createNode({ id, layerId: layer, x, z, label: id })
-    }
-    doc.edges.ab = createEdge({ id: 'ab', source: 'a', target: 'b' })
-    doc.edges.pq = createEdge({ id: 'pq', source: 'p', target: 'q', waypoints: [{ x: -140, z: 160 }, { x: 140, z: 160 }] })
+    const doc = lineThroughTheRoom()
+    for (const [id, x] of [['r', -700], ['s', 0], ['t', 700]] as const) doc.nodes[id] = createNode({ id, layerId: doc.layers[0].id, x, z: 900, label: id })
     doc.edges.rt = createEdge({ id: 'rt', source: 'r', target: 't', waypoints: [{ x: 0, z: 900 }] })
     return doc
   }
@@ -582,11 +574,11 @@ describe('connectors that run through a shape since the press', () => {
   it('counts a connector between shapes that stayed whose line a moved shape now stands on, and leaves it its route', () => {
     const doc = lineInTheWay()
     expect(found(doc)).toEqual(['rt'])
-    const plan = planArrangement(doc, request(doc, 'right', ['a', 'b']))
+    const plan = planArrangement(doc, request(doc, 'right', ['flour', 'dough']))
     expect(plan.refusal).toBeUndefined()
-    expect([plan.nodes.a.position, plan.nodes.b.position]).toEqual([{ x: -140, z: 160 }, { x: 140, z: 160 }])
+    expect([plan.nodes.flour.position, plan.nodes.dough.position]).toEqual([{ x: -140, z: 0 }, { x: 140, z: 0 }])
     const after = applied(doc, plan)
-    // p to q is neither a's nor b's: it keeps its bend points, and the two now stand on them.
+    // p to q is of neither: it keeps its bend points, and the two now stand on them.
     expect(after.edges.pq).toBe(doc.edges.pq)
     expect(found(after)).toEqual(['pq', 'rt'])
     // The count is of what the press did: r to t ran through s before it.
@@ -596,8 +588,8 @@ describe('connectors that run through a shape since the press', () => {
 
   it('says which of them a person cannot reach: a connector that is not on the stage is counted, and counted as such', () => {
     const doc = lineInTheWay()
-    const asked = request(doc, 'right', ['a', 'b'])
-    // p to q is off the stage, as it is while "Show only" shows a and b alone.
+    const asked = request(doc, 'right', ['flour', 'dough'])
+    // p to q is off the stage, as it is while "Show only" shows the two alone.
     const plan = planArrangement(doc, { ...asked, reach: new Set([...asked.reach].filter((id) => id !== 'pq')) })
     expect([plan.through, plan.throughOffStage]).toEqual([1, 1])
     expect(plan.edges.pq).toBeUndefined()

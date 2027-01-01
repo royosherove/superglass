@@ -6,7 +6,7 @@ import { checkSteps, withinSteps } from './checkBound'
 import type { CheckSteps } from './checkBound'
 import { crowdedIn, wordsSeen } from './crowdedWords'
 import { show } from './fields'
-import { hiddenIn3d, namesCovered, USUAL } from './hiddenIn3d'
+import { hiddenIn3d, hidesFrom, namesCovered, USUAL } from './hiddenIn3d'
 import type { Look, SeenIn3d } from './hiddenIn3d'
 import { tooSmall } from './pictureNames'
 import type { SmallName } from './pictureNames'
@@ -139,11 +139,18 @@ export function readFrom(saved: SavedView | undefined, view: ArchDocument, frame
   })
 }
 
+/** Whether shapes hide others or the words of connectors from a camera however low. True as well where that passes the bound of `steps`. */
+export const hidesThere = (view: ArchDocument, pose: CameraPose, frame: { width: number; height: number }, steps: CheckSteps = checkSteps(UNASKED_STEPS_AT_MOST)): boolean =>
+  withinSteps(() => hidesFrom(view, exactRoutes(view), pose, frame, steps)) ?? true
+
 /** What is hidden or crossed there, each as it is said; nothing where that passes the bound of `steps`. */
 export const faultsFrom = (...asked: Parameters<typeof readFrom>): string[] => readFrom(...asked)?.faults ?? []
 
-/** Under a picture from so low a view, and in a check of a diagram that opens with one. */
-export const LOW_VIEW = `Names are not judged from so low a view. A picture with the camera "${CLEAREST}" looks from where the least is hidden.`
+/** Under a picture from so low a view that says itself what to take in its place. */
+export const NOT_JUDGED = 'Names are not judged from so low a view.'
+
+/** Under any other picture from so low a view, and in a check of a diagram that opens with one. */
+export const LOW_VIEW = `${NOT_JUDGED} A picture with the camera "${CLEAREST}" looks from where the least is hidden.`
 
 /** Whether a picture is asked with the clearest view: by its word, where no saved view of the diagram has that name or id. */
 export const asksClearest = (camera: unknown, views: readonly SavedView[]): boolean =>

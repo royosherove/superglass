@@ -3,7 +3,10 @@ import { createDocument, createEdge, createNode } from '../model/defaults'
 import { zoneOfNode } from '../model/factory'
 import { footprintBounds, rectsOverlap } from '../model/geometry'
 import type { ArchDocument, ID, NodeItem } from '../model/types'
+import { layeredSystem } from '../samples/layeredSystem'
 import { nameBox, nameOnStage } from '../scene/nodes/labelLayout'
+import { countCrossings } from './connectorCrossings'
+import type { OrdersAsked } from './layoutOrders'
 import { closeBy, crossingsNow, LEAST_GAP, liesOn, noRoom, placeShapes, tooLong, zoneFinder } from './layoutShapes'
 import type { ShapesAsked } from './layoutShapes'
 import { applyOps } from './ops'
@@ -75,10 +78,88 @@ describe('the room between a shape that is arranged and one that stays (placeSha
   })
 })
 
+describe('the place that costs least (placeShapes)', () => {
+  /** A dough that is handed to an oven, and shapes round them that stay, each `[id, x, z, width, depth]`. */
+  const bakery = (...stay: [ID, number, number, number, number][]): ArchDocument => {
+    const doc = createDocument('Bakery')
+    const layerId = doc.layers[0].id
+    for (const [id, x, z, width, depth] of stay) doc.nodes[id] = createNode({ id, layerId, x, z, label: id, size: { width, depth } })
+    doc.nodes.dough = createNode({ id: 'dough', layerId, x: -140, z: 0, label: 'dough' })
+    doc.nodes.oven = createNode({ id: 'oven', layerId, x: 140, z: 0, label: 'oven' })
+    doc.edges.out = createEdge({ id: 'out', source: 'dough', target: 'oven' })
+    return doc
+  }
+  const both = ['dough', 'oven']
+  const went = (doc: ArchDocument, more: Partial<ShapesAsked> = {}): { x: number; z: number } => {
+    const { nodes } = placeShapes(doc, asked(doc, both, more))
+    const { position } = { ...doc.nodes, ...nodes }.dough
+    return { x: position.x - doc.nodes.dough.position.x, z: position.z - doc.nodes.dough.position.z }
+  }
+
+  it('is looked for down and to a side at once', () => {
+    // Between two long walls there is room a little further down, and a pillar stands there on the right.
+    const doc = bakery(['above', 0, -220, 6_000, 400], ['below', 0, 340, 6_000, 400], ['pillar', 260, 60, 200, 80])
+    const { x, z } = went(doc)
+    expect(Math.hypot(x, z)).toBeLessThan(200)
+    expect(x).not.toBe(0)
+    expect(z).not.toBe(0)
+    expect(leastGap(doc, placeShapes(doc, asked(doc, both)).nodes)).toBeGreaterThanOrEqual(LEAST_GAP)
+  })
+
+  it('is a little further off where the nearest would lie across a connector, and the nearest where the other is far', () => {
+    // A table stands on the block. Down it has room first, and there three connectors run from wall to wall; a roof stands so far up.
+    const under = (roof: number): ArchDocument => {
+      const rows = [90, 140, 190]
+      const doc = bakery(['table', 0, -30, 400, 80], ['roof', 0, -roof, 3_000, 20], ...rows.flatMap((z): [ID, number, number, number, number][] => [[`mill ${z}`, -500, z, 100, 30], [`store ${z}`, 500, z, 100, 30]]))
+      for (const z of rows) doc.edges[`e${z}`] = createEdge({ id: `e${z}`, source: `mill ${z}`, target: `store ${z}` })
+      return doc
+    }
+    expect(went(under(600)).z).toBeLessThan(0)
+    expect(went(under(180)).z).toBeGreaterThan(0)
+  })
+
+  it('has a gap that was written, where that costs no more than it is worth', () => {
+    const doc = bakery(['table', 0, -140, 400, 100])
+    expect(leastGap(doc, placeShapes(doc, asked(doc, both, { nodeGap: 160 })).nodes)).toBeGreaterThanOrEqual(160)
+  })
+
+  it('is chosen by what whoever asked would finish it as, where they say so: of a few places, the nearest among them', () => {
+    const doc = bakery(['table', 0, -40, 400, 100])
+    const asks: string[] = []
+    const orders: OrdersAsked = {
+      crossings: () => null,
+      toFix: () => 0,
+      workAtMost: 0,
+      routeWork: 1,
+      finished: ({ nodes }, moved) => {
+        expect(moved).toEqual(both)
+        asks.push(`${nodes.dough.position.x}, ${nodes.dough.position.z}`)
+        return { crossings: asks.length === 2 ? 0 : 9, toFix: 0 }
+      },
+    }
+    const { nodes } = placeShapes(doc, asked(doc, both, { orders }))
+    expect(asks.length).toBeLessThanOrEqual(6)
+    expect(placesOf(nodes).dough ?? 'stays').toBe(asks[1])
+    // They end with a count past their bound: the straight lines say.
+    const none = placeShapes(doc, asked(doc, both, { orders: { ...orders, finished: () => null } }))
+    expect(none.nodes).toEqual(placeShapes(doc, asked(doc, both)).nodes)
+  })
+
+  it.each(['right', 'down'] as const)('the four shapes in the middle of the layered example stay near and inside the drawing, %s', (direction) => {
+    const doc = layeredSystem()
+    const four = ['API gateway', 'Catalog', 'Orders', 'Language model'].map((label) => Object.values(doc.nodes).find((node) => node.label === label)!.id)
+    const { doc: after } = applyOps(doc, [{ op: 'layout', shapes: four, direction }])
+    const middle = ({ nodes }: ArchDocument, axis: 'x' | 'z'): number => four.reduce((sum, id) => sum + nodes[id].position[axis], 0) / four.length
+    expect(Math.hypot(middle(after, 'x') - middle(doc, 'x'), middle(after, 'z') - middle(doc, 'z'))).toBeLessThan(200)
+    expect(leastGap(after, {}, four)).toBeGreaterThanOrEqual(LEAST_GAP)
+    expect(countCrossings(after)).toBeLessThanOrEqual(countCrossings(doc) + 2)
+  })
+})
+
 describe('some shapes arranged among themselves (placeShapes)', () => {
-  // The row moves down until it has room; the column has none among the others, and goes past them.
-  const RIGHT = { a: '-240, 160', b: '40, 160', c: '320, 160' }
-  const DOWN = { a: '520, -140', b: '520, 60', c: '520, 260' }
+  // The row moves up, though down it would have room sooner: there it would lie across the connector of the upper layer.
+  const RIGHT = { a: '-240, -140', b: '40, -140', c: '320, -140' }
+  const DOWN = { a: '240, -240', b: '240, -40', c: '240, 160' }
 
   it('a, b and c stand in a row along their connectors, or in a column top to bottom, where a selection of a person stood', () => {
     const doc = yard()
@@ -119,8 +200,9 @@ describe('some shapes arranged among themselves (placeShapes)', () => {
     expect(placeShapes(doc, asked(doc, []))).toEqual({ nodes: {}, stayed: 0 })
   })
 
-  it('the block is set down clear of every shape that stays, of another layer too: across the flow, by the fewest grid steps that leave the least gap', () => {
+  it('the block is set down clear of every shape that stays, of another layer too: where no connector would cross, by the fewest grid steps that leave the gap', () => {
     const doc = yard()
+    delete doc.edges.uu
     const beside = placeShapes(doc, asked(doc, ['a', 'b', 'c'])).nodes
     expect(leastGap(doc, beside)).toBeGreaterThanOrEqual(LEAST_GAP)
     // One grid step less and b would stand closer to the locked shape.
@@ -192,6 +274,30 @@ describe('some shapes arranged among themselves (placeShapes)', () => {
     }
   })
 
+  it.each(['right', 'down'] as const)('shapes of a zone go past the ones that stay there to the free side of it, along the flow too, %s', (direction) => {
+    const doc = createDocument('Bakery')
+    const layerId = doc.layers[0].id
+    // The zone is long along the flow. A cooler and a rack take its whole width where the two stand, and the far half is free.
+    const stand = (id: ID, along: number, across: number, size?: [along: number, across: number], kind?: 'zone'): void => {
+      const turned = direction === 'down'
+      const [x, z] = turned ? [across, along] : [along, across]
+      doc.nodes[id] = createNode({ id, layerId, x, z, label: id, ...(kind && { kind }), ...(size && { size: { width: size[turned ? 1 : 0], depth: size[turned ? 0 : 1] } }) })
+    }
+    stand('zone', 500, 0, [1_600, 320], 'zone')
+    stand('cooler', 0, 0, [200, 300])
+    stand('rack', 300, 0, [100, 300])
+    stand('dough', -100, 0)
+    stand('oven', 100, 0)
+    doc.edges.out = createEdge({ id: 'out', source: 'dough', target: 'oven' })
+    const { nodes, noRoom: none } = placeShapes(doc, asked(doc, ['dough', 'oven'], { direction }))
+    expect(none).toBeUndefined()
+    for (const id of ['dough', 'oven']) {
+      expect(nodes[id].position[direction === 'down' ? 'z' : 'x']).toBeGreaterThan(350)
+      expect(zoneOfNode(doc, nodes[id])?.id).toBe('zone')
+    }
+    expect(leastGap(doc, nodes)).toBeGreaterThanOrEqual(LEAST_GAP)
+  })
+
   it('shapes of two zones, or of a zone and of none, have no place as one block: the answer says that they stand apart', () => {
     const doc = yard()
     expect(placeShapes(doc, asked(doc, ['a', 'z1']))).toEqual({ nodes: {}, stayed: 0, noRoom: { shapes: 2, apart: true } })
@@ -215,9 +321,8 @@ describe('some shapes arranged among themselves (placeShapes)', () => {
     const three = asked(doc, ['a', 'b', 'c'])
     const free = placeShapes(doc, three)
     expect(placesOf(free.nodes)).toEqual(RIGHT)
-    // The least bound at which the search still finds its place: what the search counts.
     let needs = 0
-    while (placeShapes(doc, three, undefined, needs).tooLong) needs++
+    placeShapes(doc, three, undefined, undefined, (units) => (needs += units))
     expect(needs).toBeGreaterThan(1)
     expect(placeShapes(doc, three, undefined, needs)).toEqual(free)
     expect(placeShapes(doc, three, undefined, needs - 1)).toEqual({ nodes: {}, stayed: 0, tooLong: { shapes: 3 } })

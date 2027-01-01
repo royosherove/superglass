@@ -11,12 +11,14 @@ import { checkContent } from '../../../api/check'
 import { countCrossings } from '../../../api/connectorCrossings'
 import { crossingsNow } from '../../../api/layoutShapes'
 import { acrossAnEdge, atTheEdge, deepOnOneSpot, furthest, nested, zoneOfTwoLarge } from '../../../api/testing/pastAFile'
-import { corridor, setDownAnywhere, wideOverSmall } from '../../../api/testing/yard'
+import { corridor, lineThroughTheRoom, wideOverSmall } from '../../../api/testing/yard'
+import { useRun } from '../../../factory/runStore'
 import { createDocument, createEdge, createNode } from '../../../model/defaults'
 import { footprintCorners } from '../../../model/geometry'
 import type { ArchDocument } from '../../../model/types'
 import { EXTENT, WORLD } from '../../../model/validate'
 import { agentPlatform } from '../../../samples/factory/agentPlatform'
+import { layeredSystem } from '../../../samples/layeredSystem'
 import { landedInView } from '../../../scene/layerMotion/landing'
 import type { StageSeen } from '../../../scene/layerMotion/landing'
 import { useDoc } from '../../../store/docStore'
@@ -441,14 +443,8 @@ describe('the commands "Arrange the shapes"', () => {
   })
 
   it('while "Show only" is on, say that the connectors which now run through a shape are not on the stage', () => {
-    // a above b; p and q far to either side, joined by a hand-made line with a bend point where each of the two will stand.
-    const one = createDocument('A line where the block will stand')
-    const layer = one.layers[0].id
-    for (const [id, x, z] of [['a', 0, 0], ['b', 0, 300], ['p', -700, 160], ['q', 700, 160]] as const) one.nodes[id] = createNode({ id, layerId: layer, x, z, label: id })
-    one.edges.ab = createEdge({ id: 'ab', source: 'a', target: 'b' })
-    one.edges.pq = createEdge({ id: 'pq', source: 'p', target: 'q', waypoints: [{ x: -140, z: 160 }, { x: 140, z: 160 }] })
-    resetApp(one)
-    ui().showOnly(['a', 'b'])
+    resetApp(lineThroughTheRoom())
+    ui().showOnly(['flour', 'dough'])
     const was = structuredClone(doc())
     useUI.setState({ toasts: [] })
     expect(runCommand(RIGHT)).toBe(true)
@@ -516,21 +512,13 @@ describe('the commands "Arrange the shapes"', () => {
   })
 
   it('say how many connectors run through a shape since the press, those of shapes that stayed too', () => {
-    resetApp(agentPlatform())
-    const through = (): string[] =>
-      checkContent(doc(), doc(), null)
-        .filter((finding) => finding.kind === 'through')
-        .flatMap((finding) => finding.connectors)
-    const five = ['Post to conversation', 'Ask a person', 'LLM gateway', 'AWS Bedrock', 'Tool gateway'].map((label) => Object.values(doc().nodes).find((node) => node.label.replace(/\s+/g, ' ') === label)!.id)
-    const had = through()
-    select(five)
+    resetApp(lineThroughTheRoom())
+    select(['flour', 'dough'])
     expect(runCommand(RIGHT)).toBe(true)
-    // The five were set down on the lines of hand-made connectors between shapes that did not move.
-    const fresh = through().filter((id) => !had.includes(id))
-    expect(fresh.length).toBeGreaterThan(0)
-    expect(toasts()[0]).toBe(arrangedToast(5, 1, 'right', undo))
-    expect(toasts()[1]).toContain(arrangedFacts({ handMade: 0, through: fresh.length, stayed: 0 }))
-    expect(toasts()[1]).toMatch(/^\d+ connectors? now runs? through a shape\./)
+    // The two were set down on the line of a hand-made connector between shapes that did not move.
+    expect(checkContent(doc(), doc(), null).filter(({ kind }) => kind === 'through').flatMap(({ connectors }) => connectors)).toEqual(['pq'])
+    expect(toasts()).toEqual([arrangedToast(2, 1, 'right', undo), '1 connector now runs through a shape.'])
+    expect(toasts()[1]).toBe(arrangedFacts({ handMade: 0, through: 1, stayed: 0 }))
   })
 
   it('a selection that finds no place with room round it: the second message names the two shapes that stand closest, and a second press says so again', () => {
@@ -547,13 +535,13 @@ describe('the commands "Arrange the shapes"', () => {
   })
 
   it('says both numbers where the connectors of the drawing cross more often than before', () => {
-    const more = setDownAnywhere(12).find(({ doc: drawing, shapes }) => {
-      resetApp(drawing)
-      select(shapes)
-      runCommand(RIGHT)
-      return countCrossings(doc()) > countCrossings(drawing)
-    })!
-    expect(toasts()[1]).toContain(crossingsNow(countCrossings(doc()), countCrossings(more.doc)))
+    // In the layered example every place near by costs a crossing.
+    const drawing = layeredSystem()
+    resetApp(drawing)
+    select(['n_api_gateway', 'n_catalog', 'n_orders', 'n_model'])
+    runCommand(RIGHT)
+    expect(countCrossings(doc())).toBeGreaterThan(countCrossings(drawing))
+    expect(toasts()[1]).toContain(crossingsNow(countCrossings(doc()), countCrossings(drawing)))
   })
 
   it('a selection whose search for room ends at its bound of work: one message says what to do, no shape moves and Undo gets no step', () => {
@@ -937,7 +925,7 @@ describe('the commands "Arrange this layer"', () => {
     expect(fits()).toEqual([])
   })
 
-  it('the selected shapes are arranged with the camera left alone, as before, where they stand out of view too', () => {
+  it('the selected shapes stay in sight: where one of them ends out of view the camera makes its least move to them, once and with no word; where all are in view it stays', () => {
     useDoc.getState().apply((d) => {
       d.nodes.b.position = { x: 240, z: 200 }
     })
@@ -946,8 +934,24 @@ describe('the commands "Arrange this layer"', () => {
     select(['a', 'b'])
     expect(runCommand('arrange.shapes.down')).toBe(true)
     expect(position('b')!.x).toBe(position('a')!.x)
+    expect(fits()).toEqual([['fit', ['a', 'b'], { least: true }]])
+    expect(toasts().join(' ')).not.toMatch(/view|window/)
+    // The stage holds both as the press leaves them.
+    looked.at = stageRound(['a', 'b'])
+    useDoc.getState().undo()
+    expect(runCommand('arrange.shapes.down')).toBe(true)
+    expect(fits()).toHaveLength(1)
+  })
+
+  it('the selected shapes are arranged with the camera left alone while a run holds the view', () => {
+    looked.at = stageRound(['c'])
+    useUI.setState({ appMode: 'factory' })
+    useRun.setState({ cameraHeld: true })
+    select(['a', 'b'])
+    expect(runCommand('arrange.shapes.down')).toBe(true)
     expect(landedInView(doc(), ['a', 'b'], looked.at)).toBe(false)
     expect(fits()).toEqual([])
+    useRun.setState({ cameraHeld: false })
   })
 
   it('a layer with no name is said as "this layer", and a long name is cut as elsewhere', () => {

@@ -1,4 +1,5 @@
 import { labelBox } from '../geometry/connectorText'
+import { measurePath, pointAtDistance } from '../geometry/path'
 import { exactRoutes } from '../geometry/routing'
 import type { RoutedEdge } from '../geometry/routeTypes'
 import { rectsOverlap } from '../model/geometry'
@@ -10,6 +11,7 @@ import { STEPS_OF_A_PAIR } from './checkBound'
 import type { CheckSteps } from './checkBound'
 import type { Eye } from './hiddenIn3d'
 import { labelLineWidth } from './pictureNames'
+import { burdenOf, drawnLines, linesUnder } from './wordsOnLines'
 
 /**
  * Two labels of connectors that stand so close that a reader takes them for one, in the flat view and in 3D, and
@@ -72,8 +74,31 @@ export function readAsOne(a: Words, b: Words): boolean {
   return beside < BESIDE * letter && over < OVER * letter && !sayTheSame(a.edge, b.edge)
 }
 
-/** Every two that read as one, by their ids. In the order of their left edges, so that each is held against those near it alone. `steps` count each that it is held against, and each pair. */
-export function crowdedIn(sight: Sight, steps?: CheckSteps): Map<string, [EdgeItem, EdgeItem]> {
+/** The room over the letters of a line, and the same under them, in their height. */
+const AIR = 0.2
+
+/** The rectangle of the letters of a label, without the room over and under them. */
+const lettersOf = ({ box, size }: Words): Rect2 => ({ ...box, minZ: box.minZ + AIR * size, maxZ: box.maxZ - AIR * size })
+
+/** Whether the letters of two labels meet: one is then written over the other, and neither can be read. */
+const onEachOther = (a: Words, b: Words): boolean => readAsOne(a, b) && rectsOverlap(lettersOf(a), lettersOf(b))
+
+/** The labels whose letters have the line of another connector under them in the flat view, each with the first such. A line that runs along that of the label is one with it there, and two connectors that say the same of one shape are one word. */
+export function onLines(sight: Sight, steps?: CheckSteps): Array<{ one: EdgeItem; line: EdgeItem }> {
+  const drawn = drawnLines(visibleEdges(sight.view), sight.routes)
+  return wordsSeen(sight).flatMap((words) => {
+    steps?.take(drawn.length)
+    const own = sight.routes.get(words.edge.id)!.samples
+    const line = linesUnder(lettersOf(words), words.edge.id, drawn, own).map((id) => sight.view.edges[id]).find((other) => !sayTheSame(words.edge, other))
+    return line ? [{ one: words.edge, line }] : []
+  })
+}
+
+/** Every two labels that lie on each other, by their ids: a finding of the check in the flat view, where `crowdedIn` has notes alone. */
+export const overIn = (sight: Sight, steps?: CheckSteps): Map<string, [EdgeItem, EdgeItem]> => crowdedIn(sight, steps, onEachOther)
+
+/** Every two that read as one, by their ids. In the order of their left edges, so that each is held against those near it alone. `steps` count each that it is held against, and each pair. `meet`: a narrower rule than that. */
+export function crowdedIn(sight: Sight, steps?: CheckSteps, meet: (a: Words, b: Words) => boolean = readAsOne): Map<string, [EdgeItem, EdgeItem]> {
   const words = wordsSeen(sight)
   const order = new Map(words.map((one, at) => [one, at]))
   const pairs: Array<[Words, Words]> = []
@@ -82,7 +107,7 @@ export function crowdedIn(sight: Sight, steps?: CheckSteps): Map<string, [EdgeIt
     steps?.take(open.length)
     for (let i = open.length - 1; i >= 0; i--) {
       if (open[i].box.maxX + BESIDE * Math.min(open[i].size, next.size) <= next.box.minX) open.splice(i, 1)
-      else if (readAsOne(open[i], next)) {
+      else if (meet(open[i], next)) {
         steps?.take(STEPS_OF_A_PAIR)
         pairs.push(order.get(open[i])! < order.get(next)! ? [open[i], next] : [next, open[i]])
       }
@@ -105,6 +130,23 @@ export function onShapes({ view, routes }: Sight, bodies: readonly Rect2[]): Set
 
 /** The places along a line that are tried, the nearest to its middle first. */
 const PLACES = [0.35, 0.65, 0.25, 0.75, 0.15, 0.85]
+
+/** Those places for one label, the ones first where it lies on no line of another connector and on no arrowhead. `noWorse`: without those where it lies on more of them than now. */
+function leastBurdened({ view, routes }: Sight, edge: EdgeItem, noWorse: boolean): number[] {
+  const route = routes.get(edge.id)
+  if (!route) return PLACES
+  const path = measurePath(route.samples)
+  const drawn = drawnLines(visibleEdges(view), routes)
+  const costAt = (at: RoutedEdge['labelAt']): number => {
+    const box = labelBox(edge.label, at, connectorTextSize(edge, view.settings))
+    return box ? burdenOf(box, edge.id, drawn) : 0
+  }
+  const now = costAt(route.labelAt)
+  return PLACES.map((share) => ({ share, cost: costAt(pointAtDistance(path, share * path.length)) }))
+    .filter(({ cost }) => !noWorse || cost <= now)
+    .sort((a, b) => a.cost - b.cost)
+    .map(({ share }) => share)
+}
 /** A drawing of more connectors is told of its crowded labels and tried with no other place: every try lays all its lines. */
 export const TRIED_AT_MOST = 400
 /** So many lines are laid at the most for all the tries of one diagram. */
@@ -114,6 +156,10 @@ const LINES_LAID = 12_000
 export interface CrowdedAsked {
   mayMove?: (edge: EdgeItem) => boolean
   laid?: (lines: number) => boolean
+  /** Leaves out the places where a label would lie on more lines of other connectors and arrowheads than now. */
+  noWorse?: boolean
+  /** The pairs that are told of elsewhere, by the keys of `crowdedIn`: they are not in the list. */
+  told?: { has(pair: string): boolean }
   /** Counts what the labels are held against, and in each place that is tried. */
   steps?: CheckSteps
 }
@@ -123,10 +169,10 @@ export interface CrowdedAsked {
  * by the eye of its 3D picture; a place that takes two labels apart crowds none in either view and lays no label on
  * one of `bodies` in the flat view. A label that somebody placed is moved last.
  */
-export function crowdedWords(flat: Sight, solid: Sight | null, bodies: readonly Rect2[], most: number, { mayMove = () => true, laid = () => true, steps }: CrowdedAsked = {}): CrowdedWords[] {
+export function crowdedWords(flat: Sight, solid: Sight | null, bodies: readonly Rect2[], most: number, { mayMove = () => true, laid = () => true, noWorse = false, told, steps }: CrowdedAsked = {}): CrowdedWords[] {
   let sights = solid ? [flat, solid] : [flat]
   const found = sights.map((sight) => crowdedIn(sight, steps))
-  const pairs = found.flatMap((pairsOf, i) => [...pairsOf].filter(([pair]) => i === 0 || !found[0].has(pair)).map(([pair, [one, other]]) => ({ pair, one, other, in3d: i > 0 }))).slice(0, most)
+  const pairs = found.flatMap((pairsOf, i) => [...pairsOf].filter(([pair]) => !told?.has(pair) && (i === 0 || !found[0].has(pair))).map(([pair, [one, other]]) => ({ pair, one, other, in3d: i > 0 }))).slice(0, most)
   if (pairs.length === 0) return []
   let crowds = found.map((pairsOf) => new Set(pairsOf.keys()))
   let lie = onShapes(flat, bodies)
@@ -146,7 +192,7 @@ export function crowdedWords(flat: Sight, solid: Sight | null, bodies: readonly 
   const cureOf = (pair: string, edge: EdgeItem): CrowdedWords['cure'] => {
     if (!mayMove(edge)) return null
     const { id } = edge
-    for (const labelAlong of PLACES) {
+    for (const labelAlong of leastBurdened(sights[0], edge, noWorse)) {
       if (left < lines || !laid(lines * new Set(sights.map(({ view }) => view)).size)) return null
       left -= lines
       const next = moved(id, labelAlong)

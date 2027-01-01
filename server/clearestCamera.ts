@@ -1,6 +1,9 @@
 import { checkSteps } from '../src/api/checkBound'
-import { asksClearest, CLEAREST, CLEAREST_STEPS_AT_MOST, clearestSaid, clearestView, hiddenSaid, LOW_VIEW, lookedFrom, readFrom, UNASKED_STEPS_AT_MOST, usualStandsSaid } from '../src/api/clearestView'
+import { asksClearest, CLEAREST, CLEAREST_STEPS_AT_MOST, clearestSaid, clearestView, hiddenSaid, hidesThere, LOW_VIEW, lookedFrom, readFrom, UNASKED_STEPS_AT_MOST, usualStandsSaid } from '../src/api/clearestView'
 import { namesStandLow } from '../src/api/hiddenIn3d'
+import type { ClearestView } from '../src/api/clearestView'
+import { poseOfCamera } from '../src/api/fittedScale'
+import { awayFrom, isLow } from '../src/api/pictureEye'
 import type { NamesTaken } from '../src/api/smallNames'
 import type { ArchDocument } from '../src/model/types'
 import { isFlatView, isLevelCamera, namesLie, savedViewAsked, showsTheView } from './pictureNames'
@@ -21,8 +24,16 @@ export interface CameraTaken {
   seenFrom?: string
   /** The names that are too small to read as they lie, of a picture of the whole diagram. */
   names?: NamesTaken
-  /** Whether it looks from so low that no name is judged. */
-  low?: true
+  /** Where it looks from so low that no name is judged. */
+  low?: LowCamera
+}
+
+/** What is looked for behind a picture from a low camera, only where letters of it are too small to read. */
+export interface LowCamera {
+  /** Whether a shape stands before others or before words there: true as well where the drawing is too large to look. */
+  hides: () => boolean
+  /** The clearest view of the same drawing. */
+  clearest: () => ClearestView | null
 }
 
 /** The files that a sentence on what cannot be read is said of. */
@@ -57,8 +68,15 @@ export function cameraTaken(doc: ArchDocument, what: string, format: string, opt
   const usual = view === undefined || (typeof view === 'string' && view.trim().toLowerCase() === 'iso')
   const saved = usual ? undefined : savedViewAsked(view, doc.views)
   if (!PICTURES.includes(format)) return { doc, options }
-  const from = isLevelCamera(view) ? 'level' : saved?.pose
-  if (from && namesStandLow(doc, from)) return { doc, options, low: true, ...(closeUp ? {} : { said: LOW_VIEW }) }
+  const from = isLevelCamera(view) || saved ? poseOfCamera(doc, String(view), projection, stage) : null
+  if (from && isLow(awayFrom(from))) {
+    const large = tooLargeUnasked(doc)
+    const low: LowCamera = {
+      hides: () => large || hidesThere(doc, from, stage, checkSteps(most.unasked)),
+      clearest: () => (large ? null : clearestView(doc, stage, projection, checkSteps(most.unasked), plates)),
+    }
+    return { doc, options, low, ...(closeUp || !namesStandLow(doc, from) ? {} : { said: LOW_VIEW }) }
+  }
   if (closeUp) return { doc, options }
   if (!(usual || saved) || tooLargeUnasked(doc)) return { doc, options }
   const read = readFrom(saved, doc, stage, projection, checkSteps(most.unasked), plates)

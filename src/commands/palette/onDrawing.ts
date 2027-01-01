@@ -1,4 +1,4 @@
-import { asTyped, BY_A_BEGINNING, BY_EXPLANATION, nameRung } from '../../find/find'
+import { asTyped, BY_A_BEGINNING, BY_A_SLIP, BY_EXPLANATION, isNamedWithASlip, nameRung } from '../../find/find'
 import type { Found, Rung } from '../../find/find'
 import { ALL_LISTS_HERE, ALL_OPENS, allOfThem, allOfThemHere, COMMANDS, elsewhereSays, GO_TO, inFull, MORE_COMMANDS, onThisDrawing, SHOW_ALL } from '../../find/words'
 import type { Elsewhere, RowSays } from '../../find/words'
@@ -45,6 +45,10 @@ import { readsWhatIsMeant, titleRung, whatRowIs, wordingsANameFollows } from './
  * those five letters in that order, and Enter put it in the hand). Such a row is a likeness, not what was typed:
  * what is found on the drawing or inside a shape leads over it where the first thing found can be gone to, and
  * the commands follow under “Commands”.
+ *
+ * A NAME THAT WAS TYPED WITH ONE SLIP (src/find/oneSlip.ts) STANDS UNDER EVERY COMMAND THAT SAYS WHAT WAS TYPED, AND OVER
+ * THOSE THAT ONLY HOLD ITS LETTERS SOMEWHERE (`underWhatSaysIt`): “load balancr” is “West load balancer” of the drawing before
+ * it is a new Load balancer. In a list that was opened to add a shape, the shape whose own name was typed so keeps the first row.
  */
 
 /** How many items the list shows at the most. */
@@ -271,8 +275,34 @@ export function withShapesByWords(list: readonly ListRow[], byWords: readonly Pa
  */
 function leadsOverScattered(first: PaletteRow | undefined, found: ItemsFound): boolean {
   if (first?.type !== 'command' || !first.scattered) return false
-  const nearest = [...found.rows, ...(found.elsewhere?.rows ?? [])].at(0)
-  return nearest !== undefined && !nearest.found.away
+  return nearestOf(found)?.away === false
+}
+
+/** The nearest thing found: of the open drawing, else of the others. */
+const nearestOf = (found: ItemsFound): Found | undefined => (found.rows[0] ?? found.elsewhere?.rows[0])?.found
+
+/**
+ * How many commands stand over names that were typed with a slip: down to the last that holds what was typed by more than
+ * letters somewhere in it. After words that mean going, the finder's own command is the names themselves.
+ */
+function underWhatSaysIt(rows: readonly PaletteRow[], { afterGoing, dialog }: ItemsFound): number {
+  return rows.findLastIndex((row) => row.type === 'command' && !row.scattered && !row.letters && !(afterGoing && row.command.id === dialog)) + 1
+}
+
+/** Whether the first command lays the shape whose name was typed with a slip. */
+function laysWhatWasMeant(first: PaletteRow | undefined, typed: string): boolean {
+  return first?.type === 'command' && first.enabled && whatRowIs(first.command.id).kind !== 'command' && isNamedWithASlip(nameKey(first.command.title), typed)
+}
+
+/**
+ * The list where a name was typed with a slip: nothing of the document was found as it was typed.
+ * @param toAddAShape true where the list was opened by the key that adds a shape by its name
+ */
+function withNamesMeant(rows: readonly PaletteRow[], found: ItemsFound, typed: string, toAddAShape: boolean): ListRow[] {
+  const keepsTheFirst = nearestOf(found)?.away === true || (toAddAShape && laysWhatWasMeant(rows[0], typed))
+  const above = Math.max(keepsTheFirst ? COMMANDS_ABOVE : 0, underWhatSaysIt(rows, found))
+  const { here } = onTheOpenDrawing(found, false)
+  return withCommands([...rows.slice(0, above), ...here, ...elsewhereRows(found)], rows.slice(above))
 }
 
 /**
@@ -294,6 +324,7 @@ export function withItems(rows: readonly PaletteRow[], found: ItemsFound, query:
   if (found.rows.length === 0 && !found.elsewhere) return [...rows]
   const best = found.rows.find(isNamed)?.found
   const typed = asTyped(query)
+  if (nearestOf(found)?.rung === BY_A_SLIP) return withNamesMeant(rows, found, typed, toAddAShape)
   // Those that cannot be gone to are listed last: the names lead only where the first of them can be gone to.
   const namesLead = best !== undefined && !best.away && !commandLeads(rows[0], best, found, query) && !(toAddAShape && laysWhatWasTyped(rows[0], typed))
   const above = namesLead || leadsOverScattered(rows[0], found) ? 0 : COMMANDS_ABOVE

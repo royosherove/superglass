@@ -38,6 +38,7 @@ import { startsAgainAt } from '../factory/advice/startAgain'
 import { isStickyNote, readsAsMarkdown } from '../model/noteDoc'
 import { goneNewlyNamed, picturesNotNamed } from '../model/noteDocBlocks'
 import { picturesThere } from '../model/noteDocPictures'
+import { ownCopy } from '../model/ownCopy'
 import { endElsewhereFirst, phasesOf, placeSaidFrom } from '../model/phases'
 import { canvasPictureFill, canvasPictureId, PICTURE_TILE, PICTURE_WORDS, withCanvasPicture } from '../model/pictureFill'
 import { promptSwapped, withPrompt } from '../model/prompt'
@@ -239,7 +240,7 @@ import { writeCover } from './coverDoor'
 import { removeDecisionNamed, setDecision as setDecisionBy } from './decisions'
 import type { CuredKind, CureOperation } from './cures'
 import { CONNECTOR_TEXT_COLOURS } from './diff'
-import { layoutLeavesSays } from './layoutCures'
+import { layoutLeavesSays, leftAsTheyWere } from './layoutCures'
 import { fixingSteps, fixSays, leftToFix, planFix, readFix, staying, TOO_MUCH_FIXING } from './fixOperation'
 import type { DecisionDoor } from './decisions'
 import { explanationField, heldByHandAlone } from './explanationField'
@@ -260,6 +261,8 @@ import { readConnectorFilter, readShapeFilter } from './filterRead'
 import { layersPutOver } from './layersPutOver'
 import { crowdedIn3d } from './roomIn3d'
 import { barsLeftSaid, layoutDiagram, pastAFile, sankeysStanding, ZONE_PADDING, ZONE_TITLE, ZONES_DEEP_AT_MOST, ZonesTooDeep } from './layout'
+import { isStranger, noteGrownOver, noteLaidOut, putByHand, standInNone, strangersSaid } from './grownOver'
+import type { GrownOver, ZoneGrown } from './grownOver'
 import { closeBy, crossingsNow, noRoom, placeShapes, ROOM_WORK_AT_MOST, tooLong, zoneFinder } from './layoutShapes'
 import { nameReach } from './pictureNames'
 import { colourSaid, colourSample, readColourMeanings } from './colourLegendRows'
@@ -2428,6 +2431,8 @@ interface Context {
   placedForYou: Set<Spot>
   /** The zones that this batch said reach out of a zone that does not grow, each with that zone: a pair is said once a batch. */
   reachesOutSaid: Set<string>
+  /** What the zones of this batch grew over and no operation put in them: said at the end of the batch where it stands there still. */
+  grownOver: GrownOver
   /** The diagrams whose slow turn this batch ended and has not laid again: a start view made later is told that the turn is not brought back. */
   turnsEnded: Set<DiagramContent>
   /** Scenarios this batch made or changed: checked against the drawing as the batch leaves it. */
@@ -3501,11 +3506,11 @@ function frameAFileHolds(c: Context, named: NodeItem, zone: NodeItem, frame: Rec
   if (outsideAPlace({ x: (frame.minX + frame.maxX) / 2, z: (frame.minZ + frame.maxZ) / 2 })) c.fail(`"in" ${nameShape(named)}: ${which} would have to grow to a place outside what a position may be (${-WORLD} to ${WORLD}), ${NOTHING_IS_CHANGED}`)
 }
 
-/** Refuses to put a shape in the zone `named` where these moves would set a shape or a bend point at a place that a drawing file cannot hold. `making` says what the moves are for, `travelling` the bend points that travel where the connectors were walked already. */
-function movesAFileHolds(c: Context, content: DiagramContent, named: NodeItem, moves: ReadonlyMap<ID, Vec2>, making: string, travelling?: ReturnType<typeof bendsUnder>): void {
+/** Refuses to put a shape in the zone `named` (null: to take it out of its zone) where these moves would set a shape or a bend point at a place that a drawing file cannot hold. `making` says what the moves are for, `travelling` the bend points that travel where the connectors were walked already. */
+function movesAFileHolds(c: Context, content: DiagramContent, named: NodeItem | null, moves: ReadonlyMap<ID, Vec2>, making: string, travelling?: ReturnType<typeof bendsUnder>): void {
   if (moves.size === 0) return
   const outside = setOutside(content, moves, travelling)
-  if (outside) c.fail(`"in" ${nameShape(named)}: ${making} would set ${outside} outside what a position may be (${-WORLD} to ${WORLD}), ${NOTHING_IS_CHANGED}`)
+  if (outside) c.fail(`"in" ${named ? nameShape(named) : 'null'}: ${making} would set ${outside} outside what a position may be (${-WORLD} to ${WORLD}), ${NOTHING_IS_CHANGED}`)
 }
 
 /** Whether a zone stands upright to an operation that puts a shape in it: not turned, or turned all the way round. */
@@ -3621,9 +3626,12 @@ function zonesAround(c: Context, content: DiagramContent, zone: NodeItem, placed
  * The zone that grew first and what it `holds` go along with no zone that gives way, though the zone now reaches
  * over the edge of one: a shape that was put in the zone lies in it when the operation is over. A shape that gave
  * way gives way once: where its move took it onto a zone that gives way after it, that zone does not carry it.
+ * @returns the zones around that grew, and the shapes named in a warning as lying under a zone
  */
-function growAround(c: Context, content: DiagramContent, grown: { zone: NodeItem; from: Rect2; to: Rect2; holds: ReadonlySet<ID> }, around: readonly NodeItem[], beside: ReadonlyMap<ID, NodeItem[]>, grid: number, told: Count, room: MadeRoom): void {
+function growAround(c: Context, content: DiagramContent, grown: { zone: NodeItem; from: Rect2; to: Rect2; holds: ReadonlySet<ID> }, around: readonly NodeItem[], beside: ReadonlyMap<ID, NodeItem[]>, grid: number, told: Count, room: MadeRoom): { grew: ZoneGrown[]; laidOn: NodeItem[] } {
   const wrong: string[] = []
+  const grew: ZoneGrown[] = []
+  const laidOn: NodeItem[] = []
   const named = grown.zone
   let bent: Map<ID, EdgeItem[]> | undefined
   // What goes along with no zone that gives way: what the zone named holds, and each shape once it gave way itself.
@@ -3683,6 +3691,7 @@ function growAround(c: Context, content: DiagramContent, grown: { zone: NodeItem
       if (went.z < 0) reach.minZ = Math.min(reach.minZ, now.minZ)
       if (went.z > 0) reach.maxZ = Math.max(reach.maxZ, now.maxZ)
     }
+    laidOn.push(...stayed)
     if (stayed.length > 0) wrong.push(`${nameShape(inner)} grew and now lies on ${listed(stayed.map(nameShape))}, which may not move (locked, or on a locked or hidden layer).`)
     const frame = uprightFrame(outer)
     const need = roomAround(frame, reach, grid)
@@ -3697,11 +3706,13 @@ function growAround(c: Context, content: DiagramContent, grown: { zone: NodeItem
     frameAFileHolds(c, named, outer, next)
     setFrame(outer, next)
     room.grew.add(outer.id)
+    grew.push({ zone: outer, from: frame, to: next })
     inner = outer
     from = frame
     to = next
   }
   if (wrong.length > 0) c.warn(wrong.join(' '))
+  return { grew, laidOn }
 }
 
 /**
@@ -3727,6 +3738,33 @@ function spotInTurned(zone: NodeItem, shape: { width: number; depth: number }, f
   return null
 }
 
+/** What goes with a zone that an operation puts elsewhere: the zone and all that stands in it. Each zone of it tells the budget the shapes of the diagram. */
+const standingIn = (content: DiagramContent, zone: NodeItem, budget: Count): ReadonlyMap<ID, Vec2> => planMoves(content, { [zone.id]: { x: zone.position.x + 1, z: zone.position.z } }, budget)
+
+/** Moves what stands in a zone that was put elsewhere as far as the zone went. `into`: the zone it was put in, null where it was taken out of one. */
+function takeAlong(c: Context, content: DiagramContent, into: NodeItem | null, node: NodeItem, stood: Vec2, carried: ReadonlyMap<ID, Vec2>, budget: Count): void {
+  if (carried.size < 2) return
+  const to = node.position
+  node.position = stood
+  budget(MOVED_SHAPE_WORK * carried.size)
+  const moves = new Map([...carried.keys()].map((id) => [id, { x: to.x - stood.x, z: to.z - stood.z }]))
+  const travelling = bendsUnder(content.edges, moves)
+  movesAFileHolds(c, content, into, moves, 'taking along what stands in the shape', travelling)
+  applyMoves(content, moves, travelling)
+  node.position = to
+}
+
+/** Takes a shape out of the zone it stands in, to the next free spot of its layer. What stands in a zone goes along with it. */
+function takeOutOfZone(c: Context, content: DiagramContent, node: NodeItem, grid: number, searched: ReturnType<typeof spotBudget>): void {
+  const budget = lineUpBudget(c)
+  const stood = { ...node.position }
+  const carried = node.kind === 'zone' ? standingIn(content, node, budget) : new Map<ID, Vec2>()
+  // Off to one side first, so that the search for a free spot does not count the shape's own place as taken.
+  node.position = { x: WORLD, z: WORLD }
+  node.position = freeSpot(spotsOfALayer(footprintsOn(content, node.layerId), searched), node, grid, searched)
+  takeAlong(c, content, null, node, stood, carried, budget)
+}
+
 /**
  * Puts a shape inside a zone: on the zone's layer, at the place given or else in the next free spot inside it
  * (rows from the top-left, under the title, clear of the shapes and the smaller zones that stand there), and
@@ -3737,7 +3775,8 @@ function spotInTurned(zone: NodeItem, shape: { width: number; depth: number }, f
  * No size and no place is written that a drawing file cannot hold: the operation is refused instead. The search
  * for a free spot ends: it tells the budget of arranging of the batch each spot that it tries, its rows end where
  * the zone could not grow to them, and a size or a place that is no number is refused before it. `room` takes
- * the zones around that grew and the shapes that gave way, for the answer of the operation.
+ * the zones around that grew and the shapes that gave way, for the answer of the operation. What a zone grew over
+ * that no operation put there is noted for the end of the batch.
  */
 function placeInZone(c: Context, content: DiagramContent, zone: NodeItem, node: NodeItem, at: Vec2 | null, grid: number, room: MadeRoom): void {
   node.layerId = zone.layerId
@@ -3755,8 +3794,7 @@ function placeInZone(c: Context, content: DiagramContent, zone: NodeItem, node: 
   const zoneOfDrawing = node.kind === 'zone' && content.nodes[node.id] === node
   let around = zoneOfDrawing ? zonesAround(c, content, zone, node) : undefined
   let standsIn = zoneOfDrawing ? finder() : undefined
-  // What goes with such a zone: all that stands in it. Each zone of it tells the budget the shapes of the diagram.
-  const carried = zoneOfDrawing ? planMoves(content, { [node.id]: { x: node.position.x + 1, z: node.position.z } }, budget) : new Map<ID, Vec2>()
+  const carried = zoneOfDrawing ? standingIn(content, node, budget) : new Map<ID, Vec2>()
   const stood = { ...node.position }
   const own = footprintBounds({ ...node, position: { x: 0, z: 0 } })
   const width = own.maxX - own.minX
@@ -3825,23 +3863,20 @@ function placeInZone(c: Context, content: DiagramContent, zone: NodeItem, node: 
     }
   }
   if (outsideAPlace(node.position)) c.fail(noSpot())
-  if (carried.size > 1) {
-    const to = node.position
-    node.position = stood
-    budget(MOVED_SHAPE_WORK * carried.size)
-    const moves = new Map([...carried.keys()].map((id) => [id, { x: to.x - stood.x, z: to.z - stood.z }]))
-    const travelling = bendsUnder(content.edges, moves)
-    movesAFileHolds(c, content, zone, moves, 'taking along what stands in the shape', travelling)
-    applyMoves(content, moves, travelling)
-    node.position = to
-  }
+  takeAlong(c, content, zone, node, stood, carried, budget)
   // Room for the shape, with the zone's margin around it. A turned zone is left alone: its outline is not a rectangle on the grid.
   if (!upright) return
   const need = roomAround(frame, { minX: node.position.x - width / 2, maxX: node.position.x + width / 2, minZ: node.position.z - depth / 2, maxZ: node.position.z + depth / 2 }, grid)
   if (sameFrame(need, frame)) return
   frameAFileHolds(c, zone, zone, need)
   around ??= zonesAround(c, content, zone, node)
-  if (around.length === 0) return setFrame(zone, need)
+  const grown: ZoneGrown = { zone, from: frame, to: need }
+  const along = (id: ID): boolean => id === node.id || carried.has(id)
+  if (around.length === 0) {
+    setFrame(zone, need)
+    noteGrownOver(c.grownOver, content, [grown], along)
+    return
+  }
   standsIn ??= finder()
   // Which shapes stand directly in each zone around: one walk, asked before an edge moves. The shape that is placed
   // is none of them, and a shape whose middle lies in the zone named stands in it or deeper: it is not asked. Nor
@@ -3861,7 +3896,10 @@ function placeInZone(c: Context, content: DiagramContent, zone: NodeItem, node: 
     beside.get(standsIn(other)?.id ?? '')?.push(other)
   }
   setFrame(zone, need)
-  growAround(c, content, { zone, from: frame, to: need, holds }, around, beside, grid, told, room)
+  const { grew, laidOn } = growAround(c, content, { ...grown, holds }, around, beside, grid, told, room)
+  told(nodes.length * grew.length)
+  const named = new Set(laidOn.map(({ id }) => id))
+  noteGrownOver(c.grownOver, content, [grown, ...grew], (id) => along(id) || room.gave.has(id) || named.has(id))
 }
 
 /* --------------------------------------------------------------------- ops */
@@ -5338,12 +5376,9 @@ const updateShape: Handler = (c, f, scope) => {
     if (x !== undefined && !zone) node.position.x = x
     if (z !== undefined && !zone) node.position.z = z
     if (x !== undefined || z !== undefined) warnMovedBefore(c, node)
+    if (x !== undefined || z !== undefined || zone || leaveZone) putByHand(c.grownOver, scope.content, [node])
     if (zone) placeInZone(c, scope.content, zone, node, x !== undefined && z !== undefined ? { x, z } : null, grid, room)
-    else if (leaveZone && zoneOf(scope.content, node)) {
-      // Off to one side first, so that the search for a free spot does not count the shape's own place as taken.
-      node.position = { x: WORLD, z: WORLD }
-      node.position = freeSpot(spotsOfALayer(footprintsOn(scope.content, node.layerId), searched), node, grid, searched)
-    }
+    else if (leaveZone && zoneOf(scope.content, node)) takeOutOfZone(c, scope.content, node, grid, searched)
   }
   warnAddressesGone(c, addressesGone)
   explain?.(nodes.map((node) => node.id), [])
@@ -9230,13 +9265,17 @@ const layout: Handler = (c, f, scope) => {
   // The crossings before are counted where that is no more work than the tidy of one arrangement may be.
   const pairs = leastWorkOf(Object.keys(scope.content.edges).length, 1)
   let crossed: number | null = null
+  /** The diagram before the arrangement: its check is asked only where something is left that it may have found too. */
+  let before: DiagramContent | null = null
   if (written !== undefined && pairs < TIDY_WORK_AT_MOST) {
     c.arranging.work += pairs
     crossed = crossingsIn(c.doc, scope.content)
+    if (pairs > 0) before = ownCopy(contentOf(scope.content))
   }
+  const inNone = standInNone(scope.content)
   const named = written === undefined ? undefined : arrangeNamed(c, scope, written, spaced, leftToFix)
   const layers = named?.layers ?? (reference === undefined || reference === 'all' ? scope.content.layers : [resolveLayer(c, scope, reference, 'layer')])
-  const options = { ...spaced, nameReach, layerIds: layers.map((l) => l.id), ...(roomy && { crowded }) }
+  const options = { ...spaced, nameReach, layerIds: layers.map((l) => l.id), stranger: (shape: ID, zone: ID) => isStranger(c.grownOver, scope.content, shape, zone), ...(roomy && { crowded }) }
   // The arranger says in a form of its own that zones stand too deep inside one another: here it is a refusal like every other.
   const arrangedIn = (content: DiagramContent): LayoutOutcome => {
     try {
@@ -9276,6 +9315,7 @@ const layout: Handler = (c, f, scope) => {
   // Before the check and the choosing of sides: a layout that is refused pays for neither.
   const past = pastWhatAFileHolds(scope.content, outcome.moved)
   if (past) c.fail(past)
+  noteLaidOut(c.grownOver, scope.content, inNone)
   if (outcome.locked.length > 0) {
     c.warn(`left ${outcome.locked.length} locked ${outcome.locked.length === 1 ? 'shape' : 'shapes'} where ${outcome.locked.length === 1 ? 'it is' : 'they are'} (${listed(outcome.locked)}).`)
   }
@@ -9292,7 +9332,8 @@ const layout: Handler = (c, f, scope) => {
     tidy: { workAtMost: BATCH_ORDERS_WORK_AT_MOST - c.arranging.tries, told: tellTries },
   })
   for (const operation of cured.operations) carryOut(c, operation)
-  const findings = cured.left.filter(({ finding }) => arrangingCures(finding))
+  // Labels that the cures could not part are told of too, though no other arrangement was sought for them.
+  const findings = cured.left.filter(({ finding }) => arrangingCures(finding) || finding.kind === 'words-over')
   const { sided, bent, labelsMoved } = cured
   // A cure may have given a connector a side in the place of the one that went.
   const reset = freed.filter((id) => !sided.includes(id) || [scope.content.edges[id].source, scope.content.edges[id].target].some((end) => end.side === 'auto'))
@@ -9308,7 +9349,11 @@ const layout: Handler = (c, f, scope) => {
   c.leftByLayout.delete(scope.diagramId)
   if (cured.fixable > 0) c.leftByLayout.set(scope.diagramId, cured.fixable)
   if (findings.length > 0) {
-    c.warn(layoutLeavesSays(findings))
+    const leftBefore = (content: DiagramContent): number => {
+      tellCheck(c, content)
+      return leftAsTheyWere(checkContent(c.doc, content, scope.diagramId).filter(arrangingCures), content.edges, arranged)
+    }
+    c.warn(layoutLeavesSays(findings, before && findings.some(({ why }) => why === 'not-asked') ? leftBefore(before) : undefined))
     for (const { finding } of findings.slice(0, FINDINGS_SHOWN)) c.warn(finding.message)
     if (findings.length > FINDINGS_SHOWN) c.warn(`and ${findings.length - FINDINGS_SHOWN} more: the check lists them all.`)
   }
@@ -11248,6 +11293,7 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
     const results: OpResult[] = []
     const placedForYou = new Set<Spot>()
     const reachesOutSaid = new Set<string>()
+    const grownOver: GrownOver = new Map()
     const turnsEnded = new Set<DiagramContent>()
     const scenariosSet = new Set<ID>()
     const connectorsNoted: ConnectorNoted[] = []
@@ -11329,7 +11375,7 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
         warnings.push(line)
         if (name === 'layout' || name === 'fix') letPass(warnings, [line])
       }
-      const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, turnsEnded, scenariosSet, connectorsNoted, unexplained, written, arranging, fixing, leftByLayout, searching, walking, askTheCount, intended, svgWork, zonesCounted, loopsFound, laidOnOriginals, diagramsMade, layersUpdated, layersAdded, hand, loopCounts, labelled, byName, spots, spotsSure, connectorsKept, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, hasDiagram: opts.hasDiagram, diagramCalled: opts.diagramCalled, originals: opts.originals, brands: opts.brands, brandHere, madeEmpty, copyWithSaid, storiesCopied, warnings, index, fail, several: fail, warn }
+      const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, grownOver, turnsEnded, scenariosSet, connectorsNoted, unexplained, written, arranging, fixing, leftByLayout, searching, walking, askTheCount, intended, svgWork, zonesCounted, loopsFound, laidOnOriginals, diagramsMade, layersUpdated, layersAdded, hand, loopCounts, labelled, byName, spots, spotsSure, connectorsKept, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, hasDiagram: opts.hasDiagram, diagramCalled: opts.diagramCalled, originals: opts.originals, brands: opts.brands, brandHere, madeEmpty, copyWithSaid, storiesCopied, warnings, index, fail, several: fail, warn }
       // Where the operation before said a bar by hand or gave one a column, the bars follow now: this operation meets
       // the drawing that one operation a batch leaves. A diagram that the batch holds no more is left.
       for (const content of barsBehind) if (diagramIdIn(work, content) !== undefined) laySankeysNow(c, content)
@@ -11397,6 +11443,10 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
     if (putOver) {
       warnings.push(putOver)
       letPass(warnings, [putOver])
+    }
+    for (const { diagramId, content } of grownOver.size > 0 ? allScopes(work) : []) {
+      const strangers = strangersSaid(grownOver, content, diagramId, nameShape)
+      if (strangers) warnings.push(strangers)
     }
     const ofScenarios = scenarioWarnings(work, scenariosSet)
     warnings.push(...ofScenarios.keys())

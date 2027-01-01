@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { createDocument } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
 import { applyOps, type Op } from './ops'
-import { poseOfCamera } from './fittedScale'
-import { smallWordsAmong, smallWordsSaid } from './smallWords'
+import { smallWordsAmong, wordsPictured } from './smallWords'
 
 /** What a picture says of the words of connectors that it draws too small to read. The shop is made up. */
+
+/** The sentence on them where the name of every shape can be read. */
+const smallWordsSaid = (...asked: Parameters<typeof wordsPictured>): string | null => wordsPictured(...asked)?.said(true) ?? null
 
 /** So many shapes in a row, each joined to the next with a word on the line. */
 function row(shapes: number, more: Op[] = []): ArchDocument {
@@ -32,7 +34,7 @@ describe('the words of connectors in a picture', () => {
   it.each([true, false])('says how high they are and the size of text that makes them large enough, which then says nothing more: flat %s', (flat) => {
     const doc = row(12)
     const said = smallWordsSaid(doc, { ...PICTURE, flat })
-    expect(said).toMatch(/^The words of (11|10|[1-9]) connectors? are too small to read in this picture \(about [1-7] px high\): \{ "op": "setSettings", "connectorFontSize": \d+ \} makes them 11 px\.$/)
+    expect(said).toMatch(/^The words of (11|10|[1-9]) connectors? are too small to read in this picture \(about [1-7] px high\): \{ "op": "setSettings", "connectorFontSize": \d+ \} makes them 11 px and changes the drawing\.$/)
     const { doc: larger } = applyOps(doc, [{ op: 'setSettings', connectorFontSize: sizeIn(said) }])
     expect(smallWordsSaid(larger, { ...PICTURE, flat })).toBeNull()
     // It is found again behind what else is said with the picture.
@@ -48,15 +50,17 @@ describe('the words of connectors in a picture', () => {
     expect(smallWordsSaid(row(80), PICTURE)).toMatch(/: take the picture in parts \("shapes" or "layer"\)\.$/)
   })
 
-  it('names other views in place of a size where the camera looks from so low that shapes stand before the words', () => {
-    const doc = row(12)
-    const from = (camera: string, width = 1600): string | null => smallWordsSaid(doc, { ...PICTURE, width, height: width / 1.6, flat: false, pose: poseOfCamera(doc, camera, undefined, PICTURE.stage)! })
-    for (const width of [1600, 640]) {
-      const said = from('side', width)
-      expect(said).toMatch(/^The words of \d+ connectors are too small to read in this picture \(about \d px high\), and from so low a view shapes may hide them in a larger one too: take it with the camera "clearest" or in the flat view\.$/)
-      expect(smallWordsAmong(`Two stored pictures are not here. ${said}`)).toBe(said)
-      expect(from('iso', width)).toMatch(/ makes them 11 px\.$/)
-    }
+  it('names a larger picture before a larger text where names of shapes are small too, and the text where no picture is large enough', () => {
+    const words = wordsPictured(row(12), PICTURE)!
+    expect(words.said(true)).toContain('"connectorFontSize"')
+    expect(words.said(false)).toMatch(/: a picture of \d+ x \d+ px makes them 11 px\.$/)
+    expect(wordsPictured(row(12), { ...PICTURE, most: 1700 })!.said(false)).toMatch(/"connectorFontSize": \d+ \} makes them 11 px and changes the drawing\.$/)
+  })
+
+  it('says the step that it is given in place of its own', () => {
+    const said = wordsPictured(row(12), { ...PICTURE, flat: false })!.said(true, 'take it from above.')
+    expect(said).toMatch(/^The words of \d+ connectors are too small to read in this picture \(about \d px high\): take it from above\.$/)
+    expect(smallWordsAmong(`Two stored pictures are not here. ${said}`)).toBe(said)
   })
 
   it('names a larger picture where a connector says a size of its own, which the setting would not turn', () => {

@@ -920,6 +920,7 @@ whoever needs the findings alone.
 | `through` | a connector runs through a shape it is not attached to (or through the caption under one) |
 | `shared` | two connectors that share no shape run along one line, so they read as one connector |
 | `label` | a connector's label lies on a shape. Where [`fix`](#fix) knows a cure, the sentence ends in that one operation, to be copied into a file of operations: `Send { "op": "updateConnector", "connector": "e31", "labelAlong": 0.2 }: its label then stands clear.` So it does where a place along the line was tried and is free. Of such a label no `label-near` or `labels-crowded` stands beside the finding. Else, where the label's text is larger than 13 the sentence also names the property that makes it smaller: `fontSize` in the connector's `style`, else `connectorFontSize` in `setSettings`. The sentence names five shapes at the most and counts the rest, and `shapes` holds the ids of those it names |
+| `words-over` | the labels of two connectors lie on each other in the flat view, so that neither can be read: their letters meet. `connectors` holds both. Where [`fix`](#fix) knows a cure the sentence ends in that one operation: `Send { "op": "updateConnector", "connector": "e4", "labelAlong": 0.9 }: both labels can then be read.` `fix` moves no label that somebody placed (`labelAlong`): the sentence gives the place for it all the same, and the cure has `"sure": false`. Labels that only stand close are the note `labels-crowded` |
 | `empty-zone` | a zone with no shape inside it |
 | `tight-label` | a label the app cannot fit on its shape: it wraps a name at the shape's room and shrinks its letters down to 60 per cent, and the label is still taller than the room, or a word is wider than the shape. The sentence says how much (`… it is 9 lines, 19 px taller than the shape's room`). A label the app fits is not reported |
 | `name-covered` | the name written under a shape is covered in the flat view by another shape of its layer: a quarter or more of the letters of one of its lines. `shapes` holds the shape of the name, then the one that covers it. The sentence ends in an operation that moves one of the two to a free place in its zone, such as `{ "op": "updateShape", "shape": "n4", "position": { "x": 440, "z": 140 } }`. The first ten names of a diagram get such a place, each tried with those before it. Where none is free near by, or the layers lie apart in the flat view, the sentence says to move one of the two or to use `layout`. Not reported: two shapes that overlap (`overlap` says so), and a shape that is seen through, a text or a zone over a name |
@@ -950,8 +951,11 @@ that was tried on the drawing: it leads the two apart, lays neither along the li
 to fix. It ends in `Try another "fromSide" or "toSide"` where the drawing is too large to try. Of more than five in a
 diagram the last note counts the rest. Connectors that only share their last stretch are not named;
 `along-edge`, a connector that runs along the edge of a shape that it does not join, so that it seems to come out of
-it: `connectors` holds the connector and `shapes` the shape. The sentence ends in an `updateConnector` that was tried
-and leads it clear with no crossing more, or says to move a shape;
+it: `connectors` holds the connector and `shapes` the shape. The sentence ends in an operation that was tried on the
+drawing: an `updateConnector` with another side or with bend points, or an `updateShape` that moves the shape a little
+off the line. Once it is sent the check finds nothing that it did not find before, and no more connectors cross. Where
+no way is clear the sentence says so and names the shape to make room at, and it says so too where the drawing is too
+large to try every way;
 `shape-behind`, a shape that is more than half behind another in the 3D view: `shapes` holds it and the one before
 it. One that shows more of itself all the same than the whole of the shape before it is left out, and so are two
 shapes that stand in one another; `hidden-in-3d`, a name of which another shape
@@ -973,7 +977,8 @@ the usual one, as a picture from there has them: fitted to the whole diagram, wi
 the words of several connectors behind shapes: `shapes` or `connectors` then holds all that are hidden. More than five
 words on arrowheads are one note too.
 `labels-crowded`, the labels of two connectors that stand so close that they read as one, in the flat view or in
-3D (the sentence then begins with `In 3D`), with both in `connectors`. Of these, of
+3D (the sentence then begins with `In 3D`), with both in `connectors`. Two that lie on each other in the flat view are the
+finding `words-over` and are not said here. Of these, of
 `name-crossed` and of `names-meet` a diagram is told five at the most. The sentence ends in an operation, such as
 `{ "op": "updateConnector", "connector": "c1", "labelAlong": 0.35 }`. That place was tried: the two are then apart,
 no other two labels read as one in either view, and no label comes to lie on a shape. Where no place along either
@@ -984,6 +989,10 @@ are not reported. `label-near`, the label of a connector with less than 4 units 
 zone or another label in the flat view: `connectors` holds the connector, or both, and `shapes` the shape or the zone.
 Its sentence ends in an operation of the same kind, tried the same way: the label is then clear of everything. With
 those of `labels-crowded` a diagram is told five at the most.
+`words-on-line`, the words of a connector on the line of another in the flat view: `connectors` holds the one with the
+words, then the one with the line. The sentence ends in the `labelAlong` of a place that is clear in the flat view, or
+says that no place along its own line is free. A line that runs along that of the words is not reported, and more than
+five in a diagram are one note, whose `connectors` are those with the words.
 `reading-left-out`, the diagrams that were not looked through for what is hard to read, by name in one sentence: the
 notes of 3D and those on labels have a bound of their own over the whole drawing, and past it they are left out. The
 findings are the same with them and without. The sentence ends in the next step: `{ "op": "layout" }` for the diagrams
@@ -1690,6 +1699,11 @@ changes nothing.
 A zone holds the shapes whose centre is
 inside its outline; that is the whole rule, the same one the app uses when a zone is dragged, and what `layout`
 goes by when it keeps a zone and its shapes together. `updateShape` takes `in` too (`null` moves the shape out).
+A zone that is moved out takes what stands in it along.
+A zone that grows takes in what stands where it grows to. A shape that no operation put there is named in one
+warning at the end of the batch, with the operation that takes it out. So is a shape of no zone that `layout`
+leaves inside one, such as a locked shape. A `layout` in the same batch sets such a shape out beside the zone. One
+in a later batch takes it as a shape of the zone: take it out first.
 The shape is placed in the zone as the first [phase](phases.md) draws it. Where a later phase draws the zone
 elsewhere or in another size and the shape then lies outside it, a warning says from which phase on: the
 [outline](#the-outline) says where the zone stands from that phase on. For a shape that comes in with that
@@ -3110,13 +3124,13 @@ of the drawing, for shapes that no connector orders. Another name is refused.
 - When one layer is arranged, the others stay as they are: besides lining up with its partners, the layer moves
   clear of every shape on the layers that stay, so nothing lands on anything in the 2D view.
 - With `shapes` (a list of ids or labels, two or more) only those shapes are arranged, among themselves, by the
-  connectors between them. They stay around the middle of where they stood, clear of every shape that stays and
-  in the zone they stood in; a name written under a shape is part of that shape. To the shapes that stay they keep
-  60 units, or `spacing.node`, and at least 24 where that is not to be had. Where there is no such room they
-  move down (or to the right, top to bottom); before they would pass another shape so, they move back or along the flow
-  instead, to where their connectors are shortest, and the rows keep their order. Only where there is none do they pass one.
+  connectors between them. They are set down near the middle of where they stood, clear of every
+  shape that stays and in the zone they stood in; a name written under a shape is part of that shape. The places on
+  every side are weighed: how far the shapes go, how often connectors then cross, and the gap to the shapes that stay.
+  That gap is 60 units, or `spacing.node`, and less where that keeps them nearer, but at least 24.
   Where no place leaves 24 units, a warning names the two shapes that stand closest and how far apart they are. Where the
   connectors of the diagram cross more often than before, `say` gives both numbers: "Arranged 6 shapes: 26 crossings now, 19 before."
+  The warning that counts what is left does the same for the connectors that the layout did not turn: "2 are of connectors that this layout left as they were (1 before)."
   A zone in the list is left out. Nothing else moves. Where there is no room nothing
   moves and a warning says why. Where finding room would take too long, nothing moves either and a warning says
   so; that layout runs no check, so its answer has no `findings`: run the check to see what is left. `shapes`
@@ -3231,8 +3245,9 @@ Result: `ids` (the shapes that moved), `layers`, `strategy` (where the operation
 
 Cures what [the check](#get-apidiagramsidcheck) finds and can be cured with no shape moved. A connector that runs
 through a shape, along another connector or round its own end takes other sides or bend points and keeps its kind; a
-label that lies on a shape moves along its line to the free place nearest the middle, unless a place was set for it
-(`labelAlong`); an empty first layer that nobody named or locked goes. Last, two labels that [read as one](#get-apidiagramsidcheck)
+label that lies on a shape or on another label moves along its line to the free place nearest the middle, unless a place
+was set for it (`labelAlong`), and each label keeps clear of those moved before it and, where it can, of the lines of
+other connectors and of arrowheads; an empty first layer that nobody named or locked goes. Last, two labels that [read as one](#get-apidiagramsidcheck)
 are slid apart: `say` names the connector whose label moved, and `fixed` does not count it, since the check calls that no fault. No shape, no word and no colour changes, and a connector with no finding stays as it is.
 
 A cure is kept only where the check then finds fewer things and nothing new. `fix` works on the drawing as the
@@ -3240,7 +3255,7 @@ operations before it left it, so it can stand in the middle of a batch or end it
 
 - Alone it works in the main diagram and says how many more there are in the diagrams inside shapes. `"diagram"` names
   one of those, and `"everywhere": true` takes every diagram; the two are not sent together.
-- `kinds` (a list) takes only these findings: `empty-layer`, `loop`, `through`, `shared`, `label`. Another kind is
+- `kinds` (a list) takes only these findings: `empty-layer`, `loop`, `through`, `shared`, `label`, `words-over`. Another kind is
   refused with what cures it: `"overlap" is not fixed by this operation: a shape would have to move. Use layout with
   "shapes", or updateShape "position".`
 - Why something stays is in `warnings`, a line for each reason: no way is clear while the shapes stand where they
@@ -4969,10 +4984,11 @@ overview that reads well at the same size; `layer` or `shapes`, which close in o
 `viewport` (`{ "width": 3200, "height": 2000 }` doubles the size of everything in the picture).
 Where the words of connectors come out under 8 px high in a picture of the whole diagram or of a layer, from whatever camera it was asked, the header `X-Superglass-Said`
 says how high they are and what makes them 11 px: `The words of 9 connectors are too small to read in this
-picture (about 5 px high): { "op": "setSettings", "connectorFontSize": 31 } makes them 11 px.` Where the text
+picture (about 5 px high): { "op": "setSettings", "connectorFontSize": 31 } makes them 11 px and changes the drawing.` Where the text
 would have to grow to more than three times its size it names a larger picture instead, and past 4096 px a
-picture in parts. From a camera under 26 degrees over the ground it names no size, since shapes may hide the words in a larger picture too: it names
-the camera `clearest` and the flat view. Where a picture is so small that names are under 8 px high on their plates too, flat or in 3D, one sentence counts
+picture in parts. Where names of shapes are too small as well, one step is named for both: `The names of all 9 shapes are
+too small to read in this picture (about 6 px high), and so are the words of 8 connectors: a picture of 1700 x 1000 px makes both readable.` From a camera under 26 degrees over the ground it names a larger picture from the same camera where no shape stands before another or before
+words; else the camera `clearest` with the size that works there: `take it with the camera "clearest" at 1600 x 1000 px, where the least is hidden.` Where a picture is so small that names are under 8 px high on their plates too, flat or in 3D, one sentence counts
 the names that cannot be read, in a close-up those of its own shapes: `The names of 28 of the 30 shapes
 are too small to read in this picture (about 7 px high): a picture of 1600 x 1000 px makes them 11 px.` Where only some names
 stay small in a flat picture of the whole diagram or of a layer, the sentence counts those and names the first three: `The names of 16 of the
@@ -4985,7 +5001,11 @@ such a name, the sentence says so, and it says so of a larger picture too: `The 
 picture by the shapes before them: "Till", "Oven". The camera "clearest" shows them whole.` That camera is named only where it
 was found to show each of them at this size; else the sentence asks for more room between the shapes. A name that a plate shows can be read and is not among them, and a hidden name is counted with the hidden ones.
 A name that stands over its shape and faces the camera counts as one that lies does. A picture of the whole diagram from under 26
-degrees over the ground (`front`, `side` or a saved view) does not say which names are hidden: it says that names are not judged from so low a view, and names `clearest`. Those too small to read are counted there too.
+degrees over the ground (`front`, `side` or a saved view) does not say which names are hidden: it says that names are not judged from so low a view, and names `clearest` unless a sentence on small letters says what to take. Names too small to read are counted there too.
+The titles of zones and the names of layers that are under 8 px high or left out of a 3D picture of the whole diagram or of a layer are told in the same sentence, and the step is for all of them:
+`The names of 4 shapes are too small to read in this picture (about 5 px high): "Stock", "Till", "Oven" and 1 more. The title of 1 zone ("Yard") and the names of 2 layers ("Cellar", "Upstairs") cannot be read either. A picture of
+3600 x 2300 px makes them all readable.` Alone they have a sentence of their own: `The title of 1 zone cannot be read in this picture: "Yard". A picture of 2400 x 1500 px makes it 11 px.` A name that is left out is asked of a picture
+in parts. Where the names of shapes are counted without being named, the titles of zones are in that count.
 
 **Video** (`mp4`, `webm`, `gif`): `width`, `height` (default 1920 × 1080), `fps`, `duration` (seconds),
 `quality` (`medium`, `high`, `very-high`), `motion` (what moves: see `VideoMotion` in `src/export/video.ts`).
@@ -6399,7 +6419,7 @@ curl -X POST http://127.0.0.1:4317/api/diagrams/checkout/export -H 'Content-Type
 ## Looking at part of a diagram
 
 Export options every format takes: `layer` (a name or id, or a list): only that layer, the others hidden for the
-export. Pictures also take `shapes` (ids or labels): the picture closes in on them; `only` (ids or labels): the
+export. Pictures also take `shapes` (ids or labels, as a list or as one text with commas): the picture closes in on them; `only` (ids or labels): the
 picture shows those shapes alone and keeps the frame of the whole diagram, so each stands where the picture of the
 whole diagram has it; and `labelMode` (`flat`,
 `billboard` or `document`): how shape names and zone titles are drawn in a 3D picture. `flat` lays every one on the

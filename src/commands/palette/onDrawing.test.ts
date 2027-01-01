@@ -64,6 +64,49 @@ function page(typed: string, items: ItemsFound = found(typed), defs: readonly Co
 
 afterEach(() => useUI.getState().setAppMode('factory'))
 
+describe('a name on the drawing that was typed with one slip', () => {
+  const shapes = [{ id: 'west', concept: 'queue', label: 'West bakery' }, { id: 'east', concept: 'queue', label: 'East bakery' }]
+  const defs = [command('insert.concept.bakery', 'Bakery', { group: 'Insert' }), command('insert.concept.agent', 'AI agent', { group: 'Insert' })]
+  const BOTH = ['[On this drawing]', 'West bakery', 'East bakery']
+  /** The page's list on that drawing. */
+  const meant = (typed: string, more: readonly CommandDef[] = defs, items = found(typed, { shapes }), toAddAShape = false) => withItems(listed(splitDefs(more), typed), items, typed, toAddAShape).map(say)
+
+  it('leads over the shape to add that only holds the letters', () => {
+    expect(meant('bakry')).toEqual([...BOTH, `[${COMMANDS}]`, 'insert.concept.bakery'])
+    for (const typed of ['bakkery', 'bakrey', 'bakwry']) expect(meant(typed), typed).toEqual(BOTH)
+  })
+
+  it('stands where it stood where the name is typed right: under the command that says it', () => {
+    expect(meant('bakery')).toEqual(['insert.concept.bakery', ...BOTH])
+  })
+
+  it('leads over a command with the typed letters inside a word, and stands under every command that says what was typed', () => {
+    const inside = command('run.open', 'Open the xbakryx')
+    const byKeyword = command('file.save', 'Save diagram', { keywords: 'bakry' })
+    expect(meant('bakry', [inside])).toEqual([...BOTH, `[${COMMANDS}]`, 'run.open'])
+    expect(meant('bakry', [...defs, byKeyword])).toEqual(['file.save', ...BOTH])
+  })
+
+  it('leaves the first row to the shape of that name in a list that was opened to add a shape, and takes it from any other', () => {
+    expect(meant('bakry', defs, undefined, true)).toEqual(['insert.concept.bakery', ...BOTH])
+    expect(meant('bakry', [command('insert.concept.agent', 'Bank of krypton', { group: 'Insert' })], undefined, true).slice(0, 2)).toEqual(BOTH.slice(0, 2))
+  })
+
+  it('stands under the first command where it cannot be gone to', () => {
+    expect(meant('bakry', defs, found('bakry', { shapes, away: ['west', 'east'] }))).toEqual(['insert.concept.bakery', ...BOTH])
+  })
+
+  it('leads after words that mean going, over the finder’s own command', () => {
+    const finder = command('select.byName', BY_NAME_TITLE, { keywords: 'find search bakry' })
+    expect(meant('find bakry', [finder], { ...found('bakry', { shapes }), afterGoing: true }).slice(0, 3)).toEqual(BOTH)
+  })
+
+  it('leads from inside a shape where the open drawing has no such name', () => {
+    const rows = meant('bakry', defs, { ...found('bakry'), elsewhere: inside('bakry', ['Old bakery']) })
+    expect(rows).toEqual(['[Inside shapes]', 'Old bakery', `[${COMMANDS}]`, 'insert.concept.bakery'])
+  })
+})
+
 describe('what the finder is asked for a typing', () => {
   it('the typing, as it was typed', () => {
     expect(askedOf('Reco')).toEqual([{ name: 'Reco', afterGoing: false }])

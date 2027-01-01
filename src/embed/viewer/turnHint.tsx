@@ -21,7 +21,8 @@ import { HINT_WORDS } from './readerBarWords'
 
 /**
  * How to turn the 3D view, for the reader of an embedded diagram: one line beside the view cube, in the words
- * of the keyboard at hand, or of a finger where the reader has one. It stands in the 3D view alone and goes
+ * of the keyboard at hand, or of a finger where the reader has one, and how to go inside a shape where one
+ * holds a diagram. It stands in the 3D view alone and goes
  * once the reader has turned the view, by a drag or by the cube, or has closed it. What is left is the small
  * button at its end, which then shows a question mark and brings the line back. No press meets the line, so
  * a drag that begins on it is the drawing's. While the card of a shape or the small model of a diagram inside
@@ -34,6 +35,8 @@ const A_TURN = 8
 
 /** The least frame in which the line is told unasked, in px: in a smaller one it would stand over most of the drawing. */
 export const ROOM_FOR_THE_LINE = { width: 320, height: 200 }
+/** The least height of a frame, in px, in which the line says unasked how to go inside a shape too: that makes its plate about two lines taller. A reader who asks is told both in any frame. */
+export const ROOM_FOR_INSIDE_TOO = 400
 
 /** How long the line stands in sight, unasked, over a diagram that plays by itself, in milliseconds: long enough to be read twice, and then the drawing is whole. */
 export const LINE_LEAVES = 9000
@@ -125,7 +128,7 @@ export function TurnHint({ leaves = false }: { leaves?: boolean }) {
   useLayoutEffect(() => hearTheFrame(window, { over: () => setByFinger(false), touch: () => setByFinger(true) }), [])
   /** The button has the focus, and got it from the keyboard. */
   const [held, hold] = useState(false)
-  /** Whether a shape of the open diagram can be gone into: only then the line says how. */
+  /** Whether a shape of the open diagram can be gone into: only then there is something to say of it. */
   const opens = useDoc((s) => Object.keys(s.doc.nodes).some((id) => canEnter(s.doc, id)))
   const cardStands = useCardStands((card) => card.stands)
   const [modelStands, setModelStands] = useState(false)
@@ -139,7 +142,8 @@ export function TurnHint({ leaves = false }: { leaves?: boolean }) {
     return () => clearTimeout(stood)
   }, [leaves, asked, held, inSight])
   if (!in3d || !cube) return null
-  const line = `${byFinger ? turnByTouch() : turnForAReader(DEFAULT_GESTURES, keyWord('Alt'))}${opens ? ` ${byFinger ? INSIDE_WORDS.tap : INSIDE_WORDS.click}` : ''}`
+  const turning = byFinger ? turnByTouch() : turnForAReader(DEFAULT_GESTURES, keyWord('Alt'))
+  const both = opens ? `${turning} ${byFinger ? INSIDE_WORDS.tap : INSIDE_WORDS.click}` : turning
   const does = told ? HINT_WORDS.close : HINT_WORDS.ask
   return (
     <div style={{ ...PLACE, right: `${cube.reach}px`, bottom: '8px', minHeight: `${2 * (cube.margin - 8)}px`, visibility: yields ? 'hidden' : undefined }}>
@@ -147,10 +151,10 @@ export function TurnHint({ leaves = false }: { leaves?: boolean }) {
         {told && <Rotate3d aria-hidden="true" style={PICTURE} />}
         {told && (
           <span role="note" style={LINE}>
-            {line}
+            {asked || size.height >= ROOM_FOR_INSIDE_TOO ? both : turning}
           </span>
         )}
-        <button type="button" aria-label={does} aria-expanded={told} title={told ? does : line} style={BUTTON} onFocus={(focus) => hold(fromTheKeyboard(focus.target))} onBlur={() => hold(false)} onClick={() => tell(!told)}>
+        <button type="button" aria-label={does} aria-expanded={told} title={told ? does : both} style={BUTTON} onFocus={(focus) => hold(fromTheKeyboard(focus.target))} onBlur={() => hold(false)} onClick={() => tell(!told)}>
           {told ? '×' : '?'}
         </button>
       </div>

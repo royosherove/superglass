@@ -157,3 +157,37 @@ test('a bar that stands by hand on a staircase is reached by its band at its own
     expect(end.y).toBeCloseTo(seen.hangs, 1)
   }
 })
+
+interface NameShown {
+  id: string
+  lines: string[]
+  box: { x: number; y: number; width: number; height: number }
+}
+
+/** The readable names that the stage shows whole, each with the lines it is painted in and its box. */
+const namesShown = (page: Page): Promise<NameShown[]> =>
+  page.evaluate(() => {
+    const plates = window.__app.bridge.root!.scene.getObjectByName('shape-names')?.children ?? []
+    return plates.filter((plate: any) => plate.visible && plate.userData.shown === 1).map(({ name, userData }: any) => ({ id: name.slice('name:'.length), lines: [...userData.lines], box: userData.box }))
+  })
+
+test('tilted, the readable name of a bar has its amount with it, under it or where that has no room after it, and no name lies on another; flat, it is the name alone', async ({ page }) => {
+  await openApp(page, 'sample=household-budget&mode=3d')
+  await pictureAtRest(page)
+  const amounts: Record<string, string | undefined> = await page.evaluate(async () => {
+    const { barLength } = await import(['/src/geometry/sankeyBar.ts'][0])
+    const { doc } = window.__app.useDoc.getState()
+    return Object.fromEntries(Object.keys(doc.nodes).map((id) => [doc.nodes[id].label, barLength(doc, id)?.amount]))
+  })
+  const names = await namesShown(page)
+  // Every name of this drawing is one word: its amount is the next word or the next line.
+  const said = Object.fromEntries(names.map(({ lines }) => lines.join(' ').split(' ')))
+  expect(names.length).toBeGreaterThan(8)
+  expect(said).toEqual(Object.fromEntries(Object.keys(said).map((name) => [name, amounts[name]])))
+  const meet = names.flatMap((one, nth) => names.slice(nth + 1).filter((other) => one.box.x < other.box.x + other.box.width && other.box.x < one.box.x + one.box.width && one.box.y < other.box.y + other.box.height && other.box.y < one.box.y + one.box.height).map((other) => [one.id, other.id]))
+  expect(meet).toEqual([])
+  await page.evaluate(() => window.__app.useUI.getState().setViewMode('2d'))
+  await viewAtRest(page)
+  await pictureAtRest(page)
+  expect((await namesShown(page)).filter(({ lines }) => lines.some((line) => line.includes('$')))).toEqual([])
+})

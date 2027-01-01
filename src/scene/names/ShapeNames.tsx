@@ -6,6 +6,7 @@ import { connectorLook, playbackIsAnimating, stagePicture, stageTies, stationLoo
 import { pictureIsSingle } from '../../factory/workShown'
 import { nameBehind, NAME_HIDDEN, standsIn } from '../../geometry/behindBodies'
 import type { Bodies, NameLies } from '../../geometry/behindBodies'
+import { barLength } from '../../geometry/sankeyBar'
 import { brandTypeOf } from '../../look/brandType'
 import type { BrandType } from '../../look/brandType'
 import { backgroundOf } from '../../model/backgroundOf'
@@ -59,6 +60,8 @@ import { nodeThroughSheets, pointUnderFloor, underFloorOf } from '../stage/sheet
 import { surfacesKey } from '../stage/sheets/surface'
 import type { SheetsUI } from '../stage/sheets/surface'
 import { useGraphicsEpoch } from '../stageSurface'
+import { amountsWithRoom } from './amountUnderName'
+import type { AmountLies } from './amountUnderName'
 import { barTopSeen, boxRound } from './barTop'
 import { connectorLines, connectorWords, hidingBodies } from './behindOnStage'
 import { nameAsDrawn, nameCounts, namesBegun, namesForEverything, namesOpeningHeld, namesOpeningOver, NOTHING_SAID, noteLines, noteNamesUnder, sayNamesArriving, sayNamesOnPlates, sayNamesUnderPoint, smallName, smallNames, smallNamesEpoch, stackAsked } from './index'
@@ -73,7 +76,7 @@ import { sheetsSeen } from './sheetsSeen'
 import { barsByHand, sidesAsLaid } from './sideAsLaid'
 import type { BarAsLaid } from './sideAsLaid'
 import { lineInRoom, lineUnderSaid, measuredLine, nameBlocks } from './nameLink'
-import type { MeasuredLine } from './nameLink'
+import type { MeasuredLine, NameLines } from './nameLink'
 import { brandFontFor, loadNameFonts, measureName, monoFontsFor, pageHasMonoFace, paintName, plateOffset, plateOver, tabKey, tabReach } from './namePaint'
 import type { NameTab, NameWords } from './namePaint'
 import { roomBeforeMark, roomInZone, titleLines } from './titleMark'
@@ -205,6 +208,12 @@ interface Named {
   two: { lines: string[]; width: number; height: number } | null
   /** The last layout stood it by its second block. */
   onTwo: boolean
+  /** The amount of a bar of a Sankey, which stands under its name in the 3D view where there is room (`amountUnderName.ts`); null for every other shape. */
+  amount: string | null
+  /** Its blocks with the amount under the lines `own`, and at the end of the last of them, at the size `size`, as they were last asked for. */
+  withAmount: { own: readonly string[]; size: number; under: NameLines; inRow: NameLines | null } | null
+  /** How its block lay with the amount in the last drawing; null where the amount was not there. */
+  amountStood: AmountLies | null
   plate: Plate | null
   /** The last layout chose it: its plate is in the next drawing. */
   wanted: boolean
@@ -320,11 +329,19 @@ interface PageNames {
   stand: ReadonlyMap<ID, Stands>
 }
 
-/** The lines a name is painted in: its own, or those of its second block where the layout stood it so. */
-const linesOf = (named: Named, onTwo: boolean): readonly string[] => (onTwo && named.two ? named.two.lines : named.lines)
+/** The lines a name is painted in: its own, or those of its second block where the layout stood it so; with the amount where that has room. */
+function linesOf(named: Named, onTwo: boolean, amount: AmountLies | undefined): readonly string[] {
+  const own = onTwo && named.two ? named.two.lines : named.lines
+  const made = amount && blocksWithAmount(named, own)
+  return (made && (amount === 'in row' ? made.inRow : made.under)?.lines) || own
+}
 
-/** Which of those lines says what the shape links to: the last of a linked name's own block; undefined where none does. */
-const linkFrom = (named: Named, lines: readonly string[]): number | undefined => (named.link !== null && lines === named.lines ? lines.length - 1 : undefined)
+/** The first of those lines that is no word of the name itself: what the shape links to, the amount of a bar, or both; undefined where none is. */
+function linkFrom(named: Named, lines: readonly string[]): number | undefined {
+  const own = named.withAmount?.under.lines === lines ? named.withAmount.own : lines
+  if (named.link !== null && own === named.lines) return own.length - 1
+  return own === lines ? undefined : own.length
+}
 
 /** Where a name stands on the stage as the last drawing laid it out; null while it does not show. */
 const spotOf = (named: Named): NameSpot | null => (named.place !== null ? { place: named.place, out: named.out } : null)
@@ -521,8 +538,9 @@ function gather(doc: ArchDocument, links: WorkspaceNames, before: ReadonlyMap<ID
     const { text, link, whole } = inFont !== null && mono ? inFont : read()
     if (text === '') continue
     const type = node.style.font === undefined ? brandType : undefined
+    const amount = barLength(doc, node.id)?.amount ?? null
     const was = before.get(node.id)
-    if (was && was.node === node && was.index === at && was.link === link && was.mono === mono && was.type === type && was.rim === (was.lies === 'face' ? node.style.fill : background)) {
+    if (was && was.node === node && was.amount === amount && was.index === at && was.link === link && was.mono === mono && was.type === type && was.rim === (was.lies === 'face' ? node.style.fill : background)) {
       was.degree = degree.get(node.id) ?? 0
       was.ends = endsWork(doc, node, starts)
       named.set(node.id, was)
@@ -568,6 +586,9 @@ function gather(doc: ArchDocument, links: WorkspaceNames, before: ReadonlyMap<ID
       beforeMark: '',
       two: null,
       onTwo: sameBlocks && was.onTwo,
+      amount,
+      withAmount: null,
+      amountStood: was?.amountStood ?? null,
       plate: was?.plate ?? null,
       wanted: was?.wanted ?? false,
       place: was?.place ?? null,
@@ -663,6 +684,17 @@ function floorWidth(named: Named): (line: string) => number {
 /** The two blocks a name is asked by at the floor's size, for its own words on these lines. */
 function blocksOf(named: Named, own: readonly string[]): ReturnType<typeof nameBlocks> {
   return nameBlocks(own, named.under.line, named.lies, named.size, floorWidth(named))
+}
+
+/** The blocks of a name with the amount of its bar, for these lines of it; null for a name that has no amount to say. Made once for its lines and its size. */
+function blocksWithAmount(named: Named, own: readonly string[]): Named['withAmount'] {
+  const { amount, size } = named
+  if (amount === null) return null
+  if (named.withAmount?.own !== own || named.withAmount.size !== size) {
+    const blockOf = (lines: string[]): NameLines => ({ lines, ...nameBlock(lines.map(floorWidth(named)), size) })
+    named.withAmount = { own, size, under: blockOf([...own, amount]), inRow: named.link === null ? blockOf([...own.slice(0, -1), `${own[own.length - 1]} ${amount}`]) : null }
+  }
+  return named.withAmount
 }
 
 /** The line under a name as the room that its zone was last seen to have holds it, measured at the size its readable words are painted at. */
@@ -1519,10 +1551,10 @@ function Names() {
     // reduced nothing asks for the next drawing until the diagram has arrived.
     // The names of a picture open among the bars of the interface, as the names of the stage opened among them.
     if (!captionIsBare(ui) || (opens && !captionIsBare({ ...ui, exporting: false }))) before.push(...stageBars(seen.fresh))
-    // On a stage that is framed close a name is laid out clear of what stands over it: elsewhere the bar of a reader comes and goes.
-    const { close, forAPhone, stands } = handedToTheStage()
+    // On a stage that is framed close a name is laid out clear of what stays over it. The bar of a reader that comes and goes takes no room from the names, and none moves for it.
+    const { close, forAPhone, stays } = handedToTheStage()
     if (close || forAPhone) {
-      for (const { left, top, right, bottom } of stands?.() ?? []) before.push({ x: left, y: top, width: right - left, height: bottom - top })
+      for (const { left, top, right, bottom } of stays?.() ?? []) before.push({ x: left, y: top, width: right - left, height: bottom - top })
       const cube = in3d ? cubeCorner({ width, height }) : null
       if (cube) before.push(cube)
     }
@@ -1660,6 +1692,17 @@ function Names() {
     setTextBoxes('hand', boxes)
   }
 
+  /** The amounts of the bars of a Sankey with the names that this drawing shows, where they have room: last, so that no name makes room for one. */
+  const standAmounts = (asks: readonly NameAsk[], layout: NameLayout, stage: NameStage): void => {
+    const withAmounts = asks.flatMap(({ id }) => {
+      const [named, put] = [namedRef.current.get(id), layout.names.get(id)]
+      const made = named && put && blocksWithAmount(named, linesOf(named, put.twoLines === true, undefined))
+      return made ? [{ id, width: made.under.width, height: made.under.height, inRow: made.inRow?.width, stood: named.amountStood }] : []
+    })
+    if (withAmounts.length === 0) return
+    for (const [id, { box, lies }] of amountsWithRoom(withAmounts, layout.names, stage, motion.current)) Object.assign(layout.names.get(id)!, { box, amount: lies })
+  }
+
   /** The second layout of a drawing: every other name, against the lines as they are drawn (made already where a choice of "Shapes show" is on: `both`); then each plate in its place. */
   const layOutSecond = (renderer: WebGLRenderer, camera: Camera): void => {
     layOutFirst(renderer, camera)
@@ -1690,6 +1733,7 @@ function Names() {
       if (at !== null && (retryAt === null || at < retryAt)) retryAt = at
     }
     drawAgainAt(useUI.getState().exporting ? null : retryAt, stood.now)
+    if (useUI.getState().viewMode === '3d') standAmounts(state.asks, layout, { ...state.stage, lines })
     const ordinary: Box[] = []
     /** The names in hand where this drawing shows them: the layout above may have taken one off a line as drawn. */
     const inHand: Box[] = []
@@ -1719,6 +1763,7 @@ function Names() {
         named.place = put ? put.place : null
         named.out = put?.out ?? 0
         named.onTwo = put?.twoLines === true
+        named.amountStood = put?.amount ?? null
       }
       if (put) {
         if (!put.hand) ordinary.push(put.box)
@@ -1752,8 +1797,8 @@ function Names() {
       // picture, which has no next drawing, has it too.
       const tie = nameTie(next.put, next.put.hand && state.outlined.has(named.id))
       const tieOut = tie ? tieOutOf(next.put) : 0
-      // And its words as this drawing has them, on one line or on two.
-      const lines = linesOf(named, next.put.twoLines === true)
+      // And its words as this drawing has them, on one line or on two, with an amount or without.
+      const lines = linesOf(named, next.put.twoLines === true, next.put.amount)
       // The tab under a title in its own corner, as this drawing sees it. A name that is going keeps the one it has.
       const tab = next.put === put ? tabUnder(named, put) : named.tab
       // And the colour its rim is painted in, which follows where it stands.
@@ -1904,7 +1949,7 @@ function Names() {
       }
       // Which of two names is drawn over the other where their rims meet is the document's, not the order their plates were made in.
       plate.mesh.renderOrder = nameDrawOrder(entry.index)
-      const lines = linesOf(entry, entry.shown.put ? entry.shown.put.twoLines === true : entry.onTwo)
+      const lines = linesOf(entry, entry.shown.put ? entry.shown.put.twoLines === true : entry.onTwo, entry.shown.put?.amount)
       entry.words = {
         lines,
         linkFrom: linkFrom(entry, lines),
@@ -1921,7 +1966,7 @@ function Names() {
         tab: entry.tab,
       }
       const block = paintName(plate, { ...entry.words, tie: entry.tie, tieOut: entry.tieOut })
-      const made = entry.two && entry.words.lines === entry.two.lines ? entry.two : entry
+      const made = [entry.withAmount?.under, entry.withAmount?.inRow, entry.two].find((block) => block?.lines === lines) ?? entry
       made.width = block.width
       made.height = block.height
       const { node } = entry

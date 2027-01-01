@@ -120,6 +120,19 @@ describe('the shapes that "only" names', () => {
     expect((await refusal({ shapes: 'Nobody' })).message).toBe('"options.shapes" "Nobody" is not the id or the label of a shape in this diagram.')
   })
 
+  it('one text with commas is a list, where it is not the id or the label of one shape', async () => {
+    await exported({ only: 'n_ann, Cy,Bob the builder' })
+    expect(page.jobs[0].only).toEqual(['n_ann', 'n_cy', 'n_bob', 'n_bob2'])
+    const doc = drawing()
+    doc.nodes.n_cy.label = 'Ann, Cy'
+    const named = (written: string | string[]) => shapesNamed(doc, written, 'shapes')
+    expect(named('ann,  cy')).toEqual(['n_cy'])
+    expect(named('n_ann,n_cy')).toEqual(['n_ann', 'n_cy'])
+    // In a list each text is one name, as it was sent.
+    expect(() => named(['n_ann,n_cy'])).toThrow('"options.shapes" "n_ann,n_cy" is not the id or the label of a shape in this diagram.')
+    for (const [text, unknown] of [['n_ann,Nobody', 'Nobody'], [',', ','], ['Nobody', 'Nobody']]) expect((await refusal({ shapes: text })).message).toBe(`"options.shapes" "${unknown}" is not the id or the label of a shape in this diagram.`)
+  })
+
   it('a name that is a word of every object finds no shape', async () => {
     for (const word of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) {
       expect((await refusal({ only: [word] })).message).toBe(`"options.only" "${word}" is not the id or the label of a shape in this diagram.`)

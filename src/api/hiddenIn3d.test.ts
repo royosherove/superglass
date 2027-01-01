@@ -5,6 +5,8 @@ import type { ArchDocument, ID, NodeItem } from '../model/types'
 import { loadSample } from '../samples'
 import { checkReport, describeCheck } from './check'
 import { checkSteps } from './checkBound'
+import { hidesThere } from './clearestView'
+import { poseOfCamera } from './fittedScale'
 import { hiddenIn3d } from './hiddenIn3d'
 import { applyOps } from './ops'
 import { opened, PICTURE_SIZE } from './pictureNames'
@@ -35,6 +37,48 @@ const counter = () => {
   doc.nodes.n5.position.x = 112
   return doc
 }
+
+describe('whether a low camera has anything behind a shape', () => {
+  const hides = (doc: ArchDocument, camera: string, ...steps: Parameters<typeof checkSteps>[]): boolean => hidesThere(doc, poseOfCamera(doc, camera, undefined, PICTURE_SIZE)!, PICTURE_SIZE, ...steps.map((most) => checkSteps(...most)))
+  /** Three stands from west to east, each joined to the next with a word. */
+  const stands = (): ArchDocument => {
+    const doc = shop((put) => ['Frames', 'Wheels', 'Bells'].forEach((label, at) => put(`s${at}`, label, at * 400, 0)))
+    for (const at of [0, 1]) doc.edges[`e${at}`] = createEdge({ id: `e${at}`, source: `s${at}`, target: `s${at + 1}`, label: 'sends' })
+    return doc
+  }
+
+  it('is told from the side that it looks from', () => {
+    expect(hides(stands(), 'front')).toBe(false)
+    expect(hides(stands(), 'side')).toBe(true)
+  })
+
+  it('is told of a shape that is higher than the eye, and of one that is lower', () => {
+    const doc = shop((put) => {
+      for (const [at, label] of ['Saddles', 'Pumps', 'Locks', 'Lamps'].entries()) put(`s${at}`, label, at * 400, 0)
+    })
+    for (const y of [0, 400]) {
+      const layer = { ...createLayer('Shelf', 1), id: `l${y}` }
+      const stacked: ArchDocument = { ...doc, layers: [...doc.layers, layer], settings: { ...doc.settings, layerSpacing: 480 }, nodes: { ...doc.nodes } }
+      // Two on one layer, one behind the other; the other three stay on the other layer.
+      const on = y === 0 ? doc.layers[0].id : layer.id
+      const off = y === 0 ? layer.id : doc.layers[0].id
+      for (const id of Object.keys(stacked.nodes)) stacked.nodes[id] = { ...stacked.nodes[id], layerId: id === 's0' ? on : off }
+      expect(hides(stacked, 'front'), `${y}`).toBe(false)
+      stacked.nodes.back = createNode({ id: 'back', kind: 'box', label: 'Chains', layerId: on, x: 0, z: -200 })
+      expect(hides(stacked, 'front'), `${y}`).toBe(true)
+    }
+  })
+
+  it('is told of words alone that stand behind a shape', () => {
+    const doc = stands()
+    doc.nodes.sign = createNode({ id: 'sign', kind: 'box', label: '', layerId: doc.layers[0].id, x: 200 + doc.nodes.s0.size.width / 2 - 30, z: 300, size: { width: 60, depth: 20, height: 120 } })
+    expect(hides(doc, 'front')).toBe(true)
+  })
+
+  it('is taken to be so where the look would take too long', () => {
+    expect(hides(stands(), 'front', [1])).toBe(true)
+  })
+})
 
 const IN_3D = ['shape-behind', 'hidden-in-3d', 'words-behind', 'words-on-head']
 const in3d = (doc: ArchDocument) => (checkReport(doc).notes ?? []).filter((note) => IN_3D.includes(note.kind))

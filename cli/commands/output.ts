@@ -265,7 +265,7 @@ const SIZE_OF_THE_VIDEO = '"options.viewport" with "width" and "height"'
 const SIZE_AS_TYPED = '--option viewport.width=1920 --option viewport.height=1080'
 
 /** The two options that take a picture in parts, as `command` takes them, each with the place of its value. */
-const partsAsTyped = (command: string): string => `${byKeyAlone('shapes', command) ? '--option shapes=...' : '--shapes ...'} or --layer ...`
+const partsAsTyped = (command: string): string => `${byKeyAlone('shapes', command) ? '--option shapes=a,b' : '--shapes ...'} or --layer ...`
 
 /** A sentence of the exporter in the words of the command line. `args`: what was typed, where each option is named as it was typed. */
 export function optionsInFlags(message: string, command: string, args?: Parsed): string {
@@ -402,7 +402,7 @@ const inFlags = (words: string): string => words.replace(/"(shapes|scenario)"/g,
 const CAMERA_IS_OF_THE_3D_VIEW = '                         (of the 3D view: for the flat picture give --view 2d alone)'
 
 /** The options of docs/api.md that have no flag and no example in the row of --option: the help of export names them by their keys, and the page says what each does. */
-const MORE_OPTIONS = ['labelMode', 'shapes', 'framing', 'padding', 'title', 'motion', 'settle', 'timeout']
+const MORE_OPTIONS = ['labelMode', 'framing', 'padding', 'title', 'motion', 'settle', 'timeout']
 const MODEL_OPTIONS = ['sheets', 'labels', 'base']
 export const OPTIONS_BY_KEY_ALONE = [...MORE_OPTIONS, ...MODEL_OPTIONS]
 
@@ -588,6 +588,7 @@ ${SCRIPT_ROW}
                          --option pageSize=a4 --option embedFont=false --option viewport.width=1200
                          --option fontFace=Calibri (pptx: the font of all text)
                          --option slideTitles=false (pptx: no title slide and no titles on the slides)
+                         --option shapes=a,b (a picture that closes in on these shapes, by id or label)
                          --option projection=orthographic (a 3D picture without perspective)
                          --option layerNames=false (3D, or flat with the layers apart: no layer names; the sheets stay;
                          larger names in 3D: apply { "op": "setSettings", "layerFontSize": 28 })

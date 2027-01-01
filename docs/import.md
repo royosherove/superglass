@@ -46,8 +46,8 @@ the first file takes it. One message says how many were opened, and which files 
 | Markdown | `.md`, `.markdown` | Laid out by Superglass | 4 MB, with 1,000 shapes and 1,000 connectors |
 | factory definition | `.definition.yaml`, `.yaml` | As in the file | 6 MB, with 1,000 shapes and 1,000 connectors |
 
-Where Superglass lays the diagram out, it also tidies the connectors and moves their words off the shapes. A
-very large diagram is laid out and left at that.
+Where Superglass lays the diagram out, it also tidies the connectors and moves their words off the shapes, to a place
+clear of other lines and arrowheads where there is one. A very large diagram is laid out and left at that.
 
 ### draw.io
 

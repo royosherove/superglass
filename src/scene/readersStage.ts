@@ -43,6 +43,11 @@ export interface HandedToTheStage {
    */
   stands?: () => readonly { left: number; top: number; right: number; bottom: number }[]
   /**
+   * Those of them that stay whatever the reader does. The names of a drawing that is framed close are laid out
+   * clear of these; a bar that comes and goes with the pointer lies over the names for its while.
+   */
+  stays?: () => readonly { left: number; top: number; right: number; bottom: number }[]
+  /**
    * The drawing is shown for a phone (`screen` of a block, src/embed/block/blockOptions.ts): the 3D view of all of
    * it is framed as close as its sheets, shapes, connectors and names allow (stage/rig/framing.ts), and no view
    * cube stands on the stage (stage/cubeShown.ts).

@@ -56,6 +56,10 @@ function lettersOutsideAscii(text: string): number {
 
 export const labelSteps = (label: string): number => STEPS_OF_A_LABEL + STEPS_OF_A_LETTER * label.length + (STEPS_OF_A_LETTER_OUTSIDE_ASCII - STEPS_OF_A_LETTER) * lettersOutsideAscii(label)
 
+/** The width of a label of a connector is measured for so many steps, and as many again for each of its letters: by measure a letter takes 45 to 80 ns. */
+const STEPS_OF_A_WIDTH = 6
+export const widthSteps = (label: string): number => STEPS_OF_A_WIDTH * (1 + label.length)
+
 /**
  * A connector that loops over itself and has a held side or bend points is routed again for each cure that is
  * tried and for the way the app itself would take: it counts as so many routes, and then as what the searches

@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- When a zone grows over a shape that you did not put in it, the answer names the shape and the operation
+  that takes it out. A layout in the same batch sets the shape out beside the zone. Taking a zone out of
+  a zone now takes along what stands in it.
+- Labels of connectors keep off each other. The check names two labels that overlap and the change that
+  parts them, and `fix` no longer moves one label onto another. In a file that you open, labels also keep
+  clear of other lines and arrowheads where there is room. For a connector on the edge of a shape the
+  check also tries bend points and a small move of the shape, and it names only a way that brings no new
+  problem.
+- In 3D more zones show their title, nearer to their own zone, and the bars of a Sankey have their
+  amounts with their names, under or after them, where there is room.
+- Under a picture with letters that are too small, one step is named for names of shapes, titles of
+  zones, names of layers and words of connectors together: a size at which all can be read, or a view
+  with its size. An export takes several shapes in one option, as in `--option "shapes=a,b"`.
+- In the list of commands a shape of your drawing is found when one letter of its name is missing,
+  doubled, swapped or wrong, in words of five letters or more: `invntory` finds Inventory.
 - The online viewer that shows a diagram on your web page is up to date with this version. Pages that
   you have already published go on working, and you change nothing in them. On those pages newer shapes
   now show their icons, `--play auto` and `--screen` do what they say, a click anywhere on a shape that
@@ -12,9 +27,10 @@
   like one line with an arrow at each end are led apart, a connector keeps off the edge of a shape that
   it does not join, and in an opened file the words on connectors move off the shapes. Where no free way
   is found, the check names the connector and says what to do.
-- When you arrange some of the shapes, they keep at least 24 units from the shapes that stay. Where
-  there is no room for that, you are told which two shapes stand close. Where more connectors cross than
-  before, you are told both numbers.
+- When you arrange some of the shapes, they stay near where they stood and in view, with few new
+  crossings, and keep at least 24 units from the shapes that stay. Where there is no room for that, you
+  are told which two shapes stand close. Where more connectors cross than before, you are told both
+  numbers, and the same for what is left to fix on the other connectors.
 - What is said under a picture is what you see in it. It counts the names that are too small to read and
   gives a size that works. From a low camera it names a better view. The command line says it of flat
   pictures too, and names three of those shapes. A picture of a large drawing has every name at its full

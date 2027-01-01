@@ -18,7 +18,7 @@ export const LAY_APART = { op: 'setSettings', layersApart: true } as const
 export const LAY_APART_TYPED = '{ "op": "setSettings", "layersApart": true }'
 
 /** The kinds that layers over one another can give. */
-const OF_LAYERS: ReadonlySet<FindingKind> = new Set<FindingKind>(['stacked', 'through', 'shared', 'label'])
+const OF_LAYERS: ReadonlySet<FindingKind> = new Set<FindingKind>(['stacked', 'through', 'shared', 'label', 'words-over'])
 
 /** The findings of a check that come from layers that lie over one another in the flat view. */
 export interface LayersOver {

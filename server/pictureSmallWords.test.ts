@@ -1,15 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { LOW_VIEW, NOT_JUDGED } from '../src/api/clearestView'
 import { createFromOps, type Op } from '../src/api/ops'
 import { smallWordsAmong } from '../src/api/smallWords'
 import { createDocument, createEdge, createNode } from '../src/model/defaults'
 import type { ArchDocument } from '../src/model/types'
 import { Exporter } from './render'
-import type { ExportRequestOptions } from './render'
+import type { ExportedFile, ExportRequestOptions } from './render'
 
 const SMALL_WORDS_SAID = /^The words of \d+ connectors? are too small to read in this picture \(about \d+ px high\)(?:: |, and from so low a view )/
 
 /** What the server says beside a picture whose connectors have words too small to read. The browser is a stand-in that hands back a picture of a size. */
-const page = vi.hoisted(() => ({ width: 1600, height: 1000, names: undefined as unknown }))
+const page = vi.hoisted(() => ({ width: 1600, height: 1000, names: undefined as unknown, layers: undefined as unknown }))
 
 vi.mock('playwright-core', () => {
   const picture = (): string => {
@@ -22,7 +23,7 @@ vi.mock('playwright-core', () => {
     head.set([8, 6, 0, 0, 0], 24)
     return head.toString('base64')
   }
-  const standIn = { on: () => undefined, goto: async () => undefined, waitForFunction: async () => undefined, evaluate: async () => ({ base64: picture(), filename: 'picture', names: page.names }) }
+  const standIn = { on: () => undefined, goto: async () => undefined, waitForFunction: async () => undefined, evaluate: async () => ({ base64: picture(), filename: 'picture', names: page.names, layerNames: page.layers }) }
   const context = { newPage: async () => standIn, close: async () => undefined }
   return { chromium: { launch: async () => ({ newContext: async () => context, close: async () => undefined }) } }
 })
@@ -36,13 +37,15 @@ function shelves(count: number): ArchDocument {
   ]).doc
 }
 
-async function said(doc: ArchDocument, options: ExportRequestOptions = {}): Promise<string | undefined> {
+async function exported(doc: ArchDocument, options: ExportRequestOptions): Promise<ExportedFile> {
   const exporter = new Exporter({ appUrl: () => 'http://app.test' })
-  return exporter.export(doc, 'png', { settle: 0, ...options }).then((file) => file.said).finally(() => exporter.close())
+  return exporter.export(doc, 'png', { settle: 0, ...options }).finally(() => exporter.close())
 }
 
+const said = async (doc: ArchDocument, options: ExportRequestOptions = {}): Promise<string | undefined> => (await exported(doc, options)).said
+
 beforeEach(() => {
-  Object.assign(page, { width: 1600, height: 1000, names: undefined })
+  Object.assign(page, { width: 1600, height: 1000, names: undefined, layers: undefined })
 })
 
 describe('a picture whose connectors have words', () => {
@@ -68,6 +71,62 @@ describe('a picture whose connectors have words', () => {
   })
 })
 
+/** The names of so many shelves as the page draws them again in a picture of this size: 11 px on its stage. */
+function taken(width: number, height: number, count: number): void {
+  const high = 11 * Math.min(width / 1600, height / 1000)
+  Object.assign(page, { width, height, names: Array.from({ length: count }, (_, at) => ({ id: `s${at}`, high, onPlate: true })) })
+}
+
+/** What is said of a picture of this size, and of one of the size that it names. */
+async function tried(doc: ArchDocument, width: number, height: number, options: ExportRequestOptions = {}): Promise<[string | undefined, string | undefined]> {
+  const count = Object.keys(doc.nodes).length
+  taken(width, height, count)
+  const first = await said(doc, options)
+  const [, wide, high] = /(?:a picture of|"clearest" at) (\d+) x (\d+) px/.exec(first ?? '') ?? []
+  expect(wide, first).toBeDefined()
+  taken(Number(wide), Number(high), count)
+  return [first, await said(doc, first?.includes('"clearest" at') ? { ...options, view: 'clearest' } : options)]
+}
+
+describe('a small picture whose names and words are both too small', () => {
+  it.each([[1000, 600], [800, 500], [640, 400]])('%i x %i names one size, and a picture of that size says nothing', async (width, height) => {
+    for (const mode of ['2d', '3d'] as const) for (const count of [6, 9]) {
+      const [first, then] = await tried(shelves(count), width, height, { mode })
+      expect(first, mode).toMatch(/^The names of all \d shapes are too small to read in this picture \(about \d px high\), and so are the words of \d connectors?: a picture of \d+ x \d+ px makes both readable\.$/)
+      // A flat picture still says which names stand beside their shapes: those can be read.
+      expect(then ?? '', `${mode} ${first}`).not.toContain('too small to read')
+      expect(smallWordsAmong(`Two stored pictures are not here. ${first}`)).toBe(first)
+    }
+  })
+
+  it.each([[1000, 600], [800, 500]])('%i x %i from a low camera names a larger picture where nothing is hidden, else the clearest view at a size, and that picture says nothing', async (width, height) => {
+    for (const [view, step] of [['front', /: a picture of \d+ x \d+ px makes (both readable|them 11 px)\.$/], ['side', /: take it with the camera "clearest" at \d+ x \d+ px, where the least is hidden\.$/]] as const) for (const count of [6, 9]) {
+      const [first, then] = await tried(shelves(count), width, height, { mode: '3d', view })
+      expect(first, view).toMatch(step)
+      expect(then, `${view} ${first}`).toBeUndefined()
+    }
+  })
+
+  it('names "clearest" once: the line on the camera names it where nothing is said of small letters', async () => {
+    const line = async (): Promise<string | undefined> => (await exported(shelves(6), { mode: '3d', view: 'side' })).camera
+    taken(800, 500, 6)
+    expect(await line()).toBe(NOT_JUDGED)
+    taken(1600, 1000, 6)
+    expect(await line()).toBe(LOW_VIEW)
+  })
+
+  it('names the clearest view in parts where a drawing is too large to look for it', async () => {
+    const large = shelves(520)
+    taken(1600, 1000, 0)
+    expect(await said(large, { mode: '3d', view: 'side' })).toMatch(/^The words of \d+ connectors are .*: take it with the camera "clearest" in parts \("options\.shapes" or "options\.layer"\)\.$/)
+  })
+
+  it('names the larger text where the words alone are small, and that it changes the drawing', async () => {
+    taken(1600, 1000, 14)
+    for (const mode of ['2d', '3d'] as const) expect(await said(shelves(14), { mode }), mode).toMatch(/(^|names\. )The words of \d+ connectors are .*"connectorFontSize": \d+ } makes them 11 px and changes the drawing\.$/)
+  })
+})
+
 describe('a picture whose connectors have words, asked with a camera', () => {
   it('says the words that are too small to read from there, as it does with no camera', async () => {
     const doc = shelves(14)
@@ -82,7 +141,7 @@ describe('a picture whose connectors have words, asked with a camera', () => {
   it('reckons how high they are from where that camera stands', async () => {
     const doc = shelves(14)
     // From the end of the row the near ones are drawn large, and with no perspective all of them are.
-    expect(await said(doc, { mode: '3d', view: 'side' })).toBe('The words of 4 connectors are too small to read in this picture (about 6 px high), and from so low a view shapes may hide them in a larger one too: take it with the camera "clearest" or in the flat view.')
+    expect(await said(doc, { mode: '3d', view: 'side' })).toBe('The words of 4 connectors are too small to read in this picture (about 6 px high): take it with the camera "clearest" at 3100 x 2000 px, where the least is hidden.')
     expect(await said(doc, { mode: '3d', view: 'side', projection: 'orthographic' })).toBeUndefined()
   })
 })
@@ -100,7 +159,7 @@ describe('a picture whose shapes have names', () => {
     expect(await said(doc)).toMatch(/^The names of 10 shapes are too small to read in this picture \(about 6 px high\): "Rye bread shelf 18", "Rye bread shelf 19", "Rye bread shelf 20" and 7 more\. A picture of 2700 x 1700 px makes 3 of them 11 px\. A shape stands before a part of .*, in a larger picture too\. The camera "clearest" shows them whole\.$/)
     expect(await said(doc, { mode: '2d' })).toBeUndefined()
     doc.edges.e1 = createEdge({ id: 'e1', source: 's0', target: 's1', label: 'fills' })
-    expect(await said(doc)).toMatch(/^The names? of \d+ shapes? (is|are) too small .* The words of 1 connector are too small /)
+    expect(await said(doc)).toMatch(/^The names of 10 shapes are too small .* So are the words of 1 connector\. A picture of 2700 x 1700 px makes 3 of them and the words readable\. A shape stands before a part of /)
   })
 
   it('names the options that take the picture in parts as an export takes them, where no picture is large enough', async () => {
@@ -161,16 +220,14 @@ describe('a picture that is so small that no name of it can be read', () => {
     expect(await said(shelves(4), { framing: 'view' })).toBeUndefined()
   })
 
-  it('names no size for names that shapes may hide from a low camera', async () => {
+  it('names one step from a low camera, in a close-up and of one layer too', async () => {
     Object.assign(page, { width: 640, height: 400, names: [3.1, 5, 9].map((high, at) => ({ id: `s${at}`, high, onPlate: false })) })
-    expect(await said(shelves(3), { view: 'front' })).toMatch(/^The names of 2 of the 3 shapes are too small to read in this picture \(about 3 px high\)\.(?! A picture)/)
-    // A close-up is told nothing of its camera beside this sentence, so the sentence names the views itself.
-    expect(await said(shelves(3), { view: 'front', shapes: ['s0', 's1'] })).toBe('The names of all 2 shapes are too small to read in this picture (about 3 px high), and from so low a view shapes may hide them in a larger one too: take it with the camera "clearest" or in the flat view.')
-    // Where the words of connectors are small too, the views are named once, behind them.
+    expect(await said(shelves(3), { view: 'front' })).toMatch(/^The names of 2 of the 3 shapes are too small to read in this picture \(about 3 px high\), and so are the words of 2 connectors: a picture of 2300 x 1500 px makes both readable\.$/)
+    expect(await said(shelves(3), { view: 'side', shapes: ['s0', 's1'] })).toBe('The names of all 2 shapes are too small to read in this picture (about 3 px high): take it with the camera "clearest" at 1600 x 1000 px, where the least is hidden.')
+    // Of the shapes that are shown alone, and not of those that are left out.
+    expect(await said(shelves(3), { view: 'front', only: ['s0', 's2'] })).toMatch(/^The name of 1 of the 2 shapes is too small to read /)
     Object.assign(page, { width: 320, height: 200 })
-    const cellar = await said(shelves(14), { view: 'front', layer: 'Cellar' })
-    expect(cellar).toMatch(/^The names of 2 of the 3 shapes are too small to read in this picture \(about 3 px high\)\. The words of 2 connectors are /)
-    expect(cellar?.match(/"clearest"/g)).toHaveLength(1)
+    expect(await said(shelves(14), { view: 'side', layer: 'Cellar' })).toMatch(/^The names of 2 of the 3 shapes are [^:]*: take it with the camera "clearest" at \d+ x \d+ px, where the least is hidden\.$/)
     expect(await said(shelves(3), { view: 'iso' })).not.toMatch(/The names? of/)
   })
 })
@@ -205,10 +262,10 @@ describe('a flat picture of which some names stay small', () => {
   it('stands before the words of connectors, and a tool finds it with them', async () => {
     const doc = boxes(20)
     doc.edges.e1 = createEdge({ id: 'e1', source: 'b0', target: 'b1', label: 'fills' })
-    for (const names of [[lies(0, 5), lies(1, 9)], [plated(0), lies(1, 9)]]) {
+    for (const [names, told] of [[[lies(0, 5), lies(1, 9)], /^The name of 1 of the 2 shapes is too small .*: "Goods bay 0"\. So are the words of 1 connector\. Take the picture in parts \([^)]*\)\.$/], [[plated(0), lies(1, 9)], /^In this picture at least 1 name is under 11 px: it is drawn again .* The words of 1 connector are too small to read /]] as const) {
       page.names = names
       const all = await said(doc, { mode: '2d' })
-      expect(all).toMatch(/^(The name of 1 of the 2 shapes is too small|In this picture at least 1 name is under 11 px: it is drawn again) .* The words of 1 connector are too small to read /)
+      expect(all).toMatch(told)
       expect(smallWordsAmong(`Two stored pictures are not here. ${all}`)).toBe(all)
     }
   })
@@ -219,5 +276,48 @@ describe('a flat picture of which some names stay small', () => {
     expect(await said(doc, { mode: '2d' })).toMatch(/^The name of 1 of the 2 shapes is too small to read [^.]*\.$/)
     page.names = [lies(0, 5), lies(1, 9)]
     for (const other of [{ mode: '2d', shapes: ['b0', 'b1'] }, { mode: '2d', only: ['b0'] }, { mode: '2d', framing: 'view' }, { mode: '3d', labelMode: 'flat' }] satisfies ExportRequestOptions[]) expect(await said(doc, other), JSON.stringify(other)).toBeUndefined()
+  })
+})
+
+describe('a 3D picture with titles of zones and names of layers that cannot be read', () => {
+  /** Three shelves on two layers, and a zone. */
+  function yard(): ArchDocument {
+    const doc = shelves(3)
+    doc.nodes.yard = createNode({ id: 'yard', kind: 'zone', label: 'Yard', layerId: doc.layers[0].id, x: 300, z: 0, size: { width: 900, depth: 300, height: 2 } })
+    return doc
+  }
+  const names = [{ id: 's0', high: 11, onPlate: true }, { id: 'yard', high: 5.5, onPlate: false }]
+  const TITLES = 'The title of 1 zone and the name of 1 layer cannot be read in this picture: "Yard", "Cellar". '
+
+  it('counts them in one sentence, and in none of a flat picture, a part of the drawing or a frame that is not fitted', async () => {
+    Object.assign(page, { names, layers: [{ id: 'low', high: 6 }, { id: 'l1', high: 12 }] })
+    expect(await said(yard(), { mode: '3d' })).toBe(`${TITLES}A picture of 3200 x 2000 px makes them 11 px.`)
+    for (const part of [{ mode: '2d' }, { mode: '3d', shapes: ['s0'] }, { mode: '3d', only: ['s0', 'yard'] }, { mode: '3d', framing: 'view' }] satisfies ExportRequestOptions[]) expect(await said(yard(), part) ?? '', JSON.stringify(part)).not.toContain('cannot be read')
+  })
+
+  it('names one size for them, the names of shapes and the words of connectors, and counts no zone twice', async () => {
+    Object.assign(page, { width: 800, height: 500, names: [{ id: 's0', high: 5.5, onPlate: true }, { id: 'yard', high: 5.5, onPlate: true }], layers: [{ id: 'low', high: 3 }] })
+    const all = await said(yard(), { mode: '3d' })
+    expect(all).toMatch(/^The names of all 2 shapes are too small to read in this picture \(about 5 px high\), and the name of 1 layer \("Cellar"\) and the words of 2 connectors cannot be read either: a picture of \d+ x \d+ px makes them all readable\.$/)
+    expect(Number(/a picture of (\d+)/.exec(all!)![1])).toBeGreaterThanOrEqual(2200)
+  })
+
+  it('takes them all in parts where one of them is left out', async () => {
+    Object.assign(page, { width: 800, height: 500, names: [{ id: 's0', high: 5.5, onPlate: true }], layers: [{ id: 'low', high: 0 }] })
+    expect(await said(yard(), { mode: '3d' })).toMatch(/cannot be read either: take the picture in parts \("options\.shapes" or "options\.layer"\)\.$/)
+  })
+
+  it('names one step from a low camera, with the zones among the names of shapes', async () => {
+    Object.assign(page, { names, layers: [{ id: 'low', high: 6 }] })
+    const low = await said(yard(), { mode: '3d', view: 'front' })
+    expect(low).toMatch(/^The name of 1 of the 2 shapes is too small to read in this picture \(about 5 px high\), and the name of 1 layer \("Cellar"\) cannot be read either: /)
+    expect(low?.match(/a picture of|take it with|take the picture/gi)).toHaveLength(1)
+    Object.assign(page, { names: [names[0]] })
+    expect((await said(yard(), { mode: '3d', view: 'front' }))?.match(/a picture of|take it with|take the picture/gi)).toHaveLength(1)
+  })
+
+  it('says nothing of layers for a page that does not say how high their names are', async () => {
+    Object.assign(page, { names, layers: 'low' })
+    expect(await said(yard(), { mode: '3d' })).toMatch(/^The title of 1 zone cannot be read in this picture: "Yard"\./)
   })
 })

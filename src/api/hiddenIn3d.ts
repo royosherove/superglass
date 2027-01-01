@@ -1,6 +1,7 @@
 import { AIR, bodyOnStage, HIDDEN, hiderOf, hiderOfName, hiderWithOwn, NAME_HIDDEN, placesOnName, shapeBehind, standsIn } from '../geometry/behindBodies'
 import type { Body, Hider } from '../geometry/behindBodies'
 import { labelBox } from '../geometry/connectorText'
+import { headLength } from '../geometry/headLength'
 import { fromPathEnd, headInSight, standsBefore } from '../geometry/lineOfSight'
 import { measurePath } from '../geometry/path'
 import type { RoutedEdge } from '../geometry/routeTypes'
@@ -15,7 +16,7 @@ import { STEPS_OF_A_BODY, STEPS_OF_A_PAIR, STEPS_OF_TWO_FIGURES } from './checkB
 import type { CheckSteps } from './checkBound'
 import { cameraIn3d, onStage, pictureSeen } from './fittedScale'
 import type { PictureSeen } from './fittedScale'
-import { awayFrom, eyeFrom, isLow, less, turned, unit } from './pictureEye'
+import { awayFrom, eyeAnywhere, eyeFrom, isLow, less, turned, unit } from './pictureEye'
 import type { Eye, Frame, Look } from './pictureEye'
 import { lyingNames, namesOnTags, namesWithoutPlate, rankAtRest, tooSmall, wordsStandingSeen, zoneTitles } from './pictureNames'
 import type { LyingName, SeenName, SeenStanding, SeenTitle, SmallName, WithoutPlate } from './pictureNames'
@@ -127,6 +128,39 @@ function bodiesAt(bodies: readonly Body[], eye: Eye, frame: Frame, steps?: Check
   }
 }
 
+/** The bodies that stand between a place and the eye. */
+function bodiesBefore(bodies: readonly Body[], eye: Eye, frame: Frame, steps?: CheckSteps, stands = standsBefore): (at: Vec3) => Body[] {
+  const near = bodiesAt(bodies, eye, frame, steps)
+  return (at) => {
+    const way = eye.toward(at)
+    const around = near(at)
+    steps?.take(STEPS_OF_A_BODY * around.length)
+    return around.filter((body) => stands(body, at, way))
+  }
+}
+
+/** Steeper than level by so little, in units over the whole way, an eye is still seen as level. */
+const LEVEL = 1e-6
+
+/** The same of an eye that may be level with the place or lower: the drawing is then turned over, so that the way goes up. */
+const standsBetween: typeof standsBefore = (body, at, way) =>
+  way.y > 0 ? standsBefore(body, at, way) : standsBefore({ ...body, base: -body.top, top: -body.base }, { ...at, y: -at.y }, { ...way, y: Math.max(-way.y, LEVEL) })
+
+/**
+ * Whether from this camera, however low it is, a shape is partly behind another, the name that stands over a shape is
+ * behind another, or the words of a connector are mostly behind a shape: a larger picture shows no more of those.
+ * @throws CheckStopped where that takes more than `steps` has left
+ */
+export function hidesFrom(view: ArchDocument, routes: ReadonlyMap<ID, RoutedEdge>, pose: CameraPose, frame: Frame, steps?: CheckSteps): boolean {
+  const eye = eyeAnywhere(pose, frame)
+  const baseOf = basesOf(view)
+  const bodies = visibleNodes(view).flatMap((node) => bodyOnStage(node, baseOf(node)) ?? [])
+  const standBefore = bodiesBefore(bodies, eye, frame, steps, standsBetween)
+  const nameBehind = ({ node, base, height }: Body): boolean =>
+    node.label.trim() !== '' && standBefore({ x: node.position.x, y: base + height + node.style.fontSize, z: node.position.z }).some((other) => other.node !== node)
+  return bodies.some((body) => nameBehind(body) || shapeBehind(body, standBefore, PARTLY)) || wordsMostlyBehind(view, visibleEdges(view), routes, eye, (at) => standBefore(at).map(({ node }) => node)).length > 0
+}
+
 /** What a reader of the 3D view of a diagram cannot read, and the eye that it was looked at with; null where it looks from too low or from straight above. */
 export interface SeenIn3d {
   behind: Behind[]
@@ -173,13 +207,7 @@ export function hiddenIn3d(view: ArchDocument, routes: ReadonlyMap<ID, RoutedEdg
   if (!eye) return { behind: [], wordsBehind: [], hidden: [], onHeads: [], crossed: [], met: [], partly: 0, small: () => [], tiny: new Set(), eye, pose, lying: () => new Set() }
 
   const bodies = shown.flatMap((node) => bodyOnStage(node, baseOf(node)) ?? [])
-  const near = bodiesAt(bodies, eye, frame, steps)
-  const standBefore = (at: Vec3): Body[] => {
-    const way = eye.toward(at)
-    const around = near(at)
-    steps?.take(STEPS_OF_A_BODY * around.length)
-    return around.filter((body) => standsBefore(body, at, way))
-  }
+  const standBefore = bodiesBefore(bodies, eye, frame, steps)
   const before = (at: Vec3, but?: ID): NodeItem[] => standBefore(at).flatMap(({ node }) => (node.id !== but ? [node] : []))
   // A camera that is chosen is judged by what is partly behind as well.
   const shares = bodies.flatMap((body) => {
@@ -431,7 +459,7 @@ function namesThatMeet(under: readonly UnderName[], steps?: CheckSteps): Met[] {
 function headsOf(view: ArchDocument, edge: EdgeItem, route: RoutedEdge, baseOf: (node: NodeItem) => number, eye: Eye): Vec3[] {
   const { points } = route
   if (points.length < 2) return []
-  const length = Math.max(11, 7 + 3.2 * edge.style.width)
+  const length = headLength(edge.style.width)
   const place = (tip: Vec3, from: Vec3, end: 'start' | 'end', { nodeId }: EdgeItem['source']): Vec3 => {
     const way = unit(less(from, tip))
     const at = { x: tip.x + (way.x * length) / 2, y: tip.y + (way.y * length) / 2, z: tip.z + (way.z * length) / 2 }

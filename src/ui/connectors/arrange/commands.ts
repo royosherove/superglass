@@ -3,16 +3,20 @@ import { connectorsThrough, isHandMade, writeRoute } from '../../../api/connecto
 import type { TidyPlan } from '../../../api/connectorTidy'
 import type { LayoutDirection } from '../../../api/layout'
 import { currentDoc, phaseForNew, reachableEdges, reachableNodes, toast } from '../../../commands/context'
+import { inFactory } from '../../../commands/interface'
 import type { CommandDef } from '../../../commands/meta'
 import { runCommand, shortcutLabel } from '../../../commands/registry'
 import { shortNameInMarks } from '../../../commands/shortNameInMarks'
+import { useRun } from '../../../factory/runStore'
 import { isNodeEditable, layerById } from '../../../model/layers'
 import { isLoop } from '../../../model/loopLogic'
 import { drawnBefore } from '../../../model/phases'
 import type { ArchDocument, EdgeItem, ID, NodeItem } from '../../../model/types'
+import { bridge } from '../../../scene/bridge'
 import { bendsAsideAmong, laterPhaseInHand, moveStartsIn, placedFromPhaseOn, tidyRefusedSays } from '../../../scene/handles/laterShape'
 import { landedInView } from '../../../scene/layerMotion/landing'
 import { stageSeen } from '../../../scene/layerMotion/seen'
+import { cameraHand } from '../../../scene/stage/rig/hand'
 import { useDoc } from '../../../store/docStore'
 import { isNodeShown } from '../../../store/selectors'
 import { useUI } from '../../../store/uiStore'
@@ -224,8 +228,10 @@ export function arrangeShapes(direction: LayoutDirection): void | Promise<void> 
   return arranged({ doc, request: { direction, selection: whole ? null : asked, movable, reach }, instead }, (plan, asAsked) => {
     const undo = shortcutLabel('edit.undo')
     const moved = carryOut(plan, at, (shapes) => (shownOnly ? arrangedShownToast(free, direction, undo) : arrangedToast(shapes, plan.layers, direction, undo)))
+    if (!moved) return
     // The arranged drawing may be far larger than the old one: when everything moved, show all of it.
-    if (moved && whole && asAsked) runCommand('view.fit')
+    if (whole && asAsked) runCommand('view.fit')
+    else keepInSight(asked.filter((id) => movable.has(id)))
   })
 }
 
@@ -356,6 +362,24 @@ function carryOut(plan: ArrangePlan, at: Arranging, done: (shapes: number) => st
   return true
 }
 
+/** Those of the shapes that are on the stage, where one of them does not stand whole in view; none where all do, and where there is no stage to measure. */
+function outOfSight(doc: ArchDocument, ids: readonly ID[]): ID[] {
+  const stage = stageSeen()
+  const shown = ids.filter(isNodeShown)
+  return stage && !landedInView(doc, shown, stage) ? shown : []
+}
+
+/**
+ * The shapes of a selection stay in sight once they are arranged: where one of them is not whole in view, the camera
+ * makes its least move to them all, at the zoom in hand where that holds them, as it does for a layer that is brought back. No word is
+ * said of it: what was arranged is there to be seen. While a story or a run holds the view, it stays.
+ */
+function keepInSight(ids: readonly ID[]): void {
+  if (cameraHand(useRun.getState(), inFactory(), useUI.getState().exporting) !== 'free') return
+  const away = outOfSight(arranging().doc, ids)
+  if (away.length > 0) bridge.camera?.fit(away, { least: true })
+}
+
 /* ----------------------------------------------------------------- one layer */
 
 /** Those of `nodes` that are on a layer: the one in hand unless another is named, which "Select everything on this layer" reads in the same place. */
@@ -377,13 +401,8 @@ function whyNotArrangeLayer(): string | null {
  * The shapes are asked for where the stage draws them.
  */
 function keepLayerInSight(layerId: ID): void {
-  const stage = stageSeen()
-  if (!stage) return
   const { doc } = arranging()
-  const onStage = onLayerInHand(Object.values(doc.nodes), layerId)
-    .filter((node) => isNodeShown(node.id))
-    .map((node) => node.id)
-  if (!landedInView(doc, onStage, stage)) runCommand('view.fit')
+  if (outOfSight(doc, onLayerInHand(Object.values(doc.nodes), layerId).map((node) => node.id)).length > 0) runCommand('view.fit')
 }
 
 /**

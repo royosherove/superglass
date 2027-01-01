@@ -198,7 +198,7 @@ export function ReaderBar({ stays = false }: { stays?: boolean }) {
   const folds = finder.offered || play.offered
   return (
     <div style={folds ? { ...PLACE, ...TO_THE_SIDES } : PLACE}>
-      <div ref={bar} role="toolbar" aria-label={BAR_NAME} style={{ ...BAR, ...(folds ? FOLDS : undefined), ...(barStands(heard) ? STANDS : AWAY) }} onClickCapture={letGo} onFocus={(focus) => hear(fromTheKeyboard(focus.target) ? 'focus by the keyboard' : 'focus gone')} onBlur={() => hear('focus gone')}>
+      <div ref={bar} role="toolbar" aria-label={BAR_NAME} data-stays={stays || undefined} style={{ ...BAR, ...(folds ? FOLDS : undefined), ...(barStands(heard) ? STANDS : AWAY) }} onClickCapture={letGo} onFocus={(focus) => hear(fromTheKeyboard(focus.target) ? 'focus by the keyboard' : 'focus gone')} onBlur={() => hear('focus gone')}>
         {control('flat', { inUse: !in3d })}
         {control('space', { inUse: in3d })}
         <span style={RULE} />

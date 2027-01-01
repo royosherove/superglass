@@ -15,6 +15,7 @@ describe('what the check finds, said to a person', () => {
     ['through', { shapes: ['stand', 'till', 'desk'], connectors: ['card'] }, '“job card” runs through “Repair stand” and 2 more shapes.'],
     ['shared', { connectors: ['card', 'bill'] }, '“job card” and “bill” run on top of each other.'],
     ['label', { shapes: ['stand'], connectors: ['card'] }, 'The label “job card” lies on “Repair stand”.'],
+    ['words-over', { connectors: ['card', 'bill'] }, 'The labels “job card” and “bill” lie on each other.'],
     ['empty-zone', { shapes: ['yard'] }, '“Yard” has nothing in it.'],
     ['tight-label', { shapes: ['till'] }, 'The name “Till” does not fit its shape.'],
     ['name-covered', { shapes: ['till', 'desk'] }, '“Front desk” covers the name under “Till”.'],

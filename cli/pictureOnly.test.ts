@@ -164,6 +164,7 @@ describe('what is refused of the shapes of a picture is said by the flags that w
     expect(await refused('screenshot', '--shapes', 'Nobody')).toBe(`${NAME.command}: --shapes "Nobody" is not the id or the label of a shape in this diagram.`)
     expect(await refused('screenshot', '--only', 'Ann', '--shapes', 'Bob')).toBe(`${NAME.command}: --only keeps the frame of the whole diagram and --shapes closes in: send one of the two.`)
     expect(await refused('export', '--option', 'shapes=Nobody')).toBe(`${NAME.command}: --option shapes "Nobody" is not the id or the label of a shape in this diagram.`)
+    expect(await refused('export', '--option', 'shapes=Ann,Nobody')).toBe(`${NAME.command}: --option shapes "Nobody" is not the id or the label of a shape in this diagram.`)
     expect(await refused('export', '--only', 'Ann', '--option', 'shapes=Bob')).toBe(`${NAME.command}: --only keeps the frame of the whole diagram and --option shapes closes in: send one of the two.`)
   })
 

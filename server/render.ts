@@ -2,13 +2,14 @@ import type { Browser, BrowserContext } from 'playwright-core'
 import { describeFactory, FACTORY_LENS_IDS, FactoryRequestError, readFollow, scenarioNamed, whatWasTriedAsking, workAsked, workedOutInSlices, workToFollow } from '../src/api'
 import type { RunWanted, UiAction, UiFactoryLens, UiFactoryView, UiFollow } from '../src/api'
 import { withUnreached } from '../src/api/factoryText'
-import { CLEAREST } from '../src/api/clearestView'
+import { clearestStep } from '../src/api/clearestStep'
+import { CLEAREST, LOW_VIEW, NOT_JUDGED } from '../src/api/clearestView'
 import { placeInLine, REQUEST_SECONDS } from '../src/api/inTurn'
 import { PICTURE_MOST, READ_FROM } from '../src/api/pictureNames'
 import { poseOfCamera } from '../src/api/fittedScale'
-import { flatNamesSaid, LARGER_HIDES_TOO, namesDrawn, namesDrawnSmallSaid, smallNamesSaid, withoutPlated } from '../src/api/smallNames'
-import type { NameDrawnHigh, NamesPictured } from '../src/api/smallNames'
-import { smallWordsSaid } from '../src/api/smallWords'
+import { flatNamesSaid, layerNamesDrawnHigh, namesDrawn, namesDrawnSmallSaid, smallNamesSaid, withoutPlated, withTitles } from '../src/api/smallNames'
+import type { LayerNameDrawn, NameDrawnHigh, NamesPictured, WordsPictured } from '../src/api/smallNames'
+import { wordsPictured } from '../src/api/smallWords'
 import { definitionFileOf, saidWithFile } from '../src/api/definitionFile'
 import { AskedError, insideAsked, insideNamed, MAIN_DIAGRAM } from '../src/api/asked'
 import { asPlainBlock } from '../src/api/plainBlock'
@@ -1429,11 +1430,11 @@ function sizeOfPicture(format: ExportFormat, options: ExportRequestOptions, byte
 }
 
 /**
- * What is said of the words of connectors that a picture of a diagram draws too small to read, or null: from the
+ * The words of connectors that a picture of a diagram draws too small to read, or null: from the
  * camera that was asked, or from the usual view. A picture that closes in on some shapes is not reckoned: only the
  * page knows how near it looks. `only`: the shapes that the picture shows alone.
  */
-function smallWordsIn(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, bytes: Uint8Array, only: readonly string[] | undefined): string | null {
+function smallWordsIn(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, bytes: Uint8Array, only: readonly string[] | undefined): WordsPictured | null {
   if (options.shapes !== undefined) return null
   const size = sizeOfFitted(format, options, bytes)
   if (!size) return null
@@ -1443,30 +1444,42 @@ function smallWordsIn(doc: ArchDocument, format: ExportFormat, options: ExportRe
   if (pose === null) return null
   const shown = new Set(only)
   const view = only ? { ...doc, edges: Object.fromEntries(Object.entries(doc.edges).filter(([, { source, target }]) => shown.has(source.nodeId) && shown.has(target.nodeId))) } : doc
-  return smallWordsSaid(view, { ...size, flat, ...(pose ? { pose } : {}) })
+  return wordsPictured(view, { ...size, flat, ...(pose ? { pose } : {}) })
 }
 
 /**
- * What is said of the names of shapes that a picture draws too small to read, or null. By how high the page drew them
+ * What is said of the names of shapes and the words of connectors that a picture draws too small to read, or null. The names by how high the page drew them
  * (`drawn`), how many they are: of the shapes that it closes in on (`focus`), and in a frame that may leave shapes out
  * only where no name at all can be read. Else in the flat view of the whole diagram or of a layer those that stay small beside
  * others, and in 3D those that were found from where its camera stands, less those that
  * the page has on a plate: it lays the names out in the frame of the file, and what was reckoned has the frame of its stage.
- * `words`: what is said of the words of connectors, which stands after it.
+ * `words`: those that are too small, told in one sentence with the names where one step cures both, else behind them. In a
+ * 3D picture of the whole diagram or of a layer the titles of zones and the names of layers that cannot be read are told with them.
  */
-function smallNamesOf(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, bytes: Uint8Array, { names, low, said }: CameraTaken, drawn: readonly NameDrawnHigh[] | null, focus: ReadonlySet<string>, words: string | null): string | null {
+function smallLettersSaid(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, bytes: Uint8Array, { names, low }: CameraTaken, { names: drawn, layerNames }: PageSaid, focus: ReadonlySet<string>, only: readonly string[] | undefined, words: WordsPictured | null): string | null {
   const picture = sizeOfPicture(format, options, bytes)
   if (!picture) return null
   const shown = drawn && (focus.size > 0 ? drawn.filter(({ id }) => focus.has(id)) : drawn)
   const size = sizeOfFitted(format, options, bytes)
   const flat = size !== null && options.shapes === undefined && options.only === undefined && drawnFlat('diagram', format, viewAsked(doc, options))
-  // Other views are named once: where what is said of the camera or of the connectors does it, this sentence does not.
-  const lowEnd = said !== undefined || words?.endsWith(LARGER_HIDES_TOO) ? '.' : LARGER_HIDES_TOO
-  const counted = shown && (size || shown.every(({ high }) => high < READ_FROM)) ? namesDrawnSmallSaid(shown, picture, low ? lowEnd : undefined) : null
-  if (counted || !size) return counted
-  if (flat) return shown && flatNamesSaid(shown, picture, (id) => doc.nodes[id]?.label ?? id)
-  if (!names) return null
-  return smallNamesSaid(doc, drawn ? withoutPlated(names, drawn) : names, size)?.message ?? null
+  const whole = size !== null && !flat && options.shapes === undefined && options.only === undefined
+  /** The words, with the names of layers and the titles of zones. Where the names of shapes are counted as they were drawn, the titles are among those. */
+  const beside = (titles: boolean): WordsPictured | null => (whole ? withTitles(doc, { names: titles ? (shown ?? []) : [], layers: layerNames }, words, picture) : words)
+  const told = shown && (size || shown.every(({ high }) => high < READ_FROM)) ? shown : []
+  if (low) {
+    const seen = only ? told.filter(({ id }) => only.includes(id)) : told
+    const others = beside(false)
+    if (!others && !seen.some(({ high }) => high < READ_FROM)) return null
+    // Where nothing is hidden a larger picture from the same camera is the nearest step.
+    const step = low.hides() ? clearestStep(doc, { ...picture, flat: false }, low.clearest(), options.shapes !== undefined) : undefined
+    return namesDrawnSmallSaid(seen, { ...picture, words: others }, { step }) ?? others?.said(false, step) ?? null
+  }
+  const alone = beside(true)?.said(true) ?? null
+  const counted = namesDrawnSmallSaid(told, { ...picture, words: beside(false) })
+  if (counted || !size) return counted ?? alone
+  if (flat) return (shown && flatNamesSaid(shown, { ...picture, words }, (id) => doc.nodes[id]?.label ?? id)) ?? alone
+  if (!names) return alone
+  return smallNamesSaid(doc, drawn ? withoutPlated(names, drawn) : names, { ...size, words: beside(true) })?.message ?? alone
 }
 
 /** The drawing with its layers apart in this file, or not, as `options.layersApart` asks; as it says itself where nothing is asked. @throws ExportError where that is no word of the two, or the file is not flat */
@@ -1481,13 +1494,20 @@ function apartAsAsked(root: ArchDocument, format: ExportFormat, options: ExportR
 /** A label as a name finds it: without its case and its runs of blanks. */
 const asNamed = (label: string): string => label.replace(/\s+/g, ' ').trim().toLowerCase()
 
+/** The names of a text with commas between them; the text itself where it holds none. */
+function listed(text: string): string[] {
+  const names = text.split(',').map((name) => name.trim()).filter((name) => name !== '')
+  return names.length > 1 ? names : [text]
+}
+
 /**
  * The ids of the shapes that a field of a request names, each once, in the order in which the names find them: an
  * id before a label, and a label that several shapes wear names them all. Each shape is looked at once, however
- * many names there are, and the ids are never more than the shapes of the diagram. `field` is the option that is
+ * many names there are, and the ids are never more than the shapes of the diagram. One text that is not the id or the
+ * label of a shape is read as a list with commas. `field` is the option that is
  * said back where a name finds no shape, and `asOf` the phase that the diagram is drawn as of, where it is of one.
  */
-export function shapesNamed(doc: ArchDocument, written: readonly unknown[], field: 'shapes' | 'only', asOf: Phase | null = null): string[] {
+export function shapesNamed(doc: ArchDocument, written: unknown, field: 'shapes' | 'only', asOf: Phase | null = null): string[] {
   const ids = new Set<string>()
   const byLabel = new Map<string, string[]>()
   for (const node of Object.values(doc.nodes)) {
@@ -1497,8 +1517,10 @@ export function shapesNamed(doc: ArchDocument, written: readonly unknown[], fiel
     if (wearers) wearers.push(node.id)
     else byLabel.set(label, [node.id])
   }
+  const isNamed = (text: string): boolean => ids.has(text) || byLabel.has(asNamed(text))
+  const names: readonly unknown[] = Array.isArray(written) ? written : typeof written === 'string' && !isNamed(written) ? listed(written) : [written]
   const named = new Set<string>()
-  for (const name of written) {
+  for (const name of names) {
     if (typeof name === 'string' && ids.has(name)) {
       named.add(name)
       continue
@@ -1546,7 +1568,7 @@ function onlyAsked(doc: ArchDocument, format: ExportFormat, options: ExportReque
   if (written.length > shapes) {
     throw new ExportError(`"options.only" names ${written.length.toLocaleString('en-US')} shapes and this diagram has ${shapes.toLocaleString('en-US')}.`)
   }
-  const named = shapesNamed(doc, written, 'only', asOf)
+  const named = shapesNamed(doc, only, 'only', asOf)
   const shownLayers = new Set(doc.layers.filter((layer) => layer.visible).map((layer) => layer.id))
   const shown = named.filter((id) => shownLayers.has(doc.nodes[id].layerId)).length
   if (shown === 0) throw new ExportError('No shape of "options.only" is on a layer that is shown, so the picture would be empty.')
@@ -1662,6 +1684,8 @@ interface PageApp {
     FILM_TICKS?: unknown
     /** How high the names of the picture that was taken last are, each with whether a plate shows it: there in a build that says it. */
     namesInPicture?: () => unknown
+    /** The same of the names of its layers. */
+    layerNamesInPicture?: () => unknown
     /** The film of a script that the page acts itself, step by step: there in a build that films one. */
     filmOfScript?: (script: TakeScript, kind: string) => Promise<Blob>
   }
@@ -1671,6 +1695,8 @@ interface PageApp {
 interface PageSaid {
   /** The names of a picture; null where the file is none, or a build from before it did not say. */
   names: NameDrawnHigh[] | null
+  /** The names of its layers; none where a build from before it did not say. */
+  layerNames: LayerNameDrawn[]
 }
 
 interface PageJob {
@@ -1711,7 +1737,7 @@ interface PageJob {
  * Runs inside the page. Self-contained on purpose: Playwright sends this function to the browser as text, so
  * it can use nothing from this module.
  */
-async function exportInPage(job: PageJob): Promise<{ base64: string; waitedOut: boolean; notRecorded?: unknown; names?: unknown } | { refused: PageRefusal }> {
+async function exportInPage(job: PageJob): Promise<{ base64: string; waitedOut: boolean; notRecorded?: unknown; names?: unknown; layerNames?: unknown } | { refused: PageRefusal }> {
   // The app's handle: a page of an older build has it under its earlier name only.
   const held = window as unknown as Record<string, PageApp | undefined>
   const app = (held.__app ?? held.__arch3d)!
@@ -1841,9 +1867,11 @@ async function exportInPage(job: PageJob): Promise<{ base64: string; waitedOut: 
   const takesTick = (tick: string): boolean => taken.includes(tick)
   let notRecorded: unknown
   let names: unknown
+  let layerNames: unknown
   if (take === undefined && script === undefined) {
     blob = (await exportApi.exportDiagram(job.format, job.options)).blob
     names = exportApi.namesInPicture?.()
+    layerNames = exportApi.layerNamesInPicture?.()
   }
   else {
     // A build from before the film that is asked would hand back the clip of the diagram, and nobody would be told.
@@ -1867,7 +1895,7 @@ async function exportInPage(job: PageJob): Promise<{ base64: string; waitedOut: 
   const bytes = new Uint8Array(await blob.arrayBuffer())
   let binary = ''
   for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  return { base64: btoa(binary), waitedOut, notRecorded, names }
+  return { base64: btoa(binary), waitedOut, notRecorded, names, layerNames }
 }
 
 export interface ExporterOptions {
@@ -2021,7 +2049,7 @@ export class Exporter {
       for (const node of Object.values(doc.nodes)) if (wanted.includes(node.layerId)) focus.add(node.id)
     }
     if (options.shapes !== undefined) {
-      const named = shapesNamed(doc, Array.isArray(options.shapes) ? options.shapes : [options.shapes], 'shapes', phase)
+      const named = shapesNamed(doc, options.shapes, 'shapes', phase)
       focus.clear()
       for (const id of named) focus.add(id)
     }
@@ -2075,13 +2103,13 @@ export class Exporter {
       const bytes = await this.inNode(doc, format, options, ready.apartTook)
       return { bytes, mime, filename, renderer: 'node', ...saying(toldWith) }
     }
-    const page: PageSaid = { names: null }
+    const page: PageSaid = { names: null, layerNames: [] }
     const rendered = await this.inBrowser(doc, format, options, focus.size > 0 ? [...focus] : null, run, only?.ids ?? null, recording ?? null, page, gone)
     // What the film does not show of what was asked is known only once the page has read the recording: its sentence stands last.
     const notShown = recording && 'take' in recording ? notInVideo(recording.notRecorded) : []
     const words = what === 'diagram' && given === undefined ? smallWordsIn(doc, format, options, rendered, only?.ids) : null
-    const small = what === 'diagram' && given === undefined ? [smallNamesOf(doc, format, options, rendered, camera, page.names, focus, words), words].filter((one) => one !== null) : []
-    return { bytes: rendered, mime, filename, renderer: 'browser', ...saying([...toldWith, ...notShown, ...small]), ...(only ? { only: only.shown } : {}), ...(camera.said === undefined ? {} : { camera: camera.said }), ...(camera.seenFrom === undefined ? {} : { seenFrom: camera.seenFrom }) }
+    const small = what === 'diagram' && given === undefined ? smallLettersSaid(doc, format, options, rendered, camera, page, focus, only?.ids, words) : null
+    return { bytes: rendered, mime, filename, renderer: 'browser', ...saying([...toldWith, ...notShown, ...(small === null ? [] : [small])]), ...(only ? { only: only.shown } : {}), ...(camera.said === undefined ? {} : { camera: small !== null && camera.said === LOW_VIEW ? NOT_JUDGED : camera.said }), ...(camera.seenFrom === undefined ? {} : { seenFrom: camera.seenFrom }) }
   }
 
   /** @param worked the work that the laying out of the file has done already, in milliseconds */
@@ -2358,6 +2386,7 @@ export class Exporter {
         if (result.waitedOut) console.error(waitedOutSaid(format))
         if (kept?.ticks) kept.notRecorded = ticksNotRecorded(kept.ticks, result.notRecorded)
         said.names = namesDrawn(result.names)
+        said.layerNames = layerNamesDrawnHigh(result.layerNames)
         return new Uint8Array(Buffer.from(result.base64, 'base64'))
       } catch (error) {
         if (error instanceof ExportError || isClosed(error)) throw error

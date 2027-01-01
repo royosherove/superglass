@@ -1,4 +1,6 @@
 import { checkDocument } from '../api/check'
+import { checkSteps, routeSteps } from '../api/checkBound'
+import { labelsApart } from '../api/labelRoom'
 import { isShapeTheme, shapeThemes } from '../art/registry'
 import { adviseFactory } from '../factory/advice'
 import { readFactory, readRun, simulate } from '../factory/engine'
@@ -37,12 +39,19 @@ function told(doc: ArchDocument, answers: Answers, says: string, pattern?: Patte
   return { doc, answers, says, toFix: toFixOf(doc, graph), verdict: verdictOf(doc, graph), standsOn: standsOn(doc), ...(pattern ? { pattern: pattern.id } : {}) }
 }
 
+/** Moves the words of connectors that lie on each other along their lines: how wide the shapes are, and so where words stand, is the theme's. */
+function partWords(doc: ArchDocument): void {
+  const aLine = routeSteps(Object.keys(doc.nodes).length, Object.keys(doc.edges).length)
+  for (const { connector, labelAlong } of labelsApart(doc, () => true, aLine, checkSteps())) doc.edges[connector].labelAlong = labelAlong
+}
+
 function fromPattern(id: string, given: Answers | undefined, opts: MakeOptions, reference?: Reference): Made | Refused {
   const pattern = PATTERNS.find((one) => one.id === id)
   if (!pattern) return { refused: refusals.noPattern(id, PATTERNS) }
   const answers = readAnswers(pattern, given)
   if (isRefused(answers)) return answers
   const doc = pattern.make(answers, opts.theme)
+  partWords(doc)
   doc.name = opts.name ?? reference?.name ?? pattern.name
   doc.views.push(openingView(doc))
   const says = madeSays(pattern, answers, doc.name)

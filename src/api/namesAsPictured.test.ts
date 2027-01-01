@@ -41,7 +41,7 @@ describe('the names that a picture leaves out', () => {
 
   it('are told as well where the name stands over its shape and faces the camera', () => {
     expect(leftOut(inWindow('c4-in-layers'))).toEqual([expect.stringMatching(/^Dock\n/)])
-    expect(leftOut(inWindow('data-flows')).length).toBeGreaterThan(2)
+    expect(leftOut(inWindow('data-flows'))).toEqual(['A01', 'A02'])
   })
 
   it('are few or many by how close the boxes stand whose names face the camera, and none that is large enough on its tag', () => {

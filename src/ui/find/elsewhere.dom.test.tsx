@@ -125,6 +125,19 @@ describe('a shape of a diagram inside a shape, in the list of commands of the to
     expect(itemsFound(doc, reachOf(doc), 'find evaluator')).toMatchObject({ rows: [], total: 0, name: 'evaluator', afterGoing: true, elsewhere: { total: 1, fromInside: false } })
   })
 
+  it('is found by its name with a slip in it where the document holds nothing as it was typed, on the open drawing or in another', () => {
+    const { doc } = useDoc.getState()
+    const names = (typed: string) => {
+      const { rows, elsewhere } = itemsFound(useDoc.getState().doc, reachOf(doc), typed)
+      return [rows.map((row) => row.says.name), elsewhere?.rows.map((row) => row.says.name)]
+    }
+    expect(names('gaurdrail')).toEqual([[], ['Guardrail']])
+    useDoc.getState().addNode({ id: 'z', layerId: doc.layers[0].id, x: 4000, z: 4000, label: 'Guardrall' })
+    expect(names('guardrail'), 'typed right it is that name alone').toEqual([[], ['Guardrail']])
+    expect(names('guardrxil')).toEqual([[], ['Guardrail']])
+    expect(names('guardraxl')).toEqual([['Guardrall'], ['Guardrail']])
+  })
+
   it('is not listed in front of a room, where nothing is highlighted', () => {
     act(() => useUI.setState({ presenting: true }))
     type('guardrail')

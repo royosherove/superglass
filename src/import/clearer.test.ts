@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { checkContent } from '../api/check'
+import { checkContent, checkReport } from '../api/check'
 import { countJoins } from '../api/arrowsJoined'
 import { countCrossings } from '../api/connectorCrossings'
 import { edgeRunsIn } from '../api/edgeRuns'
@@ -119,6 +119,29 @@ shop.bench -> book
 shop.bench -> store: borrows
 yard.loans -> store: spare saddles`
 
+/** A kiosk whose orders and answers run side by side: there is a place off every line for the words that have to move. */
+const KIOSK = `guest: Guest
+front: {
+  tap: Tap
+  bar: Counter staff
+}
+back: {
+  cook: The cook
+  menu: Menu
+  jars: Jars
+  cold: Cold box
+}
+guest -> front.tap: pours a glass
+guest -> front.bar: order
+front.bar -> back.cook: calls up
+back.cook -> back.menu: checks price
+back.menu -> back.cook: prices
+back.cook -> back.jars: looks in
+back.jars -> back.cook: some or none
+back.cook -> back.cold: takes and fills
+back.cold -> back.jars: fills again
+front.tap -> back.cook: fresh water`
+
 describe('the drawing of a file, made as clear as "Arrange the shapes" makes it', () => {
   beforeEach(() => {
     asked.tidies = []
@@ -166,6 +189,15 @@ describe('the drawing of a file, made as clear as "Arrange the shapes" makes it'
     expect(onAShape(made)).toEqual([])
     expect(made.edges.e9.labelAlong).toBeGreaterThan(0)
     expect({ ...made.edges.e9, labelAlong: undefined }).toEqual({ ...first.edges.e9, labelAlong: undefined })
+  })
+
+  it('moves no words onto the line of another connector or onto an arrowhead where a place is free of both', async () => {
+    const made = await read('kiosk.d2', KIOSK, AS_ARRANGED)
+    const moved = Object.values(made.edges).filter(({ labelAlong }) => labelAlong !== undefined).map(({ id }) => id)
+    expect(moved).toContain('e7')
+    expect(checkContent(made, made, null)).toEqual([])
+    const lieThere = (checkReport(made).notes ?? []).filter(({ kind }) => kind === 'words-on-line' || kind === 'words-on-head').map(({ connectors = [] }) => connectors[0])
+    expect(lieThere.filter((id) => moved.includes(id))).toEqual([])
   })
 
   it('leaves the words of nothing for a layout to move', async () => {

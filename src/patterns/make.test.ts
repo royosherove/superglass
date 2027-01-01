@@ -30,6 +30,11 @@ describe('makeFrom, of a pattern', () => {
     expect(says({ review: 'person' })).toContain(', 3 people to review and approve, ')
   })
 
+  it('moves a word of a connector off another one where the shapes of a theme bring the two together, and leaves the rest', () => {
+    const moved = (theme: string): string[] => Object.values(made({ pattern: PATTERN, answers: { work: 5, review: 'person', reviewers: 2 } }, { theme }).doc.edges).flatMap(({ label, labelAlong }) => (labelAlong === undefined ? [] : [label]))
+    expect({ slate: moved('slate'), classic: moved('classic') }).toEqual({ slate: ['passed'], classic: [] })
+  })
+
   it('refuses a shape theme that is not there, with the themes that are', () => {
     expect(makeFrom({ pattern: PATTERN }, { theme: 'nonsense' })).toEqual({ refused: expect.stringMatching(/^There is no shape theme “nonsense”\. The shape themes are: .*classic.*\.$/) })
   })
